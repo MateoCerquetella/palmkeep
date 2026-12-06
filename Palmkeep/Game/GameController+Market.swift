@@ -35,6 +35,8 @@ final class Market {
     var dropOK: ModelEntity?
     var dropBad: ModelEntity?
     var wasPinching = [false, false]
+    /// Showcase only: keep holding the carried defense with no hand tracked.
+    var demoHold = false
 }
 
 extension Tuning {
@@ -74,7 +76,7 @@ extension GameController {
             let pinching = poses[i] != nil && hands[i].isPinching
             defer { market.wasPinching[i] = pinching }
             guard let pose = poses[i] else {
-                if market.carry?.hand == i { dropCarry(place: false) }
+                if market.carry?.hand == i && !market.demoHold { dropCarry(place: false) }
                 continue
             }
             let started = pinching && !market.wasPinching[i]
@@ -311,10 +313,11 @@ extension GameController {
     func demoCarry(_ item: ShopItem, over spot: SIMD3<Float>) {
         guard let board else { return }
         updateMarket(dt: 0)
+        market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
         if let ghost = market.carry?.ghost {
-            print("Palmkeep demo: carrying \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
+            print("Palmkeep demo: carrying \(ghost.parent?.name ?? "-")  \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
         }
     }
     #endif
