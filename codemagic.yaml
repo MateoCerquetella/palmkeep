@@ -1,0 +1,41 @@
+# Codemagic (free personal plan: 500 Apple silicon minutes a month). GitHub Actions is the other
+# CI (.github/workflows); this one exists because those Mac minutes can run out.
+#   palmkeep-ipa       every push to master: compiles and packages Palmkeep-unsigned.ipa (~5 min)
+#   palmkeep-showcase  started by hand: also plays it in the Vision Pro simulator and takes screenshots
+workflows:
+  palmkeep-ipa:
+    name: Palmkeep .ipa
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      vars:
+        SKIP_SIMULATOR: "1"
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: master
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Build and package
+        script: tools/ci/build.sh
+    artifacts:
+      - Palmkeep-unsigned.ipa
+      - "*.log"
+
+  palmkeep-showcase:
+    name: Palmkeep showcase (simulator + screenshots)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build and package
+        script: tools/ci/build.sh
+      - name: Play it in the Vision Pro simulator and take screenshots
+        script: tools/ci/showcase.sh
+    artifacts:
+      - Palmkeep-unsigned.ipa
+      - "*.log"
+      - shots/**
