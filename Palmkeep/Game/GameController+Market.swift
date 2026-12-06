@@ -217,8 +217,10 @@ extension GameController {
         // Picking it up is free; it's paid for when it lands. Short of embers, you can still
         // carry it onto one of yours to rank that up, so only warn here.
         if embers < price(of: item) { say("\(item.title): \(price(of: item)) embers to build.") }
-        let ghost = display(item)
-        ghost.name = "carried"
+        // Built like the stall's miniatures (a model inside a holder), at full size.
+        let ghost = Entity()
+        ghost.addChild(display(item))
+        ghost.components.set(OpacityComponent(opacity: 1))
         board.addChild(ghost)
         market.carry = (hand, item, ghost)
         selectedItem = item
@@ -316,39 +318,8 @@ extension GameController {
         market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
-        // Diagnostics, left to right at the back of the board:
-        // V1 stripped tower wrapped in a holder, V2 only the physics body removed,
-        // V3 stripped without a puppet, V4 stripped with a puppet (like the carried one).
-        for (k, x) in [Float(-0.2), -0.1, 0.0, 0.1].enumerated() {
-            let t = Models.archerTower()
-            switch k {
-            case 0: strip(t)
-            case 1: t.components.remove(PhysicsBodyComponent.self)
-            default: strip(t)
-            }
-            if k == 3, let archer = t.findEntity(named: "Archer")?.children.first, let p = Puppet(archer, name: "Archer") {
-                market.puppets.append(p)
-            }
-            var node: Entity = t
-            if k == 0 {
-                let holder = Entity()
-                holder.addChild(t)
-                node = holder
-            }
-            node.position = SIMD3<Float>(x, 0.04, -0.1)
-            board.addChild(node)
-        }
-        // V5 display() as built for carrying, V6 the same turned like the carried one.
-        let v5 = display(.archerTower)
-        v5.position = SIMD3<Float>(0.2, 0.04, -0.1)
-        board.addChild(v5)
-        let v6 = display(.archerTower)
-        v6.position = SIMD3<Float>(0.3, 0.04, -0.1)
-        v6.orientation = facing(SIMD3<Float>(0.2, 0, -0.04))
-        board.addChild(v6)
         if let ghost = market.carry?.ghost {
-            print("Palmkeep demo: children \(ghost.children.map(\.name))")
-            print("Palmkeep demo: carrying \(ghost.parent?.name ?? "-")  \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
+            print("Palmkeep demo: carrying \(item.rawValue) at \(ghost.position), enabled \(ghost.isEnabledInHierarchy)")
         }
     }
     #endif

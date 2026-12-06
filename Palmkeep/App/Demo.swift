@@ -97,9 +97,6 @@ enum Demo {
         game.embers = 400
         game.demoCarry(.archerTower, over: SIMD3<Float>(0.2, 0, 0.02))
         try? await Task.sleep(for: .seconds(1.5))
-        if let ghost = game.market.carry?.ghost {
-            print("Palmkeep demo: still carrying, enabled \(ghost.isEnabledInHierarchy), at \(ghost.position), scale \(ghost.scale), turn \(ghost.orientation), in board \(ghost.visualBounds(relativeTo: game.board).center) \(ghost.visualBounds(relativeTo: game.board).extents), parent \(ghost.parent === game.board)")
-        }
         await shot("9-market", game)
         game.market.demoHold = false
         game.dropCarry(place: false)
