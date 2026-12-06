@@ -8,6 +8,7 @@ struct ContentView: View {
 
     var body: some View {
         let game = appModel.game
+        ScrollView {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Palmkeep")
@@ -65,6 +66,8 @@ struct ContentView: View {
 
             SettingsSection(game: game)
 
+            HandFeelSection(game: game)
+
             Divider()
 
             VStack(alignment: .leading, spacing: 12) {
@@ -80,6 +83,7 @@ struct ContentView: View {
             }
         }
         .padding(40)
+        }
         .onAppear { appModel.launcherOpen = true }
         .onDisappear { appModel.launcherOpen = false }
         #if DEBUG
@@ -152,6 +156,60 @@ private struct FeatsSection: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(feat.title), \(earned ? "earned" : "not yet earned"). \(feat.detail)")
                 }
+            }
+        }
+    }
+}
+
+/// Gesture thresholds and panel height, adjustable with the headset on: changes apply at once.
+private struct HandFeelSection: View {
+    let game: GameController
+
+    var body: some View {
+        DisclosureGroup("Hand feel") {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Grabs slipping, throws too weak, slams not landing? Adjust these while you play. Changes apply at once.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                FeelSlider(title: "Pinch", low: "Firm", high: "Light",
+                           value: binding(\.pinchClose), range: HandFeel.ranges.pinchClose)
+                FeelSlider(title: "Grab reach", low: "Close", high: "Far",
+                           value: binding(\.reach), range: HandFeel.ranges.reach)
+                FeelSlider(title: "Throw power", low: "Gentle", high: "Strong",
+                           value: binding(\.throwPower), range: HandFeel.ranges.throwPower)
+                FeelSlider(title: "Stone Fist", low: "Gentle slam", high: "Hard slam",
+                           value: binding(\.slamSpeed), range: HandFeel.ranges.slamSpeed)
+                FeelSlider(title: "Panel height", low: "Lower", high: "Higher",
+                           value: binding(\.hudFloor), range: HandFeel.ranges.hudFloor)
+                if game.feel != HandFeel() {
+                    Button("Reset hand feel") { game.feel = HandFeel() }
+                }
+            }
+            .padding(.top, 8)
+        }
+        .font(.headline)
+    }
+
+    private func binding(_ key: WritableKeyPath<HandFeel, Float>) -> Binding<Float> {
+        Binding(get: { game.feel[keyPath: key] }, set: { game.feel[keyPath: key] = $0 })
+    }
+}
+
+private struct FeelSlider: View {
+    let title: String
+    let low: String
+    let high: String
+    let value: Binding<Float>
+    let range: ClosedRange<Float>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.body.weight(.semibold))
+            HStack(spacing: 10) {
+                Text(low).font(.caption).foregroundStyle(.secondary)
+                Slider(value: value, in: range)
+                    .accessibilityLabel(title)
+                Text(high).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

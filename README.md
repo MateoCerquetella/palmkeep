@@ -23,7 +23,7 @@ Building for visionOS needs a Mac with Apple silicon. Intel Macs can't do it. Th
 5. In the app, tap **Enter the table** and allow **hand tracking** and **world sensing**. Both prompts are needed: without them the game falls back to look-and-pinch controls.
 6. Look at a table until it glows, then pinch to drop the board. No table? Use "Place it in front of me".
 7. Play the 3-step training, then the 5 waves. Things to check on the device:
-   - Grab, fling and slam feel right. The thresholds are under [Tuning knobs](#tuning-knobs).
+   - Grab, fling and slam feel right. If they don't, open **Hand feel** in the launcher and adjust it while you play. The defaults are under [Tuning knobs](#tuning-knobs).
    - The board sits flat on the table and faces you.
    - Kites come in from your walls.
    - Grounding shadows under the raiders.
@@ -136,7 +136,7 @@ All gameplay runs in **board-local space** (+Z points at the player, y = 0 is th
 
 ## Tuning knobs
 
-Gesture thresholds are first guesses and need tuning on the device:
+Gesture thresholds are first guesses and need tuning on the device. You don't have to rebuild for most of it: the launcher's **Hand feel** section has sliders for pinch sensitivity, grab reach, throw power, Stone Fist sensitivity and the HUD panel's height. They apply at once and are saved (`HandFeel` in `Settings.swift`). The defaults are below:
 
 - `GameController+Hands.swift`:
   - Pinch is on below 1.8 cm and off above 3.5 cm.

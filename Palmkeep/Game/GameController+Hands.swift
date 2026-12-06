@@ -28,8 +28,8 @@ extension GameController {
             // Pinch, also with hysteresis.
             let wasPinching = hands[i].isPinching
             if wasPinching {
-                if pose.pinchDistance > 0.035 { hands[i].isPinching = false }
-            } else if pose.pinchDistance < 0.018 && !hands[i].isFist {
+                if pose.pinchDistance > feel.pinchOpen { hands[i].isPinching = false }
+            } else if pose.pinchDistance < feel.pinchClose && !hands[i].isFist {
                 hands[i].isPinching = true
             }
 
@@ -121,7 +121,7 @@ extension GameController {
         var touchedBoss = false
         for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed && enemy.state != .burrowing {
             let d = simd_distance(enemy.worldCenter, point)
-            let reach = 0.03 + 0.012 * enemy.kind.scale
+            let reach = (0.03 + 0.012 * enemy.kind.scale) * feel.reach
             guard d < reach else { continue }
             if enemy.kind.isBoss {
                 touchedBoss = true
@@ -153,7 +153,7 @@ extension GameController {
         hands[i].grabbed = nil
         guard let enemy = enemies[id], enemy.state == .grabbed else { return }
 
-        var velocity = hands[i].pinch.velocity(over: 0.09) * 1.25 * enemy.kind.throwStrength
+        var velocity = hands[i].pinch.velocity(over: 0.09) * 1.25 * feel.throwPower * enemy.kind.throwStrength
         let speed = simd_length(velocity)
         if speed > 6 { velocity *= 6 / speed }
         enemy.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
@@ -211,7 +211,7 @@ extension GameController {
         let local = board.convert(position: pose.fistCenter, from: nil)
         guard Arena.inBounds(local, margin: 0.02), local.y < 0.065, local.y > -0.05 else { return }
         let velocity = hands[i].fist.velocity(over: 0.06)
-        guard velocity.y < -0.45 else { return }
+        guard velocity.y < -feel.slamSpeed else { return }
         slam(at: SIMD3<Float>(local.x, 0, local.z))
     }
 

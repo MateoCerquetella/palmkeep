@@ -21,8 +21,8 @@ func check(_ condition: Bool, _ message: String) {
 
 extension HandPose {
     /// Open hand (gap ~6 cm) or pinching hand (gap 1 cm), with the pinch point at `p`.
-    init(pinchAt p: SIMD3<Float>, pinched: Bool) {
-        let gap: Float = pinched ? 0.01 : 0.06
+    init(pinchAt p: SIMD3<Float>, pinched: Bool, gap pinchedGap: Float = 0.01) {
+        let gap: Float = pinched ? pinchedGap : 0.06
         wrist = p + SIMD3(0, 0.04, 0.12)
         thumbTip = p + SIMD3(gap / 2, 0, 0)
         indexTip = p - SIMD3(gap / 2, 0, 0)
@@ -841,6 +841,39 @@ func featureChecks() {
         }
         check(!chewedWall && lone.state == .attackingKeep,
               "it doesn't turn back to chew the palisade it tunnelled under (state \(lone.state))")
+    }
+
+    print("\n▶ Hand feel")
+    do {
+        UserDefaults.standard.removeObject(forKey: Prefs.handFeel)
+        let w = World()
+        let game = w.game
+        check(game.feel == HandFeel(), "hand feel starts at the defaults")
+        game.placeInFront()
+        game.skipTutorial()
+        game.startWave()
+        game.spawnQueue.removeAll()
+        guard let raider = game.spawnEnemy(.gnawling, at: SIMD3(0.2, 0, 0.1)) else { return check(false, "spawn raider") }
+        raider.spawnPop = 0
+        w.idle(0.2)
+        // A loose 2.4 cm pinch: too loose by default, a grab once the pinch is set to Light.
+        let spot = raider.worldCenter
+        let loose = { (on: Bool) in HandPose(pinchAt: spot, pinched: on, gap: 0.024) }
+        for _ in 0..<5 { w.step(right: loose(false)) }
+        for _ in 0..<4 { w.step(right: loose(true)) }
+        check(raider.state != .grabbed, "a loose pinch doesn't grab at the default setting")
+        for _ in 0..<3 { w.step(right: loose(false)) }
+        game.feel.pinchClose = 0.028
+        for _ in 0..<4 { w.step(right: loose(true)) }
+        check(raider.state == .grabbed, "the same pinch grabs once Pinch is set toward Light")
+        w.step(right: HandPose(pinchAt: spot, pinched: false))
+        check(HandFeel.load().pinchClose == 0.028, "hand feel is saved")
+        game.feel.hudFloor = 0.3
+        game.hud?.headlessSize = SIMD3(0.41, 0.4, 0)
+        w.idle(0.05)
+        if let h = game.hud { check(abs(h.position.y - 0.2 - 0.3) < 0.003, "Panel height moves the HUD") }
+        game.feel = HandFeel()
+        check(HandFeel.load() == HandFeel(), "reset restores the defaults")
     }
 
     print("\n▶ Bramble Patch")

@@ -71,7 +71,7 @@ public struct Font {
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom }
 public enum Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) } }
+    public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2), top = Set(rawValue: 4), bottom = Set(rawValue: 8) } }
 public enum ControlSize { case small, regular, large, extraLarge }
 public enum ButtonRole { case destructive, cancel }
 public struct AnyTransition { public static let opacity = AnyTransition() }
@@ -116,6 +116,18 @@ public struct Button: View {
     public init(_ title: String, action: @escaping () -> Void) {}
     public init(_ title: String, role: ButtonRole?, action: @escaping () -> Void) {}
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct ScrollView: View {
+    public init(@ViewBuilder content: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct DisclosureGroup: View {
+    public init(_ title: String, @ViewBuilder content: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct Slider: View {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V>) {}
     public typealias Body = Never
 }
 public struct Toggle: View {

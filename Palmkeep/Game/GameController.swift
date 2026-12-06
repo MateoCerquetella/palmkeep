@@ -52,6 +52,11 @@ final class GameController {
 
     // MARK: - Settings (persisted)
 
+    /// Gesture thresholds and HUD height, adjustable in the launcher.
+    var feel = HandFeel.load() {
+        didSet { if feel != oldValue { feel.save() } }
+    }
+
     /// Picked in the launcher; applied when the next run starts (see `runDifficulty`).
     var difficulty = Difficulty(rawValue: UserDefaults.standard.string(forKey: Prefs.difficulty) ?? "") ?? .normal {
         didSet { UserDefaults.standard.set(difficulty.rawValue, forKey: Prefs.difficulty) }
@@ -512,7 +517,7 @@ final class GameController {
         guard let hud, hud.parent != nil else { return }
         let height = hud.visualBounds(relativeTo: hud).extents.y
         guard height > 0.01 else { return }
-        let y = Arena.hudFloor + height / 2
+        let y = feel.hudFloor + height / 2
         if abs(hud.position.y - y) > 0.002 { hud.position.y = y }
     }
 
