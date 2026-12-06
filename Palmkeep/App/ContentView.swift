@@ -78,7 +78,18 @@ struct ContentView: View {
             }
         }
         .padding(40)
+        #if DEBUG
+        .task { await enterForDemo() }
+        #endif
     }
+
+    #if DEBUG
+    @MainActor
+    private func enterForDemo() async {
+        guard Demo.enabled, appModel.immersiveState == .closed else { return }
+        await enter()
+    }
+    #endif
 
     @MainActor
     private func enter() async {

@@ -380,9 +380,12 @@ final class GameController {
         tableHighlights.removeAll()
     }
 
+    /// Where "Place it in front of me" puts the board when there is no head pose (the simulator).
+    static var fallbackBoardPoint = SIMD3<Float>(0, 0.8, -0.6)
+
     func placeInFront() {
         guard phase == .placing else { return }
-        var point = SIMD3<Float>(0, 0.8, -0.6)
+        var point = GameController.fallbackBoardPoint
         if let head = tracking.devicePose() {
             let position = head.translation
             var forward = -SIMD3<Float>(head.columns.2.x, 0, head.columns.2.z)

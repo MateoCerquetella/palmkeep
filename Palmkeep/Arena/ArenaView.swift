@@ -44,6 +44,9 @@ struct ArenaView: View {
         .task {
             await appModel.tracking.start()
         }
+        #if DEBUG
+        .task { await Demo.run(game) }
+        #endif
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center shouldn't cost you the keep.
             if newPhase != .active { appModel.game.pause() }

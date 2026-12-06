@@ -25,7 +25,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Palmkeep.xcodeproj -scheme Palmkeep \
             -destination 'generic/platform=visionOS Simulator' -configuration Debug \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Build for device (unsigned)
         run: |
@@ -34,8 +34,33 @@ jobs:
             -destination 'generic/platform=visionOS' -configuration Release \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" device.log
+      - name: Play it in the Apple Vision Pro simulator (demo autopilot) and take screenshots
+        run: |
+          set -x
+          mkdir -p shots
+          runtime() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x.get("platform")=="visionOS" and x.get("isAvailable")]; print(r[-1]["identifier"] if r else "")'; }
+          rt=$(runtime)
+          if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
+          echo "runtime: $rt"
+          dev=$(xcrun simctl create palmkeep "Apple Vision Pro" "$rt")
+          xcrun simctl boot "$dev"
+          xcrun simctl bootstatus "$dev" -b
+          app=$(find build/Build/Products -name Palmkeep.app -path "*xrsimulator*" | head -1)
+          xcrun simctl install "$dev" "$app"
+          xcrun simctl spawn "$dev" log stream --style compact --predicate 'process == "Palmkeep"' > shots/app.log 2>&1 &
+          xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo > shots/console.log 2>&1 &
+          elapsed=0
+          for t in 6 12 22 35 50 70; do
+            sleep $((t - elapsed)); elapsed=$t
+            xcrun simctl io "$dev" screenshot "shots/t$(printf %02d $t)s.png" || true
+          done
+          echo "--- console"; cat shots/console.log | tail -40
+          if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; else echo "APP NOT RUNNING"; exit 1; fi
+          ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i palmkeep && exit 1 || true
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: build-logs
-          path: "*.log"
+          name: build-logs-and-screenshots
+          path: |
+            *.log
+            shots/
