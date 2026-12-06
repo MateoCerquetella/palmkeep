@@ -3,6 +3,7 @@ import SwiftUI
 /// Floats behind the board. Shows status, the shop and the phase controls.
 struct HUDView: View {
     let game: GameController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -32,6 +33,13 @@ struct HUDView: View {
                 Spacer()
                 Text(game.waveTitle)
                     .font(.title3.weight(.semibold))
+                Button {
+                    openWindow(id: AppModel.launcherID)
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Menu: difficulty, sound, move the board or leave")
             }
             ProgressView(value: Double(game.keepHP), total: Double(game.keepMaxHP)) {
                 Text("Keep \(Int(game.keepHP.rounded())) / \(Int(game.keepMaxHP))")

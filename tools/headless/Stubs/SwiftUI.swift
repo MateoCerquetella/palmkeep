@@ -136,6 +136,7 @@ extension View {
     public func task(_ action: @escaping @Sendable () async -> Void) -> AnyView { AnyView(self) }
     public func onAppear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
     public func onDisappear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
+    public func buttonBorderShape(_ shape: ButtonBorderShape) -> AnyView { AnyView(self) }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> AnyView { AnyView(self) }
     public func accessibilityLabel(_ label: String) -> AnyView { AnyView(self) }
     public func accessibilityHint(_ hint: String) -> AnyView { AnyView(self) }
@@ -162,7 +163,15 @@ public struct OpenImmersiveSpaceAction {
 public struct DismissImmersiveSpaceAction {
     @MainActor public func callAsFunction() async {}
 }
+public struct OpenWindowAction {
+    @MainActor public func callAsFunction(id: String) {}
+}
+public struct DismissWindowAction {
+    @MainActor public func callAsFunction(id: String) {}
+}
 public struct EnvironmentValues {
+    public var openWindow: OpenWindowAction { OpenWindowAction() }
+    public var dismissWindow: DismissWindowAction { DismissWindowAction() }
     public var openImmersiveSpace: OpenImmersiveSpaceAction { OpenImmersiveSpaceAction() }
     public var dismissImmersiveSpace: DismissImmersiveSpaceAction { DismissImmersiveSpaceAction() }
     public var scenePhase: ScenePhase { .active }
@@ -188,7 +197,10 @@ public struct AnyScene: Scene {}
 }
 extension App { public static func main() {} }
 
-public struct WindowGroup: Scene { public init(@ViewBuilder content: () -> AnyView) {} }
+public struct WindowGroup: Scene {
+    public init(@ViewBuilder content: () -> AnyView) {}
+    public init(id: String, @ViewBuilder content: () -> AnyView) {}
+}
 public struct ImmersiveSpace: Scene { public init(id: String, @ViewBuilder content: () -> AnyView) {} }
 
 public protocol ImmersionStyle {}
@@ -243,4 +255,10 @@ public struct RealityView: View {
                 update: (@MainActor (inout RealityViewContent, RealityViewAttachments) -> Void)? = nil,
                 @AttachmentContentBuilder attachments: () -> [Attachment]) {}
     public typealias Body = Never
+}
+
+public struct ButtonBorderShape {
+    public static let circle = ButtonBorderShape()
+    public static let capsule = ButtonBorderShape()
+    public static let roundedRectangle = ButtonBorderShape()
 }

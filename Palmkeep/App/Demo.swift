@@ -20,7 +20,7 @@ enum Demo {
         started = true
         print("Palmkeep demo: start (\(stage))")
         // The simulator has no head pose: put the board at table height, in clear view.
-        GameController.fallbackBoardPoint = SIMD3<Float>(0, 0.95, -0.75)
+        GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.05, -0.85)
         try? await Task.sleep(for: .seconds(3))
         game.placeInFront()
         game.skipTutorial()

@@ -5,6 +5,8 @@ import RealityKit
 struct ArenaView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         let game = appModel.game
@@ -47,6 +49,12 @@ struct ArenaView: View {
         #if DEBUG
         .task { await Demo.run(game) }
         #endif
+        .onChange(of: game.phase) { old, new in
+            // Once the board is down, the launcher steps aside so it doesn't hang over the HUD.
+            // The HUD's menu button brings it back.
+            if old == .placing && new != .placing { dismissWindow(id: AppModel.launcherID) }
+        }
+        .onDisappear { openWindow(id: AppModel.launcherID) }
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center shouldn't cost you the keep.
             if newPhase != .active { appModel.game.pause() }

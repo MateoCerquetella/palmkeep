@@ -272,10 +272,9 @@ enum Models {
         let shape = ShapeResource.generateBox(size: SIMD3<Float>(0.022, 0.036, 0.02) * s)
             .offsetBy(translation: SIMD3<Float>(0, 0.018 * s, 0))
         root.components.set(CollisionComponent(shapes: [shape]))
-        var body = PhysicsBodyComponent(massProperties: .default,
+        let body = PhysicsBodyComponent(massProperties: .default,
                                         material: .generate(friction: 0.9, restitution: 0.25),
                                         mode: .kinematic)
-        body.isContinuousCollisionDetectionEnabled = true
         root.components.set(body)
         return (root, visual, rig)
     }

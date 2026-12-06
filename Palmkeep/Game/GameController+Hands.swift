@@ -185,6 +185,7 @@ extension GameController {
     func setKinematic(_ entity: Entity) {
         if var body = entity.components[PhysicsBodyComponent.self] {
             body.mode = .kinematic
+            body.isContinuousCollisionDetectionEnabled = false  // PhysX rejects CCD on kinematic bodies
             entity.components.set(body)
         }
         entity.components.set(PhysicsMotionComponent())
@@ -193,6 +194,7 @@ extension GameController {
     func setDynamic(_ entity: Entity, velocity: SIMD3<Float>, spin: SIMD3<Float>) {
         if var body = entity.components[PhysicsBodyComponent.self] {
             body.mode = .dynamic
+            body.isContinuousCollisionDetectionEnabled = true  // fast throws must not tunnel through the board
             entity.components.set(body)
         }
         entity.components.set(PhysicsMotionComponent(linearVelocity: velocity, angularVelocity: spin))

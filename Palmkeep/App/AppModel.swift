@@ -4,6 +4,7 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
+    static let launcherID = "launcher"
     static let arenaID = "Arena"
 
     enum ImmersiveState { case closed, inTransition, open }

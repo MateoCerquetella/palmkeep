@@ -5,7 +5,7 @@ struct PalmkeepApp: App {
     @State private var appModel = AppModel()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: AppModel.launcherID) {
             ContentView()
                 .environment(appModel)
         }
