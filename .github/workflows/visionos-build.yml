@@ -38,9 +38,10 @@ jobs:
         run: |
           set -x
           mkdir -p shots
-          runtime() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x.get("platform")=="visionOS" and x.get("isAvailable")]; print(r[-1]["identifier"] if r else "")'; }
+          runtime() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if ("visionOS" in x.get("name","") or "xrOS" in x.get("identifier","")) and x.get("isAvailable")]; print(r[-1]["identifier"] if r else "")'; }
           rt=$(runtime)
           if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
+          [ -n "$rt" ] || { xcrun simctl list runtimes; exit 1; }
           echo "runtime: $rt"
           dev=$(xcrun simctl create palmkeep "Apple Vision Pro" "$rt")
           xcrun simctl boot "$dev"
