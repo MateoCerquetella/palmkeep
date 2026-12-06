@@ -195,7 +195,7 @@ extension GameController {
                 if enemy.thorns >= 2 {
                     let bite = enemy.thorns
                     enemy.thorns = 0
-                    damage(enemy, bite, reason: "THORNED")
+                    damage(enemy, bite, reason: "SPIKED")
                     if !enemy.isAlive { return }
                 }
             }
@@ -419,7 +419,7 @@ extension GameController {
         if let patch = bramble(at: p), combatEnabled {
             patch.rustle = 0.4
             effects.puff(at: p + SIMD3<Float>(0, 0.01, 0), color: Models.brambleLeaf, count: 6, size: 0.0025)
-            damage(enemy, Tuning.brambleLanding * Float(patch.rank + 1) / 2, reason: "THORNS")
+            damage(enemy, Tuning.brambleLanding * Float(patch.rank + 1) / 2, reason: "IMPALED")
             guard enemy.isAlive else { return }
         }
         if enemy.stationary {

@@ -338,16 +338,16 @@ extension GameController {
         board.addChild(arrow)
         longbow.nockedArrow = arrow
         longbow.string = (0..<2).map { _ in
-            let s = ModelEntity(mesh: Models.cylinder(1, 0.0006), materials: [Models.matte(.white, roughness: 0.6)])
+            let s = ModelEntity(mesh: Models.cylinder(1, 0.0006), materials: [Models.glow(Models.wardBlue, opacity: 0.95)])
             board.addChild(s)
             return s
         }
         longbow.dots = (0..<14).map { _ in
-            let d = ModelEntity(mesh: Models.sphere(0.0016), materials: [Models.glow(Models.gold, opacity: 0.85)])
+            let d = ModelEntity(mesh: Models.sphere(0.0016), materials: [Models.glow(Models.wardBlue, opacity: 0.85)])
             board.addChild(d)
             return d
         }
-        let landing = Models.marker(color: Models.gold, opacity: 0.5)
+        let landing = Models.marker(color: Models.wardBlue, opacity: 0.5)
         board.addChild(landing)
         longbow.landing = landing
         longbow.hideAim()

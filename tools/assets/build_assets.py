@@ -25,6 +25,10 @@ os.makedirs(OUT, exist_ok=True)
 # ----------------------------------------------------------------------------- palette
 
 PALETTE = {
+    # Cyberpunk gear: (colour, roughness, metallic, emission)
+    "carbon": ((0.05, 0.055, 0.07), 0.35, 0.7),
+    "alloy": ((0.58, 0.61, 0.66), 0.3, 0.9),
+    "neon_cyan": ((0.25, 0.85, 1.0), 0.3, 0.0, 4.0),
     "grass": ((0.26, 0.47, 0.20), 0.95),
     "grass_dark": ((0.18, 0.36, 0.15), 0.95),
     "grass_light": ((0.40, 0.62, 0.26), 0.9),
@@ -877,17 +881,17 @@ def bramble():
 def arrow():
     """Tip points along RealityKit -Z (Blender +Y): the game aims arrows with look(at:), whose forward is -Z."""
     root = empty("Arrow")
-    cylinder("Shaft", 0.0006, 0.026, (0, 0, 0), "wood_light", root, rot=(math.radians(90), 0, 0), verts=6)
-    cone("Tip", 0.0013, 0.004, (0, 0.013, 0), "steel", root, rot=(math.radians(-90), 0, 0), verts=4, smooth=False)
+    cylinder("Shaft", 0.0006, 0.026, (0, 0, 0), "alloy", root, rot=(math.radians(90), 0, 0), verts=6)
+    cone("Tip", 0.0013, 0.004, (0, 0.013, 0), "neon_cyan", root, rot=(math.radians(-90), 0, 0), verts=4, smooth=False)
     for i in range(3):
         a = 2 * math.pi * i / 3
-        box("Fletch", (0.0002, 0.006, 0.0022), (math.cos(a) * 0.0011, -0.011, math.sin(a) * 0.0011), "feather", root,
+        box("Fletch", (0.0002, 0.006, 0.0022), (math.cos(a) * 0.0011, -0.011, math.sin(a) * 0.0011), "neon_cyan", root,
             rot=(0, a, 0))
     return root
 
 
 def bow():
-    """The player's longbow, held in the hand: 22 cm, grip at the origin, limbs along Y, shooting
+    """The player's neon longbow (carbon limbs, glowing nocks), held in the hand: 22 cm, grip at the origin, limbs along Y, shooting
     toward RealityKit -Z with the tips swept back toward the archer (+Z). The string is drawn by
     the game from the tips (0, +-0.108, 0.034) to the drawing hand."""
     root = empty("Bow")
@@ -898,12 +902,12 @@ def bow():
         return rk(0, 0.108 * t, sweep)
 
     pts = [limb_point(-1 + 2 * i / n) for i in range(n + 1)]
-    tube("Limbs", pts, lambda k: 0.0018 + 0.0032 * (1 - abs(2 * k - 1)) ** 0.7, "wood_dark", root, ring=10)
-    cylinder("Grip", 0.0052, 0.034, rk(0, 0, 0.0005), "rope", root, rot=(0, 0, 0), verts=12)
+    tube("Limbs", pts, lambda k: 0.0018 + 0.0032 * (1 - abs(2 * k - 1)) ** 0.7, "carbon", root, ring=10)
+    cylinder("Grip", 0.0052, 0.034, rk(0, 0, 0.0005), "alloy", root, rot=(0, 0, 0), verts=12)
     for sign in (1, -1):
-        sphere("Nock", 0.0026, rk(0, 0.108 * sign, 0.034), "gold", root, seg=10, rings=6)
-        cylinder("Band", 0.0042, 0.003, rk(0, 0.019 * sign, 0.0006), "gold", root, verts=12)
-    box("Rest", (0.003, 0.004, 0.006), rk(0.004, 0.012, -0.001), "wood_dark", root, bev=0.001)
+        sphere("Nock", 0.0026, rk(0, 0.108 * sign, 0.034), "neon_cyan", root, seg=10, rings=6)
+        cylinder("Band", 0.0042, 0.003, rk(0, 0.019 * sign, 0.0006), "neon_cyan", root, verts=12)
+    box("Rest", (0.003, 0.004, 0.006), rk(0.004, 0.012, -0.001), "carbon", root, bev=0.001)
     return root
 
 
@@ -1036,7 +1040,7 @@ BUILDERS = [
 # These now come from hand-made CC0 models (tools/assets/import_kaykit.py). The procedural
 # versions stay buildable for comparison with ONLY=Name or LEGACY=1.
 KAYKIT = {"Gnawling", "Brute", "KiteRaider", "Warlord", "Digger", "Keep", "Ruins", "ArcherTower", "Warden",
-          "Palisade", "Board"}
+          "Palisade", "Board", "Bramble"}
 
 if __name__ == "__main__":
     only = os.environ.get("ONLY")

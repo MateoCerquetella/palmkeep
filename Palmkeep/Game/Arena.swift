@@ -95,7 +95,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "Barrier"
         case .archerTower: return "Gun Tower"
         case .warden: return "Trooper"
-        case .bramble: return "Bramble Patch"
+        case .bramble: return "Spike Trap"
         }
     }
 
@@ -104,7 +104,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "Blocks a lane until raiders chew through it."
         case .archerTower: return "Shoots the nearest raider, drones included."
         case .warden: return "A knight who strikes any raider that gets close."
-        case .bramble: return "Thorns slow raiders. Throw one in for extra pain."
+        case .bramble: return "Spikes slow raiders. Throw one in for extra pain."
         }
     }
 
@@ -123,8 +123,8 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case (.archerTower, _): return "veteran gunners: rapid, heavy shots"
         case (.warden, 2): return "harder, faster strikes"
         case (.warden, _): return "champion: deadly reach"
-        case (.bramble, 2): return "wider and thornier"
-        case (.bramble, _): return "briar thicket: a crawl, and cruel thorns"
+        case (.bramble, 2): return "wider and sharper"
+        case (.bramble, _): return "razor field: a crawl, and cruel spikes"
         }
     }
 
@@ -142,7 +142,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "rectangle.split.3x1"
         case .archerTower: return "scope"
         case .warden: return "shield.lefthalf.filled"
-        case .bramble: return "leaf.fill"
+        case .bramble: return "triangle.fill"
         }
     }
 }

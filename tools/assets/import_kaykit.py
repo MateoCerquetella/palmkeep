@@ -76,6 +76,7 @@ PROPS = {
     "Keep": (["quaternius/ScifiContainer.glb"], ("w", 0.12)),
     "ArcherTower": (["quaternius/ScifiPod.glb"], ("h", 0.075)),
     "Palisade": (["quaternius/BarrierSingle.glb"] * 2, ("w", 0.13)),
+    "Bramble": (["quaternius/SpikePlatform.glb"], ("w", 0.066)),
     "Ruins": (["quaternius/ContainerSmall.glb", "quaternius/BarrierFixed.glb", "quaternius/ContainerRed.glb"],
               ("w", 0.2)),
 }
