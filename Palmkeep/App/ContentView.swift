@@ -105,7 +105,7 @@ struct ContentView: View {
                 ControlRow(symbol: "storefront", title: "Market stall",
                            detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
                 ControlRow(symbol: "hand.point.up.left.fill", title: "Touch two desk corners",
-                           detail: "When choosing where to play, hold a fingertip on your desk's front-left corner, then its back-right corner: the board fills the desk, flush with the top.")
+                           detail: "When choosing where to play, hold a fingertip on your desk's front-left corner, then its back-right corner: the board fills the desk, flush with the top. Then pinch the ring on your core and lift to raise it.")
                 ControlRow(symbol: "eye", title: "Look + pinch",
                            detail: "Look at a miniature on the stall and pinch to pick it, then look at the board and pinch to build. Drag the bar under the game panel to move it.")
             }

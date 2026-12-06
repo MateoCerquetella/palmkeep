@@ -100,6 +100,7 @@ final class GameController {
     @ObservationIgnored var touch = TableTouch()
     @ObservationIgnored var command = Command()
     @ObservationIgnored var claws = Claws()
+    @ObservationIgnored var coreRaise: CoreRaise?
     @ObservationIgnored var grip = BoardGrip()
     @ObservationIgnored var unitShadows: [Entity.ID: Entity] = [:]
     @ObservationIgnored var glow = HandGlow()
@@ -312,6 +313,7 @@ final class GameController {
         updateMarket(dt: dt)
         updateCommand(dt: dt)
         updateClaws(dt: dt)
+        updateCoreRaise(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         syncShadows()
@@ -521,7 +523,8 @@ final class GameController {
         return abs(toHead.x) + abs(toHead.z) > 0.01 ? atan2(toHead.x, toHead.z) : 0
     }
 
-    func placeBoard(at point: SIMD3<Float>, yaw fixedYaw: Float? = nil) {
+    /// `raiseByHand`: the core starts flat and you lift it up yourself (the desk-corner setup).
+    func placeBoard(at point: SIMD3<Float>, yaw fixedYaw: Float? = nil, raiseByHand: Bool = false) {
         clearHighlights()
         let newBoard = Models.board()
         let yaw = fixedYaw ?? yawToward(head: point)
@@ -565,7 +568,7 @@ final class GameController {
         newBoard.addChild(effects.root)
         attachHUD()
         keepPanelSize()
-        startTutorial()
+        startTutorial(raiseByHand: raiseByHand)
     }
 
     func attachHUD() {
@@ -647,6 +650,8 @@ final class GameController {
         command = Command()
         claws.blades.flatMap { $0 }.forEach { $0.removeFromParent() }
         claws = Claws()
+        coreRaise?.handle?.removeFromParent()
+        coreRaise = nil
         grip = BoardGrip()
         touch.cornerMark?.removeFromParent()
         touch.cornerMark = nil
@@ -729,9 +734,13 @@ final class GameController {
 
     // MARK: - Phases
 
-    private func startTutorial() {
+    private func startTutorial(raiseByHand: Bool = false) {
         phase = .tutorial
         tutorialStep = 0
+        if raiseByHand { beginCoreRaise() } else { spawnTrainingRaider() }
+    }
+
+    func spawnTrainingRaider() {
         spawnEnemy(.gnawling, at: SIMD3<Float>(0.12, 0, -0.07), stationary: true)
     }
 
@@ -807,6 +816,7 @@ final class GameController {
     }
 
     func skipTutorial() {
+        if coreRaise != nil { finishCoreRaise() }
         guard phase == .tutorial else { return }
         finishTutorial()
     }

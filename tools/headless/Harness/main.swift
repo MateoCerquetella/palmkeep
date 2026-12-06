@@ -1211,6 +1211,29 @@ func tableChecks() {
         check(inside, "the board and its market fit on the desk")
         check(board.scale.x > 0.95, "on a desk this big the board grows to fill it (\(board.scale.x))")
     }
+    // The core starts flat with a ring on top: pinch it and lift to raise the core.
+    check(game.isRaisingCore && game.enemies.isEmpty && (game.keep?.scale.y ?? 1) < 0.2,
+          "on your desk the core starts flat, waiting to be raised")
+    if let handle = game.coreRaise?.handle {
+        let ring = handle.position(relativeTo: nil)
+        for _ in 0..<3 { w.step(right: HandPose(pinchAt: ring, pinched: false)) }
+        w.step(right: HandPose(pinchAt: ring, pinched: true))
+        check(game.coreRaise?.grab != nil, "pinching the ring takes hold of it")
+        for k in 1...20 {
+            w.step(right: HandPose(pinchAt: ring + SIMD3(0, 0.04 * Float(k) / 20, 0), pinched: true))
+        }
+        let part = game.keep?.scale.y ?? 0
+        check(part > 0.4 && part < 1 && game.isRaisingCore, "lifting raises the core part way (\(part))")
+        for k in 1...20 {
+            w.step(right: HandPose(pinchAt: ring + SIMD3(0, 0.04 + 0.06 * Float(k) / 20, 0), pinched: true))
+        }
+        check(!game.isRaisingCore && game.keep?.scale == .one && game.coreRaise == nil,
+              "lifted all the way, the core stands and the ring goes")
+        check(game.enemies.count == 1, "then the training raider appears")
+        w.step(right: HandPose(pinchAt: ring, pinched: false))
+    } else {
+        check(false, "the flat core has a ring to pinch")
+    }
     // A moving finger doesn't place anything.
     let w2 = World()
     for k in 0..<120 {

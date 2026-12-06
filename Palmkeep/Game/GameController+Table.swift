@@ -95,8 +95,7 @@ extension GameController {
         touch.cornerMark?.removeFromParent()
         touch.cornerMark = nil
         boardSize = fit.scale
-        placeBoard(at: fit.center, yaw: fit.yaw)
-        say("Your desk is the battlefield.", for: 2.5)
+        placeBoard(at: fit.center, yaw: fit.yaw, raiseByHand: true)
     }
 
     /// The board (and the market stall at its right) fitted inside the rectangle two opposite
