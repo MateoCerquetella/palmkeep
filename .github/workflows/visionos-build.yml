@@ -34,6 +34,11 @@ jobs:
             -destination 'generic/platform=visionOS' -configuration Release \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" device.log
+      - name: Package an unsigned .ipa (for sideloading tools that sign it themselves)
+        run: |
+          app=$(find ~/Library/Developer/Xcode/DerivedData -name Palmkeep.app -path "*Release-xros/*" | head -1)
+          rm -rf Payload && mkdir Payload && cp -R "$app" Payload/
+          zip -qry Palmkeep-unsigned.ipa Payload && ls -la Palmkeep-unsigned.ipa
       - name: Play it in the Apple Vision Pro simulator (demo autopilot) and take screenshots
         run: |
           set -x
@@ -89,3 +94,4 @@ jobs:
           path: |
             *.log
             shots/
+            Palmkeep-unsigned.ipa
