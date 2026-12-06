@@ -345,6 +345,21 @@ extension GameController {
         longbow.hideAim()
     }
 
+    #if DEBUG
+    /// Demo screenshots (no hands in the simulator): hold a full draw at `from` aimed at `target`,
+    /// or loose it.
+    func demoDraw(from: SIMD3<Float>, at target: SIMD3<Float>, loose shoot: Bool) {
+        let direction = simd_normalize(target - from)
+        let back = from - direction * Tuning.bowFullDraw * 0.8
+        if shoot {
+            loose(from: from, direction: direction, power: 1)
+            longbow.hideAim()
+        } else {
+            showDraw(from: from, back: back, direction: direction, power: 0.85, ready: true)
+        }
+    }
+    #endif
+
     func clearBow() {
         endDraw()
         longbow.shots.forEach { $0.entity.removeFromParent() }

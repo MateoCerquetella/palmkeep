@@ -116,6 +116,16 @@ enum Demo {
             try? await Task.sleep(for: .seconds(0.2))
             await shot("4-ward", game)
         }
+        // The longbow at full draw, aimed into the thick of them, then loosed.
+        try? await Task.sleep(for: .seconds(2))
+        if let p = crowd(game) {
+            let from = SIMD3<Float>(p.x * 0.4 + 0.08, 0.13, Arena.halfDepth + 0.05)
+            let target = p + SIMD3<Float>(0, 0.02, 0)
+            game.demoDraw(from: from, at: target, loose: false)
+            try? await Task.sleep(for: .seconds(0.3))
+            await shot("7-longbow", game)
+            game.demoDraw(from: from, at: target, loose: true)
+        }
         // Wait for the Warlord to stride in, then catch it rallying near the keep.
         for _ in 0..<40 where !game.enemies.values.contains(where: { $0.kind.isBoss && simd_length($0.entity.position.flat) < 0.2 }) {
             try? await Task.sleep(for: .seconds(1))
