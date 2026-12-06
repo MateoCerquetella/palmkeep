@@ -1,0 +1,52 @@
+# Builds iloader (rebelancap's Vision Pro fork, https://github.com/rebelancap/iloader) as a
+# universal macOS app so it runs on an Intel Mac. The fork only publishes an Apple silicon DMG,
+# but its Vision Pro code is cross-platform. iloader pairs with an Apple Vision Pro over Wi-Fi,
+# signs an .ipa with a free Apple ID and installs it, so Palmkeep can go onto the headset
+# without an Apple silicon Mac or a paid developer account.
+#
+# Third-party code, pinned to a reviewed commit. The artifact contains:
+#   iloader.app    the normal app (ad-hoc signed)
+#   iloader        the bare executable. Run it from Terminal on macOS 15+: macOS often blocks
+#                  local-network traffic from ad-hoc signed .app bundles, and a binary run
+#                  outside a bundle isn't subject to that (see the fork's src-tauri/src/vision.rs).
+name: iloader for Intel Mac
+on:
+  workflow_dispatch:
+env:
+  ILOADER_COMMIT: 4988d4f0684810be3e63ba518d221939bd93fb72  # visionos-tunnel, release 2.3.5
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: rebelancap/iloader
+          ref: ${{ env.ILOADER_COMMIT }}
+          path: iloader
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build (universal: Intel and Apple silicon)
+        working-directory: iloader
+        run: |
+          bun install
+          bunx tauri build --target universal-apple-darwin --bundles app --config src-tauri/ci.conf.json
+      - name: Package
+        working-directory: iloader
+        run: |
+          out=$GITHUB_WORKSPACE/iloader-intel
+          mkdir -p "$out"
+          app=$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -name "*.app" -maxdepth 1 | head -1)
+          bin=src-tauri/target/universal-apple-darwin/release/iloader
+          lipo -info "$bin"
+          lipo -info "$bin" | grep -q x86_64
+          cp -R "$app" "$out/"
+          cp "$bin" "$out/iloader"
+          cd "$GITHUB_WORKSPACE" && ditto -c -k --keepParent iloader-intel iloader-intel.zip
+          ls -la iloader-intel.zip
+      - uses: actions/upload-artifact@v5
+        with:
+          name: iloader-intel
+          path: iloader-intel.zip
