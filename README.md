@@ -19,6 +19,10 @@ A mixed-reality tabletop defense game for Apple Vision Pro. Your real table beco
    - Grounding shadows under the raiders.
    - Music switches from calm to battle when a wave starts.
    - Pause and resume. Also take the headset off mid-wave: it should pause by itself.
+   - The HUD panel behind the board clears the keep from where you sit or stand (its lower edge is `Arena.hudFloor`, 0.2 m above the board).
+   - Wave 3 brings Diggers: the mound is easy to spot, and a fist slam on it digs the raider out.
+   - Feats: throw a raider off the table and the HUD should announce "Over the Edge". The launcher shows the feat grid.
+   - The build-phase wave preview chips fit on one or two lines and read clearly.
 
 > The **visionOS simulator** has no hand tracking or plane detection. The app still runs there in fallback mode: use "Place it in front of me", look at a raider and pinch to flick it, or look at the board and pinch to slam (or ward, while the slam recharges).
 
