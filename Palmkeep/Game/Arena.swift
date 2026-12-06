@@ -145,6 +145,30 @@ enum EnemyKind {
 
     var isBoss: Bool { self == .warlord }
 
+    /// Order the wave preview lists raiders in.
+    static let previewOrder: [EnemyKind] = [.gnawling, .brute, .kite, .digger, .warlord]
+
+    func title(plural: Bool) -> String {
+        switch self {
+        case .gnawling: return plural ? "Gnawlings" : "Gnawling"
+        case .brute: return plural ? "Brutes" : "Brute"
+        case .kite: return plural ? "Kite raiders" : "Kite raider"
+        case .digger: return plural ? "Diggers" : "Digger"
+        case .warlord: return plural ? "Warlords" : "The Warlord"
+        }
+    }
+
+    /// SF Symbol for the wave preview.
+    var symbol: String {
+        switch self {
+        case .gnawling: return "hare.fill"
+        case .brute: return "shield.fill"
+        case .kite: return "wind"
+        case .digger: return "mountain.2.fill"
+        case .warlord: return "crown.fill"
+        }
+    }
+
     var maxHP: Float {
         switch self {
         case .gnawling: return 30
@@ -317,12 +341,29 @@ enum Waves {
         }
     }
 
+    /// How many of each raider wave `number` sends, in preview order.
+    static func preview(_ number: Int, crowd: Float = Tuning.crowd) -> [(kind: EnemyKind, count: Int)] {
+        var counts: [EnemyKind: Int] = [:]
+        for group in groups(for: number) {
+            counts[group.kind, default: 0] += count(of: group, crowd: crowd) * group.pack
+        }
+        return EnemyKind.previewOrder.compactMap { kind in counts[kind].map { (kind, $0) } }
+    }
+
+    /// The first campaign wave each raider appears in (for the NEW tag in the preview).
+    static func debut(of kind: EnemyKind) -> Int {
+        (1...Arena.totalWaves).first { n in groups(for: n).contains { $0.kind == kind } } ?? 1
+    }
+
+    private static func count(of group: Group, crowd: Float) -> Int {
+        // Crowd scales the rank and file, never the number of bosses.
+        group.kind.isBoss ? group.count : max(1, Int((Float(group.count) * crowd).rounded()))
+    }
+
     static func make(_ number: Int, crowd: Float = Tuning.crowd) -> [SpawnEvent] {
         var events: [SpawnEvent] = []
         for group in groups(for: number) {
-            // Crowd scales the rank and file, never the number of bosses.
-            let count = group.kind.isBoss ? group.count : max(1, Int((Float(group.count) * crowd).rounded()))
-            for i in 0..<count {
+            for i in 0..<count(of: group, crowd: crowd) {
                 let burrow = Int.random(in: 0..<Arena.burrows.count)
                 for j in 0..<group.pack {
                     let time = group.start + Float(i) * group.every + Float(j) * 0.15

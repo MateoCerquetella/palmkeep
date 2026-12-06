@@ -673,6 +673,27 @@ func soundChecks() {
 /// The Warlord, pause, difficulty and audio settings.
 @MainActor
 func featureChecks() {
+    print("\n▶ Wave preview")
+    do {
+        for n in [1, 3, 5, 9, 10] {
+            let made = Waves.make(n, crowd: 1.3)
+            let preview = Waves.preview(n, crowd: 1.3)
+            let matches = preview.allSatisfy { entry in made.filter { $0.kind == entry.kind }.count == entry.count }
+                && preview.map(\.count).reduce(0, +) == made.count
+            check(matches, "wave \(n) preview counts match what spawns (\(preview.map { "\($0.count) \($0.kind)" }))")
+        }
+        let w = World()
+        let game = w.game
+        game.placeInFront()
+        game.skipTutorial()
+        game.wave = 2
+        let p3 = game.nextWavePreview
+        check(p3.first { $0.kind == .digger }?.isNew == true && p3.first { $0.kind == .gnawling }?.isNew == false,
+              "the wave 3 preview tags Diggers as NEW")
+        game.wave = 4
+        check(game.nextWavePreview.contains { $0.kind == .warlord && $0.isNew }, "the wave 5 preview warns of the Warlord")
+    }
+
     print("\n▶ Review fixes")
     do {
         let w = World()

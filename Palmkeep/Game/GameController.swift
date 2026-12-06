@@ -631,6 +631,22 @@ final class GameController {
         say("Training done. Build your defenses, then start the wave.", for: 5)
     }
 
+    struct WavePreviewEntry: Identifiable {
+        let kind: EnemyKind
+        let count: Int
+        /// First time this raider shows up in the campaign.
+        let isNew: Bool
+        var id: String { kind.title(plural: false) }
+    }
+
+    /// What the next wave will send, for the HUD's preview.
+    var nextWavePreview: [WavePreviewEntry] {
+        let next = wave + 1
+        return Waves.preview(next, crowd: Tuning.crowd * runDifficulty.crowd).map {
+            WavePreviewEntry(kind: $0.kind, count: $0.count, isNew: !endless && Waves.debut(of: $0.kind) == next && next > 1)
+        }
+    }
+
     private func beginBuilding() {
         phase = .building
         selectedItem = nil

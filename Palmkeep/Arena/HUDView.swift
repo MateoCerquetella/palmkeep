@@ -86,6 +86,7 @@ struct HUDView: View {
                 Text("Build phase. Pick a defense, then look at the board and pinch to place it. Pinch one of yours to rank it up.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                WavePreview(entries: game.nextWavePreview)
                 ForEach(ShopItem.allCases) { item in
                     ShopRow(item: item,
                             price: game.price(of: item),
@@ -230,6 +231,39 @@ private struct EndPanel: View {
             Text(detail).foregroundStyle(.secondary)
             Button(button, action: action)
                 .buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// "Coming next": one chip per raider type with its count, tagged NEW on its first wave.
+private struct WavePreview: View {
+    let entries: [GameController.WavePreviewEntry]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Coming next")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(entries) { entry in
+                    HStack(spacing: 4) {
+                        Image(systemName: entry.kind.symbol)
+                        Text(entry.kind.isBoss ? entry.kind.title(plural: entry.count > 1) : "\(entry.count)")
+                            .monospacedDigit()
+                        if entry.isNew {
+                            Text("NEW")
+                                .font(.caption2.weight(.black))
+                                .foregroundStyle(.yellow)
+                        }
+                    }
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(entry.isNew ? 0.18 : 0.08), in: Capsule())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(entry.count) \(entry.kind.title(plural: entry.count != 1))\(entry.isNew ? ", new" : "")")
+                }
+            }
         }
     }
 }

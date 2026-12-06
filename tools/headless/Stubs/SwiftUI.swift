@@ -36,22 +36,25 @@ public struct Color: ShapeStyle, View {
     public typealias Body = Never
     public static let green = Color(), red = Color(), cyan = Color(), gray = Color(), orange = Color()
     public static let yellow = Color(), clear = Color(), secondary = Color(), accentColor = Color(), purple = Color()
+    public static let white = Color()
     public func opacity(_ o: Double) -> Color { self }
 }
 public struct HierarchicalShapeStyle: ShapeStyle { public static let secondary = HierarchicalShapeStyle() }
 extension ShapeStyle where Self == Color {
     public static var orange: Color { .orange }
     public static var yellow: Color { .yellow }
+    public static var white: Color { .white }
 }
 extension ShapeStyle where Self == HierarchicalShapeStyle {
     public static var secondary: HierarchicalShapeStyle { HierarchicalShapeStyle() }
 }
 public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat) {} }
+public struct Capsule: Shape { public init() {} }
 
 public struct Font {
     public enum Weight { case bold, semibold, regular, black }
     public static let extraLargeTitle = Font(), title = Font(), title2 = Font(), title3 = Font()
-    public static let headline = Font(), body = Font(), callout = Font(), caption = Font()
+    public static let headline = Font(), body = Font(), callout = Font(), caption = Font(), caption2 = Font(), footnote = Font(), subheadline = Font()
     public func weight(_ w: Weight) -> Font { self }
 }
 
@@ -77,7 +80,9 @@ public struct Text: View {
     public init(_ s: String) {}
     public typealias Body = Never
     public func font(_ f: Font?) -> Text { self }
+    public func monospacedDigit() -> Text { self }
 }
+public enum AccessibilityChildBehavior { case ignore, contain, combine }
 public struct Label: View {
     public init(_ title: String, systemImage: String) {}
     public typealias Body = Never
@@ -139,6 +144,7 @@ extension View {
     public func buttonBorderShape(_ shape: ButtonBorderShape) -> AnyView { AnyView(self) }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> AnyView { AnyView(self) }
     public func accessibilityLabel(_ label: String) -> AnyView { AnyView(self) }
+    public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> AnyView { AnyView(self) }
     public func accessibilityHint(_ hint: String) -> AnyView { AnyView(self) }
 }
 

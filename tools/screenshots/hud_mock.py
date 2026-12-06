@@ -108,6 +108,21 @@ def draw(state):
         p.y += 52
     elif phase == "building":
         p.text("Build phase. Pick a defense, then look at the board and pinch to place it. Pinch one of yours to rank it up.", "callout", SECONDARY)
+        p.text("Coming next", "caption", SECONDARY, gap=2)
+        x = PAD
+        for e in state.get("preview", []):
+            label = e["title"] if e["boss"] else f"{e['count']} {e['title']}"
+            if e["isNew"]:
+                label += "  NEW"
+            w = p.d.textlength(label, font=F["calloutb"]) / PX + 20
+            if x + w > W - PAD:
+                x = PAD
+                p.y += 34
+            p.d.rounded_rectangle((x * PX, p.y * PX, (x + w) * PX, (p.y + 28) * PX), 14 * PX,
+                                  fill=(255, 255, 255, 46 if e["isNew"] else 20))
+            p.text_at(label, "calloutb", x + 10, p.y + 4, YELLOW if e["isNew"] else WHITE)
+            x += w + 8
+        p.y += 40
         for item in state["shop"]:
             selected = state["selected"] and item["name"].lower().replace(" ", "") == state["selected"].lower()
             affordable = state["embers"] >= item["price"] and not item["soldOut"]

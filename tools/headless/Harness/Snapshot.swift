@@ -50,6 +50,8 @@ enum Snapshot {
                                               "soldOut": game.isSoldOut($0)] as [String: Any] },
             // The bot plays with simulated hands, so show the HUD a hand-tracking player sees.
             "handTracking": true,
+            "preview": game.nextWavePreview.map { ["title": $0.kind.title(plural: $0.count != 1), "count": $0.count,
+                                                   "boss": $0.kind.isBoss, "isNew": $0.isNew] as [String: Any] },
         ]
         let doc: [String: Any] = [
             "name": name, "note": note, "time": w.time,
