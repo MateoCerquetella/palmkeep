@@ -32,7 +32,7 @@ enum Models {
     static func glow(_ color: UIColor, opacity: Float = 1) -> UnlitMaterial {
         var material = UnlitMaterial(color: color)
         if opacity < 1 {
-            material.blending = .transparent(opacity: .float(opacity))
+            material.blending = .transparent(opacity: .init(scale: opacity))
         }
         return material
     }

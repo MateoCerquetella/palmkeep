@@ -1,3 +1,4 @@
+import Foundation
 // Type-checking stand-in for the slice of SwiftUI (and RealityView) Palmkeep's UI uses.
 // Nothing here renders; it exists so `build.sh --typecheck-ui` can catch type errors
 // between the UI files and the game code on Linux.

@@ -103,7 +103,7 @@ enum Snapshot {
                 item["unlit"] = false
             } else if let unlit = model.materials.first as? UnlitMaterial {
                 var c = rgba(unlit.color)
-                if case .transparent(let o) = unlit.blending, case .float(let v) = o { c[3] *= v }
+                if case .transparent(let o) = unlit.blending { c[3] *= o.scale }
                 item["color"] = c
                 item["unlit"] = true
             }

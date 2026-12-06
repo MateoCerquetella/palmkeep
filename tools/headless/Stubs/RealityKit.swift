@@ -2,7 +2,7 @@
 // game logic compiles and runs on Linux. Signatures follow the visionOS 2 SDK; behaviour
 // is the minimum the game needs (real transform math, no rendering, no audio).
 // Physics is NOT simulated here: the harness integrates dynamic bodies itself.
-@_exported import Foundation
+import Foundation
 
 // MARK: - simd
 
@@ -147,8 +147,18 @@ public struct SimpleMaterial: Material {
     public init(color: UIColor, roughness: MaterialScalarParameter = 0.0, isMetallic: Bool) { self.color = color }
 }
 
+/// Mirrors the real SDK: blending opacity is `PhysicallyBasedMaterial.Opacity`, not a scalar parameter.
+public struct PhysicallyBasedMaterial: Material {
+    public struct Opacity: ExpressibleByFloatLiteral {
+        public var scale: Float
+        public init(scale: Float) { self.scale = scale }
+        public init(floatLiteral value: Float) { scale = value }
+    }
+    public enum Blending { case opaque; case transparent(opacity: Opacity) }
+}
+
 public struct UnlitMaterial: Material {
-    public enum Blending { case opaque; case transparent(opacity: MaterialScalarParameter) }
+    public typealias Blending = PhysicallyBasedMaterial.Blending
     public var color: UIColor
     public var blending: Blending = .opaque
     public init(color: UIColor) { self.color = color }
