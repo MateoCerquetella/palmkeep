@@ -83,6 +83,9 @@ final class GameController {
     let sounds: SoundBank
     @ObservationIgnored var reachMarker: Entity?
     @ObservationIgnored var longbow = Longbow()
+    @ObservationIgnored var gauntlet = Gauntlet()
+    /// End screen: how far a thumbs up (positive) or thumbs down (negative) has been held, -1...1.
+    var thumbsProgress: Double = 0
     /// Defenses still growing up out of the table: entity, age, full scale.
     @ObservationIgnored var rising: [(entity: Entity, age: Float, base: SIMD3<Float>)] = []
     @ObservationIgnored var slamMarker: Entity?
@@ -274,6 +277,7 @@ final class GameController {
 
         updateHands(dt: dt)
         updateBow(dt: dt)
+        updateGauntlet(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         updateTutorialHint()
@@ -544,6 +548,9 @@ final class GameController {
         board?.removeFromParent()
         board = nil
         longbow = Longbow()
+        let weapon = gauntlet.weapon
+        gauntlet = Gauntlet()
+        gauntlet.weapon = weapon
         keep = nil
         wardRing = nil
         wardFill = nil
@@ -834,6 +841,7 @@ final class GameController {
     func clearBattlefield() {
         for i in hands.indices { hands[i].grabbed = nil }
         clearBow()
+        clearGauntlet()
         for r in rising { r.entity.scale = r.base }
         rising.removeAll()
         enemies.values.forEach { $0.entity.removeFromParent() }

@@ -78,6 +78,12 @@ struct ContentView: View {
                            detail: "Make a fist and slam the board. Everything nearby gets crushed or knocked flying.")
                 ControlRow(symbol: "scope", title: "Longbow",
                            detail: "Pinch both hands together, pull one back, aim along the gold arc, let go. A longer draw shoots harder; arrows pierce what they kill.")
+                ControlRow(symbol: "circle.circle", title: "Gauntlet ring",
+                           detail: "A ring on the back of your left hand shows the Stone Fist and Ward charging. Touch it with your right index finger to switch between bare hands and javelins (pinch the air, throw).")
+                ControlRow(symbol: "arrow.triangle.2.circlepath", title: "Turn a raider",
+                           detail: "Cup a raider between your open palms and hold. It switches sides and fights for you for a while.")
+                ControlRow(symbol: "hand.thumbsup", title: "Thumbs up / down",
+                           detail: "On the end screen: thumbs up to play again, thumbs down to pick a new table.")
                 ControlRow(symbol: "triangle", title: "Ward",
                            detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
                 ControlRow(symbol: "eye", title: "Look + pinch",

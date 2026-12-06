@@ -140,6 +140,7 @@ extension GameController {
     func updateEnemies(dt: Float) {
         for enemy in Array(enemies.values) where enemy.isAlive {
             enemy.tickVisual(dt: dt)
+            if enemy.spellbound { continue }
             switch enemy.state {
             case .idle:
                 enemy.walkPhase += dt * 3

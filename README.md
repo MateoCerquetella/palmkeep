@@ -69,7 +69,7 @@ Building for visionOS needs a Mac with Apple silicon. Intel Macs can't do it. Th
 
    Clearing a wave pays a bonus. Kills within 1.5 s build a chain (DOUBLE, TRIPLE, MAYHEM, ROUT), and each chain step adds embers.
 5. **Win or lose.** Beat wave 5 to win, then optionally keep going in **endless mode**, where every wave grows. Each endless wave also brings a twist, in rotation: Swift raiders, Swarm, Armored, Kite storm or Deep dig. The build phase previews it. If the keep falls, it crumbles into the table and leaves smoking ruins, with gnawlings dancing on the rubble. Big titles like WAVE CLEARED hold for about two seconds, and a new one replaces the last. Your best wave and best chain are saved.
-6. **Feats.** Twelve goals reward playing with flair: throw a raider off the table, bowl one thrown raider into three others, dig out a Digger, banish five with one Ward, chain eight, max a defense, clear wave 3 or later without the keep taking a hit, fell a Warlord, win, win on Warlord, clear endless wave 10, and shoot a kite raider down with the longbow. Each is earned once (never in training), announced in the HUD and over the keep, and shown as a grid in the launcher.
+6. **Feats.** Thirteen goals reward playing with flair: throw a raider off the table, bowl one thrown raider into three others, dig out a Digger, banish five with one Ward, chain eight, max a defense, clear wave 3 or later without the keep taking a hit, fell a Warlord, win, win on Warlord, clear endless wave 10, shoot a kite raider down with the longbow, and turn a raider to your side. Each is earned once (never in training), announced in the HUD and over the keep, and shown as a grid in the launcher.
 
 **Difficulty** (launcher window):
 - **Squire:** fewer raiders, a sturdier keep and more embers.
@@ -85,6 +85,9 @@ The launcher also has sound and music toggles and a reset for your records. **Pa
 | Pinch and fling | Thumb and index pinch near a raider, move, release | Physics throw. Hard landings, tosses off the board, and bowling into other raiders all do damage |
 | Stone Fist | Make a fist and bring it down fast onto the board | Shockwave: crushes nearby raiders and knocks them flying. 5 s cooldown |
 | Longbow | Pinch both hands together, pull one back (the bow appears in the other), aim along the gold arc, open the drawing hand | An arrow on a visible arc. A longer draw shoots harder and flatter. It pierces raiders it kills (SKEWERED), pays extra for LONG SHOTs and SKY SHOTs on kites. 0.45 s to nock the next |
+| Gauntlet ring | A ring on the back of your left hand; touch it with your right index finger | Shows the Stone Fist (red dots) and Ward (blue dots) charging. Switches your pinch weapon: bare hands (grab and fling) or javelins (pinch the air to conjure one, throw it; pinching a raider still grabs it) |
+| Turn a raider | Cup a raider between your open palms (one each side) and hold 0.9 s | It stops and struggles, then switches sides: it marches on the nearest raider and fights for 25 s, then crumbles. No reward, no chain. Up to 3 at once, 6 s cooldown. Brutes and the Warlord can't be turned |
+| Thumbs up / down | End screen, hold 0.7 s | Thumbs up plays again; thumbs down goes back to picking a table |
 | Ward | Thumbs touching, index fingers touching (a triangle), held over the board for 1 s | Banishes everything inside the circle, including hovering kites. 8 s cooldown |
 
 ## Art, sound and music
@@ -222,6 +225,7 @@ The checks cover:
   - The keep casts grounding shadows, and a missing model falls back to primitives.
 - **Longbow:** nock, draw (the bow sits in the other hand, the arc shows), loose; a full draw pierces two raiders; a short twitch doesn't fire; kites can be shot down; it's never mistaken for a Ward.
 - **Rising defenses:** a new defense starts flat and grows to full height.
+- **Gauntlet:** the ring follows the left hand and switches weapons on a touch (not on a held touch); javelins conjure, throw, kill and drop; a cupped raider is held, turns, fights its old horde and crumbles; brutes can't be turned; thumbs up plays again and thumbs down returns to placement.
 - **The Warlord:** it can't be lifted, it rallies, the Ward burns a share of its health, the slam can't knock it over, and its defeat ends with a fanfare.
 - **Pause:** thrown raiders freeze mid-air and pick up again on resume.
 - **Settings:** difficulty, the music and sound toggles, and resetting records.

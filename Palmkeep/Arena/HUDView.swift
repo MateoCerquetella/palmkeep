@@ -158,7 +158,7 @@ struct HUDView: View {
             VStack(alignment: .leading, spacing: 12) {
                 EndPanel(title: "The keep stands!",
                          detail: "\(game.totalKills) raiders routed. Best chain: x\(game.bestChain).",
-                         button: "Play again") { game.restart() }
+                         button: "Play again", thumbs: game.thumbsProgress) { game.restart() }
                 Button {
                     game.continueEndless()
                 } label: {
@@ -169,7 +169,7 @@ struct HUDView: View {
         case .defeat:
             EndPanel(title: "The keep has fallen",
                      detail: "You held out until \(game.endless ? "endless " : "")wave \(game.wave). Best chain: x\(game.bestChain). Record: wave \(game.recordWave).",
-                     button: "Try again") { game.restart() }
+                     button: "Try again", thumbs: game.thumbsProgress) { game.restart() }
         }
     }
 }
@@ -240,6 +240,8 @@ private struct EndPanel: View {
     let title: String
     let detail: String
     let button: String
+    /// Thumbs up (positive) or down (negative) held so far, -1...1.
+    var thumbs: Double = 0
     let action: () -> Void
 
     var body: some View {
@@ -248,6 +250,15 @@ private struct EndPanel: View {
             Text(detail).foregroundStyle(.secondary)
             Button(button, action: action)
                 .buttonStyle(.borderedProminent)
+            Label("Thumbs up to play again, thumbs down for a new table", systemImage: "hand.thumbsup")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if thumbs != 0 {
+                ProgressView(value: abs(thumbs)) {
+                    Text(thumbs > 0 ? "Playing again…" : "Back to the table…").font(.caption)
+                }
+                .tint(thumbs > 0 ? .green : .orange)
+            }
         }
     }
 }

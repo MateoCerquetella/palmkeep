@@ -25,6 +25,8 @@ STONE FIST: make a fist and slam the table. The shockwave crushes everything nea
 
 LONGBOW: pinch both hands together, pull one back and aim along the glowing arc. Let go and the arrow skewers everything in its path, kites included.
 
+TURN THEM: cup a raider between your palms and hold. It switches sides and fights its own horde. A ring on the back of your hand shows your powers charging and swaps bare hands for javelins.
+
 WARD: touch your thumbs and index fingers into a triangle over the board and hold. Everything inside the glowing circle is banished.
 
 BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, warden knights with swords, and bramble patches that snag raiders (throw one in for extra pain). Pinch a defense to rank it up. Mend the keep when it gets rough.

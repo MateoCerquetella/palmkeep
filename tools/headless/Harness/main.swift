@@ -35,6 +35,28 @@ extension HandPose {
         littleTip = littleKnuckle + SIMD3(0, -0.06, 0)
     }
 
+    /// Open hand, fingers up, palm centred at `c` and facing `d` (horizontal).
+    init(palmAt c: SIMD3<Float>, facing d: SIMD3<Float>) {
+        let up = SIMD3<Float>(0, 1, 0)
+        let side = simd_normalize(simd_cross(up, d))
+        wrist = c - up * 0.04
+        indexKnuckle = c + up * 0.02 + side * 0.02
+        middleKnuckle = c + up * 0.022 + side * 0.007
+        ringKnuckle = c + up * 0.021 - side * 0.007
+        littleKnuckle = c + up * 0.02 - side * 0.02
+        indexTip = indexKnuckle + up * 0.075
+        middleTip = middleKnuckle + up * 0.078
+        ringTip = ringKnuckle + up * 0.074
+        littleTip = littleKnuckle + up * 0.065
+        thumbTip = c + side * 0.06 + d * 0.02
+    }
+
+    /// A fist with the thumb sticking straight up (or down).
+    init(thumbsAt f: SIMD3<Float>, up: Bool) {
+        self.init(fistAt: f)
+        thumbTip = indexKnuckle + SIMD3(0, up ? 0.06 : -0.06, 0)
+    }
+
     /// Closed fist centred at `f`.
     init(fistAt f: SIMD3<Float>) {
         indexKnuckle = f + SIMD3(-0.03, 0, 0)
@@ -1036,6 +1058,107 @@ func featureChecks() {
     check(game.feats.isEmpty && Feat.load().isEmpty, "resetting records clears feats too")
 }
 
+/// The gauntlet ring, javelins, turning a raider, and the thumbs on the end screen.
+@MainActor
+func gauntletChecks() {
+    print("\n▶ Gauntlet: weapon ring, javelins, turning raiders, thumbs")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    w.idle(0.1)
+    game.skipTutorial()
+    game.startWave()
+    game.spawnQueue.removeAll()
+    func stand(_ kind: EnemyKind, _ at: SIMD3<Float>) -> Enemy {
+        let e = game.spawnEnemy(kind, at: at)!
+        e.state = .idle
+        e.emerging = 0
+        e.spawnPop = 1
+        return e
+    }
+    let anchor = stand(.brute, SIMD3(-0.3, 0, 0.19))
+    anchor.hp = 10_000
+
+    // The ring rides on the back of the left hand; touching it with the right index switches weapons.
+    let leftSpot = SIMD3<Float>(-0.15, 0.15, 0.2)
+    let left = HandPose(pinchAt: w.world(leftSpot), pinched: false)
+    w.step(left: left)
+    let ring = game.gauntlet.ring
+    check(ring?.isEnabled == true && game.gauntlet.weapon == .hands, "the gauntlet ring shows on the back of the left hand")
+    let back = GameController.backOfHand(left, left: true)
+    check(simd_dot(back.normal, left.wrist - left.pinchPoint) != 0, "back-of-hand frame is defined")
+    var touch = HandPose(pinchAt: w.world(SIMD3(0.15, 0.15, 0.2)), pinched: false)
+    touch.indexTip = back.center
+    w.step(left: left, right: touch)
+    check(game.gauntlet.weapon == .javelin, "touching the ring switches to javelins")
+    w.step(left: left, right: touch)
+    check(game.gauntlet.weapon == .javelin, "holding the touch doesn't flip it back")
+    for _ in 0..<60 { w.step(left: left) }
+    w.step(left: left, right: touch)
+    check(game.gauntlet.weapon == .hands, "touching it again switches back")
+    for _ in 0..<60 { w.step(left: left) }
+    w.step(left: left, right: touch)
+    check(game.gauntlet.weapon == .javelin, "and again to javelins")
+
+    // Javelin: pinch the air to conjure one, throw it at a raider.
+    let victim = stand(.gnawling, SIMD3(0.05, 0, -0.05))
+    let start = SIMD3<Float>(0.05, 0.06, 0.18)
+    let aim = simd_normalize(victim.entity.position + SIMD3(0, 0.024, 0) - start)
+    for _ in 0..<3 { w.step(right: HandPose(pinchAt: w.world(start), pinched: false)) }
+    w.step(right: HandPose(pinchAt: w.world(start), pinched: true))
+    check(game.gauntlet.javelins[1] != nil, "pinching the air conjures a javelin")
+    for k in 1...8 { w.step(right: HandPose(pinchAt: w.world(start + aim * 0.022 * Float(k)), pinched: true)) }
+    w.step(right: HandPose(pinchAt: w.world(start + aim * 0.022 * 9), pinched: false))
+    check(game.gauntlet.javelins[1] == nil && !game.longbow.shots.isEmpty, "a flick throws it")
+    w.idle(0.4)
+    check(!victim.isAlive, "the javelin takes the raider down")
+    // A gentle release just drops it.
+    w.idle(0.5)
+    w.step(right: HandPose(pinchAt: w.world(start), pinched: true))
+    let shotsBefore = game.longbow.shots.filter { $0.stuck == nil }.count
+    for _ in 0..<5 { w.step(right: HandPose(pinchAt: w.world(start), pinched: true)) }
+    w.step(right: HandPose(pinchAt: w.world(start), pinched: false))
+    check(game.gauntlet.javelins[1] == nil && game.longbow.shots.filter { $0.stuck == nil }.count == shotsBefore,
+          "letting go without a throw drops the javelin")
+
+    // Cup a raider between your open palms and hold: it turns to your side.
+    game.gauntlet.weapon = .hands
+    let mark = stand(.gnawling, SIMD3(0.12, 0, 0.0))
+    let c = w.world(mark.entity.position + SIMD3(0, 0.022, 0))
+    let x = w.board.convert(direction: SIMD3(1, 0, 0), to: nil)
+    let cupL = HandPose(palmAt: c - x * 0.05, facing: x)
+    let cupR = HandPose(palmAt: c + x * 0.05, facing: -x)
+    w.step(left: cupL, right: cupR)
+    check(mark.spellbound && game.gauntlet.captureRing?.isEnabled == true, "cupping a raider holds it, with a filling ring")
+    let killsBefore = game.totalKills
+    for _ in 0..<90 { w.step(left: cupL, right: cupR) }
+    check(game.gauntlet.turned.count == 1 && game.enemies[mark.entity.id] == nil && game.feats.contains(.turncoat)
+          && game.totalKills == killsBefore, "held long enough, it turns to your side (Turncoat)")
+    let foe = stand(.gnawling, SIMD3(0.2, 0, 0.0))
+    let hp = foe.hp
+    w.idle(3)
+    check(!foe.isAlive || foe.hp < hp, "the turned raider fights its old horde")
+    check(game.gauntlet.captureCooldown > 0, "turning has a cooldown")
+    // Brutes and the Warlord can't be turned.
+    let big = stand(.brute, SIMD3(-0.12, 0, 0.0))
+    check(!game.canTurn(big), "brutes are too strong-willed to turn")
+    w.idle(Tuning.turnedLife)
+    check(game.gauntlet.turned.isEmpty, "turned raiders crumble when their time is up")
+
+    // End screen: thumbs up plays again, thumbs down goes back to choosing a table.
+    game.phase = .defeat
+    let hand = w.world(SIMD3(0, 0.2, 0.25))
+    for _ in 0..<3 { w.step(right: HandPose(thumbsAt: hand, up: true)) }
+    check(game.thumbsProgress > 0, "a thumbs up starts filling")
+    for _ in 0..<70 { w.step(right: HandPose(thumbsAt: hand, up: true)) }
+    check(game.phase == .building && game.wave == 0, "thumbs up plays again")
+    game.phase = .victory
+    for _ in 0..<70 { w.step(right: HandPose(thumbsAt: hand, up: false)) }
+    check(game.phase == .placing && game.board == nil, "thumbs down goes back to choosing a table")
+    check(GameController.thumbs(HandPose(fistAt: hand)) == 0 && GameController.thumbs(HandPose(pinchAt: hand, pinched: false)) == 0,
+          "a plain fist or an open hand isn't a thumbs vote")
+}
+
 /// The longbow: nock with both hands, draw, loose; arrows fly an arc, pierce and stick.
 @MainActor
 func bowChecks() {
@@ -1298,6 +1421,7 @@ MainActor.assumeIsolated {
         if env["NO_ART"] != "1" { artChecks() }
         featureChecks()
         bowChecks()
+        gauntletChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

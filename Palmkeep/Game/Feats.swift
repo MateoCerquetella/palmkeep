@@ -4,7 +4,7 @@ import Foundation
 /// launcher. None are earned during training.
 enum Feat: String, CaseIterable, Identifiable {
     case overboard, strike, unearthed, massBanish, chain8, master, untouched, warlord, victory, unbreakable, endless10
-    case skyShot
+    case skyShot, turncoat
 
     var id: String { rawValue }
 
@@ -22,6 +22,7 @@ enum Feat: String, CaseIterable, Identifiable {
         case .unbreakable: return "Unbreakable"
         case .endless10: return "Endless Ten"
         case .skyShot: return "Out of the Sky"
+        case .turncoat: return "Turncoat"
         }
     }
 
@@ -39,6 +40,7 @@ enum Feat: String, CaseIterable, Identifiable {
         case .unbreakable: return "Win the campaign on Warlord difficulty."
         case .endless10: return "Clear endless wave 10."
         case .skyShot: return "Shoot a kite raider down with your longbow."
+        case .turncoat: return "Cup a raider between your palms and turn it to your side."
         }
     }
 
@@ -56,6 +58,7 @@ enum Feat: String, CaseIterable, Identifiable {
         case .unbreakable: return "trophy.fill"
         case .endless10: return "infinity"
         case .skyShot: return "scope"
+        case .turncoat: return "arrow.triangle.2.circlepath"
         }
     }
 

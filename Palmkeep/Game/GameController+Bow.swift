@@ -99,6 +99,7 @@ extension GameController {
                   p[0].y > 0.02, p[1].y > 0.02 else { return }
             longbow.nocked = true
             longbow.drawn = false
+            dropJavelins()
             longbow.nockPoints = p
             play(.grab, at: p[0])
             return
@@ -147,6 +148,13 @@ extension GameController {
         longbow.shots.append(shot)
         longbow.cooldown = Tuning.bowCooldown
         play(.whoosh, at: from)
+    }
+
+    /// Flies any projectile entity (a thrown javelin) with the arrow physics and hit rules.
+    func launchShot(_ entity: Entity, from: SIMD3<Float>, velocity: SIMD3<Float>, damage: Float) {
+        let shot = Longbow.Shot(entity: entity, position: from, velocity: velocity, damage: damage)
+        orient(shot)
+        longbow.shots.append(shot)
     }
 
     private func orient(_ shot: Longbow.Shot) {

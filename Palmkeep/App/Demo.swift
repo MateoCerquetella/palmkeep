@@ -126,6 +126,13 @@ enum Demo {
             await shot("7-longbow", game)
             game.demoDraw(from: from, at: target, loose: true)
         }
+        // A raider turned to your side, marching on its old horde.
+        if let mark = game.enemies.values.filter({ game.canTurn($0) })
+            .min(by: { simd_length($0.entity.position.flat) < simd_length($1.entity.position.flat) }) {
+            game.turn(mark)
+            try? await Task.sleep(for: .seconds(1.5))
+            await shot("8-turned", game)
+        }
         // Wait for the Warlord to stride in, then catch it rallying near the keep.
         for _ in 0..<40 where !game.enemies.values.contains(where: { $0.kind.isBoss && simd_length($0.entity.position.flat) < 0.2 }) {
             try? await Task.sleep(for: .seconds(1))

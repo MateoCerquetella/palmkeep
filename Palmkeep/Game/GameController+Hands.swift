@@ -38,8 +38,14 @@ extension GameController {
                 continue
             }
 
-            if hands[i].isPinching && !wasPinching { tryGrab(hand: i, at: pose.pinchPoint) }
-            if !hands[i].isPinching && wasPinching { release(hand: i) }
+            if hands[i].isPinching && !wasPinching {
+                tryGrab(hand: i, at: pose.pinchPoint)
+                if hands[i].grabbed == nil { conjureJavelin(hand: i, at: pose.pinchPoint) }
+            }
+            if !hands[i].isPinching && wasPinching {
+                release(hand: i)
+                throwJavelin(hand: i)
+            }
 
             if let id = hands[i].grabbed {
                 if let enemy = enemies[id], enemy.state == .grabbed {

@@ -49,6 +49,8 @@ final class Enemy {
     var puppet: Puppet?
     /// Seconds left climbing out of the burrow (skinned raiders), before it starts walking.
     var emerging: Float = 0
+    /// Held between your palms while you turn it: it stops and struggles.
+    var spellbound = false
     var clock = Float.random(in: 0...10)
     /// Warlord only: time since its last rally, and the roar animation timer.
     var rallyTimer: Float = 0
@@ -111,6 +113,10 @@ final class Enemy {
     private func animatePuppet(dt: Float) {
         guard let puppet else { return }
         puppet.tick(dt: dt)
+        if spellbound {
+            puppet.loop(.held, speed: 1.2, cutIn: true)
+            return
+        }
         switch state {
         case .walking:
             puppet.loop(.walk, speed: min(max(kind.walkSpeed * speedScale / kind.gaitSpeed, 0.6), 2.2))
