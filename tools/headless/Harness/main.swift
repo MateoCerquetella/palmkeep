@@ -1251,6 +1251,10 @@ func tableChecks() {
         w.step(right: HandPose(pinchAt: p, pinched: true))
     }
     check(game.market.dropOK?.isEnabled == true, "over a free spot, a green marker shows where it lands")
+    if let ghost = game.market.carry?.ghost {
+        check(ghost.parent === game.board && simd_distance(ghost.position, target + SIMD3(0, 0.038, 0)) < 0.002,
+              "the carried defense hangs from your fingers")
+    }
     let towersBefore = game.towers.count
     let embersBefore = game.embers
     w.step(right: HandPose(pinchAt: w.world(target + SIMD3(0, 0.05, 0)), pinched: false))

@@ -93,9 +93,12 @@ enum Demo {
         // The last campaign wave: the preview warns of the Warlord.
         game.wave = Arena.totalWaves - 1
         try? await Task.sleep(for: .seconds(4))
+        let embers = game.embers
+        game.embers = 400
         game.demoCarry(.archerTower, over: SIMD3<Float>(0.2, 0, 0.02))
         await shot("9-market", game)
         game.dropCarry(place: false)
+        game.embers = embers
         game.selectedItem = nil
         try? await Task.sleep(for: .seconds(1))
         await shot("1-build", game)

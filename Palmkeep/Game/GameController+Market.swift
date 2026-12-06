@@ -46,8 +46,8 @@ extension Tuning {
                                               SIMD3(0.022, 0.0107, 0.042), SIMD3(0.066, 0.0107, 0.035)]
     /// How close a pinch must be to a miniature to pick it up.
     static let marketReach: Float = 0.035
-    static let miniFootprint: Float = 0.032
-    static let miniHeight: Float = 0.045
+    static let miniFootprint: Float = 0.04
+    static let miniHeight: Float = 0.05
 }
 
 extension GameController {
@@ -216,7 +216,7 @@ extension GameController {
         // carry it onto one of yours to rank that up, so only warn here.
         if embers < price(of: item) { say("\(item.title): \(price(of: item)) embers to build.") }
         let ghost = display(item)
-        ghost.components.set(OpacityComponent(opacity: 0.8))
+        ghost.name = "carried"
         board.addChild(ghost)
         market.carry = (hand, item, ghost)
         selectedItem = item
@@ -313,6 +313,9 @@ extension GameController {
         updateMarket(dt: 0)
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
+        if let ghost = market.carry?.ghost {
+            print("Palmkeep demo: carrying \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
+        }
     }
     #endif
 }

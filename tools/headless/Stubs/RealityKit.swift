@@ -312,6 +312,7 @@ open class Entity: Identifiable {
     public var orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     public var scale: SIMD3<Float> = .one
     public var isEnabled = true
+    public var isEnabledInHierarchy: Bool { isEnabled && (parent?.isEnabledInHierarchy ?? true) }
     public var components = ComponentSet()
     public var availableAnimations: [AnimationResource] = []
     /// Headless: the last clip started on this entity.
