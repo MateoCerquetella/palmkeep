@@ -35,7 +35,7 @@ struct ContentView: View {
             case .open:
                 if game.phase == .placing {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Touch your table with one finger and hold it still: the board lands right where you touched. Or look at a glowing table and pinch.")
+                        Text("Touch the front-left corner of your desk with your index fingertip and hold, then the back-right corner: your desk becomes the battlefield. Or look at a glowing table and pinch.")
                         Text(appModel.tracking.status)
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -98,10 +98,12 @@ struct ContentView: View {
                            detail: "Pinch thumb, index and middle finger together on both hands: pull apart to grow the board, push together to shrink it, turn or move your hands to turn or slide it.")
                 ControlRow(symbol: "scope", title: "Command a tower",
                            detail: "In a wave, touch an archer on top of its tower, then point at raiders: it fires fast, hard arrows wherever you point for 8 seconds.")
+                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Neon claws",
+                           detail: "In a wave, make a fist: three blades slide out of your knuckles. Swipe across the table through raiders to slash them; keep slashing for a rampage.")
                 ControlRow(symbol: "storefront", title: "Market stall",
                            detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
-                ControlRow(symbol: "hand.point.up.left.fill", title: "Touch the table",
-                           detail: "When choosing where to play, hold a fingertip on your table: the board lands right there, flush with the top.")
+                ControlRow(symbol: "hand.point.up.left.fill", title: "Touch two desk corners",
+                           detail: "When choosing where to play, hold a fingertip on your desk's front-left corner, then its back-right corner: the board fills the desk, flush with the top.")
                 ControlRow(symbol: "eye", title: "Look + pinch",
                            detail: "Look at a miniature on the stall and pinch to pick it, then look at the board and pinch to build. Drag the bar under the game panel to move it.")
             }

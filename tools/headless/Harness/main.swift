@@ -1168,23 +1168,48 @@ func gauntletChecks() {
 @MainActor
 func tableChecks() {
     print("\n▶ Market stall, touch the table, hand outline, movable panel")
-    // Touch the table: point, hold the fingertip still, and the board lands there.
+    // Touch two desk corners: point, hold the fingertip still on the front-left corner, then on
+    // the back-right one, and the board fills the desk between them.
     let w = World()
     let game = w.game
     let spot = SIMD3<Float>(0.2, 0.74, -0.5)
-    var point = HandPose(pinchAt: spot + SIMD3(0, 0.0, 0), pinched: false)
-    point.indexTip = spot + SIMD3(0, 0.007, 0)
-    point.indexKnuckle = point.indexTip + SIMD3(0, 0.03, 0.065)
-    point.middleTip = point.middleKnuckle + SIMD3(0, -0.03, 0)
-    point.ringTip = point.ringKnuckle + SIMD3(0, -0.03, 0)
-    point.littleTip = point.littleKnuckle + SIMD3(0, -0.03, 0)
+    func pointing(at p: SIMD3<Float>) -> HandPose {
+        var pose = HandPose(pinchAt: p, pinched: false)
+        pose.indexTip = p + SIMD3(0, 0.007, 0)
+        pose.indexKnuckle = pose.indexTip + SIMD3(0, 0.03, 0.065)
+        pose.middleTip = pose.middleKnuckle + SIMD3(0, -0.03, 0)
+        pose.ringTip = pose.ringKnuckle + SIMD3(0, -0.03, 0)
+        pose.littleTip = pose.littleKnuckle + SIMD3(0, -0.03, 0)
+        return pose
+    }
+    let point = pointing(at: spot)
     check(point.isPointing && !HandPose(pinchAt: spot, pinched: false).isPointing, "a pointing finger is told apart from an open hand")
     for _ in 0..<30 { w.step(right: point) }
     check(game.phase == .placing && game.touch.ring?.isEnabled == true, "holding a fingertip on the table fills a ring")
     for _ in 0..<60 { w.step(right: point) }
-    check(game.board != nil, "held still long enough, the board is set")
+    check(game.board == nil && game.touch.firstCorner != nil && game.touch.cornerMark != nil,
+          "the first corner held is marked, and the game asks for the opposite corner")
+    for _ in 0..<90 { w.step(right: point) }
+    check(game.board == nil, "holding the same corner again doesn't count as the second one")
+    // A 1.0 m by 0.6 m desk: back-right is to the right and away from you.
+    let back = spot + SIMD3<Float>(1.0, 0, -0.6)
+    for _ in 0..<90 { w.step(right: pointing(at: back)) }
+    check(game.board != nil && game.touch.firstCorner == nil && game.touch.cornerMark == nil,
+          "holding the back-right corner sets the board")
     if let board = game.board {
-        check(simd_distance(board.position, spot) < 0.003, "the board lands where the finger touched, flush with the tabletop")
+        check(abs(board.position.y - spot.y) < 0.003, "the board sits flush with the desk top")
+        // Every corner of the play area and the market stall lies on the desk.
+        let lo = SIMD2<Float>(min(spot.x, back.x), min(spot.z, back.z))
+        let hi = SIMD2<Float>(max(spot.x, back.x), max(spot.z, back.z))
+        var inside = true
+        for x in [-Arena.halfWidth, Arena.halfWidth, Tuning.marketSpot.x + 0.1] {
+            for z in [-Arena.halfDepth, Arena.halfDepth] {
+                let p = board.convert(position: SIMD3(x, 0, z), to: nil)
+                if p.x < lo.x - 0.005 || p.x > hi.x + 0.005 || p.z < lo.y - 0.005 || p.z > hi.y + 0.005 { inside = false }
+            }
+        }
+        check(inside, "the board and its market fit on the desk")
+        check(board.scale.x > 0.95, "on a desk this big the board grows to fill it (\(board.scale.x))")
     }
     // A moving finger doesn't place anything.
     let w2 = World()
@@ -1224,7 +1249,7 @@ func tableChecks() {
     let before = hud.position
     let grabAt = w.world(handle.position)
     game.dragHUD(entity: handle, to: grabAt)
-    game.dragHUD(entity: handle, to: grabAt + w.board.convert(direction: SIMD3(0.3, 0.05, 0.1), to: nil))
+    game.dragHUD(entity: handle, to: w.world(handle.position + SIMD3(0.3, 0.05, 0.1)))
     game.endHUDDrag()
     w.step()
     check(abs(hud.position.x - before.x - 0.3) < 0.01 && abs(hud.position.z - before.z - 0.1) < 0.01
@@ -1349,6 +1374,37 @@ func commandChecks() {
 
 /// The table is the board: no ground of its own, a two-handed grip to size it, contact shadows,
 /// and the finger flick.
+@MainActor
+/// Neon claws: a fist in a wave pushes blades out of the knuckles; a swipe through a raider slashes it.
+func clawChecks() {
+    print("\n▶ Neon claws")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    w.idle(0.1)
+    game.skipTutorial()
+    w.step()
+    game.startWave()
+    guard let raider = game.spawnEnemy(.brute, at: SIMD3(0.1, 0, 0.05)) else { return check(false, "spawn raider") }
+    let c = raider.worldCenter
+    let probe = HandPose(fistAt: .zero)
+    let forward = simd_normalize(probe.middleKnuckle - probe.wrist)
+    // Fist placed so the middle blade's midpoint would sit on the raider.
+    let f = c - forward * 0.04 + SIMD3(0.01, 0, 0)
+    let side = SIMD3<Float>(0.08, 0, 0)
+    for _ in 0..<20 { w.step(right: HandPose(fistAt: f + side)) }
+    let blades = game.claws.blades[1]
+    check(blades.count == 3 && blades.allSatisfy(\.isEnabled), "a fist pushes three blades out of the knuckles")
+    check(raider.hp == raider.maxHP, "held still, the claws don't cut")
+    for k in 0...16 {
+        w.step(right: HandPose(fistAt: f + side - SIMD3(0.01, 0, 0) * Float(k)))
+    }
+    check(!raider.isAlive || raider.hp < raider.maxHP, "swiping the blades through a raider slashes it")
+    w.step(right: HandPose(pinchAt: f, pinched: false))
+    for _ in 0..<20 { w.step(right: HandPose(pinchAt: f, pinched: false)) }
+    check(blades.allSatisfy { !$0.isEnabled }, "opening the hand sheathes the claws")
+}
+
 @MainActor
 func boardChecks() {
     print("\n▶ Table board, two-handed sizing, contact shadows, finger flick")
@@ -1705,6 +1761,7 @@ MainActor.assumeIsolated {
         tableChecks()
         commandChecks()
         boardChecks()
+        clawChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

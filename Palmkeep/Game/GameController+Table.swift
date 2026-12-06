@@ -11,6 +11,9 @@ final class TableTouch {
     var hold: Float = 0
     var ring: Entity?
     var fill: ModelEntity?
+    /// The desk's front-left corner, once touched; the back-right corner finishes the setup.
+    var firstCorner: SIMD3<Float>?
+    var cornerMark: Entity?
 }
 
 @MainActor
@@ -31,13 +34,16 @@ extension Tuning {
     /// The outline sits this far toward your eyes from the joints, so your real hands don't hide it.
     static let glowLift: Float = 0.011
     static let glowRadius: Float = 0.0016
+    /// The two corners must be at least this far apart (m) to make a desk.
+    static let minCornerSpan: Float = 0.25
 }
 
 extension GameController {
     // MARK: - Touch the table
 
-    /// While choosing a table: point at your table and hold a fingertip on it. The board lands
-    /// exactly where you touched, at the height of the tabletop. More precise than a scan alone.
+    /// While choosing a table: touch the front-left corner of your desk and hold, then the
+    /// back-right corner. The board fills the desk between them (with the market stall), flush
+    /// with the top: your real desk is the battlefield.
     func updateTouchPlacement(dt: Float) {
         let ring = touchRing()
         var tip: SIMD3<Float>?
@@ -62,6 +68,13 @@ extension GameController {
             touch.hold = 0
         }
         let surface = tableHeight(under: tip) ?? (tip.y - Tuning.fingerPad)
+        let corner = SIMD3<Float>(tip.x, surface + 0.001, tip.z)
+        // Resting near the corner already set doesn't count as the second one.
+        if let first = touch.firstCorner, simd_length((corner - first).flat) < Tuning.minCornerSpan {
+            touch.hold = 0
+            ring.isEnabled = false
+            return
+        }
         let progress = min(touch.hold / Tuning.touchHoldTime, 1)
         ring.isEnabled = true
         ring.position = SIMD3<Float>(tip.x, surface + 0.002, tip.z)
@@ -70,18 +83,75 @@ extension GameController {
         touch.anchor = nil
         touch.hold = 0
         ring.isEnabled = false
-        placeBoard(at: SIMD3<Float>(tip.x, surface + 0.001, tip.z))
-        say("Board set where you touched.", for: 2)
+        guard let first = touch.firstCorner else {
+            touch.firstCorner = corner
+            markCorner(corner)
+            play(.grab, at: corner)
+            say("Front-left corner set. Now touch the back-right corner of your desk and hold.", for: 6)
+            return
+        }
+        let fit = fitDesk(frontLeft: first, backRight: corner)
+        touch.firstCorner = nil
+        touch.cornerMark?.removeFromParent()
+        touch.cornerMark = nil
+        boardSize = fit.scale
+        placeBoard(at: fit.center, yaw: fit.yaw)
+        say("Your desk is the battlefield.", for: 2.5)
+    }
+
+    /// The board (and the market stall at its right) fitted inside the rectangle two opposite
+    /// desk corners span. The edges line up with the detected table when there is one, else
+    /// with the way you face.
+    func fitDesk(frontLeft a: SIMD3<Float>, backRight b: SIMD3<Float>) -> (center: SIMD3<Float>, yaw: Float, scale: Float) {
+        let mid = (a + b) / 2
+        var yaw = yawToward(head: mid)
+        if let table = table(under: mid) {
+            // Snap to the table's nearest edge direction.
+            var best = yaw
+            var bestOff = Float.infinity
+            for k in 0..<4 {
+                let candidate = table.yaw + Float(k) * .pi / 2
+                var off = candidate - yaw
+                while off > .pi { off -= 2 * .pi }
+                while off < -.pi { off += 2 * .pi }
+                if abs(off) < bestOff { bestOff = abs(off); best = yaw + off }
+            }
+            yaw = best
+        }
+        let d = yawRotation(-yaw).act(b - a)
+        let left = -Arena.halfWidth
+        let right = Tuning.marketSpot.x + 0.1
+        let fit = min(abs(d.x) / (right - left), abs(d.z) / (2 * Arena.halfDepth)) * 0.95
+        let scale = min(max(fit, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
+        // Centre the board-plus-stall span on the desk.
+        let shift = yawRotation(yaw).act(SIMD3<Float>(-(left + right) / 2 * scale, 0, 0))
+        let height = max(a.y, b.y)
+        return (SIMD3<Float>(mid.x + shift.x, height, mid.z + shift.z), yaw, scale)
+    }
+
+    private func markCorner(_ p: SIMD3<Float>) {
+        touch.cornerMark?.removeFromParent()
+        let mark = Models.marker(color: Models.gold, opacity: 0.8)
+        mark.isEnabled = true
+        mark.name = "cornerMark"
+        mark.scale = SIMD3<Float>(0.02, 1, 0.02)
+        mark.position = p + SIMD3<Float>(0, 0.001, 0)
+        root.addChild(mark)
+        touch.cornerMark = mark
     }
 
     /// A detected table's height under `point`, if the fingertip is on (or just above) one.
     func tableHeight(under point: SIMD3<Float>) -> Float? {
+        table(under: point)?.center.y
+    }
+
+    func table(under point: SIMD3<Float>) -> TableSurface? {
         for table in tracking.tables.values {
             let offset = point - table.center
             let local = yawRotation(-table.yaw).act(offset)
             if abs(local.x) <= table.width / 2 + 0.03, abs(local.z) <= table.depth / 2 + 0.03,
                offset.y > -0.03, offset.y < 0.05 {
-                return table.center.y
+                return table
             }
         }
         return nil

@@ -99,6 +99,7 @@ final class GameController {
     @ObservationIgnored var market = Market()
     @ObservationIgnored var touch = TableTouch()
     @ObservationIgnored var command = Command()
+    @ObservationIgnored var claws = Claws()
     @ObservationIgnored var grip = BoardGrip()
     @ObservationIgnored var unitShadows: [Entity.ID: Entity] = [:]
     @ObservationIgnored var glow = HandGlow()
@@ -310,6 +311,7 @@ final class GameController {
         updateGauntlet(dt: dt)
         updateMarket(dt: dt)
         updateCommand(dt: dt)
+        updateClaws(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         syncShadows()
@@ -511,16 +513,18 @@ final class GameController {
         placeBoard(at: point)
     }
 
-    func placeBoard(at point: SIMD3<Float>) {
+    /// `yaw` nil: the board's front turns toward you.
+    /// The yaw that turns a board at `point` to face you.
+    func yawToward(head point: SIMD3<Float>) -> Float {
+        guard let head = tracking.devicePose() else { return 0 }
+        let toHead = head.translation - point
+        return abs(toHead.x) + abs(toHead.z) > 0.01 ? atan2(toHead.x, toHead.z) : 0
+    }
+
+    func placeBoard(at point: SIMD3<Float>, yaw fixedYaw: Float? = nil) {
         clearHighlights()
         let newBoard = Models.board()
-        var yaw: Float = 0
-        if let head = tracking.devicePose() {
-            let toHead = head.translation - point
-            if abs(toHead.x) + abs(toHead.z) > 0.01 {
-                yaw = atan2(toHead.x, toHead.z)
-            }
-        }
+        let yaw = fixedYaw ?? yawToward(head: point)
         newBoard.position = point
         newBoard.orientation = yawRotation(yaw)
         newBoard.scale = SIMD3<Float>(repeating: boardSize)
@@ -641,7 +645,12 @@ final class GameController {
         gauntlet.weapon = weapon
         market = Market()
         command = Command()
+        claws.blades.flatMap { $0 }.forEach { $0.removeFromParent() }
+        claws = Claws()
         grip = BoardGrip()
+        touch.cornerMark?.removeFromParent()
+        touch.cornerMark = nil
+        touch.firstCorner = nil
         unitShadows = [:]
         hudOffset = .zero
         hudMoved = false
