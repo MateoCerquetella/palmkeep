@@ -337,10 +337,10 @@ extension GameController {
         p.y = 0
         entity.position = p
         board.addChild(entity)
-        let halo = Models.marker(color: GameController.allyBlue, opacity: 0.55)
+        let halo = Models.marker(color: GameController.allyBlue, opacity: 0.8)
         halo.isEnabled = true
         halo.position.y = 0.0012
-        halo.scale = SIMD3<Float>(0.014, 1, 0.014) * enemy.kind.scale
+        halo.scale = SIMD3<Float>(0.022, 1, 0.022) * enemy.kind.scale
         entity.addChild(halo)
         let ally = Gauntlet.Turned(entity: entity, visual: enemy.visual, puppet: enemy.puppet, kind: enemy.kind,
                                    life: Tuning.turnedLife)
