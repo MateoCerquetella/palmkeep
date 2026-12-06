@@ -27,6 +27,18 @@ extension GameController {
         if stationary {
             enemy.state = .idle
             entity.orientation = facing(SIMD3<Float>(0, 0, 1))
+        } else if kind == .digger {
+            enemy.state = .burrowing
+            enemy.target = ringTarget(from: local, kind: kind)
+            entity.orientation = facing(enemy.target - local)
+            visual.isEnabled = false
+            let mound = Models.dirtMound()
+            entity.addChild(mound)
+            enemy.mound = mound
+            if !diggerWarned && phase == .wave {
+                diggerWarned = true
+                say("A Digger is tunnelling under the board! Slam its mound to dig it out.", for: 5)
+            }
         } else if kind == .kite {
             enemy.state = .flying
             enemy.target = hoverTarget(from: local)
@@ -132,6 +144,8 @@ extension GameController {
                 hover(enemy, dt: dt)
             case .airborne:
                 airborne(enemy, dt: dt)
+            case .burrowing:
+                dig(enemy, dt: dt)
             case .grabbed, .dead:
                 break
             }
@@ -175,6 +189,48 @@ extension GameController {
         enemy.visual.orientation = simd_quatf(angle: sin(enemy.walkPhase) * 0.18, axis: SIMD3<Float>(0, 0, 1))
     }
 
+    /// Underground: straight for the keep, under palisades, throwing up clods of earth.
+    private func dig(_ enemy: Enemy, dt: Float) {
+        let position = enemy.entity.position
+        let toTarget = (enemy.target - position).flat
+        let distance = simd_length(toTarget)
+        // Bursts out a little short of the keep, then walks the last step and attacks.
+        if distance < 0.03 {
+            surface(enemy, launched: false)
+            return
+        }
+        let direction = toTarget / distance
+        enemy.entity.position = SIMD3<Float>(position.x, 0, position.z) + direction * enemy.kind.digSpeed * dt
+        enemy.entity.orientation = facing(direction)
+        enemy.walkPhase += dt * 9
+        enemy.mound?.scale = SIMD3<Float>(1 + sin(enemy.walkPhase) * 0.12, 1 + abs(cos(enemy.walkPhase * 1.3)) * 0.35, 1)
+        enemy.trailTimer -= dt
+        if enemy.trailTimer <= 0 {
+            enemy.trailTimer = 0.28
+            effects.furrow(at: position, along: direction)
+            effects.puff(at: position + SIMD3<Float>(0, 0.004, 0),
+                         color: UIColor(red: 0.47, green: 0.35, blue: 0.23, alpha: 1), count: 2, size: 0.0022)
+        }
+    }
+
+    /// Brings a digger up out of its tunnel. `launched`: dug out by a slam or a flick, which
+    /// then throws it; otherwise it climbs out by the keep on its own.
+    func surface(_ enemy: Enemy, launched: Bool) {
+        guard enemy.state == .burrowing else { return }
+        enemy.mound?.removeFromParent()
+        enemy.mound = nil
+        enemy.visual.isEnabled = true
+        enemy.spawnPop = 0.3
+        enemy.state = .walking
+        let p = enemy.entity.position
+        effects.puff(at: p + SIMD3<Float>(0, 0.006, 0), color: UIColor(red: 0.47, green: 0.35, blue: 0.23, alpha: 1),
+                     count: 10, size: 0.0035)
+        play(.dig, at: p)
+        if launched {
+            effects.floatText("UNEARTHED", at: p + SIMD3<Float>(0, 0.05, 0), color: Models.gold, size: 0.011)
+        }
+    }
+
     /// The Warlord roars and gnawlings scramble out of the ground beside it.
     private func rally(_ boss: Enemy) {
         boss.roar = 1.2
@@ -194,7 +250,10 @@ extension GameController {
     }
 
     func updateBossHealth() {
-        if let boss = enemies.values.first(where: { $0.kind.isBoss && $0.isAlive }) {
+        // With several Warlords (late endless waves), follow the most wounded one so the bar
+        // doesn't jump between them.
+        if let boss = enemies.values.filter({ $0.kind.isBoss && $0.isAlive })
+            .min(by: { $0.hp / $0.maxHP < $1.hp / $1.maxHP }) {
             bossHealth = Double(max(0, boss.hp / boss.maxHP))
         } else {
             bossHealth = nil
@@ -334,14 +393,15 @@ extension GameController {
     // MARK: - Bowling (thrown raider hits another)
 
     func collision(_ a: Entity, _ b: Entity) {
-        guard let first = enemies[a.id], let second = enemies[b.id] else { return }
+        guard !paused, combatEnabled,
+              let first = enemies[a.id], let second = enemies[b.id] else { return }
         bowl(first, into: second)
         bowl(second, into: first)
     }
 
     private func bowl(_ thrown: Enemy, into hit: Enemy) {
         guard thrown.state == .airborne, hit.isAlive,
-              hit.state != .airborne, hit.state != .grabbed,
+              hit.state != .airborne, hit.state != .grabbed, hit.state != .burrowing,
               !thrown.bowled.contains(hit.entity.id) else { return }
         let speed = simd_length(thrown.lastVelocity)
         guard speed > 0.35 else { return }

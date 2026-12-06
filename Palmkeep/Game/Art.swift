@@ -7,7 +7,7 @@ import simd
 /// missing or broken file never stops the game.
 @MainActor
 enum Art {
-    static let names = ["Board", "Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord",
+    static let names = ["Board", "Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "ArcherTower", "Warden", "Palisade", "Arrow"]
 
     /// Turn off to compare against the procedural models.

@@ -61,7 +61,8 @@ extension GameController {
                 }
             }
 
-            if hands[i].isFist { checkSlam(hand: i, pose: pose) }
+            // A hand holding a raider can't also slam (curling it around a raider looks like a fist).
+            if hands[i].isFist && hands[i].grabbed == nil { checkSlam(hand: i, pose: pose) }
         }
 
         updateWard(dt: dt, left: poses[0], right: poses[1])
@@ -85,7 +86,7 @@ extension GameController {
                     }
                     continue
                 }
-                for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed {
+                for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed && enemy.state != .burrowing {
                     let d = simd_distance(enemy.worldCenter, pose.pinchPoint)
                     if d < bestDistance {
                         bestDistance = d
@@ -118,7 +119,7 @@ extension GameController {
         var best: Enemy?
         var bestDistance: Float = .greatestFiniteMagnitude
         var touchedBoss = false
-        for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed {
+        for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed && enemy.state != .burrowing {
             let d = simd_distance(enemy.worldCenter, point)
             let reach = 0.03 + 0.012 * enemy.kind.scale
             guard d < reach else { continue }
@@ -176,6 +177,7 @@ extension GameController {
     /// Simulator fallback: look at a raider and pinch to pop it into the air.
     func flick(_ enemy: Enemy) {
         guard enemy.isAlive, enemy.state != .airborne else { return }
+        surface(enemy, launched: true)
         let sideways = SIMD3<Float>(Float.random(in: -0.4...0.4), 0, Float.random(in: -0.4...0.4))
         damage(enemy, 10, reason: "FLICK")
         guard enemy.isAlive, !enemy.kind.isBoss else { return }
@@ -226,6 +228,7 @@ extension GameController {
             let offset = (p - point).flat
             let distance = simd_length(offset)
             guard distance < radius else { continue }
+            surface(enemy, launched: true)
             let falloff = 1 - distance / radius
             damage(enemy, Tuning.slamBaseDamage + Tuning.slamCenterDamage * falloff, reason: "CRUSHED")
             guard enemy.isAlive, !enemy.kind.isBoss else { continue }

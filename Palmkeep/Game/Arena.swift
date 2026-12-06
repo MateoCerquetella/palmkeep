@@ -139,6 +139,9 @@ enum EnemyKind {
     /// The boss. Too mighty to lift, rallies gnawlings as it marches. Crush it, shoot it,
     /// spear it, bowl raiders into it, and Ward it for big chunks of health.
     case warlord
+    /// Tunnels under the board, palisades and all, and bursts out beside the keep. Arrows and
+    /// spears can't reach it underground; a Stone Fist on its mound digs it out.
+    case digger
 
     var isBoss: Bool { self == .warlord }
 
@@ -148,6 +151,7 @@ enum EnemyKind {
         case .brute: return 120
         case .kite: return 20
         case .warlord: return Tuning.bossHP
+        case .digger: return 40
         }
     }
 
@@ -157,6 +161,7 @@ enum EnemyKind {
         case .brute: return 0.018
         case .kite: return 0.025
         case .warlord: return 0.011
+        case .digger: return 0.026
         }
     }
 
@@ -168,6 +173,7 @@ enum EnemyKind {
         case .brute: return 18
         case .kite: return 8
         case .warlord: return 32
+        case .digger: return 9
         }
     }
 
@@ -177,6 +183,7 @@ enum EnemyKind {
         case .brute: return 1.4
         case .kite: return 1.6
         case .warlord: return 1.8
+        case .digger: return 1.0
         }
     }
 
@@ -186,6 +193,7 @@ enum EnemyKind {
         case .brute: return 30
         case .kite: return 15
         case .warlord: return 150
+        case .digger: return 20
         }
     }
 
@@ -197,8 +205,12 @@ enum EnemyKind {
         case .brute: return 0.45
         case .kite: return 1.1
         case .warlord: return 0
+        case .digger: return 1
         }
     }
+
+    /// Underground speed: a little slower than walking, but nothing stops it.
+    var digSpeed: Float { 0.021 }
 
     /// 1 = sticks to your fingers. Lower = drags behind the hand.
     var grabFollow: Float {
@@ -216,6 +228,7 @@ enum EnemyKind {
         case .brute: return "Brute"
         case .kite: return "KiteRaider"
         case .warlord: return "Warlord"
+        case .digger: return "Digger"
         }
     }
 
@@ -225,6 +238,7 @@ enum EnemyKind {
         case .brute: return 1.7
         case .kite: return 0.9
         case .warlord: return 2.3
+        case .digger: return 1.05
         }
     }
 
@@ -234,6 +248,7 @@ enum EnemyKind {
         case .brute: return UIColor(red: 0.36, green: 0.30, blue: 0.44, alpha: 1)
         case .kite: return UIColor(red: 0.56, green: 0.46, blue: 0.72, alpha: 1)
         case .warlord: return UIColor(red: 0.30, green: 0.22, blue: 0.40, alpha: 1)
+        case .digger: return UIColor(red: 0.52, green: 0.40, blue: 0.50, alpha: 1)
         }
     }
 
@@ -274,17 +289,20 @@ enum Waves {
         case 3:
             return [Group(kind: .gnawling, count: 10, start: 1, every: 1.1, pack: 1),
                     Group(kind: .gnawling, count: 3, start: 5, every: 7, pack: 3),
-                    Group(kind: .brute, count: 3, start: 8, every: 7, pack: 1)]
+                    Group(kind: .brute, count: 3, start: 8, every: 7, pack: 1),
+                    Group(kind: .digger, count: 2, start: 14, every: 10, pack: 1)]
         case 4:
             return [Group(kind: .gnawling, count: 12, start: 1, every: 1.0, pack: 1),
                     Group(kind: .gnawling, count: 3, start: 4, every: 6, pack: 3),
                     Group(kind: .kite, count: 5, start: 3, every: 3.5, pack: 1),
-                    Group(kind: .brute, count: 2, start: 10, every: 8, pack: 1)]
+                    Group(kind: .brute, count: 2, start: 10, every: 8, pack: 1),
+                    Group(kind: .digger, count: 3, start: 6, every: 9, pack: 1)]
         case 5:
             return [Group(kind: .gnawling, count: 14, start: 1, every: 0.85, pack: 1),
                     Group(kind: .gnawling, count: 4, start: 4, every: 6, pack: 3),
                     Group(kind: .brute, count: 4, start: 6, every: 6, pack: 1),
                     Group(kind: .kite, count: 6, start: 2, every: 3.5, pack: 1),
+                    Group(kind: .digger, count: 3, start: 9, every: 8, pack: 1),
                     Group(kind: .warlord, count: 1, start: 22, every: 0, pack: 1)]
         default:
             // Endless mode: everything grows each wave past the campaign.
@@ -294,7 +312,8 @@ enum Waves {
             return boss + [Group(kind: .gnawling, count: 14 + 3 * k, start: 1, every: max(0.4, 0.85 - 0.04 * f), pack: 1),
                     Group(kind: .gnawling, count: 4 + k, start: 3, every: max(2.5, 6 - 0.4 * f), pack: 3),
                     Group(kind: .brute, count: 4 + k, start: 5, every: max(2, 6 - 0.4 * f), pack: 1),
-                    Group(kind: .kite, count: 6 + 2 * k, start: 2, every: max(1.2, 3.5 - 0.2 * f), pack: 1)]
+                    Group(kind: .kite, count: 6 + 2 * k, start: 2, every: max(1.2, 3.5 - 0.2 * f), pack: 1),
+                    Group(kind: .digger, count: 3 + k / 2, start: 7, every: max(3, 8 - 0.5 * f), pack: 1)]
         }
     }
 

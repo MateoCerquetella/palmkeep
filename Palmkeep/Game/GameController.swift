@@ -73,6 +73,8 @@ final class GameController {
     @ObservationIgnored var keep: Entity?
     /// Rubble that replaces the keep after a defeat, and the raiders dancing on it.
     @ObservationIgnored var ruins: Entity?
+    /// The "a Digger is tunnelling" hint shows once per run.
+    @ObservationIgnored var diggerWarned = false
     @ObservationIgnored var celebrants: [(root: Entity, visual: Entity, rig: Rig?, phase: Float)] = []
     @ObservationIgnored var wardRing: Entity?
     @ObservationIgnored var wardFill: Entity?
@@ -125,6 +127,7 @@ final class GameController {
         endless = false
         paused = false
         bossHealth = nil
+        diggerWarned = false
     }
 
     func resetRecords() {
@@ -298,7 +301,8 @@ final class GameController {
     }
 
     private func recordRun() {
-        let reached = phase == .defeat ? wave - 1 : wave
+        // Only finished waves count: on defeat, or when a run is abandoned mid-wave.
+        let reached = phase == .defeat || phase == .wave ? wave - 1 : wave
         if reached > recordWave {
             recordWave = reached
             UserDefaults.standard.set(reached, forKey: Prefs.recordWave)
@@ -459,6 +463,8 @@ final class GameController {
 
     /// Wipes the board so the player can pick a new spot.
     func resetToPlacement() {
+        // Leaving or moving the board mid-run still keeps your best wave and chain.
+        if wave > 0 || bestChain > 0 { recordRun() }
         clearBattlefield()
         effects.root.removeFromParent()
         board?.removeFromParent()
@@ -548,16 +554,21 @@ final class GameController {
         case 1:
             say("Nice throw!")
         case 2:
-            say("Crushing!")
-            for p in [SIMD3<Float>(-0.15, 0, -0.1), SIMD3<Float>(-0.12, 0, -0.13), SIMD3<Float>(-0.18, 0, -0.13)] {
-                spawnEnemy(.gnawling, at: p, stationary: true)
-            }
+            say("Crushing! Now the Ward.")
+            spawnWardDummies()
         default:
             finishTutorial()
         }
     }
 
     /// Shows the player where to act: over the practice raider, where to slam, where to ward.
+    private func spawnWardDummies() {
+        for p in [SIMD3<Float>(-0.15, 0, -0.1), SIMD3<Float>(-0.12, 0, -0.13), SIMD3<Float>(-0.18, 0, -0.13)] {
+            spawnEnemy(.gnawling, at: p, stationary: true)
+            effects.puff(at: p + SIMD3<Float>(0, 0.004, 0), color: Models.dirt, count: 4, size: 0.0025)
+        }
+    }
+
     private func updateTutorialHint() {
         guard phase == .tutorial, let board else {
             tutorialHint?.root.isEnabled = false
@@ -586,6 +597,11 @@ final class GameController {
             arrowHeight = 0.09
             ringRadius = 0.05 + 0.012 * sin(t * 5)
         default:
+            // Slammed or flicked the practice raiders instead of warding them: bring new ones.
+            if !enemies.values.contains(where: { $0.isAlive && $0.stationary }) {
+                spawnWardDummies()
+                say("They'll be back. Make the triangle over them and hold.")
+            }
             guard !dummies.isEmpty else {
                 hint.root.isEnabled = false
                 return
@@ -618,10 +634,18 @@ final class GameController {
     private func beginBuilding() {
         phase = .building
         selectedItem = nil
+        resetChain()
+    }
+
+    /// Kill chains belong to one wave: nothing carries over into the build phase or the next wave.
+    private func resetChain() {
+        chain = 0
+        lastKillTime = -10
     }
 
     func startWave() {
         guard phase == .building else { return }
+        resetChain()
         wave += 1
         spawnQueue = Waves.make(wave, crowd: Tuning.crowd * runDifficulty.crowd)
         waveClock = 0
@@ -719,7 +743,7 @@ final class GameController {
         slamCooldown = 0
         wardCooldown = 0
         wardHold = 0
-        chain = 0
+        resetChain()
         keepShake = 0
         reachMarker?.isEnabled = false
         slamMarker?.isEnabled = false

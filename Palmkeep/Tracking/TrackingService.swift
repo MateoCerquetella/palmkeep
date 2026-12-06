@@ -68,7 +68,9 @@ final class TrackingService {
         let world: WorldTrackingProvider? = WorldTrackingProvider.isSupported ? WorldTrackingProvider() : nil
         if let world { providers.append(world) }
 
-        handsAuthorized = hands != nil
+        // Hands count as available only once the session is actually running (set below): if
+        // `run` fails, the look-and-pinch fallback controls must stay on.
+        handsAuthorized = false
         guard !providers.isEmpty else {
             status = "No tracking available here. Use “Place it in front of me”."
             return
@@ -89,6 +91,7 @@ final class TrackingService {
 
         self.session = session
         self.worldTracking = world
+        handsAuthorized = hands != nil
         isRunning = true
         status = planes == nil
             ? "Table detection is off. Use “Place it in front of me”."
@@ -111,6 +114,7 @@ final class TrackingService {
         worldTracking = nil
         leftHand = nil
         rightHand = nil
+        handsAuthorized = false
         tables.removeAll()
         wallPoints.removeAll()
         tableCount = 0

@@ -11,6 +11,8 @@ enum EnemyState: Equatable {
     case hovering
     case grabbed
     case airborne
+    /// A digger tunnelling under the board: only its mound shows.
+    case burrowing
     case dead
 }
 
@@ -40,6 +42,9 @@ final class Enemy {
     /// Warlord only: time since its last rally, and the roar animation timer.
     var rallyTimer: Float = 0
     var roar: Float = 0
+    /// Digger only: the moving dirt mound, and time until the next clod of dirt flies.
+    var mound: Entity?
+    var trailTimer: Float = 0
     /// Velocity saved while the game is paused.
     var heldMotion: (linear: SIMD3<Float>, angular: SIMD3<Float>)?
 
@@ -143,7 +148,7 @@ final class Enemy {
             headYaw = sin(clock * 0.7) * 0.25
             earL = max(0, sin(clock * 3.1)) * 0.25
             earR = max(0, sin(clock * 2.3 + 1)) * 0.25
-        case .dead:
+        case .dead, .burrowing:
             return
         }
         if roar > 0 {

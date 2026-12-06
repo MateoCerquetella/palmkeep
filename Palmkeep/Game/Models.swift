@@ -190,6 +190,25 @@ enum Models {
         return root
     }
 
+    /// The heap of loose earth that travels over a tunnelling digger.
+    static func dirtMound() -> Entity {
+        let root = Entity()
+        root.name = "mound"
+        // Dark, freshly turned earth so it stands out from the paths and the grass.
+        let earth = matte(UIColor(red: 0.30, green: 0.19, blue: 0.11, alpha: 1))
+        let clod = matte(UIColor(red: 0.42, green: 0.29, blue: 0.17, alpha: 1))
+        add(root, sphere(0.019), earth, at: .zero).scale = SIMD3<Float>(1, 0.55, 1.25)
+        for (x, z, r) in [(Float(-0.012), Float(0.012), Float(0.006)), (0.013, 0.004, 0.005), (-0.004, -0.017, 0.0055),
+                          (0.009, 0.016, 0.0045)] {
+            add(root, sphere(r), clod, at: SIMD3<Float>(x, 0.003, z))
+        }
+        // The digger's hard hat and lamp poking out of the top: you can tell what it is.
+        add(root, sphere(0.0075), matte(gold, roughness: 0.45), at: SIMD3<Float>(0, 0.0095, -0.002))
+            .scale = SIMD3<Float>(1.05, 0.7, 1.05)
+        add(root, sphere(0.0024), glow(UIColor(red: 1, green: 0.93, blue: 0.6, alpha: 1)), at: SIMD3<Float>(0, 0.011, 0.0058))
+        return root
+    }
+
     /// A little pennant planted beside a ranked-up defense: silver-blue for rank 2, gold with a
     /// finial for rank 3. The cloth always faces the player's side of the board so it reads.
     static func setRankBadge(on defense: Entity, rank: Int, item: ShopItem, board: Entity?) {
@@ -298,6 +317,12 @@ enum Models {
         case .gnawling:
             add(visual, cylinder(0.016, 0.0019), matte(wood), at: SIMD3<Float>(0.0115, 0.017, 0.004),
                 rotation: simd_quatf(angle: 0.5, axis: SIMD3<Float>(1, 0, 0)))
+        case .digger:
+            add(visual, sphere(0.0105), matte(gold), at: SIMD3<Float>(0, 0.031, 0)).scale = SIMD3<Float>(1.05, 0.6, 1.05)
+            add(visual, sphere(0.0022), glow(.yellow), at: SIMD3<Float>(0, 0.032, 0.0105))
+            add(visual, cylinder(0.016, 0.0012), matte(wood), at: SIMD3<Float>(0.0115, 0.017, 0.004),
+                rotation: simd_quatf(angle: 0.5, axis: SIMD3<Float>(1, 0, 0)))
+            add(visual, box(0.016, 0.0025, 0.0025), matte(stone), at: SIMD3<Float>(0.0115, 0.0245, 0.008))
         case .brute, .warlord:
             if kind == .warlord {
                 add(visual, cylinder(0.005, 0.0062), glow(gold), at: SIMD3<Float>(0, 0.037, 0.001))

@@ -213,7 +213,7 @@ extension GameController {
         var bestDistance = range
         for enemy in enemies.values where enemy.isAlive && !enemy.stationary {
             switch enemy.state {
-            case .grabbed, .dead:
+            case .grabbed, .dead, .burrowing:
                 continue
             case .flying, .hovering:
                 if !includeFlying { continue }

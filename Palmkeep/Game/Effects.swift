@@ -145,6 +145,17 @@ final class Effects {
         currentTitle = floatText(text, at: p, color: color, size: 0.026, life: 2.8, hold: 0.65, rise: 0.008)
     }
 
+    /// A patch of churned earth left behind a tunnelling digger; fades over a few seconds.
+    func furrow(at p: SIMD3<Float>, along direction: SIMD3<Float>) {
+        let patch = ModelEntity(mesh: Models.cylinder(0.0008, 1),
+                                materials: [Models.glow(UIColor(red: 0.27, green: 0.17, blue: 0.10, alpha: 1), opacity: 0.85)])
+        let holder = Entity()
+        holder.addChild(patch)
+        holder.orientation = simd_quatf(angle: atan2(direction.x, direction.z), axis: SIMD3<Float>(0, 1, 0))
+        let size = SIMD3<Float>(0.007, 1, 0.011)
+        spawn(holder, at: p + SIMD3<Float>(0, 0.0014, 0), life: 3.5, scaleFrom: size, scaleTo: size * SIMD3<Float>(0.8, 1, 0.8))
+    }
+
     /// A slow grey wisp that swells and fades as it drifts up (smouldering ruins).
     func smoke(at p: SIMD3<Float>) {
         let wisp = ModelEntity(mesh: Models.sphere(0.006), materials: [Models.glow(UIColor(red: 0.42, green: 0.41, blue: 0.40, alpha: 1), opacity: 0.45)])

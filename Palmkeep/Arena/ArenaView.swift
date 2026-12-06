@@ -32,7 +32,7 @@ struct ArenaView: View {
         } update: { _, _ in
         } attachments: {
             Attachment(id: "hud") {
-                HUDView(game: game)
+                HUDView(game: game, openMenu: showLauncher)
             }
         }
         .gesture(
@@ -53,11 +53,21 @@ struct ArenaView: View {
             // Once the board is down, the launcher steps aside so it doesn't hang over the HUD.
             // The HUD's menu button brings it back.
             if old == .placing && new != .placing { dismissWindow(id: AppModel.launcherID) }
+            // Back to placing ("Move the board"): the launcher holds the placement buttons.
+            if new == .placing { showLauncher() }
         }
-        .onDisappear { openWindow(id: AppModel.launcherID) }
+        .onChange(of: appModel.launcherOpen) { _, open in
+            // Closing the launcher while placing would leave no way to place the board.
+            if !open && game.phase == .placing && appModel.immersiveState == .open { showLauncher() }
+        }
+        .onDisappear { showLauncher() }
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center shouldn't cost you the keep.
             if newPhase != .active { appModel.game.pause() }
         }
+    }
+
+    private func showLauncher() {
+        if !appModel.launcherOpen { openWindow(id: AppModel.launcherID) }
     }
 }

@@ -3,7 +3,8 @@ import SwiftUI
 /// Floats behind the board. Shows status, the shop and the phase controls.
 struct HUDView: View {
     let game: GameController
-    @Environment(\.openWindow) private var openWindow
+    /// Brings back the launcher window (difficulty, sound, move the board, leave).
+    var openMenu: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -34,7 +35,7 @@ struct HUDView: View {
                 Text(game.waveTitle)
                     .font(.title3.weight(.semibold))
                 Button {
-                    openWindow(id: AppModel.launcherID)
+                    openMenu()
                 } label: {
                     Image(systemName: "line.3.horizontal")
                 }

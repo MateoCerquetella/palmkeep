@@ -17,7 +17,7 @@ The Warlord is marching on your kitchen table. Pinch, fling, smash and ward off 
 
 Your table is the battlefield.
 
-Palmkeep turns any real table into a tiny storybook kingdom. Raiders crawl out of burrows, kite riders glide in from your actual walls, and they're all after your keep. Your weapons are your own two hands.
+Palmkeep turns any real table into a tiny storybook kingdom. Raiders crawl out of burrows, diggers tunnel under your walls, kite riders glide in from your actual walls, and they're all after your keep. Your weapons are your own two hands.
 
 PINCH AND FLING: grab a raider between thumb and finger and hurl it off the board. Hard landings hurt. Bowling it into its friends hurts more.
 

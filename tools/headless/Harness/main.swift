@@ -321,7 +321,13 @@ final class World {
             }
             // Raiders already hitting the keep come first; the Warlord gets whatever power is left.
             let siege = cluster(radius: 0.07, min: 2, maxHeight: 0.05, nearKeep: 0.14)
-            if let boss, wards, game.wardCharge >= 1, siege == nil || boss.hp < boss.maxHP * 0.3 {
+            // A digger's mound closing on the keep: slam it before it surfaces.
+            let mole = game.enemies.values.first {
+                $0.state == .burrowing && simd_length(($0.entity.position - Arena.keepCenter).flat) < 0.16
+            }
+            if let mole, game.slamCharge >= 1, siege == nil {
+                slam(at: mole.entity.position.flat)
+            } else if let boss, wards, game.wardCharge >= 1, siege == nil || boss.hp < boss.maxHP * 0.3 {
                 ward(at: boss.entity.position.flat)
             } else if let boss, game.slamCharge >= 1, siege == nil {
                 slam(at: boss.entity.position.flat)
@@ -334,7 +340,8 @@ final class World {
             } else if Float.random(in: 0...1) < missChance {
                 idle(0.6) // fumbled the grab
             } else if let target = game.enemies.values
-                .filter({ $0.isAlive && !$0.kind.isBoss && $0.state != .airborne && $0.state != .grabbed && Arena.inBounds($0.entity.position, margin: 0.05) })
+                .filter({ $0.isAlive && !$0.kind.isBoss && $0.state != .airborne && $0.state != .grabbed && $0.state != .burrowing
+                    && Arena.inBounds($0.entity.position, margin: 0.05) })
                 .min(by: { danger($0) > danger($1) }) {
                 fling(target)
             } else {
@@ -666,6 +673,72 @@ func soundChecks() {
 /// The Warlord, pause, difficulty and audio settings.
 @MainActor
 func featureChecks() {
+    print("\n▶ Review fixes")
+    do {
+        let w = World()
+        let game = w.game
+        game.placeInFront()
+        // Training step 3 with the practice raiders slammed away: they come back.
+        if let dummy = game.enemies.values.first { w.fling(dummy) }
+        w.idle(1.5)
+        w.slam(at: SIMD3(0.1, 0, -0.1))
+        w.idle(0.3)
+        check(game.tutorialStep == 2, "reached the ward step")
+        game.slamCooldown = 0
+        w.slam(at: SIMD3(-0.15, 0, -0.12))
+        w.idle(2)
+        let back = game.enemies.values.filter { $0.isAlive && $0.stationary }.count
+        check(back == 3, "practice raiders come back if you slam them instead of warding (\(back))")
+        game.skipTutorial()
+        // Chains don't carry into the next wave.
+        game.chain = 7
+        game.lastKillTime = game.clock
+        game.startWave()
+        check(game.chain == 0, "kill chains reset when a wave starts")
+        // Abandoning a run mid-wave keeps the record of finished waves.
+        game.wave = 3
+        game.bestChain = 999
+        game.resetToPlacement()
+        check(game.recordChain >= 999 && game.recordWave >= 2, "moving the board mid-run keeps the best chain and finished waves")
+        game.resetRecords()
+    }
+
+    print("\n▶ The Digger")
+    do {
+        check(Waves.make(3).contains { $0.kind == .digger } && !Waves.make(2).contains { $0.kind == .digger },
+              "diggers first tunnel in on wave 3")
+        let w = World()
+        let game = w.game
+        game.placeInFront()
+        game.skipTutorial()
+        game.selectedItem = .palisade
+        w.tap(SIMD3(0, 0, -0.16))
+        game.selectedItem = nil
+        game.startWave()
+        game.spawnQueue.removeAll()
+        guard let digger = game.spawnEnemy(.digger, at: Arena.burrows[0]) else { return check(false, "spawn digger") }
+        check(digger.state == .burrowing && digger.visual.isEnabled == false && digger.mound != nil,
+              "a digger travels underground: only its mound shows")
+        check(game.toast?.contains("Digger") == true, "the first digger of a run explains itself")
+        w.idle(1)
+        check(!w.fling(digger) && digger.state == .burrowing, "you can't pinch a digger out of the ground")
+        w.idle(2.5)
+        Snapshot.take("14-digger-mound", w)
+        game.slamCooldown = 0
+        w.slam(at: digger.entity.position.flat)
+        w.idle(0.12)
+        Snapshot.take("15-digger-unearthed", w)
+        check(digger.state != .burrowing && digger.visual.isEnabled && digger.mound == nil,
+              "a Stone Fist on the mound digs it out (state \(digger.state))")
+        // A second digger left alone surfaces by the keep, under any palisade.
+        guard let lone = game.spawnEnemy(.digger, at: SIMD3(0, 0, -0.21)) else { return check(false, "spawn digger 2") }
+        var t: Float = 0
+        while lone.state == .burrowing && t < 30 { w.idle(0.1); t += 0.1 }
+        let d = simd_length((lone.entity.position - Arena.keepCenter).flat)
+        check(lone.state != .burrowing && d < Arena.keepRadius + 0.04 && !game.walls.isEmpty,
+              "left alone it tunnels under the palisade and bursts out by the keep (\(t) s, \(d) m)")
+    }
+
     print("\n▶ Floating text")
     do {
         let fx = Effects()

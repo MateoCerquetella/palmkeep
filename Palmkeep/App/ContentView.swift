@@ -78,6 +78,8 @@ struct ContentView: View {
             }
         }
         .padding(40)
+        .onAppear { appModel.launcherOpen = true }
+        .onDisappear { appModel.launcherOpen = false }
         #if DEBUG
         .task { await enterForDemo() }
         #endif

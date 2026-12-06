@@ -73,6 +73,9 @@ PALETTE = {
     "feather": ((0.95, 0.93, 0.88), 0.9),
     "black": ((0.04, 0.04, 0.05), 0.6),
     "cape_purple": ((0.42, 0.10, 0.40), 0.8),
+    "skin_digger": ((0.52, 0.40, 0.50), 0.75),
+    "lamp_glow": ((1.0, 0.92, 0.55), 0.3, 0.0, 8.0),
+    "helmet_yellow": ((0.86, 0.66, 0.20), 0.45, 0.3),
 }
 
 _mats = {}
@@ -368,10 +371,10 @@ def export(name):
 
 
 def raider(kind, name):
-    """kind: gnawling | brute | kite | warlord. Unit-size (~4 cm), feet at origin, facing -Y."""
+    """kind: gnawling | brute | kite | warlord | digger. Unit-size (~4 cm), feet at origin, facing -Y."""
     rng = random.Random(hash(kind) & 0xFFFF)
     heavy = kind in ("brute", "warlord")
-    skin = "skin_brute" if heavy else "skin_gnaw"
+    skin = "skin_brute" if heavy else ("skin_digger" if kind == "digger" else "skin_gnaw")
     belly = "skin_brute_light" if heavy else "skin_gnaw_light"
     root = empty(name)
 
@@ -420,6 +423,16 @@ def raider(kind, name):
             a = 2 * math.pi * i / 5
             cone("CrownSpike", 0.0016, 0.0045, (math.cos(a) * 0.0068, math.sin(a) * 0.0068, 0.0205), "gold", head, verts=6)
             sphere("Gem", 0.0009, (math.cos(a) * 0.0072, math.sin(a) * 0.0072, 0.0185), "banner_red", head)
+    if kind == "digger":
+        # Miner's helmet with a glowing lamp, dirt-smudged goggles pushed up on top.
+        sphere("Hardhat", 0.0104, (0, 0.0004, 0.0108), "helmet_yellow", head, scale=(1.08, 1.04, 0.68))
+        torus("Brim", 0.0102, 0.0012, (0, 0.0004, 0.0102), "helmet_yellow", head, seg=28, ring=6)
+        cylinder("LampHousing", 0.0028, 0.0024, (0, -0.0096, 0.0128), "iron", head, rot=(math.radians(90), 0, 0), verts=14)
+        sphere("Lamp", 0.0021, (0, -0.0109, 0.0128), "lamp_glow", head, scale=(1, 0.5, 1))
+        for sx in (-1, 1):
+            torus("Goggle", 0.0022, 0.0006, (sx * 0.0036, -0.0062, 0.0168), "wood_dark", head,
+                  rot=(math.radians(60), 0, 0), seg=14, ring=5)
+        sphere("Smudge", 0.0024, (0.004, -0.0088, 0.0052), "earth", head, scale=(1, 0.3, 0.7))
     if kind == "kite":
         # goggles
         for sx in (-1, 1):
@@ -443,6 +456,15 @@ def raider(kind, name):
                 a2 = i * math.pi / 2
                 cone("Stud", 0.0008, 0.0016, (math.cos(a2) * 0.0028, math.sin(a2) * 0.0028, 0.012), "iron", club,
                      rot=(0, math.radians(90), a2), verts=6)
+        if sx > 0 and kind == "digger":
+            pick = empty("Pick", (0, -0.001, -arm_len), arm)
+            pick.rotation_euler = Euler((math.radians(35), 0, 0), "XYZ")
+            cylinder("Handle", 0.001, 0.016, (0, 0, 0.007), "wood", pick, verts=8)
+            tube("PickHead", [(0, -0.0075, 0.0125), (0, -0.002, 0.0152), (0, 0.002, 0.0152), (0, 0.0075, 0.0125)],
+                 lambda t: 0.0013 * (1 - abs(t - 0.5)) + 0.0004, "steel", pick, ring=6)
+        if sx < 0 and kind == "digger":
+            # A sack of loot (or dirt) slung on the off hand.
+            sphere("Sack", 0.0044, (0, 0.002, -arm_len - 0.002), "cloth_cream", arm, scale=(1, 1, 1.15))
         if sx > 0 and kind in ("brute", "warlord"):
             mace = empty("Mace", (0, -0.001, -arm_len), arm)
             mace.rotation_euler = Euler((math.radians(35), 0, 0), "XYZ")
@@ -926,6 +948,7 @@ BUILDERS = [
     ("Brute", lambda: raider("brute", "Brute")),
     ("KiteRaider", lambda: raider("kite", "KiteRaider")),
     ("Warlord", lambda: raider("warlord", "Warlord")),
+    ("Digger", lambda: raider("digger", "Digger")),
     ("Keep", keep),
     ("Ruins", ruins),
     ("ArcherTower", archer_tower),

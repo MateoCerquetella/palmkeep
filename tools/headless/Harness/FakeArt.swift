@@ -21,7 +21,7 @@ enum FakeArt {
             ("Leg_L", nil, SIMD3(-0.0048, 0, 0.0072), .zero),
             ("Leg_R", nil, SIMD3(0.0048, 0, 0.0072), .zero),
         ]
-        for name in ["Gnawling", "Brute", "Warlord"] {
+        for name in ["Gnawling", "Brute", "Warlord", "Digger"] {
             Art.install(model(name, joints: raider), as: name)
         }
         Art.install(model("KiteRaider", joints: raider + [("Kite", nil, SIMD3(0, 0.002, 0.034), .zero)]), as: "KiteRaider")

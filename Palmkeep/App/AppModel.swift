@@ -10,6 +10,8 @@ final class AppModel {
     enum ImmersiveState { case closed, inTransition, open }
 
     var immersiveState: ImmersiveState = .closed
+    /// Whether the launcher window is on screen, so we never open a second copy of it.
+    var launcherOpen = false
     let tracking: TrackingService
     let game: GameController
 
