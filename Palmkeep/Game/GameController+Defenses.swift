@@ -93,7 +93,11 @@ extension GameController {
             brambles.append(Bramble(entity: entity, position: spot))
         }
 
-        if let placed { raise(placed) }
+        if let placed {
+            let radius: Float = item == .palisade ? 0.05 : item == .archerTower ? 0.03 : item == .warden ? 0.018 : 0.035
+            placed.addChild(Models.contactShadow(radius: radius))
+            raise(placed)
+        }
         effects.puff(at: spot + SIMD3<Float>(0, 0.01, 0), color: Models.gold, count: 6, size: 0.0025)
         play(.build, at: spot)
         if embers < price(of: item) || isSoldOut(item) { selectedItem = nil }

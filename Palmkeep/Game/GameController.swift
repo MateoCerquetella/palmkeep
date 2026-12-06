@@ -73,6 +73,10 @@ final class GameController {
             sounds.effectsOn = soundEffectsOn
         }
     }
+    /// The board's size, set with the two-handed grip or the launcher slider; kept for next time.
+    var boardSize: Float = UserDefaults.standard.object(forKey: Prefs.boardSize) as? Float ?? 1 {
+        didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
+    }
     var handGlowOn = Prefs.bool(Prefs.handGlow, default: true) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
@@ -95,6 +99,8 @@ final class GameController {
     @ObservationIgnored var market = Market()
     @ObservationIgnored var touch = TableTouch()
     @ObservationIgnored var command = Command()
+    @ObservationIgnored var grip = BoardGrip()
+    @ObservationIgnored var unitShadows: [Entity.ID: Entity] = [:]
     @ObservationIgnored var glow = HandGlow()
     /// End screen: how far a thumbs up (positive) or thumbs down (negative) has been held, -1...1.
     var thumbsProgress: Double = 0
@@ -298,6 +304,7 @@ final class GameController {
         }
         guard board != nil else { return }
 
+        updateBoardGrip()
         updateHands(dt: dt)
         updateBow(dt: dt)
         updateGauntlet(dt: dt)
@@ -305,6 +312,7 @@ final class GameController {
         updateCommand(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
+        syncShadows()
         updateTutorialHint()
         updateDefenses(dt: dt)
         updateArrows(dt: dt)
@@ -515,12 +523,17 @@ final class GameController {
         }
         newBoard.position = point
         newBoard.orientation = yawRotation(yaw)
+        newBoard.scale = SIMD3<Float>(repeating: boardSize)
+        grip = BoardGrip()
+        grip.yaw = yaw
+        unitShadows = [:]
         root.addChild(newBoard)
         board = newBoard
 
         let newKeep = Models.keep()
         newKeep.position = Arena.keepCenter
         newBoard.addChild(newKeep)
+        newBoard.addChild(Models.contactShadow(radius: 0.085))
         keep = newKeep
         keepRig = Rig(newKeep, joints: ["Flag"])
         let newRuins = Models.ruins()
@@ -547,6 +560,7 @@ final class GameController {
 
         newBoard.addChild(effects.root)
         attachHUD()
+        keepPanelSize()
         startTutorial()
     }
 
@@ -627,6 +641,8 @@ final class GameController {
         gauntlet.weapon = weapon
         market = Market()
         command = Command()
+        grip = BoardGrip()
+        unitShadows = [:]
         hudOffset = .zero
         hudMoved = false
         hudDrag = nil

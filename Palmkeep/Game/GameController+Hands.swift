@@ -17,6 +17,7 @@ extension GameController {
             }
             hands[i].pinch.add(pose.pinchPoint, at: now)
             hands[i].fist.add(pose.fistCenter, at: now)
+            hands[i].middle.add(pose.middleTip, at: now)
 
             // Fist, with hysteresis so it doesn't flicker.
             if hands[i].isFist {
@@ -38,7 +39,12 @@ extension GameController {
                 continue
             }
 
-            if hands[i].isPinching && !wasPinching {
+            // Thumb, index and middle together is the board grip, not a grab.
+            let gripping = hands[i].isGripping || (pose.pinchDistance < 0.03 && pose.middleThumb < 0.035)
+            if !gripping && hands[i].grabbed == nil && !hands[i].isPinching {
+                updateFlick(hand: i, pose: pose, dt: dt)
+            }
+            if hands[i].isPinching && !wasPinching && !gripping {
                 tryGrab(hand: i, at: pose.pinchPoint)
                 if hands[i].grabbed == nil { conjureJavelin(hand: i, at: pose.pinchPoint) }
             }
@@ -82,7 +88,7 @@ extension GameController {
         var reachTarget: Enemy?
         var slamSpot: SIMD3<Float>?
         if combatEnabled {
-            var bestDistance: Float = 0.07
+            var bestDistance: Float = 0.07 * boardScale
             for i in 0..<2 {
                 guard let pose = poses[i], hands[i].grabbed == nil else { continue }
                 if hands[i].isFist {
@@ -127,7 +133,7 @@ extension GameController {
         var touchedBoss = false
         for enemy in enemies.values where enemy.isAlive && enemy.state != .grabbed && enemy.state != .burrowing {
             let d = simd_distance(enemy.worldCenter, point)
-            let reach = (0.03 + 0.012 * enemy.kind.scale) * feel.reach
+            let reach = (0.03 + 0.012 * enemy.kind.scale) * feel.reach * boardScale
             guard d < reach else { continue }
             if enemy.kind.isBoss {
                 touchedBoss = true
@@ -266,7 +272,7 @@ extension GameController {
                 if Arena.inBounds(local, margin: 0.03) && local.y < 0.5 {
                     posed = true
                     wardCenter = SIMD3<Float>(local.x, 0.002, local.z)
-                    wardRadius = min(max(span * 0.9, 0.05), 0.13)
+                    wardRadius = min(max(span * 0.9 / boardScale, 0.05), 0.13)
                 }
             }
         }

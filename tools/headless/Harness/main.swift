@@ -1346,6 +1346,99 @@ func commandChecks() {
     check(game.command.tower == nil, "it can't be taken again during the cooldown")
 }
 
+
+/// The table is the board: no ground of its own, a two-handed grip to size it, contact shadows,
+/// and the finger flick.
+@MainActor
+func boardChecks() {
+    print("\n▶ Table board, two-handed sizing, contact shadows, finger flick")
+    let w = World()
+    let game = w.game
+    game.boardSize = 1
+    game.placeInFront()
+    w.idle(0.1)
+    check(game.board?.findEntity(named: "outline") != nil, "the play area is marked on the table with corner brackets")
+    game.skipTutorial()
+    w.step()
+
+    // Three fingers on each hand: spread to grow, push together to shrink.
+    func grip(_ p: SIMD3<Float>) -> HandPose {
+        var pose = HandPose(pinchAt: p, pinched: true)
+        pose.middleTip = pose.thumbTip + SIMD3(0, 0.012, 0)
+        return pose
+    }
+    let center = w.world(SIMD3(0, 0.15, 0.1))
+    let x = w.board.convert(direction: SIMD3(1, 0, 0), to: nil)
+    check(grip(center).isThreeFingerPinch && !HandPose(pinchAt: center, pinched: true).isThreeFingerPinch,
+          "a three-finger pinch is told apart from a normal pinch")
+    for k in 0...30 {
+        let half = 0.1 + 0.1 * Float(k) / 30
+        w.step(left: grip(center - x * half), right: grip(center + x * half))
+    }
+    check(abs(game.boardScale - 2) < 0.08, "spreading both hands to twice the distance doubles the board (\(game.boardScale))")
+    check(abs((game.hud?.scale.x ?? 0) * game.boardScale - 1) < 0.01, "the game panel keeps its size in the room")
+    for k in 0...30 {
+        let half = 0.2 - 0.17 * Float(k) / 30
+        w.step(left: grip(center - x * half), right: grip(center + x * half))
+    }
+    check(game.boardScale == Tuning.boardScaleRange.lowerBound, "pushing them together shrinks it, down to the smallest size")
+    w.step()
+    check(abs(game.boardSize - game.boardScale) < 1e-4, "letting go keeps the size for next time")
+    game.boardSize = 1
+    game.applyBoardSize()
+    check(game.boardScale == 1, "the launcher slider sets the size too")
+
+    // Contact shadows follow the raiders.
+    game.startWave()
+    game.spawnQueue.removeAll()
+    let raider = game.spawnEnemy(.gnawling, at: SIMD3(0.05, 0, -0.05))!
+    raider.state = .idle
+    raider.emerging = 0
+    raider.spawnPop = 1
+    let anchor = game.spawnEnemy(.brute, at: SIMD3(-0.3, 0, 0.19))!
+    anchor.state = .idle
+    anchor.hp = 10_000
+    w.step()
+    check(game.unitShadows[raider.entity.id] != nil && game.unitShadows.count == game.enemies.count,
+          "every raider has a soft shadow on the table")
+
+    // Flick: middle finger held by the thumb next to the raider, then snapped out.
+    let tipStart = raider.worldCenter + x * 0.015
+    var loaded = HandPose(pinchAt: tipStart + SIMD3(0, 0.02, 0.03), pinched: false)
+    loaded.middleTip = tipStart
+    loaded.thumbTip = tipStart + SIMD3(0, 0.008, 0.012)
+    check(loaded.middleThumb < 0.022 && loaded.pinchDistance > 0.03, "holding the middle finger with the thumb loads a flick")
+    for _ in 0..<5 { w.step(right: loaded) }
+    let hp = raider.hp
+    let away = -x
+    for k in 1...4 {
+        var snap = loaded
+        snap.middleTip = tipStart + away * 0.018 * Float(k)
+        w.step(right: snap)
+    }
+    check(raider.hp < hp && (raider.state == .airborne || !raider.isAlive), "snapping it out flicks the raider")
+    w.idle(2.5)
+    check(!raider.isAlive, "flicked off the table, it's gone")
+    check(game.unitShadows[raider.entity.id] == nil, "its shadow goes with it")
+    // A slow uncurl isn't a flick.
+    let other = game.spawnEnemy(.gnawling, at: SIMD3(0.1, 0, 0))!
+    other.state = .idle
+    other.emerging = 0
+    other.spawnPop = 1
+    let otherTip = other.worldCenter + x * 0.015
+    var slow = HandPose(pinchAt: otherTip + SIMD3(0, 0.02, 0.03), pinched: false)
+    slow.middleTip = otherTip
+    slow.thumbTip = otherTip + SIMD3(0, 0.008, 0.012)
+    for _ in 0..<5 { w.step(right: slow) }
+    let otherHP = other.hp
+    for k in 1...30 {
+        var open = slow
+        open.middleTip = otherTip + away * 0.002 * Float(k)
+        w.step(right: open)
+    }
+    check(other.hp == otherHP, "slowly opening the fingers doesn't flick")
+}
+
 /// The longbow: nock with both hands, draw, loose; arrows fly an arc, pierce and stick.
 @MainActor
 func bowChecks() {
@@ -1611,6 +1704,7 @@ MainActor.assumeIsolated {
         gauntletChecks()
         tableChecks()
         commandChecks()
+        boardChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

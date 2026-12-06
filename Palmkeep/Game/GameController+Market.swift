@@ -202,7 +202,7 @@ extension GameController {
 
     private func nearestSlot(to world: SIMD3<Float>) -> Market.Slot? {
         var best: Market.Slot?
-        var bestDistance = Tuning.marketReach
+        var bestDistance = Tuning.marketReach * boardScale
         for slot in market.slots {
             let center = slot.holder.position(relativeTo: nil) + SIMD3<Float>(0, 0.018, 0)
             let d = simd_distance(center, world)

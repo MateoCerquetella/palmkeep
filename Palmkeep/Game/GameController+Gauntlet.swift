@@ -272,7 +272,7 @@ extension GameController {
                 let c = enemy.worldCenter
                 let dl = simd_distance(lp, c)
                 let dr = simd_distance(rp, c)
-                guard dl < Tuning.captureReach, dr < Tuning.captureReach else { continue }
+                guard dl < Tuning.captureReach * boardScale, dr < Tuning.captureReach * boardScale else { continue }
                 // The palms cup it from opposite sides.
                 guard simd_dot(simd_normalize(lp - c), simd_normalize(rp - c)) < -0.2 else { continue }
                 if dl + dr < best {

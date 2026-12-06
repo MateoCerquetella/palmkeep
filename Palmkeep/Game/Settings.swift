@@ -66,6 +66,7 @@ enum Prefs {
     static let feats = "feats"
     static let handFeel = "handFeel"
     static let handGlow = "handGlow"
+    static let boardSize = "boardSize"
     static func bestStars(_ difficulty: Difficulty) -> String { "bestStars.\(difficulty.rawValue)" }
 
     static func bool(_ key: String, default value: Bool) -> Bool {

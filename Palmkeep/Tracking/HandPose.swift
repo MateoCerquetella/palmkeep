@@ -45,6 +45,12 @@ struct HandPose {
         outline = chains.map { $0.map(point) }
     }
 
+    /// Thumb to middle fingertip: short when the thumb holds the middle finger, loading a flick.
+    var middleThumb: Float { simd_distance(middleTip, thumbTip) }
+
+    /// Thumb, index and middle fingertips pinched together (one hand of the board grip).
+    var isThreeFingerPinch: Bool { pinchDistance < 0.028 && middleThumb < 0.032 }
+
     /// Index finger straight, the other three curled: pointing (used to touch the table).
     var isPointing: Bool {
         indexCurl > 0.06

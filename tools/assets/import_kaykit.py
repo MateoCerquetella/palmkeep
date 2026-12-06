@@ -342,28 +342,23 @@ def build_board(name="Board"):
     import random
     rng = random.Random(7)
     reset()
-    grass = template("tiles/base/hex_grass.gltf")
-    greener(grass)
-    w, row = 2 * HEX_K, 1.5 * 1.1547 * HEX_K  # flat-to-flat width, row pitch for pointy-top hexes
-    r = 0
-    z = -HALF_D
-    while z <= HALF_D + 1e-6:
-        x = -HALF_W + (w / 2 if r % 2 else 0)
-        while x <= HALF_W + 1e-6:
-            place_copy(grass, x, z, HEX_K)
-            x += w
-        z += row
-        r += 1
-
-    # Burrows: a dug-out dirt patch with a dark hole and a ring of stones.
-    dirt = template("buildings/neutral/building_dirt.gltf")
+    # No ground of its own: the real table is the board. Only the burrows, the dressing at the
+    # edges and the keep's yard sit on it.
+    # Burrows: a dark hole in a low ring of dug-up earth and stones.
     rocks = [template(f"decoration/nature/rock_single_{c}.gltf") for c in "ABCDE"]
     hole_mat = bpy.data.materials.new("BurrowHole")
     hole_mat.use_nodes = True
     hole_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.035, 0.025, 1)
     hole_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
+    earth_mat = bpy.data.materials.new("BurrowEarth")
+    earth_mat.use_nodes = True
+    earth_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.20, 0.12, 0.07, 1)
+    earth_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
     for bx, bz in BURROWS:
-        place_copy(dirt, bx, bz, 0.028, yaw=rng.uniform(0, 6.3), y=0.0003)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.0175, minor_radius=0.0045, major_segments=28,
+                                         minor_segments=8, location=(bx, -bz, 0.0008))
+        bpy.context.object.scale = (1, 1, 0.45)
+        bpy.context.object.data.materials.append(earth_mat)
         bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0135, depth=0.002, location=(bx, -bz, 0.0012))
         bpy.context.object.data.materials.append(hole_mat)
         for k in range(7):
@@ -390,10 +385,6 @@ def build_board(name="Board"):
     for i in range(16):
         x, z = spot()
         place_copy(rng.choice(rocks), x, z, rng.uniform(0.03, 0.05), yaw=rng.uniform(0, 6.3))
-    hill = template("decoration/nature/hill_single_A.gltf")
-    greener(hill)
-    for (x, z) in ((-0.31, 0.19), (0.31, 0.19)):
-        place_copy(hill, x, z, 0.05, yaw=rng.uniform(0, 6.3))
     # The keep's yard: a few supplies and banners.
     props = [("decoration/props/barrel.gltf", 0.08), ("decoration/props/crate_A_small.gltf", 0.08),
              ("decoration/props/flag_blue.gltf", 0.1), ("decoration/props/bucket_arrows.gltf", 0.08),
@@ -409,7 +400,7 @@ def build_board(name="Board"):
     export(name, animated=False)
 
 
-# The market stall beside the board: a grass island with the market house at the back and four
+# The market stall beside the board, standing on the table: the market house at the back and four
 # pallets in a row at the front where the miniature defenses stand (Market.slots in Swift).
 MARKET_K = 0.03
 MARKET_SLOTS = [(-0.066, 0.035), (-0.022, 0.042), (0.022, 0.042), (0.066, 0.035)]
@@ -417,11 +408,6 @@ MARKET_SLOTS = [(-0.066, 0.035), (-0.022, 0.042), (0.022, 0.042), (0.066, 0.035)
 
 def build_market(name="Market"):
     reset()
-    grass = template("tiles/base/hex_grass.gltf")
-    greener(grass)
-    w, row = 2 * MARKET_K, 1.5 * 1.1547 * MARKET_K
-    for (q, r) in [(0, 0), (1, 0), (-1, 0), (0.5, 1), (-0.5, 1), (0.5, -1), (-0.5, -1)]:
-        place_copy(grass, q * w, r * row, MARKET_K)
     house = template("buildings/blue/building_market_blue.gltf")
     lo, hi = world_bounds([o for o in house])
     s = 0.11 / (hi.x - lo.x)

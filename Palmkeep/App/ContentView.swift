@@ -92,6 +92,10 @@ struct ContentView: View {
                            detail: "On the end screen: thumbs up to play again, thumbs down to pick a new table.")
                 ControlRow(symbol: "triangle", title: "Ward",
                            detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
+                ControlRow(symbol: "hand.point.up.fill", title: "Finger flick",
+                           detail: "Hold your middle finger against your thumb next to a raider and snap it out. It flies the way your finger moved; off the table is the end of it.")
+                ControlRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Size the board",
+                           detail: "Pinch thumb, index and middle finger together on both hands: pull apart to grow the board, push together to shrink it, turn or move your hands to turn or slide it.")
                 ControlRow(symbol: "scope", title: "Command a tower",
                            detail: "In a wave, touch an archer on top of its tower, then point at raiders: it fires fast, hard arrows wherever you point for 8 seconds.")
                 ControlRow(symbol: "storefront", title: "Market stall",
@@ -151,6 +155,15 @@ private struct SettingsSection: View {
                 .foregroundStyle(.secondary)
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Board size \(Int((game.boardSize * 100).rounded()))%").font(.callout)
+                Slider(value: Binding(get: { Double(game.boardSize) },
+                                      set: { game.boardSize = Float($0); game.applyBoardSize() }),
+                       in: Double(Tuning.boardScaleRange.lowerBound)...Double(Tuning.boardScaleRange.upperBound))
+                Text("Or pinch thumb, index and middle finger together on both hands and pull them apart.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Toggle("Glowing hand outlines", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
             if game.recordWave > 0 || !game.feats.isEmpty || game.bestStars.values.contains(where: { $0 > 0 }) {
                 Button("Reset records and feats", role: .destructive) { game.resetRecords() }

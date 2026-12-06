@@ -31,7 +31,7 @@ enum FakeArt {
         }
         Art.install(model("Keep", joints: []), as: "Keep")
         Art.install(model("ArcherTower", joints: []), as: "ArcherTower")
-        for name in ["Board", "Ruins", "Palisade", "Bramble", "Arrow", "Bow", "Market"] {
+        for name in ["Board", "Ruins", "Palisade", "Bramble", "Arrow", "Bow", "Market", "Shadow"] {
             Art.install(model(name, joints: []), as: name)
         }
     }

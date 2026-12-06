@@ -108,15 +108,55 @@ enum Models {
         let d = Arena.halfDepth * 2
 
         if let art = Art.instance("Board", shadows: false) {
+            // The real table is the ground: the art is only burrows, edge dressing and the yard.
             root.addChild(art)
         } else {
             proceduralBoard(root, w: w, d: d)
         }
+        root.addChild(playAreaOutline(w: w, d: d))
 
         // A thick slab so fast throws can't tunnel through the table.
         staticBody(root, size: SIMD3<Float>(w, 0.2, d), centerY: -0.1)
         root.components.set(InputTargetComponent())
         return root
+    }
+
+    /// Where the play area ends on your table: gold corner brackets and a faint line between them.
+    /// Named "outline" so resizing the board can light it up.
+    static func playAreaOutline(w: Float, d: Float) -> Entity {
+        let outline = Entity()
+        outline.name = "outline"
+        let arm: Float = 0.06
+        let t: Float = 0.0035
+        let gold = glow(Models.gold, opacity: 0.7)
+        for sx: Float in [-1, 1] {
+            for sz: Float in [-1, 1] {
+                let corner = SIMD3<Float>(sx * w / 2, 0.0008, sz * d / 2)
+                add(outline, box(arm, 0.0012, t), gold, at: corner + SIMD3<Float>(-sx * arm / 2, 0, 0))
+                add(outline, box(t, 0.0012, arm), gold, at: corner + SIMD3<Float>(0, 0, -sz * arm / 2))
+            }
+        }
+        let faint = glow(.white, opacity: 0.16)
+        add(outline, box(w - 2 * arm, 0.0008, 0.0015), faint, at: SIMD3<Float>(0, 0.0006, -d / 2))
+        add(outline, box(w - 2 * arm, 0.0008, 0.0015), faint, at: SIMD3<Float>(0, 0.0006, d / 2))
+        add(outline, box(0.0015, 0.0008, d - 2 * arm), faint, at: SIMD3<Float>(-w / 2, 0.0006, 0))
+        add(outline, box(0.0015, 0.0008, d - 2 * arm), faint, at: SIMD3<Float>(w / 2, 0.0006, 0))
+        return outline
+    }
+
+    /// A soft dark disc under a unit's feet. The real table can't catch RealityKit's grounding
+    /// shadows, so this is what keeps the little figures standing on it rather than floating.
+    static func contactShadow(radius: Float) -> Entity {
+        let holder = Entity()
+        holder.name = "shadow"
+        if let art = Art.instance("Shadow", shadows: false) {
+            art.scale = SIMD3<Float>(radius, radius, radius)
+            holder.addChild(art)
+        } else {
+            add(holder, cylinder(0.0004, radius * 0.8), glow(.black, opacity: 0.25), at: .zero)
+        }
+        holder.position.y = 0.0006
+        return holder
     }
 
     private static func proceduralBoard(_ root: Entity, w: Float, d: Float) {

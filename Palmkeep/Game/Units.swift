@@ -366,4 +366,11 @@ struct HandRuntime {
     var grabbed: Entity.ID?
     var pinch = MotionSampler()
     var fist = MotionSampler()
+    /// The middle fingertip, for flicks.
+    var middle = MotionSampler()
+    /// Seconds since the middle finger left the thumb, while a flick may still fire.
+    var flickWindow: Float?
+    var flickLoaded = false
+    /// Thumb, index and middle together: half of the two-handed board grip.
+    var isGripping = false
 }
