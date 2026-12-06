@@ -38,6 +38,11 @@ final class GameController {
     /// Feats earned in any run, and the one to celebrate in the HUD right now.
     var feats = Feat.load()
     var latestFeat: Feat?
+    /// Stars for the run just won (1 to 3, by how much of the keep is left), and the best per difficulty.
+    var runStars = 0
+    var bestStars: [Difficulty: Int] = Dictionary(uniqueKeysWithValues: Difficulty.allCases.map {
+        ($0, UserDefaults.standard.integer(forKey: Prefs.bestStars($0)))
+    })
     @ObservationIgnored var latestFeatTimer: Float = 0
     @ObservationIgnored var pendingFeats: [Feat] = []
     /// Off for the DEBUG demo autopilot, so staged runs don't save records or feats.
@@ -170,6 +175,10 @@ final class GameController {
     func resetRecords() {
         recordWave = 0
         recordChain = 0
+        for difficulty in Difficulty.allCases {
+            bestStars[difficulty] = 0
+            UserDefaults.standard.removeObject(forKey: Prefs.bestStars(difficulty))
+        }
         UserDefaults.standard.removeObject(forKey: Prefs.recordWave)
         UserDefaults.standard.removeObject(forKey: Prefs.recordChain)
         feats = []
@@ -377,6 +386,17 @@ final class GameController {
         keep?.isEnabled = true
         keep?.position = Arena.keepCenter
         keep?.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+    }
+
+    /// A won campaign earns one star, two with half the keep standing, three with 85% of it.
+    static func stars(keepLeft share: Float) -> Int {
+        share >= Tuning.threeStarKeep ? 3 : share >= Tuning.twoStarKeep ? 2 : 1
+    }
+
+    private func recordStars() {
+        guard GameController.persistsProgress, runStars > (bestStars[runDifficulty] ?? 0) else { return }
+        bestStars[runDifficulty] = runStars
+        UserDefaults.standard.set(runStars, forKey: Prefs.bestStars(runDifficulty))
     }
 
     private func recordRun() {
@@ -830,9 +850,14 @@ final class GameController {
         if !endless && wave >= Arena.totalWaves {
             earn(.victory)
             if runDifficulty == .hard { earn(.unbreakable) }
+            runStars = GameController.stars(keepLeft: keepHP / keepMaxHP)
             phase = .victory
             recordRun()
+            recordStars()
             banner("VICTORY")
+            effects.floatText(runStars == 1 ? "1 STAR" : "\(runStars) STARS",
+                              at: Arena.keepCenter + SIMD3<Float>(0, 0.12, 0.06), color: Models.gold,
+                              size: 0.022, life: 4, hold: 3, rise: 0.01)
             play(.victory)
             return
         }

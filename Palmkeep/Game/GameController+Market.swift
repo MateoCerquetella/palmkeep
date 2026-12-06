@@ -95,7 +95,7 @@ extension GameController {
         }
 
         // Miniatures lift and turn while a hand is near or they're selected.
-        for slot in market.slots {
+        for slot in market.slots where slot.item != market.carry?.item {
             let active = slot.item == near || slot.item == selectedItem || slot.item == market.carry?.item
             let lift: Float = active ? 0.007 : 0
             slot.holder.position.y += (slot.rest.y + lift - slot.holder.position.y) * min(1, dt * 12)
@@ -217,11 +217,13 @@ extension GameController {
         // Picking it up is free; it's paid for when it lands. Short of embers, you can still
         // carry it onto one of yours to rank that up, so only warn here.
         if embers < price(of: item) { say("\(item.title): \(price(of: item)) embers to build.") }
-        // Built like the stall's miniatures (a model inside a holder), at full size.
-        let ghost = Entity()
-        ghost.addChild(display(item))
-        ghost.components.set(OpacityComponent(opacity: 1))
+        // The miniature itself leaves the shelf and grows to full size in your fingers.
+        guard let slot = market.slots.first(where: { $0.item == item }) else { return }
+        let ghost = slot.holder
         board.addChild(ghost)
+        let mini = ghost.children.first
+        ghost.scale = SIMD3<Float>(repeating: 1 / max(mini?.scale.x ?? 1, 0.01))
+        mini?.orientation = yawRotation(0)
         market.carry = (hand, item, ghost)
         selectedItem = item
         play(.grab, at: Tuning.marketSpot)
@@ -263,7 +265,7 @@ extension GameController {
         market.dropOK?.isEnabled = false
         market.dropBad?.isEnabled = false
         let local = carry.ghost.position + SIMD3<Float>(0, 0.012, 0)
-        carry.ghost.removeFromParent()
+        shelve(carry.item)
         let spot = SIMD3<Float>(local.x, 0, local.z)
         guard place, Arena.inBounds(spot), local.y < 0.3 else {
             // Let go off the board: it goes back on the shelf.
@@ -272,6 +274,15 @@ extension GameController {
         }
         selectedItem = carry.item
         placeSelectedItem(at: spot)
+    }
+
+    /// Puts a carried miniature back on its pallet.
+    private func shelve(_ item: ShopItem) {
+        guard let slot = market.slots.first(where: { $0.item == item }), let root = market.root else { return }
+        root.addChild(slot.holder)
+        slot.holder.scale = .one
+        slot.holder.position = slot.rest
+        slot.holder.children.first?.orientation = item == .palisade ? yawRotation(0) : yawRotation(0.3)
     }
 
     /// Gaze-and-pinch on a miniature selects it; then look at the board and pinch to build it.

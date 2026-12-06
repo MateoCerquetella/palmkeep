@@ -579,6 +579,8 @@ func playThrough() {
               n < Arena.totalWaves ? "wave \(n) cleared, back to building" : "wave 5 cleared: VICTORY")
     }
     check(game.phase == .victory, "campaign won by the bot")
+    check(game.runStars == GameController.stars(keepLeft: game.keepHP / game.keepMaxHP) && game.runStars >= 1,
+          "the win is rated \(game.runStars) star(s) for \(Int(game.keepHP / game.keepMaxHP * 100))% of the keep left")
     w.idle(0.3)
     Snapshot.take("10-victory", w)
     check(game.recordWave == Arena.totalWaves, "record wave saved (\(game.recordWave))")
@@ -1274,6 +1276,10 @@ func tableChecks() {
     for _ in 0..<5 { w.step(right: HandPose(pinchAt: pick + SIMD3(0, 0.15, 0.1), pinched: true)) }
     w.step(right: HandPose(pinchAt: pick + SIMD3(0, 0.15, 0.1), pinched: false))
     check(game.embers == e && game.market.carry == nil, "letting go off the board puts it back for free")
+    check(game.market.slots.allSatisfy { $0.holder.parent === game.market.root && $0.holder.scale == .one },
+          "every miniature is back on its pallet at stall size")
+    check(GameController.stars(keepLeft: 1) == 3 && GameController.stars(keepLeft: 0.6) == 2
+          && GameController.stars(keepLeft: 0.2) == 1, "stars: 3 at 85% of the keep, 2 at half, 1 for any win")
     // Gaze and pinch on a miniature selects it.
     check(game.tapMarket(game.market.slots[0].holder) && game.selectedItem == game.market.slots[0].item,
           "looking at a miniature and pinching selects it")

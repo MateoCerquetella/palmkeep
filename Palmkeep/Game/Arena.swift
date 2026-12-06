@@ -78,6 +78,9 @@ enum Tuning {
     /// Seconds between rallies; each rally calls `bossRallySize` gnawlings to its side.
     static var bossRallyEvery: Float = 8
     static var bossRallySize = 2
+    /// Share of the keep left standing for two and three stars.
+    static let twoStarKeep: Float = 0.5
+    static let threeStarKeep: Float = 0.85
     /// A Ward can't banish the Warlord; it burns this share of its max HP instead.
     static var bossWardShare: Float = 0.22
 }

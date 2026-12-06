@@ -94,6 +94,8 @@ The launcher also has sound and music toggles and a reset for your records. **Pa
 
 Your hands get a thin glowing outline (gold with bare hands, blue with javelins, brighter while you pinch or make a fist). It is drawn a centimetre toward your eyes so your real hands don't hide it. Turn it off in the launcher. Drag the bar under the game panel to move it anywhere; it then turns to face you.
 
+Winning the campaign earns stars: one for holding the keep, two with half of it standing, three with 85%. The launcher shows your best per difficulty.
+
 ## Art, sound and music
 
 The characters, buildings and board are hand-made models by Kay Lousberg (KayKit, CC0), converted

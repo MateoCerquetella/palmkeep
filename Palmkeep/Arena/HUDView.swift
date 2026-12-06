@@ -166,7 +166,7 @@ struct HUDView: View {
 
         case .victory:
             VStack(alignment: .leading, spacing: 12) {
-                EndPanel(title: "The keep stands!",
+                EndPanel(title: "The keep stands!", stars: game.runStars,
                          detail: "\(game.totalKills) raiders routed. Best chain: x\(game.bestChain).",
                          button: "Play again", thumbs: game.thumbsProgress) { game.restart() }
                 Button {
@@ -248,6 +248,8 @@ private struct ShopRow: View {
 
 private struct EndPanel: View {
     let title: String
+    /// Victory: 1 to 3 stars, by how much of the keep is left. Nil on defeat.
+    var stars: Int? = nil
     let detail: String
     let button: String
     /// Thumbs up (positive) or down (negative) held so far, -1...1.
@@ -257,6 +259,20 @@ private struct EndPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.title.weight(.bold))
+            if let stars {
+                HStack(spacing: 6) {
+                    star(1, of: stars)
+                    star(2, of: stars)
+                    star(3, of: stars)
+                    Text(stars == 3 ? "A near-perfect defense"
+                         : stars == 2 ? "Finish with 85% of the keep standing for the third star"
+                         : "Finish with half the keep standing for a second star")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(stars) of 3 stars")
+            }
             Text(detail).foregroundStyle(.secondary)
             Button(button, action: action)
                 .buttonStyle(.borderedProminent)
@@ -270,6 +286,14 @@ private struct EndPanel: View {
                 .tint(thumbs > 0 ? .green : .orange)
             }
         }
+    }
+}
+
+extension EndPanel {
+    private func star(_ k: Int, of stars: Int) -> some View {
+        Image(systemName: k <= stars ? "star.fill" : "star")
+            .font(.title)
+            .foregroundStyle(k <= stars ? Color.yellow : Color.white.opacity(0.35))
     }
 }
 

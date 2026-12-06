@@ -59,6 +59,12 @@ struct ContentView: View {
                 Label("Best: wave \(game.recordWave), chain x\(game.recordChain)", systemImage: "trophy.fill")
                     .foregroundStyle(.yellow)
             }
+            if game.bestStars.values.contains(where: { $0 > 0 }) {
+                Text(Difficulty.allCases.map { "\($0.title) " + String(repeating: "★", count: game.bestStars[$0] ?? 0)
+                    + String(repeating: "☆", count: 3 - (game.bestStars[$0] ?? 0)) }.joined(separator: "   "))
+                    .foregroundStyle(.yellow)
+                    .accessibilityLabel("Best stars: " + Difficulty.allCases.map { "\($0.title) \(game.bestStars[$0] ?? 0)" }.joined(separator: ", "))
+            }
 
             FeatsSection(feats: game.feats)
 
@@ -144,7 +150,7 @@ private struct SettingsSection: View {
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
             Toggle("Glowing hand outlines", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
-            if game.recordWave > 0 || !game.feats.isEmpty {
+            if game.recordWave > 0 || !game.feats.isEmpty || game.bestStars.values.contains(where: { $0 > 0 }) {
                 Button("Reset records and feats", role: .destructive) { game.resetRecords() }
             }
         }
