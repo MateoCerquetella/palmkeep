@@ -4,6 +4,16 @@ A mixed-reality tabletop defense game for Apple Vision Pro. Your real table beco
 
 ![A battle on the table](docs/hero.png)
 
+## No Apple silicon Mac? Install it with TestFlight
+
+Building for visionOS needs a Mac with Apple silicon. Intel Macs can't do it. The `TestFlight` workflow (`.github/workflows/testflight.yml`) builds and signs the app on a GitHub-hosted Apple silicon Mac and uploads it to TestFlight. You then install it on the Vision Pro from the TestFlight app. You need a paid Apple Developer Program membership.
+
+1. In the developer portal, register the App ID `dev.palmkeep.app` (or your own, saved as the repository variable `BUNDLE_ID`). In App Store Connect, create a visionOS app with that bundle ID.
+2. In App Store Connect, go to **Users and Access > Integrations > Team Keys** and create a key with the **Admin** role (Xcode needs Admin to create a distribution certificate). Download the `.p8` file.
+3. Add the repository secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. For `ASC_KEY_P8`, use the output of `base64 -i AuthKey_XXXX.p8`.
+4. Run the workflow: **Actions > TestFlight > Run workflow**, or `gh workflow run TestFlight`. Each run uploads a new build number.
+5. After processing (5 to 30 minutes), go to App Store Connect **TestFlight > Internal Testing** and add yourself. On the Vision Pro, install **TestFlight** from the App Store, open it and install Palmkeep.
+
 ## First run on your Vision Pro
 
 1. On the Mac: `brew install xcodegen`, then in this folder run `xcodegen` (or `tools/mac-build.sh` to also run a simulator build that shows any compile errors).

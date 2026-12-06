@@ -1,0 +1,107 @@
+# Signs Palmkeep on a GitHub-hosted Apple silicon Mac and uploads it to TestFlight, so it can be
+# installed on Apple Vision Pro from the TestFlight app. No local Mac needed (an Intel Mac can't
+# build visionOS apps). Signing is Xcode's cloud-managed signing with an App Store Connect API key:
+# certificates and profiles are created on the fly, nothing is exported from a keychain.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   APPLE_TEAM_ID   your 10-character team ID (developer.apple.com > Account > Membership)
+#   ASC_KEY_ID      App Store Connect API key ID (Users and Access > Integrations > Team Keys, role Admin)
+#   ASC_ISSUER_ID   the issuer ID shown above the keys list
+#   ASC_KEY_P8      the downloaded AuthKey_XXXX.p8, base64-encoded (base64 -i AuthKey_XXXX.p8)
+# Optional repository variable BUNDLE_ID (default dev.palmkeep.app). It must match the app record
+# you created in App Store Connect.
+name: TestFlight
+on:
+  workflow_dispatch:
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      BUNDLE: ${{ vars.BUNDLE_ID || 'dev.palmkeep.app' }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the secrets are set
+        run: |
+          missing=""
+          for v in TEAM KEY_ID ISSUER; do [ -n "${!v}" ] || missing="$missing $v"; done
+          [ -n "${{ secrets.ASC_KEY_P8 }}" ] || missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing (see the top of testflight.yml)"; exit 1; fi
+      - name: Install the API key
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          KEY=~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
+          printf '%s' "$P8" | base64 --decode > "$KEY"
+          grep -q "BEGIN PRIVATE KEY" "$KEY" || { echo "::error::ASC_KEY_P8 is not a base64-encoded .p8 key"; exit 1; }
+          echo "KEY_PATH=$KEY" >> "$GITHUB_ENV"
+      - name: Pick the newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+      - name: Make sure the visionOS platform is installed
+        run: xcodebuild -showsdks | grep -qi xros || xcodebuild -downloadPlatform visionOS
+      - name: Generate the project
+        run: brew install xcodegen && xcodegen generate
+      - name: Archive (signed for the App Store)
+        run: |
+          set -o pipefail
+          xcodebuild -project Palmkeep.xcodeproj -scheme Palmkeep -configuration Release \
+            -destination 'generic/platform=visionOS' -archivePath build/Palmkeep.xcarchive \
+            DEVELOPMENT_TEAM="$TEAM" PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            archive 2>&1 | tee archive.log | grep -E "error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" archive.log
+      - name: Export and upload to TestFlight
+        run: |
+          set -o pipefail
+          plist() {
+            cat > ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$1</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          }
+          export_archive() {
+            xcodebuild -exportArchive -archivePath build/Palmkeep.xcarchive -exportPath build/export \
+              -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates \
+              -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+              2>&1 | tee -a export.log
+          }
+          plist upload
+          if export_archive && grep -qE "Upload succeeded|EXPORT SUCCEEDED" export.log; then
+            echo "Uploaded build $BUILD_NUMBER with xcodebuild."
+          else
+            echo "xcodebuild upload didn't go through; exporting the .ipa and uploading with altool."
+            plist export
+            export_archive
+            ipa=$(ls build/export/*.ipa | head -1)
+            xcrun altool --upload-app -f "$ipa" -t visionos --apiKey "$KEY_ID" --apiIssuer "$ISSUER" 2>&1 | tee -a export.log
+            grep -qiE "No errors uploading|UPLOAD SUCCEEDED" export.log
+          fi
+          echo "Build 1.0.0 ($BUILD_NUMBER) is processing in App Store Connect. It shows up in TestFlight in about 5 to 30 minutes."
+      - name: Remove the API key
+        if: always()
+        run: rm -rf ~/.appstoreconnect
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: testflight-logs
+          path: |
+            archive.log
+            export.log
