@@ -31,6 +31,11 @@ final class Market {
     var halo: ModelEntity?
     /// The defense in your fingers: which hand, what, and the full-size ghost following the pinch.
     var carry: (hand: Int, item: ShopItem, ghost: Entity)?
+    /// Dragging a wall: where a carried barrier first touched the desk, and the preview pads.
+    var wallStart: SIMD3<Float>?
+    var wallMarks: [ModelEntity] = []
+    /// Where the barrier rests on the desk, and for how long, before it anchors a wall.
+    var wallRest: (spot: SIMD3<Float>, time: Float)?
     /// Where the carried defense would land: green when it can, red when it can't.
     var dropOK: ModelEntity?
     var dropBad: ModelEntity?
@@ -44,6 +49,15 @@ final class Market {
 extension Tuning {
     /// Board-space spot and turn of the stall: off the board's right edge, angled toward the player.
     static let marketSpot = SIMD3<Float>(Arena.halfWidth + 0.115, 0, 0.11)
+    /// A carried barrier this low (board m) has touched the desk and starts a wall...
+    static let wallTouch: Float = 0.035
+    /// ...lifted this high it's a single barrier again.
+    static let wallLift: Float = 0.09
+    /// Drag at least this far for a wall; one barrier per `wallSegment` of wall.
+    static let wallMinDrag: Float = 0.07
+    static let wallSegment: Float = 0.12
+    /// How long a barrier rests on the desk before it anchors a wall (s).
+    static let wallHold: Float = 0.25
     static let marketYaw: Float = -0.6
     /// Pallet tops in stall space (tools/assets/import_kaykit.py MARKET_SLOTS, top 0.0107).
     static let marketSlots: [SIMD3<Float>] = [SIMD3(-0.066, 0.0107, 0.035), SIMD3(-0.022, 0.0107, 0.042),
@@ -91,7 +105,7 @@ extension GameController {
                 if ended {
                     dropCarry(place: true)
                 } else {
-                    moveCarry(to: pose.pinchPoint, board: board)
+                    moveCarry(to: pose.pinchPoint, board: board, dt: dt)
                 }
             }
         }
@@ -235,7 +249,7 @@ extension GameController {
         play(.grab, at: Tuning.marketSpot)
     }
 
-    private func moveCarry(to pinch: SIMD3<Float>, board: Entity) {
+    private func moveCarry(to pinch: SIMD3<Float>, board: Entity, dt: Float = 0) {
         guard let carry = market.carry else { return }
         let local = board.convert(position: pinch, from: nil)
         // The defense hangs from your fingers.
@@ -245,6 +259,7 @@ extension GameController {
             ? facing((spot - Arena.keepCenter).flat)
             : facing(spot - Arena.keepCenter)
         let over = Arena.inBounds(spot) && local.y < 0.3
+        if carry.item == .palisade { trackWall(spot: spot, height: local.y, ghost: carry.ghost, dt: dt) }
         let ok = over && canDrop(carry.item, at: spot)
         market.dropOK?.isEnabled = over && ok
         market.dropBad?.isEnabled = over && !ok
@@ -277,6 +292,10 @@ extension GameController {
         market.dropOK?.isEnabled = false
         market.dropBad?.isEnabled = false
         market.dropLine?.isEnabled = false
+        let wallStart = market.wallStart
+        market.wallStart = nil
+        market.wallRest = nil
+        market.wallMarks.forEach { $0.isEnabled = false }
         let local = carry.ghost.position + SIMD3<Float>(0, 0.012, 0)
         shelve(carry.item)
         let spot = SIMD3<Float>(local.x, 0, local.z)
@@ -286,7 +305,88 @@ extension GameController {
             return
         }
         selectedItem = carry.item
+        if carry.item == .palisade, let start = wallStart, simd_distance(start, spot) > Tuning.wallMinDrag {
+            buildWall(from: start, to: spot)
+            return
+        }
         placeSelectedItem(at: spot)
+    }
+
+    // MARK: - Drag a wall
+
+    /// Carrying a barrier: touch it down on the desk and drag, and a wall runs from there to
+    /// where you let go, one barrier per 12 cm (as many as you can still build and afford).
+    private func trackWall(spot: SIMD3<Float>, height: Float, ghost: Entity, dt: Float) {
+        guard let board else { return }
+        if market.wallStart == nil {
+            // Set it down on the desk and hold it still a moment: that's where the wall starts.
+            if height < Tuning.wallTouch, Arena.inBounds(spot) {
+                if let rest = market.wallRest, simd_distance(rest.spot, spot) < 0.012 {
+                    market.wallRest = (rest.spot, rest.time + dt)
+                    if rest.time + dt >= Tuning.wallHold {
+                        market.wallStart = rest.spot
+                        market.wallRest = nil
+                        play(.build, at: rest.spot)
+                    }
+                } else {
+                    market.wallRest = (spot, 0)
+                }
+            } else {
+                market.wallRest = nil
+            }
+        } else if height > Tuning.wallLift {
+            market.wallStart = nil  // lifted off the desk: back to a single barrier
+        }
+        let plan = market.wallStart.map { wallPlan(from: $0, to: spot) } ?? []
+        while market.wallMarks.count < Tuning.maxPerDefense {
+            let mark = Models.marker(color: Models.wardBlue, opacity: 0.55)
+            mark.isEnabled = false
+            board.addChild(mark)
+            market.wallMarks.append(mark)
+        }
+        for (k, mark) in market.wallMarks.enumerated() {
+            mark.isEnabled = k < plan.count
+            guard k < plan.count else { continue }
+            mark.position = SIMD3<Float>(plan[k].x, 0.0012, plan[k].z)
+            mark.scale = SIMD3<Float>(0.03, 1, 0.03)
+        }
+        if let start = market.wallStart, simd_distance(start, spot) > Tuning.wallMinDrag {
+            ghost.orientation = facing(wallFacing(along: spot - start, at: spot))
+        }
+    }
+
+    /// Where the barriers of a wall from `a` to `b` go.
+    func wallPlan(from a: SIMD3<Float>, to b: SIMD3<Float>) -> [SIMD3<Float>] {
+        let length = simd_distance(a, b)
+        let room = max(0, Tuning.maxPerDefense - owned(.palisade))
+        // Each barrier costs more than the last: count how many the credits cover.
+        var affordable = 0
+        var left = embers
+        while affordable < room {
+            let raw = Float(ShopItem.palisade.cost) * (1 + 0.6 * Float(owned(.palisade) + affordable))
+            let cost = Int((raw / 5).rounded()) * 5
+            guard left >= cost else { break }
+            left -= cost
+            affordable += 1
+        }
+        let n = min(max(1, Int((length / Tuning.wallSegment).rounded(.up))), affordable)
+        guard n > 0 else { return [] }
+        return (0..<n).map { k in a + (b - a) * ((Float(k) + 0.5) / Float(n)) }
+    }
+
+    func buildWall(from a: SIMD3<Float>, to b: SIMD3<Float>) {
+        var built = 0
+        for spot in wallPlan(from: a, to: b) {
+            guard placementProblem(.palisade, at: spot) == nil else { continue }
+            selectedItem = .palisade
+            placeSelectedItem(at: spot, along: b - a)
+            built += 1
+        }
+        if built == 0 {
+            refuse(placementProblem(.palisade, at: b) ?? "No room for a wall there.")
+        } else if built > 1 {
+            say("A wall of \(built) barriers.", for: 2)
+        }
     }
 
     /// Puts a carried miniature back on its pallet.

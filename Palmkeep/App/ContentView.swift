@@ -100,6 +100,8 @@ struct ContentView: View {
                            detail: "In a wave, touch a gunner on top of its tower, then point at raiders: it fires fast, hard shots wherever you point for 8 seconds.")
                 ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Neon claws",
                            detail: "In a wave, make a fist: three blades slide out of your knuckles. Swipe across the table through raiders to slash them; keep slashing for a rampage.")
+                ControlRow(symbol: "line.diagonal", title: "Drag a wall",
+                           detail: "Carry a barrier from the stall, set it down on the desk and hold it still a moment, then drag: a wall of barriers runs to where you let go.")
                 ControlRow(symbol: "storefront", title: "Market stall",
                            detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
                 ControlRow(symbol: "hand.point.up.left.fill", title: "Touch two desk corners",

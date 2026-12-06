@@ -1304,6 +1304,33 @@ func tableChecks() {
     check(game.embers == e && game.market.carry == nil, "letting go off the board puts it back for free")
     check(game.market.slots.allSatisfy { $0.holder.parent === game.market.root && $0.holder.scale == .one },
           "every miniature is back on its pallet at stall size")
+    // Drag a wall: touch a carried barrier down on the desk, drag, let go.
+    let wallSlot = game.market.slots.first { $0.item == .palisade }!
+    let wallPick = wallSlot.holder.position(relativeTo: nil) + SIMD3(0, 0.018, 0)
+    let wallsBefore = game.walls.count
+    game.embers = 500
+    w.step(right: HandPose(pinchAt: wallPick, pinched: false))
+    w.step(right: HandPose(pinchAt: wallPick, pinched: true))
+    let wallA = SIMD3<Float>(-0.25, 0.02, 0.12)
+    let wallB = SIMD3<Float>(-0.03, 0.02, 0.17)
+    for k in 1...10 {
+        w.step(right: HandPose(pinchAt: wallPick + (w.world(wallA + SIMD3(0, 0.05, 0)) - wallPick) * Float(k) / 10, pinched: true))
+    }
+    check(game.market.wallStart == nil, "a barrier carried high is still a single barrier")
+    for _ in 0..<12 { w.step(right: HandPose(pinchAt: w.world(wallA), pinched: true)) }
+    check(game.market.wallStart == nil, "just touching down isn't a wall yet")
+    for _ in 0..<20 { w.step(right: HandPose(pinchAt: w.world(wallA), pinched: true)) }
+    check(game.market.wallStart != nil, "setting a carried barrier down on the desk and holding it still starts a wall")
+    for k in 1...12 { w.step(right: HandPose(pinchAt: w.world(wallA + (wallB - wallA) * Float(k) / 12), pinched: true)) }
+    check(game.market.wallMarks.filter(\.isEnabled).count == 2, "dragging along the desk previews the barriers")
+    w.step(right: HandPose(pinchAt: w.world(wallB), pinched: false))
+    check(game.walls.count == wallsBefore + 2, "letting go builds a wall of barriers along the drag")
+    if let last = game.walls.last {
+        let run = simd_normalize(SIMD3<Float>(last.b.x - last.a.x, 0, last.b.y - last.a.y))
+        let dragged = simd_normalize(SIMD3<Float>(wallB.x - wallA.x, 0, wallB.z - wallA.z))
+        check(abs(simd_dot(run, dragged)) > 0.98, "the barriers line up with the drag")
+    }
+    check(game.market.wallMarks.allSatisfy { !$0.isEnabled }, "the preview clears")
     check(GameController.stars(keepLeft: 1) == 3 && GameController.stars(keepLeft: 0.6) == 2
           && GameController.stars(keepLeft: 0.2) == 1, "stars: 3 at 85% of the keep, 2 at half, 1 for any win")
     // Gaze and pinch on a miniature selects it.

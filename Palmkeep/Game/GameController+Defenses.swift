@@ -34,7 +34,17 @@ extension GameController {
         return nil
     }
 
-    func placeSelectedItem(at point: SIMD3<Float>) {
+    /// The way a barrier faces: away from the core, square to `along` (the wall's direction).
+    func wallFacing(along: SIMD3<Float>, at spot: SIMD3<Float>) -> SIMD3<Float> {
+        var across = along.flat
+        across = simd_length(across) > 1e-4 ? simd_normalize(across) : SIMD3<Float>(1, 0, 0)
+        var radial = SIMD3<Float>(across.z, 0, -across.x)
+        if simd_dot(radial, spot - Arena.keepCenter) < 0 { radial = -radial }
+        return radial
+    }
+
+    /// `along`: for a barrier, the direction of the wall it's part of (nil: square to the core).
+    func placeSelectedItem(at point: SIMD3<Float>, along: SIMD3<Float>? = nil) {
         guard phase == .building, let board else { return }
         let spot = SIMD3<Float>(point.x, 0, point.z)
         // Pinching one of your own defenses ranks it up (with nothing selected, or the same kind).
@@ -58,6 +68,7 @@ extension GameController {
         case .palisade:
             var radial = (spot - Arena.keepCenter).flat
             radial = simd_length(radial) > 1e-4 ? simd_normalize(radial) : SIMD3<Float>(0, 0, -1)
+            if let along { radial = wallFacing(along: along, at: spot) }
             let across = SIMD3<Float>(-radial.z, 0, radial.x)
             let entity = Models.palisade()
             entity.position = spot
