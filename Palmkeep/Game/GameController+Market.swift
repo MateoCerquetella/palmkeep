@@ -316,15 +316,30 @@ extension GameController {
         market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
-        // Diagnostics: a plain sphere and an unstripped tower beside the carried one.
-        let probe = ModelEntity(mesh: .generateSphere(radius: 0.01), materials: [UnlitMaterial(color: .red)])
-        probe.position = spot + SIMD3<Float>(-0.06, 0.06, 0)
-        board.addChild(probe)
-        let control = Models.archerTower()
-        control.position = spot + SIMD3<Float>(0.07, 0.06, 0)
-        board.addChild(control)
+        // Diagnostics, left to right at the back of the board:
+        // V1 stripped tower wrapped in a holder, V2 only the physics body removed,
+        // V3 stripped without a puppet, V4 stripped with a puppet (like the carried one).
+        for (k, x) in [Float(-0.2), -0.1, 0.0, 0.1].enumerated() {
+            let t = Models.archerTower()
+            switch k {
+            case 0: strip(t)
+            case 1: t.components.remove(PhysicsBodyComponent.self)
+            default: strip(t)
+            }
+            if k == 3, let archer = t.findEntity(named: "Archer")?.children.first, let p = Puppet(archer, name: "Archer") {
+                market.puppets.append(p)
+            }
+            var node: Entity = t
+            if k == 0 {
+                let holder = Entity()
+                holder.addChild(t)
+                node = holder
+            }
+            node.position = SIMD3<Float>(x, 0.04, -0.1)
+            board.addChild(node)
+        }
         if let ghost = market.carry?.ghost {
-            print("Palmkeep demo: components \(ghost.components.count), children \(ghost.children.map(\.name))")
+            print("Palmkeep demo: children \(ghost.children.map(\.name))")
             print("Palmkeep demo: carrying \(ghost.parent?.name ?? "-")  \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
         }
     }
