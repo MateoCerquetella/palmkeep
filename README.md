@@ -51,6 +51,7 @@ A mixed-reality tabletop defense game for Apple Vision Pro. Your real table beco
 
    Clearing a wave pays a bonus. Kills within 1.5 s build a chain (DOUBLE, TRIPLE, MAYHEM, ROUT), and each chain step adds embers.
 5. **Win or lose.** Beat wave 5 to win, then optionally keep going in **endless mode**, where every wave grows. If the keep falls, it crumbles into the table and leaves smoking ruins, with gnawlings dancing on the rubble. Big titles like WAVE CLEARED hold for about two seconds, and a new one replaces the last. Your best wave and best chain are saved.
+6. **Feats.** Eleven goals reward playing with flair: throw a raider off the table, bowl one thrown raider into three others, dig out a Digger, banish five with one Ward, chain eight, max a defense, clear wave 3 or later without the keep taking a hit, fell a Warlord, win, win on Warlord, and clear endless wave 10. Each is earned once (never in training), announced in the HUD and over the keep, and shown as a grid in the launcher.
 
 **Difficulty** (launcher window):
 - **Squire:** fewer raiders, a sturdier keep and more embers.
@@ -181,6 +182,8 @@ The checks cover:
 - **Shop rules:** the keep, edge, burrow and stacking checks, rising prices, and the cap of 4 per defense.
 - **Ranks:** costs, the same-kind and nothing-selected rank-ups, the rank 3 cap, sturdier palisades, and the pennants.
 - **Text:** kill labels stack instead of overlapping, titles hold and replace each other.
+- **Feats:** none in training; the bot's campaign earns Victory and Warlord Felled; each is earned once, saved, and cleared with records.
+- **HUD layout:** the panel's lower edge stays above the keep whatever its height.
 - **The Digger:** it's underground, it can't be grabbed, a slam digs it out, and left alone it tunnels under a palisade to the keep.
 - **Regression checks from code review:**
   - Practice raiders come back if you slam them during the Ward lesson.
