@@ -26,7 +26,7 @@ xcrun simctl terminate "$dev" dev.palmkeep.app || true
 sleep 2
 xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > shots/showcase.log 2>&1 &
 taken=""
-for i in $(seq 1 400); do
+for i in $(seq 1 1200); do
   sleep 0.5
   name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" shots/showcase.log | awk '{print $2}' | tail -1)
   [ -z "$name" ] && continue
