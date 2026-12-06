@@ -718,7 +718,9 @@ func playThrough() {
     print("\n▶ Leave and come back")
     game.resetToPlacement()
     w.idle(0.2)
-    check(game.phase == .placing && game.board == nil && game.root.children.isEmpty, "leaving clears the scene")
+    check(game.phase == .placing && game.board == nil
+          && game.root.children.allSatisfy { ["handGlow", "touchRing"].contains($0.name) },
+          "leaving clears the scene (only the hand outline and the touch ring stay)")
     game.placeInFront()
     w.idle(0.2)
     check(game.phase == .tutorial, "placing again restarts training")
@@ -1159,6 +1161,123 @@ func gauntletChecks() {
           "a plain fist or an open hand isn't a thumbs vote")
 }
 
+
+/// The in-world shop, touching the table to set the board, the hand outline and the movable panel.
+@MainActor
+func tableChecks() {
+    print("\n▶ Market stall, touch the table, hand outline, movable panel")
+    // Touch the table: point, hold the fingertip still, and the board lands there.
+    let w = World()
+    let game = w.game
+    let spot = SIMD3<Float>(0.2, 0.74, -0.5)
+    var point = HandPose(pinchAt: spot + SIMD3(0, 0.0, 0), pinched: false)
+    point.indexTip = spot + SIMD3(0, 0.007, 0)
+    point.indexKnuckle = point.indexTip + SIMD3(0, 0.03, 0.065)
+    point.middleTip = point.middleKnuckle + SIMD3(0, -0.03, 0)
+    point.ringTip = point.ringKnuckle + SIMD3(0, -0.03, 0)
+    point.littleTip = point.littleKnuckle + SIMD3(0, -0.03, 0)
+    check(point.isPointing && !HandPose(pinchAt: spot, pinched: false).isPointing, "a pointing finger is told apart from an open hand")
+    for _ in 0..<30 { w.step(right: point) }
+    check(game.phase == .placing && game.touch.ring?.isEnabled == true, "holding a fingertip on the table fills a ring")
+    for _ in 0..<60 { w.step(right: point) }
+    check(game.board != nil, "held still long enough, the board is set")
+    if let board = game.board {
+        check(simd_distance(board.position, spot) < 0.003, "the board lands where the finger touched, flush with the tabletop")
+    }
+    // A moving finger doesn't place anything.
+    let w2 = World()
+    for k in 0..<120 {
+        var moving = point
+        moving.indexTip += SIMD3(Float(k) * 0.002, 0, 0)
+        w2.step(right: moving)
+    }
+    check(w2.game.board == nil, "a finger sliding around doesn't set the board")
+
+    // The hand outline follows tracked joints and switches off when asked.
+    var traced = HandPose(pinchAt: w.world(SIMD3(0, 0.15, 0.2)), pinched: false)
+    traced.outline = [[traced.wrist, traced.indexKnuckle, traced.indexTip], [traced.wrist, traced.thumbTip],
+                      [traced.middleKnuckle, traced.middleTip], [traced.ringKnuckle, traced.ringTip],
+                      [traced.wrist, traced.littleKnuckle, traced.littleTip],
+                      [traced.indexKnuckle, traced.middleKnuckle, traced.ringKnuckle, traced.littleKnuckle]]
+    w.step(right: traced)
+    let lit = game.glow.bones[1].filter(\.isEnabled)
+    check(lit.count == 10 && game.glow.tips[1].filter(\.isEnabled).count == 5, "the outline traces every bone, with a dot on each fingertip")
+    if let bone = lit.first {
+        let mid = (traced.wrist + traced.indexKnuckle) / 2
+        check(simd_distance(bone.position(relativeTo: nil), mid) < 0.002, "outline bones sit on the joints")
+    }
+    game.handGlowOn = false
+    w.step(right: traced)
+    check(game.glow.bones[1].allSatisfy { !$0.isEnabled }, "the outline can be turned off")
+    game.handGlowOn = true
+
+    // The panel's grab bar drags it around and it stays put. (Give the stand-in panel a size.)
+    game.hud?.headlessSize = SIMD3<Float>(0.3, 0.2, 0.01)
+    w.step()
+    guard let handle = game.hudHandle, let hud = game.hud else {
+        check(false, "the panel has a grab bar")
+        return
+    }
+    check(handle.parent === game.board, "the panel has a grab bar")
+    let before = hud.position
+    let grabAt = w.world(handle.position)
+    game.dragHUD(entity: handle, to: grabAt)
+    game.dragHUD(entity: handle, to: grabAt + w.board.convert(direction: SIMD3(0.3, 0.05, 0.1), to: nil))
+    game.endHUDDrag()
+    w.step()
+    check(abs(hud.position.x - before.x - 0.3) < 0.01 && abs(hud.position.z - before.z - 0.1) < 0.01
+          && abs(hud.position.y - before.y - 0.05) < 0.01, "dragging the grab bar moves the panel")
+    check(simd_distance(handle.position, hud.position - SIMD3(0, 0.1 + 0.02, 0)) < 0.001,
+          "the grab bar follows the panel, just under it")
+    game.dragHUD(entity: game.board!, to: grabAt)
+    check(game.hudDrag == nil, "dragging anything else doesn't move the panel")
+
+    // Market stall: pinch a miniature, carry it over the board, let go.
+    game.skipTutorial()
+    w.step()
+    check(game.phase == .building && game.market.root?.isEnabled == true && game.market.slots.count == 4,
+          "the market stall opens in the build phase with four defenses")
+    game.embers = 500
+    w.step()
+    let towerSlot = game.market.slots.first { $0.item == .archerTower }!
+    let pick = towerSlot.holder.position(relativeTo: nil) + SIMD3(0, 0.018, 0)
+    check(towerSlot.tag != nil, "each miniature has a price tag")
+    for _ in 0..<3 { w.step(right: HandPose(pinchAt: pick, pinched: false)) }
+    w.step(right: HandPose(pinchAt: pick, pinched: true))
+    check(game.market.carry?.item == .archerTower, "pinching a miniature picks it up")
+    let target = SIMD3<Float>(0.15, 0, -0.08)
+    for k in 1...20 {
+        let p = pick + (w.world(target + SIMD3(0, 0.05, 0)) - pick) * Float(k) / 20
+        w.step(right: HandPose(pinchAt: p, pinched: true))
+    }
+    check(game.market.dropOK?.isEnabled == true, "over a free spot, a green marker shows where it lands")
+    let towersBefore = game.towers.count
+    let embersBefore = game.embers
+    w.step(right: HandPose(pinchAt: w.world(target + SIMD3(0, 0.05, 0)), pinched: false))
+    check(game.towers.count == towersBefore + 1 && game.embers < embersBefore, "letting go over the board builds it there")
+    if let t = game.towers.last { check(simd_distance(t.position, target) < 0.01, "right under your fingers") }
+    check(game.market.carry == nil, "the hand is empty again")
+    // Carry another tower onto the first: rank up.
+    for _ in 0..<3 { w.step(right: HandPose(pinchAt: pick, pinched: false)) }
+    w.step(right: HandPose(pinchAt: pick, pinched: true))
+    for _ in 0..<5 { w.step(right: HandPose(pinchAt: w.world(target + SIMD3(0, 0.05, 0)), pinched: true)) }
+    w.step(right: HandPose(pinchAt: w.world(target + SIMD3(0, 0.05, 0)), pinched: false))
+    check(game.towers.last?.rank == 2 && game.towers.count == towersBefore + 1, "dropping one on its twin ranks it up")
+    // Let go off the board: back on the shelf, nothing spent.
+    let e = game.embers
+    w.step(right: HandPose(pinchAt: pick, pinched: false))
+    w.step(right: HandPose(pinchAt: pick, pinched: true))
+    for _ in 0..<5 { w.step(right: HandPose(pinchAt: pick + SIMD3(0, 0.15, 0.1), pinched: true)) }
+    w.step(right: HandPose(pinchAt: pick + SIMD3(0, 0.15, 0.1), pinched: false))
+    check(game.embers == e && game.market.carry == nil, "letting go off the board puts it back for free")
+    // Gaze and pinch on a miniature selects it.
+    check(game.tapMarket(game.market.slots[0].holder) && game.selectedItem == game.market.slots[0].item,
+          "looking at a miniature and pinching selects it")
+    game.startWave()
+    w.step()
+    check(game.market.root?.isEnabled == false, "the stall closes when the wave starts")
+}
+
 /// The longbow: nock with both hands, draw, loose; arrows fly an arc, pierce and stick.
 @MainActor
 func bowChecks() {
@@ -1422,6 +1541,7 @@ MainActor.assumeIsolated {
         featureChecks()
         bowChecks()
         gauntletChecks()
+        tableChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

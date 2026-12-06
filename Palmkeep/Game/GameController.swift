@@ -68,6 +68,9 @@ final class GameController {
             sounds.effectsOn = soundEffectsOn
         }
     }
+    var handGlowOn = Prefs.bool(Prefs.handGlow, default: true) {
+        didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
+    }
     var musicOn = Prefs.bool(Prefs.music, default: true) {
         didSet {
             UserDefaults.standard.set(musicOn, forKey: Prefs.music)
@@ -84,6 +87,9 @@ final class GameController {
     @ObservationIgnored var reachMarker: Entity?
     @ObservationIgnored var longbow = Longbow()
     @ObservationIgnored var gauntlet = Gauntlet()
+    @ObservationIgnored var market = Market()
+    @ObservationIgnored var touch = TableTouch()
+    @ObservationIgnored var glow = HandGlow()
     /// End screen: how far a thumbs up (positive) or thumbs down (negative) has been held, -1...1.
     var thumbsProgress: Double = 0
     /// Defenses still growing up out of the table: entity, age, full scale.
@@ -94,6 +100,11 @@ final class GameController {
     @ObservationIgnored var keepRig: Rig?
     @ObservationIgnored var tutorialHint: (root: Entity, arrow: Entity, ring: Entity)?
     @ObservationIgnored var hud: Entity? { didSet { attachHUD() } }
+    /// Where the player dragged the panel, relative to its spot behind the board (board space).
+    @ObservationIgnored var hudOffset = SIMD3<Float>.zero
+    @ObservationIgnored var hudMoved = false
+    @ObservationIgnored var hudHandle: Entity?
+    @ObservationIgnored var hudDrag: (offset: SIMD3<Float>, point: SIMD3<Float>)?
     @ObservationIgnored var board: Entity?
     @ObservationIgnored var keep: Entity?
     /// Rubble that replaces the keep after a defeat, and the raiders dancing on it.
@@ -269,8 +280,10 @@ final class GameController {
         if photoFreeze { return }
         #endif
 
+        updateHandGlow()
         if phase == .placing {
             syncTableHighlights()
+            updateTouchPlacement(dt: dt)
             return
         }
         guard board != nil else { return }
@@ -278,6 +291,7 @@ final class GameController {
         updateHands(dt: dt)
         updateBow(dt: dt)
         updateGauntlet(dt: dt)
+        updateMarket(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         updateTutorialHint()
@@ -467,7 +481,7 @@ final class GameController {
         placeBoard(at: point)
     }
 
-    private func placeBoard(at point: SIMD3<Float>) {
+    func placeBoard(at point: SIMD3<Float>) {
         clearHighlights()
         let newBoard = Models.board()
         var yaw: Float = 0
@@ -518,26 +532,64 @@ final class GameController {
         guard let hud else { return }
         guard let board else {
             hud.removeFromParent()
+            hudHandle?.removeFromParent()
             return
         }
         if hud.parent !== board {
             hud.removeFromParent()
             board.addChild(hud)
         }
-        hud.position = SIMD3<Float>(0, 0.25, -Arena.halfDepth - 0.04)
+        hud.position = SIMD3<Float>(0, 0.25, -Arena.halfDepth - 0.04) + hudOffset
+        if hudHandle == nil {
+            // Looks and works like a window's grab bar: look at it (or reach for it) and drag.
+            let handle = Entity()
+            handle.name = "hudHandle"
+            Models.add(handle, Models.box(0.07, 0.0065, 0.002), Models.glow(.white, opacity: 0.75), at: .zero)
+            handle.components.set(CollisionComponent(shapes: [.generateBox(size: SIMD3<Float>(0.14, 0.04, 0.02))]))
+            handle.components.set(InputTargetComponent())
+            handle.components.set(HoverEffectComponent())
+            hudHandle = handle
+        }
+        if let handle = hudHandle, handle.parent !== board { board.addChild(handle) }
         layoutHUD()
     }
 
     /// The HUD floats behind the board with its lower edge above the keep's silhouette, so the
     /// castle never hides the shop. The panel grows and shrinks with the phase, so this follows
-    /// its height every frame.
+    /// its height every frame. Once you've dragged it somewhere, it also turns to face you.
     func layoutHUD() {
         guard let hud, hud.parent != nil else { return }
         let height = hud.visualBounds(relativeTo: hud).extents.y
         guard height > 0.01 else { return }
-        let y = feel.hudFloor + height / 2
+        let y = feel.hudFloor + height / 2 + hudOffset.y
         if abs(hud.position.y - y) > 0.002 { hud.position.y = y }
+        if hudMoved, let board, let head = tracking.devicePose() {
+            let local = board.convert(position: head.translation, from: nil)
+            let to = local - hud.position
+            if abs(to.x) + abs(to.z) > 0.05 { hud.orientation = yawRotation(atan2(to.x, to.z)) }
+        }
+        if let handle = hudHandle {
+            handle.position = hud.position - SIMD3<Float>(0, height / 2 + 0.02, 0)
+            handle.orientation = hud.orientation
+        }
     }
+
+    /// Dragging the grab bar under the panel moves it (in board space, so it stays with the board).
+    func dragHUD(entity: Entity, to world: SIMD3<Float>) {
+        guard let handle = hudHandle, let board, isEntity(entity, inside: handle) else { return }
+        let local = board.convert(position: world, from: nil)
+        if hudDrag == nil { hudDrag = (hudOffset, local) }
+        guard let start = hudDrag else { return }
+        var offset = start.offset + (local - start.point)
+        offset = offset.clamped(lowerBound: SIMD3<Float>(-1.2, -0.3, -1.0), upperBound: SIMD3<Float>(1.2, 1.0, 1.0))
+        hudOffset = offset
+        hudMoved = true
+        hud?.position.x = offset.x
+        hud?.position.z = -Arena.halfDepth - 0.04 + offset.z
+        layoutHUD()
+    }
+
+    func endHUDDrag() { hudDrag = nil }
 
     /// Wipes the board so the player can pick a new spot.
     func resetToPlacement() {
@@ -551,6 +603,10 @@ final class GameController {
         let weapon = gauntlet.weapon
         gauntlet = Gauntlet()
         gauntlet.weapon = weapon
+        market = Market()
+        hudOffset = .zero
+        hudMoved = false
+        hudDrag = nil
         keep = nil
         wardRing = nil
         wardFill = nil
@@ -579,6 +635,7 @@ final class GameController {
             }
 
         case .building:
+            if tapMarket(entity) { return }
             guard let board, isEntity(entity, inside: board) else { return }
             placeSelectedItem(at: board.convert(position: worldPoint, from: nil))
 

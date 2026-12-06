@@ -43,6 +43,16 @@ struct ArenaView: View {
                     game.handleTap(on: value.entity, worldPoint: point)
                 }
         )
+        // The grab bar under the floating panel: drag it anywhere, like a window.
+        .simultaneousGesture(
+            DragGesture()
+                .targetedToAnyEntity()
+                .onChanged { value in
+                    let point = value.convert(value.location3D, from: .local, to: .scene)
+                    game.dragHUD(entity: value.entity, to: point)
+                }
+                .onEnded { _ in game.endHUDDrag() }
+        )
         .task {
             await appModel.tracking.start()
         }

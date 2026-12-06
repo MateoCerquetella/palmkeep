@@ -409,6 +409,39 @@ def build_board(name="Board"):
     export(name, animated=False)
 
 
+# The market stall beside the board: a grass island with the market house at the back and four
+# pallets in a row at the front where the miniature defenses stand (Market.slots in Swift).
+MARKET_K = 0.03
+MARKET_SLOTS = [(-0.066, 0.035), (-0.022, 0.042), (0.022, 0.042), (0.066, 0.035)]
+
+
+def build_market(name="Market"):
+    reset()
+    grass = template("tiles/base/hex_grass.gltf")
+    greener(grass)
+    w, row = 2 * MARKET_K, 1.5 * 1.1547 * MARKET_K
+    for (q, r) in [(0, 0), (1, 0), (-1, 0), (0.5, 1), (-0.5, 1), (0.5, -1), (-0.5, -1)]:
+        place_copy(grass, q * w, r * row, MARKET_K)
+    house = template("buildings/blue/building_market_blue.gltf")
+    lo, hi = world_bounds([o for o in house])
+    s = 0.11 / (hi.x - lo.x)
+    place_copy(house, 0, -0.04, s)
+    pallet = template("decoration/props/pallet.gltf")
+    ps = 0.04 / 0.3
+    for (x, z) in MARKET_SLOTS:
+        place_copy(pallet, x, z, ps)
+    print(f"MARKET_SLOT_TOP {0.08 * ps:.4f}")
+    for path, x, z, k, yaw in [("decoration/props/barrel.gltf", -0.085, -0.01, 0.1, 0),
+                               ("decoration/props/sack.gltf", 0.088, -0.005, 0.16, 0.6),
+                               ("decoration/props/crate_A_small.gltf", 0.072, -0.04, 0.12, 0.3),
+                               ("decoration/props/flag_blue.gltf", -0.07, -0.055, 0.14, 0)]:
+        place_copy(template(path), x, z, k, yaw)
+    for o in [o for o in bpy.data.objects if o.hide_render]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    join_static(name)
+    export(name, animated=False)
+
+
 def export(name, animated):
     path = os.path.join(OUT, f"{name}.usdz")
     bpy.ops.wm.usd_export(
@@ -468,6 +501,8 @@ if __name__ == "__main__":
             build_prop(name, spec)
     if wanted("Board"):
         build_board()
+    if wanted("Market"):
+        build_market()
     if CLIP_TABLES and not only:
         write_clip_swift()
     print("KAYKIT_DONE")

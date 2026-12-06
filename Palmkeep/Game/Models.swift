@@ -532,6 +532,26 @@ enum Models {
         return (root, arrow, ring)
     }
 
+    /// A small text sign that always turns to face you, centred on its origin.
+    static func label(_ text: String, size: Float, color: UIColor) -> Entity {
+        let mesh = MeshResource.generateText(text,
+                                             extrusionDepth: size * 0.15,
+                                             font: .systemFont(ofSize: CGFloat(size), weight: .heavy),
+                                             containerFrame: .zero,
+                                             alignment: .center,
+                                             lineBreakMode: .byClipping)
+        let holder = Entity()
+        holder.components.set(BillboardComponent())
+        let center = mesh.bounds.center
+        let shadow = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: Effects.textShadow)])
+        shadow.position = SIMD3<Float>(-center.x + size * 0.07, -center.y - size * 0.09, -size * 0.25)
+        holder.addChild(shadow)
+        let model = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
+        model.position = SIMD3<Float>(-center.x, -center.y, 0)
+        holder.addChild(model)
+        return holder
+    }
+
     // MARK: - Ward indicator
 
     /// Flat glowing disc of radius 1, scaled at runtime. Starts hidden.

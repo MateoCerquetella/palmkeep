@@ -100,17 +100,27 @@ struct HUDView: View {
 
         case .building:
             VStack(alignment: .leading, spacing: 10) {
-                Text("Build phase. Pick a defense, then look at the board and pinch to place it. Pinch one of yours to rank it up.")
+                Text("Build phase. Grab a defense from the market stall and drop it on the board. Drop it on one of yours to rank it up.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 WavePreview(entries: game.nextWavePreview, twist: game.nextWaveTwist)
-                ForEach(ShopItem.allCases) { item in
-                    ShopRow(item: item,
-                            price: game.price(of: item),
-                            owned: game.owned(item),
-                            selected: game.selectedItem == item,
-                            affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
-                        game.selectedItem = game.selectedItem == item ? nil : item
+                if game.tracking.handTrackingAvailable {
+                    if let item = game.selectedItem {
+                        ShopRow(item: item, price: game.price(of: item), owned: game.owned(item), selected: true,
+                                affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
+                            game.selectedItem = nil
+                        }
+                    }
+                } else {
+                    // Without hand tracking the list is easier than looking at each miniature.
+                    ForEach(ShopItem.allCases) { item in
+                        ShopRow(item: item,
+                                price: game.price(of: item),
+                                owned: game.owned(item),
+                                selected: game.selectedItem == item,
+                                affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
+                            game.selectedItem = game.selectedItem == item ? nil : item
+                        }
                     }
                 }
                 HStack {

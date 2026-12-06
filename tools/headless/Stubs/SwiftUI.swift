@@ -157,6 +157,7 @@ extension View {
     public func transition(_ t: AnyTransition) -> AnyView { AnyView(self) }
     public func glassBackgroundEffect() -> AnyView { AnyView(self) }
     public func gesture<G: Gesture>(_ g: G) -> AnyView { AnyView(self) }
+    public func simultaneousGesture<G: Gesture>(_ g: G) -> AnyView { AnyView(self) }
     public func background<S: ShapeStyle, Sh: Shape>(_ s: S, in shape: Sh) -> AnyView { AnyView(self) }
     public func animation<V: Equatable>(_ a: Animation?, value: V) -> AnyView { AnyView(self) }
     public func controlSize(_ s: ControlSize) -> AnyView { AnyView(self) }
@@ -252,6 +253,10 @@ public struct SpatialTapGesture: Gesture {
     public init() {}
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
+public struct DragGesture: Gesture {
+    public init() {}
+    public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
+}
 public struct EntityTargetedGesture: Gesture {
     public struct Value {
         @MainActor public var entity: Entity { Entity() }
@@ -259,6 +264,7 @@ public struct EntityTargetedGesture: Gesture {
         public func convert(_ p: Point3D, from: CoordinateSpace, to: SceneRealityCoordinateSpace) -> SIMD3<Float> { .zero }
     }
     public func onEnded(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedGesture { self }
+    public func onChanged(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedGesture { self }
 }
 
 // MARK: - RealityView

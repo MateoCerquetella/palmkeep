@@ -38,9 +38,9 @@ Building for visionOS needs a Mac with Apple silicon. Intel Macs can't do it. Th
 
 ## How it plays
 
-1. **Setup.** Tables glow as ARKit finds them. Look at one and pinch to drop the board there. The board turns to face you.
+1. **Setup.** Hold a fingertip still on your table for a moment: the board lands right there, flush with the top (it snaps to the scanned tabletop when there is one). Or look at a glowing table and pinch. The board turns to face you.
 2. **Training (3 steps).** Fling a raider, slam the board, cast a ward. A gold arrow and ring show where to act. You can skip it.
-3. **Build phase.** Spend embers in the shop floating behind the board, then look at the board and pinch to place:
+3. **Build phase.** A market stall stands beside the board with a miniature of each defense and its price. Pinch one, carry it over the board (a green marker shows where it lands, red where it can't) and let go to build it. Drop it on one of yours of the same kind to rank that up. Without hand tracking, look at a miniature and pinch, then look at the board and pinch:
    - **Palisade (60):** blocks a lane until raiders chew through it.
    - **Archer Tower (120):** its archer, standing on the battlements, turns and shoots the nearest raider, kites included.
    - **Warden (90):** a knight who strikes anything that gets close.
@@ -87,8 +87,12 @@ The launcher also has sound and music toggles and a reset for your records. **Pa
 | Longbow | Pinch both hands together, pull one back (the bow appears in the other), aim along the gold arc, open the drawing hand | An arrow on a visible arc. A longer draw shoots harder and flatter. It pierces raiders it kills (SKEWERED), pays extra for LONG SHOTs and SKY SHOTs on kites. 0.45 s to nock the next |
 | Gauntlet ring | A ring on the back of your left hand; touch it with your right index finger | Shows the Stone Fist (red dots) and Ward (blue dots) charging. Switches your pinch weapon: bare hands (grab and fling) or javelins (pinch the air to conjure one, throw it; pinching a raider still grabs it) |
 | Turn a raider | Cup a raider between your open palms (one each side) and hold 0.9 s | It stops and struggles, then switches sides: it marches on the nearest raider and fights for 25 s, then crumbles. No reward, no chain. Up to 3 at once, 6 s cooldown. Brutes and the Warlord can't be turned |
+| Market stall | Build phase: pinch a miniature, carry it, let go over the board | Builds it there, or ranks up the matching defense under it. Let go off the board to put it back |
+| Touch the table | While choosing where to play: point and hold your fingertip on the table for 0.8 s | Sets the board where you touched |
 | Thumbs up / down | End screen, hold 0.7 s | Thumbs up plays again; thumbs down goes back to picking a table |
 | Ward | Thumbs touching, index fingers touching (a triangle), held over the board for 1 s | Banishes everything inside the circle, including hovering kites. 8 s cooldown |
+
+Your hands get a thin glowing outline (gold with bare hands, blue with javelins, brighter while you pinch or make a fist). It is drawn a centimetre toward your eyes so your real hands don't hide it. Turn it off in the launcher. Drag the bar under the game panel to move it anywhere; it then turns to face you.
 
 ## Art, sound and music
 
@@ -247,7 +251,6 @@ See [AppStore/README.md](AppStore/README.md) for the listing text, privacy answe
 
 ## Next steps
 
-- Wrist menu: a hand-anchored shop instead of the floating panel
 - Occlusion: use scene reconstruction so real objects on the table block raiders
 - Persist the board spot with a `WorldAnchor`
 - Game Center leaderboards for endless mode

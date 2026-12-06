@@ -14,6 +14,9 @@ struct HandPose {
     var middleKnuckle: SIMD3<Float>
     var ringKnuckle: SIMD3<Float>
     var littleKnuckle: SIMD3<Float>
+    /// Joint chains that trace the hand (thumb, four fingers, knuckle row), for the glowing outline.
+    /// Empty when built by hand (tests).
+    var outline: [[SIMD3<Float>]] = []
 
     init?(anchor: HandAnchor) {
         guard anchor.isTracked, let skeleton = anchor.handSkeleton else { return nil }
@@ -31,6 +34,23 @@ struct HandPose {
         middleKnuckle = point(.middleFingerKnuckle)
         ringKnuckle = point(.ringFingerKnuckle)
         littleKnuckle = point(.littleFingerKnuckle)
+        let chains: [[HandSkeleton.JointName]] = [
+            [.wrist, .thumbKnuckle, .thumbIntermediateBase, .thumbIntermediateTip, .thumbTip],
+            [.wrist, .indexFingerKnuckle, .indexFingerIntermediateBase, .indexFingerIntermediateTip, .indexFingerTip],
+            [.middleFingerKnuckle, .middleFingerIntermediateBase, .middleFingerIntermediateTip, .middleFingerTip],
+            [.ringFingerKnuckle, .ringFingerIntermediateBase, .ringFingerIntermediateTip, .ringFingerTip],
+            [.wrist, .littleFingerKnuckle, .littleFingerIntermediateBase, .littleFingerIntermediateTip, .littleFingerTip],
+            [.indexFingerKnuckle, .middleFingerKnuckle, .ringFingerKnuckle, .littleFingerKnuckle],
+        ]
+        outline = chains.map { $0.map(point) }
+    }
+
+    /// Index finger straight, the other three curled: pointing (used to touch the table).
+    var isPointing: Bool {
+        indexCurl > 0.06
+            && simd_distance(middleTip, middleKnuckle) < 0.05
+            && simd_distance(ringTip, ringKnuckle) < 0.05
+            && simd_distance(littleTip, littleKnuckle) < 0.05
     }
 
     var pinchPoint: SIMD3<Float> { (thumbTip + indexTip) * 0.5 }

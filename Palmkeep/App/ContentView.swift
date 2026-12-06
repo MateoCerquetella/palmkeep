@@ -35,7 +35,7 @@ struct ContentView: View {
             case .open:
                 if game.phase == .placing {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Look at a table. When it glows, look at the spot you want and pinch to drop your keep there.")
+                        Text("Touch your table with one finger and hold it still: the board lands right where you touched. Or look at a glowing table and pinch.")
                         Text(appModel.tracking.status)
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -86,8 +86,12 @@ struct ContentView: View {
                            detail: "On the end screen: thumbs up to play again, thumbs down to pick a new table.")
                 ControlRow(symbol: "triangle", title: "Ward",
                            detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
+                ControlRow(symbol: "storefront", title: "Market stall",
+                           detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
+                ControlRow(symbol: "hand.point.up.left.fill", title: "Touch the table",
+                           detail: "When choosing where to play, hold a fingertip on your table: the board lands right there, flush with the top.")
                 ControlRow(symbol: "eye", title: "Look + pinch",
-                           detail: "Buy and place defenses during the build phase.")
+                           detail: "Look at a miniature on the stall and pinch to pick it, then look at the board and pinch to build. Drag the bar under the game panel to move it.")
             }
         }
         .padding(40)
@@ -139,6 +143,7 @@ private struct SettingsSection: View {
                 .foregroundStyle(.secondary)
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
+            Toggle("Glowing hand outlines", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
             if game.recordWave > 0 || !game.feats.isEmpty {
                 Button("Reset records and feats", role: .destructive) { game.resetRecords() }
             }
@@ -176,7 +181,7 @@ private struct HandFeelSection: View {
     var body: some View {
         DisclosureGroup("Hand feel") {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Grabs slipping, throws too weak, slams not landing? Adjust these while you play. Changes apply at once.")
+                Text("Grabs slipping, throws too weak, slams not landing? Adjust these while you play. Changes apply at once. To move the game panel, drag the bar under it.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 FeelSlider(title: "Pinch", low: "Firm", high: "Light",

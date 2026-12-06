@@ -23,6 +23,17 @@ extension GameController {
 
     func isSoldOut(_ item: ShopItem) -> Bool { owned(item) >= Tuning.maxPerDefense }
 
+    /// Why `item` can't be built at `spot` right now, or nil if it can.
+    func placementProblem(_ item: ShopItem, at spot: SIMD3<Float>) -> String? {
+        guard Arena.inBounds(spot, margin: -0.02) else { return "Too close to the edge." }
+        guard simd_distance(spot, Arena.keepCenter) > Arena.keepRadius + 0.03 else { return "Too close to the keep." }
+        guard !isOccupied(spot, radius: 0.035) else { return "Something is already there." }
+        guard !isSoldOut(item) else { return "The board can only hold \(Tuning.maxPerDefense) of those." }
+        let cost = price(of: item)
+        guard embers >= cost else { return "You need \(cost) embers." }
+        return nil
+    }
+
     func placeSelectedItem(at point: SIMD3<Float>) {
         guard phase == .building, let board else { return }
         let spot = SIMD3<Float>(point.x, 0, point.z)
@@ -32,30 +43,14 @@ extension GameController {
             return
         }
         guard let item = selectedItem else {
-            refuse("Pick a defense from the shop, or pinch one of yours to rank it up.")
+            refuse("Grab a defense from the market stall, or pinch one of yours to rank it up.")
             return
         }
-        guard Arena.inBounds(spot, margin: -0.02) else {
-            refuse("Too close to the edge.")
-            return
-        }
-        guard simd_distance(spot, Arena.keepCenter) > Arena.keepRadius + 0.03 else {
-            refuse("Too close to the keep.")
-            return
-        }
-        guard !isOccupied(spot, radius: 0.035) else {
-            refuse("Something is already there.")
-            return
-        }
-        guard !isSoldOut(item) else {
-            refuse("The board can only hold \(Tuning.maxPerDefense) of those.")
+        if let problem = placementProblem(item, at: spot) {
+            refuse(problem)
             return
         }
         let cost = price(of: item)
-        guard embers >= cost else {
-            refuse("You need \(cost) embers.")
-            return
-        }
         embers -= cost
 
         var placed: Entity?
