@@ -1,3 +1,4 @@
+import Foundation
 import RealityKit
 
 /// Every effect lives in Resources/Sounds as `<rawValue>.wav` (made by tools/make_sounds.py).
