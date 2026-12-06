@@ -316,7 +316,15 @@ extension GameController {
         market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
+        // Diagnostics: a plain sphere and an unstripped tower beside the carried one.
+        let probe = ModelEntity(mesh: .generateSphere(radius: 0.01), materials: [UnlitMaterial(color: .red)])
+        probe.position = spot + SIMD3<Float>(-0.06, 0.06, 0)
+        board.addChild(probe)
+        let control = Models.archerTower()
+        control.position = spot + SIMD3<Float>(0.07, 0.06, 0)
+        board.addChild(control)
         if let ghost = market.carry?.ghost {
+            print("Palmkeep demo: components \(ghost.components.count), children \(ghost.children.map(\.name))")
             print("Palmkeep demo: carrying \(ghost.parent?.name ?? "-")  \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
         }
     }
