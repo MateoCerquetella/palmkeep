@@ -25,7 +25,7 @@ STONE FIST: make a fist and slam the table. The shockwave crushes everything nea
 
 WARD: touch your thumbs and index fingers into a triangle over the board and hold. Everything inside the glowing circle is banished.
 
-BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, wardens with spears. Pinch a defense to rank it up. Mend the keep when it gets rough.
+BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, wardens with spears, and bramble patches that snag raiders (throw one in for extra pain). Pinch a defense to rank it up. Mend the keep when it gets rough.
 
 FACE THE WARLORD: too mighty to lift, it roars and rallies its horde as it marches. Crush it, shoot it, or burn it down with Wards.
 

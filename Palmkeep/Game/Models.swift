@@ -15,6 +15,7 @@ enum Models {
     static let roof = UIColor(red: 0.66, green: 0.20, blue: 0.17, alpha: 1)
     static let wood = UIColor(red: 0.46, green: 0.31, blue: 0.18, alpha: 1)
     static let darkWood = UIColor(red: 0.28, green: 0.19, blue: 0.11, alpha: 1)
+    static let brambleLeaf = UIColor(red: 0.20, green: 0.36, blue: 0.17, alpha: 1)
     static let gold = UIColor(red: 0.96, green: 0.74, blue: 0.30, alpha: 1)
     static let dirt = UIColor(red: 0.16, green: 0.11, blue: 0.08, alpha: 1)
     /// Freshly turned earth thrown up by a digger.
@@ -223,6 +224,7 @@ enum Models {
         case .archerTower: offset = SIMD3(0.024, 0, 0.018)
         case .warden: offset = SIMD3(0.014, 0, -0.008)
         case .palisade: offset = SIMD3(0.066, 0, 0)
+        case .bramble: offset = SIMD3(0.03, 0, 0.012)
         }
         badge.position = offset
         defense.addChild(badge)
@@ -372,6 +374,40 @@ enum Models {
         }
         add(root, box(length + 0.006, 0.004, 0.003), matte(darkWood), at: SIMD3<Float>(0, 0.012, 0.006))
         add(root, box(length + 0.006, 0.004, 0.003), matte(darkWood), at: SIMD3<Float>(0, 0.024, 0.006))
+        return root
+    }
+
+    /// A low thicket of thorny canes with a few red berries. No collision: raiders walk (and
+    /// land) into it. The first child is the part that sways when something pushes through.
+    static func bramble() -> Entity {
+        let root = Entity()
+        root.name = "bramble"
+        let bush = Entity()
+        root.addChild(bush)
+        if let art = Art.instance("Bramble") {
+            bush.addChild(art)
+            return root
+        }
+        let leaf = matte(brambleLeaf, roughness: 0.8)
+        let dark = matte(UIColor(red: 0.14, green: 0.26, blue: 0.12, alpha: 1), roughness: 0.8)
+        let cane = matte(UIColor(red: 0.36, green: 0.20, blue: 0.16, alpha: 1), roughness: 0.7)
+        let clumps: [(Float, Float, Float)] = [(0, 0, 0.013), (0.018, 0.008, 0.01), (-0.017, 0.01, 0.011),
+                                               (0.006, -0.019, 0.01), (-0.012, -0.014, 0.009), (0.02, -0.012, 0.008)]
+        for (i, c) in clumps.enumerated() {
+            add(bush, sphere(c.2), i % 2 == 0 ? leaf : dark, at: SIMD3<Float>(c.0, c.2 * 0.6, c.1))
+                .scale = SIMD3<Float>(1, 0.7, 1)
+        }
+        for i in 0..<10 {
+            let a = Float(i) / 10 * 2 * .pi
+            let r: Float = 0.016 + Float(i % 3) * 0.006
+            let tilt = simd_quatf(angle: 0.7, axis: SIMD3<Float>(cos(a + .pi / 2), 0, sin(a + .pi / 2)))
+            add(bush, cylinder(0.024, 0.0011), cane, at: SIMD3<Float>(cos(a) * r * 0.6, 0.011, sin(a) * r * 0.6), rotation: tilt)
+            add(bush, cone(0.004, 0.0012), cane, at: SIMD3<Float>(cos(a) * r, 0.017, sin(a) * r), rotation: tilt)
+        }
+        for (x, z) in [(0.008, 0.006), (-0.006, -0.004), (0.014, -0.009)] as [(Float, Float)] {
+            add(bush, sphere(0.0023), matte(UIColor(red: 0.72, green: 0.10, blue: 0.14, alpha: 1), roughness: 0.35),
+                at: SIMD3<Float>(x, 0.019, z))
+        }
         return root
     }
 

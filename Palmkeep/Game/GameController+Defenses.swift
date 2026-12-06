@@ -11,6 +11,7 @@ extension GameController {
         case .palisade: return walls.count
         case .archerTower: return towers.count
         case .warden: return wardens.count
+        case .bramble: return brambles.count
         }
     }
 
@@ -83,6 +84,13 @@ extension GameController {
             entity.orientation = facing(spot - Arena.keepCenter)
             board.addChild(entity)
             wardens.append(Warden(entity: entity, spear: spear, position: spot))
+
+        case .bramble:
+            let entity = Models.bramble()
+            entity.position = spot
+            entity.orientation = simd_quatf(angle: Float.random(in: 0..<(2 * .pi)), axis: SIMD3<Float>(0, 1, 0))
+            board.addChild(entity)
+            brambles.append(Bramble(entity: entity, position: spot))
         }
 
         effects.puff(at: spot + SIMD3<Float>(0, 0.01, 0), color: Models.gold, count: 6, size: 0.0025)
@@ -108,6 +116,13 @@ extension GameController {
         if let w = wardens.min(by: { simd_distance($0.position, spot) < simd_distance($1.position, spot) }),
            simd_distance(w.position, spot) < 0.03 {
             return DefenseRef(item: .warden, entity: w.entity, rank: w.rank) { w.rank = $0 }
+        }
+        if let b = brambles.min(by: { simd_distance($0.position, spot) < simd_distance($1.position, spot) }),
+           simd_distance(b.position, spot) < 0.03 {
+            return DefenseRef(item: .bramble, entity: b.entity, rank: b.rank) { rank in
+                b.rank = rank
+                b.entity.scale = SIMD3<Float>(repeating: Tuning.brambleRadius[rank - 1] / Tuning.brambleRadius[0])
+            }
         }
         if let wall = walls.first(where: { distanceToSegment(spot.xz, $0.a, $0.b) < 0.022 }) {
             return DefenseRef(item: .palisade, entity: wall.entity, rank: wall.rank) { rank in
@@ -148,8 +163,14 @@ extension GameController {
         if towers.contains(where: { simd_distance($0.position, spot) < radius }) { return true }
         if wardens.contains(where: { simd_distance($0.position, spot) < radius }) { return true }
         if walls.contains(where: { distanceToSegment(spot.xz, $0.a, $0.b) < radius * 0.6 }) { return true }
+        if brambles.contains(where: { simd_distance($0.position, spot) < radius }) { return true }
         if Arena.burrows.contains(where: { simd_distance($0, spot) < 0.03 }) { return true }
         return false
+    }
+
+    /// The bramble patch a point on the ground is in, if any.
+    func bramble(at p: SIMD3<Float>) -> Bramble? {
+        brambles.first { $0.contains(p) }
     }
 
     func blockingWall(near p: SIMD3<Float>, radius: Float) -> Wall? {
@@ -177,6 +198,12 @@ extension GameController {
                 ? SIMD3<Float>(Float.random(in: -1...1), 0, Float.random(in: -1...1)) * 0.001
                 : .zero
             wall.entity.position = wall.basePosition + jitter
+        }
+
+        for bramble in brambles where bramble.rustle > 0 {
+            bramble.rustle = max(0, bramble.rustle - dt)
+            let sway = sin(bramble.rustle * 40) * 0.08 * (bramble.rustle / 0.3)
+            bramble.entity.children.first?.orientation = simd_quatf(angle: sway, axis: SIMD3<Float>(0, 0, 1))
         }
 
         guard combatEnabled else { return }

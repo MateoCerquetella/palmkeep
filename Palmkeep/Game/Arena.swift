@@ -53,6 +53,12 @@ enum Tuning {
     static let wardenRankInterval: [Float] = [1, 0.9, 0.8]
     static let wardenRankReach: [Float] = [0.08, 0.085, 0.09]
     static let wallHP: [Float] = [120, 200, 300]
+    /// Bramble patches, by rank: radius, walking-speed multiplier inside, thorn damage per second.
+    static let brambleRadius: [Float] = [0.034, 0.04, 0.046]
+    static let brambleSlow: [Float] = [0.5, 0.42, 0.34]
+    static let brambleDPS: [Float] = [3, 4.5, 6]
+    /// Extra damage to a raider that lands in the thorns after being thrown or launched.
+    static let brambleLanding: Float = 18
     static var towerInterval: Float = 1.1
     static var towerRange: Float = 0.22
     static var wardenDamage: Float = 14
@@ -77,7 +83,7 @@ enum Tuning {
 }
 
 enum ShopItem: String, CaseIterable, Identifiable {
-    case palisade, archerTower, warden
+    case palisade, archerTower, warden, bramble
 
     var id: String { rawValue }
 
@@ -86,6 +92,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "Palisade"
         case .archerTower: return "Archer Tower"
         case .warden: return "Warden"
+        case .bramble: return "Bramble Patch"
         }
     }
 
@@ -94,6 +101,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "Blocks a lane until raiders chew through it."
         case .archerTower: return "Shoots the nearest raider, kites included."
         case .warden: return "Spears any raider that gets close."
+        case .bramble: return "Thorns slow raiders. Throw one in for extra pain."
         }
     }
 
@@ -112,6 +120,8 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case (.archerTower, _): return "veteran archers: rapid, heavy arrows"
         case (.warden, 2): return "harder, faster thrusts"
         case (.warden, _): return "champion: deadly reach"
+        case (.bramble, 2): return "wider and thornier"
+        case (.bramble, _): return "briar thicket: a crawl, and cruel thorns"
         }
     }
 
@@ -120,6 +130,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return 60
         case .archerTower: return 120
         case .warden: return 90
+        case .bramble: return 50
         }
     }
 
@@ -128,6 +139,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case .palisade: return "rectangle.split.3x1"
         case .archerTower: return "scope"
         case .warden: return "shield.lefthalf.filled"
+        case .bramble: return "leaf.fill"
         }
     }
 }

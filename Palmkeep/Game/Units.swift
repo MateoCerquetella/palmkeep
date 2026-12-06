@@ -58,6 +58,8 @@ final class Enemy {
     var bowled: Set<Entity.ID> = []
     /// Launched by a player's throw (not a slam or a bowling hit): Strike! needs one.
     var thrownByHand = false
+    /// Thorn damage builds up here and lands in small bites.
+    var thorns: Float = 0
 
     init(kind: EnemyKind, entity: Entity, visual: Entity, stationary: Bool) {
         self.kind = kind
@@ -199,6 +201,24 @@ final class Wall {
         self.b = b
         self.basePosition = entity.position
     }
+}
+
+@MainActor
+final class Bramble {
+    let entity: Entity
+    let position: SIMD3<Float>
+    var rank = 1
+    /// Rustles when something pushes through.
+    var rustle: Float = 0
+
+    init(entity: Entity, position: SIMD3<Float>) {
+        self.entity = entity
+        self.position = position
+    }
+
+    var radius: Float { Tuning.brambleRadius[rank - 1] }
+
+    func contains(_ p: SIMD3<Float>) -> Bool { simd_length((p - position).flat) < radius }
 }
 
 @MainActor

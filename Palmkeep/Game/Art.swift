@@ -8,7 +8,7 @@ import simd
 @MainActor
 enum Art {
     static let names = ["Board", "Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
-                        "ArcherTower", "Warden", "Palisade", "Arrow"]
+                        "ArcherTower", "Warden", "Palisade", "Bramble", "Arrow"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true

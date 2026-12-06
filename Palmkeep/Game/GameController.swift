@@ -99,6 +99,7 @@ final class GameController {
 
     @ObservationIgnored var enemies: [Entity.ID: Enemy] = [:]
     @ObservationIgnored var walls: [Wall] = []
+    @ObservationIgnored var brambles: [Bramble] = []
     @ObservationIgnored var towers: [Tower] = []
     @ObservationIgnored var wardens: [Warden] = []
     @ObservationIgnored var arrows: [Arrow] = []
@@ -807,6 +808,8 @@ final class GameController {
         enemies.removeAll()
         walls.forEach { $0.entity.removeFromParent() }
         walls.removeAll()
+        brambles.forEach { $0.entity.removeFromParent() }
+        brambles.removeAll()
         towers.forEach { $0.entity.removeFromParent() }
         towers.removeAll()
         wardens.forEach { $0.entity.removeFromParent() }

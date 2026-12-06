@@ -46,6 +46,7 @@ enum Demo {
         let build: [(ShopItem, SIMD3<Float>)] = [
             (.archerTower, [-0.11, 0, -0.07]), (.archerTower, [0.11, 0, -0.07]),
             (.warden, [-0.08, 0, 0.13]), (.warden, [0.08, 0, 0.13]), (.palisade, [0, 0, -0.16]),
+            (.bramble, [-0.154, 0, -0.118]), (.bramble, [0.154, 0, -0.118]),
         ]
         for (item, spot) in build {
             game.selectedItem = item

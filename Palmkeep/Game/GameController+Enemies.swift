@@ -169,7 +169,22 @@ extension GameController {
             return
         }
         let direction = toTarget / distance
-        var next = position + direction * min(distance, enemy.kind.walkSpeed * dt)
+        // Pushing through brambles: slow going, and the thorns bite (bosses shrug off the slow).
+        var speed = enemy.kind.walkSpeed
+        if let patch = bramble(at: position) {
+            if !enemy.kind.isBoss { speed *= Tuning.brambleSlow[patch.rank - 1] }
+            patch.rustle = 0.3
+            if phase == .wave {
+                enemy.thorns += Tuning.brambleDPS[patch.rank - 1] * dt
+                if enemy.thorns >= 2 {
+                    let bite = enemy.thorns
+                    enemy.thorns = 0
+                    damage(enemy, bite, reason: "THORNED")
+                    if !enemy.isAlive { return }
+                }
+            }
+        }
+        var next = position + direction * min(distance, speed * dt)
         // Only a wall ahead blocks: a raider already past it (a Digger that tunnelled under,
         // or one thrown over) walks on instead of turning back to chew it.
         if let wall = blockingWall(near: next, radius: 0.016 * enemy.kind.scale),
@@ -381,6 +396,13 @@ extension GameController {
         enemy.entity.orientation = facing(Arena.keepCenter - p)
         enemy.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
         enemy.visual.position = .zero
+        // Thrown into the thorns.
+        if let patch = bramble(at: p), combatEnabled {
+            patch.rustle = 0.4
+            effects.puff(at: p + SIMD3<Float>(0, 0.01, 0), color: Models.brambleLeaf, count: 6, size: 0.0025)
+            damage(enemy, Tuning.brambleLanding * Float(patch.rank + 1) / 2, reason: "THORNS")
+            guard enemy.isAlive else { return }
+        }
         if enemy.stationary {
             enemy.state = .idle
         } else {

@@ -33,7 +33,7 @@ enum FakeArt {
             ("Arm_R", nil, SIMD3(0.0095, 0, 0.0175), .zero),
             ("Spear", "Arm_R", SIMD3(0.001, -0.002, -0.007), SIMD3(1.082, 0, 0)),
         ]), as: "Warden")
-        for name in ["Board", "Ruins", "Palisade", "Arrow"] {
+        for name in ["Board", "Ruins", "Palisade", "Bramble", "Arrow"] {
             Art.install(model(name, joints: []), as: name)
         }
     }

@@ -259,6 +259,8 @@ final class World {
     let towerSpots: [SIMD3<Float>] = [[-0.11, 0, -0.07], [0.11, 0, -0.07], [0, 0, -0.12], [-0.2, 0, 0.05], [0.2, 0, 0.05]]
     let wardenSpots: [SIMD3<Float>] = [[-0.08, 0, 0.13], [0.08, 0, 0.13], [-0.13, 0, 0.0], [0.13, 0, 0.0]]
     let wallSpots: [SIMD3<Float>] = [[0, 0, -0.16], [-0.24, 0, -0.06], [0.24, 0, -0.06]]
+    /// On the raiders' lanes from the burrows to the keep.
+    let brambleSpots: [SIMD3<Float>] = [[-0.154, 0, -0.118], [0.154, 0, -0.118], [0, 0, -0.08], [-0.19, 0, 0.0], [0.19, 0, 0.0]]
 
     func buy(_ item: ShopItem, spots: [SIMD3<Float>]) -> Bool {
         guard game.embers >= game.price(of: item) else { return false }
@@ -273,13 +275,14 @@ final class World {
 
     func shop() {
         if game.keepHP < game.keepMaxHP * 0.6 { game.mendKeep() }
-        let plan: [ShopItem] = [.archerTower, .warden, .archerTower, .palisade, .warden, .archerTower, .palisade]
-        var owned: [ShopItem: Int] = [.archerTower: game.towers.count, .warden: game.wardens.count, .palisade: game.walls.count]
+        let plan: [ShopItem] = [.archerTower, .warden, .bramble, .archerTower, .palisade, .bramble, .warden, .archerTower, .palisade, .bramble]
+        var owned: [ShopItem: Int] = [.archerTower: game.towers.count, .warden: game.wardens.count, .palisade: game.walls.count,
+                                      .bramble: game.brambles.count]
         var wanted: [ShopItem: Int] = [:]
         for item in plan {
             wanted[item, default: 0] += 1
             if owned[item, default: 0] >= wanted[item]! { continue }
-            let spots = item == .archerTower ? towerSpots : item == .warden ? wardenSpots : wallSpots
+            let spots = item == .archerTower ? towerSpots : item == .warden ? wardenSpots : item == .bramble ? brambleSpots : wallSpots
             guard buy(item, spots: spots) else { break }
             owned[item, default: 0] += 1
         }
@@ -287,7 +290,7 @@ final class World {
         // Spare embers go into ranks, towers first, keeping enough to mend the keep.
         let reserve = Tuning.mendCost * 2
         let ranked: [SIMD3<Float>] = game.towers.map(\.position) + game.wardens.map(\.position)
-            + game.walls.map { $0.entity.position }
+            + game.walls.map { $0.entity.position } + game.brambles.map(\.position)
         for spot in ranked + ranked {
             guard let target = game.defense(at: spot), let cost = game.rankCost(target),
                   game.embers - cost >= reserve else { continue }
@@ -820,6 +823,56 @@ func featureChecks() {
         }
         check(!chewedWall && lone.state == .attackingKeep,
               "it doesn't turn back to chew the palisade it tunnelled under (state \(lone.state))")
+    }
+
+    print("\n▶ Bramble Patch")
+    do {
+        let w = World()
+        let game = w.game
+        game.placeInFront()
+        game.skipTutorial()
+        let spot = SIMD3<Float>(0, 0, -0.1)
+        game.selectedItem = .bramble
+        let before = game.embers
+        w.tap(spot)
+        game.selectedItem = nil
+        check(game.brambles.count == 1 && game.embers == before - ShopItem.bramble.cost, "a bramble patch is planted for \(ShopItem.bramble.cost) embers")
+        check(game.brambles.first?.entity.components[CollisionComponent.self] == nil, "brambles have no collision: raiders wade in and land in them")
+        game.startWave()
+        game.spawnQueue.removeAll()
+        // One raider walks the lane through the patch; time a step outside and a step inside.
+        guard let raider = game.spawnEnemy(.gnawling, at: SIMD3(0, 0, -0.2)) else { return check(false, "spawn raider") }
+        raider.spawnPop = 0
+        var p0 = raider.entity.position
+        w.idle(0.5)
+        let outside = simd_length((raider.entity.position - p0).flat) / 0.5
+        while raider.isAlive && game.bramble(at: raider.entity.position) == nil && raider.entity.position.z < 0 { w.idle(0.05) }
+        let hpIn = raider.hp
+        p0 = raider.entity.position
+        w.idle(0.5)
+        let inside = simd_length((raider.entity.position - p0).flat) / 0.5
+        check(inside < outside * 0.6, String(format: "raiders wade through at half pace (%.3f vs %.3f m/s)", inside, outside))
+        w.idle(0.8)
+        check(raider.hp < hpIn || !raider.isAlive, "the thorns bite while they push through (hp \(Int(hpIn)) → \(Int(raider.hp)))")
+        // Thrown into the thorns: a bigger bite on landing.
+        guard let tossed = game.spawnEnemy(.brute, at: SIMD3(0.12, 0, -0.1)) else { return check(false, "spawn brute") }
+        tossed.spawnPop = 0
+        w.idle(0.1)
+        game.launch(tossed, worldVelocity: w.board.convert(direction: SIMD3(-0.55, 0.6, 0), to: nil))
+        var t: Float = 0
+        while tossed.state == .airborne && t < 4 { w.idle(0.05); t += 0.05 }
+        let landedIn = game.bramble(at: tossed.entity.position) != nil
+        check(!landedIn || tossed.hp <= tossed.maxHP - Tuning.brambleLanding + 0.01 || !tossed.isAlive,
+              "a raider thrown into the thorns takes extra damage (landed in: \(landedIn), hp \(Int(tossed.hp))/\(Int(tossed.maxHP)))")
+        // Ranks grow the patch.
+        let patch = game.brambles[0]
+        let r1 = patch.radius
+        game.embers += 1000
+        game.phase = .building
+        w.tap(spot)
+        check(patch.rank == 2 && patch.radius > r1 && patch.entity.scale.x > 1, "ranking a bramble widens it (radius \(patch.radius))")
+        game.clearBattlefield()
+        check(game.brambles.isEmpty, "brambles are cleared with the battlefield")
     }
 
     print("\n▶ Floating text")

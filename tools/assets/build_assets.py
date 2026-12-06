@@ -76,6 +76,11 @@ PALETTE = {
     "skin_digger": ((0.52, 0.40, 0.50), 0.75),
     "lamp_glow": ((1.0, 0.92, 0.55), 0.3, 0.0, 8.0),
     "helmet_yellow": ((0.86, 0.66, 0.20), 0.45, 0.3),
+    "bramble_cane": ((0.30, 0.12, 0.10), 0.65),
+    "bramble_leaf": ((0.20, 0.42, 0.18), 0.85),
+    "bramble_leaf_dark": ((0.12, 0.30, 0.13), 0.9),
+    "thorn": ((0.95, 0.90, 0.74), 0.45),
+    "berry": ((0.62, 0.06, 0.16), 0.25),
 }
 
 _mats = {}
@@ -822,6 +827,53 @@ def palisade():
     return root
 
 
+def bramble():
+    """A low, dense thicket: a mound of small leaves with thin thorny canes arching over and
+    through it, plus a few berries. About 7 cm across (Tuning.brambleRadius[0] = 3.4 cm) and
+    under 3 cm tall, so raiders read as wading into it."""
+    root = empty("Bramble")
+    rng = random.Random(21)
+    flat_blob("Soil", 0, 0, 0.036, 0.0006, "earth_dark", root, rng, n=16)
+    # The mound: many small, flattened leaf clumps over a low dome.
+    for k in range(46):
+        a = rng.uniform(0, 2 * math.pi)
+        r = 0.03 * math.sqrt(rng.uniform(0, 1))
+        dome = 0.016 * (1 - (r / 0.032) ** 2) + 0.003
+        sphere("Leaves", rng.uniform(0.0045, 0.0068), (math.cos(a) * r, math.sin(a) * r, dome * rng.uniform(0.7, 1.0)),
+               rng.choice(["bramble_leaf", "bramble_leaf_dark", "leaf_dark"]), root,
+               scale=(1.25, 1.0, 0.55), rot=(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0, 3)), seg=8, rings=5)
+    # Canes: thin arcs from inside the mound, up over it and down past its edge, curling sideways.
+    for i in range(16):
+        a = 2 * math.pi * i / 16 + rng.uniform(-0.25, 0.25)
+        r0 = rng.uniform(0.0, 0.012)
+        r1 = rng.uniform(0.028, 0.038)
+        height = rng.uniform(0.022, 0.03)
+        curl = rng.uniform(-0.6, 0.6)
+        pts = []
+        for k in range(11):
+            t = k / 10
+            r = r0 + (r1 - r0) * t
+            ang = a + curl * t
+            pts.append((math.cos(ang) * r, math.sin(ang) * r, 0.002 + height * math.sin(math.pi * t) * (1 - 0.25 * t)))
+        tube("Cane", pts, lambda u: 0.00095 * (1 - 0.5 * u), "bramble_cane", root, ring=6)
+        for k in range(1, 10):
+            x, y, z = pts[k]
+            cone("Thorn", 0.00055, 0.0026, (x, y, z), "thorn", root, verts=4, smooth=False,
+                 rot=(rng.uniform(-1.2, 1.2), rng.uniform(-1.2, 1.2), 0))
+            if k in (3, 7):
+                sphere("Leaf", 0.0026, (x, y, z + 0.0008), rng.choice(["bramble_leaf", "leaf"]), root,
+                       scale=(1.6, 0.8, 0.35), rot=(0, 0, rng.uniform(0, 3)), seg=6, rings=4)
+    # Berries in little bunches of three.
+    for k in range(4):
+        a = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(0.008, 0.022)
+        for b in range(3):
+            off = (math.cos(b * 2.1) * 0.0022, math.sin(b * 2.1) * 0.0022)
+            sphere("Berry", 0.0019, (math.cos(a) * r + off[0], math.sin(a) * r + off[1], 0.016 * (1 - (r / 0.032) ** 2) + 0.007),
+                   "berry", root, seg=8, rings=6)
+    return root
+
+
 def arrow():
     """Tip points along RealityKit -Z (Blender +Y): the game aims arrows with look(at:), whose forward is -Z."""
     root = empty("Arrow")
@@ -954,6 +1006,7 @@ BUILDERS = [
     ("ArcherTower", archer_tower),
     ("Warden", warden),
     ("Palisade", palisade),
+    ("Bramble", bramble),
     ("Arrow", arrow),
     ("Board", board),
 ]
