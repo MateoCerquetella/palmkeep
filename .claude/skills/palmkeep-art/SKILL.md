@@ -5,15 +5,19 @@ description: Add or change a 3D model, character or animation in Palmkeep (visio
 
 # Palmkeep art
 
-The bar: every visible model is hand-made by an artist (CC0 KayKit packs by Kay Lousberg today).
+The bar: every visible model is hand-made by an artist. Today: CC0 Quaternius models (cyberpunk
+robots, Toon Shooter characters, sci-fi props, from poly.pizza) plus a few KayKit pieces. The look
+is cyberpunk: no medieval or skeleton art.
 Don't model units or buildings from primitives in Blender or Swift. Primitives are only
 acceptable for effects (puffs, rings, text) and tiny props with no artist-made match (the kite).
 
 ## Pipeline
 
 1. Sources: `git clone --depth 1` the KayKit repos listed at the top of
-   `tools/assets/import_kaykit.py` into one scratch folder outside the repo (they're about 400 MB).
-   More CC0 KayKit packs: https://github.com/KayKit-Game-Assets. Check the LICENSE says CC0.
+   `tools/assets/import_kaykit.py` into one scratch folder outside the repo, and save the
+   Quaternius GLBs as `<folder>/quaternius/<Name>.glb` (CREDITS.md lists each; poly.pizza model
+   pages link a static .glb and show the licence: use only CC0). Quaternius' Google Drive links
+   are often rate-limited; poly.pizza isn't.
 2. Add the model to `CHARACTERS` (skinned, with clips) or `PROPS` (static) in
    `tools/assets/import_kaykit.py`. Characters get every clip key in `RAIDER_CLIPS`; override
    per character. Heights: raiders 0.048 m, allies 0.05 m (the game scales brutes and bosses).

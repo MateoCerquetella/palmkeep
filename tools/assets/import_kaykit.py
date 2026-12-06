@@ -29,6 +29,9 @@ CLIPS_SWIFT = os.path.join(HERE, "..", "..", "Palmkeep", "Game", "ArtClips.swift
 SKEL = "KayKit-Character-Pack-Skeletons-1.0/addons/kaykit_character_pack_skeletons"
 ADV = "KayKit-Character-Pack-Adventures-1.0/addons/kaykit_character_pack_adventures"
 HEX = "KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf"
+# CC0 models by Quaternius (quaternius.com, Cyberpunk Game Kit and Toon Shooter characters), saved
+# as quaternius/<Name>.glb: see CREDITS.md for the source of each.
+QUAT = "quaternius"
 
 # Game clip name -> source action. Every character gets these keys (the game asks by key).
 RAIDER_CLIPS = {
@@ -44,44 +47,37 @@ RAIDER_CLIPS = {
     "cheer": "Cheer",
 }
 
+# Clip map for the Quaternius robots (no hit or rise clips: a hop stands in).
+ROBOT = {"idle": "Idle", "walk": "Walk", "attack": "Attack", "held": "Jump", "fly": "Jump", "hit": "Jump",
+         "die": "Death", "rise": "Jump", "taunt": "Shoot", "cheer": "Jump"}
+
 CHARACTERS = {
     # name: (pack, file, keep meshes (None = all), weapons [(asset path, bone)], height m, clip overrides)
-    "Gnawling": (SKEL, "Skeleton_Minion", None,
-                 [(f"{SKEL}/Assets/gltf/Skeleton_Blade.gltf", "handslot.r")], 0.048,
-                 {"walk": "Running_C"}),
-    "Brute": (SKEL, "Skeleton_Warrior", None,
-              [(f"{SKEL}/Assets/gltf/Skeleton_Axe.gltf", "handslot.r"),
-               (f"{SKEL}/Assets/gltf/Skeleton_Shield_Large_A.gltf", "handslot.l")], 0.048,
-              {}),
-    "Digger": (SKEL, "Skeleton_Rogue", None,
-               [(f"{SKEL}/Assets/gltf/Skeleton_Blade.gltf", "handslot.r")], 0.048,
-               {"walk": "Running_A"}),
-    "KiteRaider": (SKEL, "Skeleton_Mage", None,
-                   [(f"{SKEL}/Assets/gltf/Skeleton_Staff.gltf", "handslot.r")], 0.048,
-                   {"attack": "Spellcast_Shoot", "fly": "Jump_Idle"}),
-    "Warlord": (SKEL, "Skeleton_Warrior", None,
-                [(f"{SKEL}/Assets/gltf/Skeleton_Axe.gltf", "handslot.r"),
-                 (f"{SKEL}/Assets/gltf/Skeleton_Shield_Small_B.gltf", "handslot.l")], 0.048,
-                {"walk": "Walking_A", "attack": "2H_Melee_Attack_Chop"}),
+    # Raiders: rogue machines.
+    "Gnawling": (QUAT, "RobotGrunt", None, [], 0.042, dict(ROBOT, walk="Run")),
+    "Brute": (QUAT, "RobotLarge", None, [], 0.05, dict(ROBOT)),
+    "Digger": (QUAT, "RobotGunner", None, [], 0.044, dict(ROBOT, walk="Run")),
+    "KiteRaider": (QUAT, "RobotFlyer", None, [], 0.044,
+                   dict(ROBOT, walk="Walk", held="Idle", fly="Run", hit="Shoot", die="Dead", rise="Idle",
+                        cheer="Idle")),
+    "Warlord": (QUAT, "RobotLargeGun", None, [], 0.05, dict(ROBOT, taunt="Shoot")),
     # Allies
-    "Warden": (ADV, "Knight", ["Knight_ArmLeft", "Knight_ArmRight", "Knight_Body", "Knight_Cape", "Knight_Head",
-                               "Knight_Helmet", "Knight_LegLeft", "Knight_LegRight", "1H_Sword", "Round_Shield"],
-               [], 0.05,
-               {"idle": "Idle", "walk": "Walking_A", "attack": "1H_Melee_Attack_Stab", "die": "Death_A",
-                "rise": "Jump_Land", "taunt": "Block"}),
-    "Archer": (ADV, "Rogue", ["Rogue_ArmLeft", "Rogue_ArmRight", "Rogue_Body", "Rogue_Cape", "Rogue_Head",
-                              "Rogue_LegLeft", "Rogue_LegRight", "1H_Crossbow"],
-               [], 0.048,
-               {"idle": "1H_Ranged_Aiming", "walk": "Walking_A", "attack": "1H_Ranged_Shoot", "die": "Death_A",
-                "rise": "Jump_Land", "taunt": "1H_Ranged_Reload"}),
+    "Warden": (QUAT, "Swat", None, [], 0.05,
+               {"idle": "Idle", "walk": "Run", "attack": "Kick_Right", "held": "Idle_Neutral", "fly": "Roll",
+                "hit": "HitRecieve", "die": "Death", "rise": "Interact", "taunt": "Punch_Right", "cheer": "Wave"}),
+    "Archer": (QUAT, "Hazmat", ["Character_Hazmat", "Character_Hazmat_Head", "SMG"], [], 0.048,
+               {"idle": "Idle", "walk": "Walk", "attack": "Idle_Shoot", "held": "Jump_Idle", "fly": "Jump_Idle",
+                "hit": "HitReact", "die": "Death", "rise": "Jump_Land", "taunt": "No", "cheer": "Yes"}),
 }
 
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
-    "Keep": (["buildings/blue/building_castle_blue.gltf"], ("w", 0.12)),
-    "ArcherTower": (["buildings/blue/building_tower_base_blue.gltf"], ("h", 0.075)),
-    "Palisade": (["buildings/neutral/fence_wood_straight.gltf"] * 2, ("w", 0.13)),
-    "Ruins": (["buildings/neutral/building_destroyed.gltf"], ("w", 0.2)),
+    # Paths under quaternius/ are Quaternius models (see CREDITS.md).
+    "Keep": (["quaternius/ScifiContainer.glb"], ("w", 0.12)),
+    "ArcherTower": (["quaternius/ScifiPod.glb"], ("h", 0.075)),
+    "Palisade": (["quaternius/BarrierSingle.glb"] * 2, ("w", 0.13)),
+    "Ruins": (["quaternius/ContainerSmall.glb", "quaternius/BarrierFixed.glb", "quaternius/ContainerRed.glb"],
+              ("w", 0.2)),
 }
 
 
@@ -95,7 +91,17 @@ def reset():
 def import_gltf(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, path))
-    return [o for o in bpy.data.objects if o not in before]
+    new = [o for o in bpy.data.objects if o not in before]
+    # Quaternius files carry a stray helper sphere.
+    for o in [o for o in new if o.type == "MESH" and o.name.startswith("Icosphere")]:
+        new.remove(o)
+        bpy.data.objects.remove(o, do_unlink=True)
+    return new
+
+
+def asset(path):
+    """Props live in the hexagon pack unless the path names the Quaternius folder."""
+    return path if path.startswith(QUAT + "/") else f"{HEX}/{path}"
 
 
 def world_bounds(objs):
@@ -150,14 +156,41 @@ def measure_hand_offsets():
         HAND_OFFSETS[bone] = (arm.matrix_world @ pb.matrix).inverted() @ o.matrix_world
 
 
+def flatten_vertex_colors():
+    """Some glTF materials multiply a vertex colour into the base colour; the USD exporter can't
+    write that (it crashes). The vertex colours are white, so keep just the material's colour."""
+    for m in bpy.data.materials:
+        nt = m.node_tree
+        if not nt:
+            continue
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        mix = next((n for n in nt.nodes if n.type == "MIX" and n.data_type == "RGBA"), None)
+        if not bsdf or not mix:
+            continue
+        a, b = mix.inputs[6], mix.inputs[7]
+        bsdf.inputs["Base Color"].default_value = (b if a.is_linked else a).default_value
+        for n in [n for n in nt.nodes if n.type in ("MIX", "ATTRIBUTE")]:
+            nt.nodes.remove(n)
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            for c in list(o.data.color_attributes):
+                o.data.color_attributes.remove(c)
+
+
 def build_character(name, spec):
     pack, file, keep, weapons, height, overrides = spec
     reset()
-    objs = import_gltf(f"{pack}/Characters/gltf/{file}.glb")
+    objs = import_gltf(f"{pack}/{file}.glb" if pack == QUAT else f"{pack}/Characters/gltf/{file}.glb")
     arm = next(o for o in objs if o.type == "ARMATURE")
+    if arm.parent:
+        # Quaternius rigs hang under a RootNode empty: bake its transform into the rig.
+        mw = arm.matrix_world.copy()
+        arm.parent = None
+        arm.matrix_world = mw
     for o in [o for o in objs if o.type == "MESH"]:
         if o.name.startswith("Icosphere") or (keep is not None and o.name not in keep):
             bpy.data.objects.remove(o, do_unlink=True)
+    flatten_vertex_colors()
     # Rest pose for placement.
     if arm.animation_data:
         arm.animation_data.action = None
@@ -219,7 +252,8 @@ def build_character(name, spec):
     frame = 0
     used = {}
     for key, action_name in clips.items():
-        action = bpy.data.actions[action_name]
+        action = bpy.data.actions.get(action_name) or next(
+            a for a in bpy.data.actions if a.name.split("|")[-1] == action_name)
         start, end = action.frame_range
         length = max(1.0, end - start)
         if action_name not in used:
@@ -245,7 +279,7 @@ def build_prop(name, spec):
     objs = []
     x = 0.0
     for path in paths:
-        part = import_gltf(f"{HEX}/{path}")
+        part = import_gltf(asset(path))
         lo, hi = world_bounds(part)
         if hi.y - lo.y > hi.x - lo.x:  # long side along Blender Y: turn it to run along X
             for o in part:
@@ -319,7 +353,7 @@ def place_copy(objs, x, z, scale, yaw=0.0, y=0.0):
 
 
 def template(path):
-    objs = import_gltf(f"{HEX}/{path}")
+    objs = import_gltf(asset(path))
     for o in objs:
         o.hide_render = True
         o.hide_viewport = True
@@ -342,57 +376,13 @@ def build_board(name="Board"):
     import random
     rng = random.Random(7)
     reset()
-    # No ground of its own: the real table is the board. Only the burrows, the dressing at the
-    # edges and the keep's yard sit on it.
-    # Burrows: a dark hole in a low ring of dug-up earth and stones.
-    rocks = [template(f"decoration/nature/rock_single_{c}.gltf") for c in "ABCDE"]
-    hole_mat = bpy.data.materials.new("BurrowHole")
-    hole_mat.use_nodes = True
-    hole_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.035, 0.025, 1)
-    hole_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
-    earth_mat = bpy.data.materials.new("BurrowEarth")
-    earth_mat.use_nodes = True
-    earth_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.20, 0.12, 0.07, 1)
-    earth_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
+    # No ground of its own: the real table is the board, bare like a desk. Only the raiders'
+    # teleporter pads sit on it.
+    pad = template("quaternius/Teleporter.glb")
+    lo, hi = world_bounds(pad)
+    k = 0.042 / max(hi.x - lo.x, hi.y - lo.y)
     for bx, bz in BURROWS:
-        bpy.ops.mesh.primitive_torus_add(major_radius=0.0175, minor_radius=0.0045, major_segments=28,
-                                         minor_segments=8, location=(bx, -bz, 0.0008))
-        bpy.context.object.scale = (1, 1, 0.45)
-        bpy.context.object.data.materials.append(earth_mat)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.0135, depth=0.002, location=(bx, -bz, 0.0012))
-        bpy.context.object.data.materials.append(hole_mat)
-        for k in range(7):
-            a = rng.uniform(0, 6.3)
-            d = rng.uniform(0.017, 0.022)
-            place_copy(rng.choice(rocks), bx + math.cos(a) * d, bz + math.sin(a) * d, rng.uniform(0.018, 0.028),
-                       yaw=rng.uniform(0, 6.3))
-
-    # Dressing near the borders only, so the lanes stay clear.
-    def spot(edge=0.27, edge_d=0.17):
-        while True:
-            x, z = rng.uniform(-0.33, 0.33), rng.uniform(-0.205, 0.205)
-            near_edge = abs(x) > edge or abs(z) > edge_d
-            clear = all((x - bx) ** 2 + (z - bz) ** 2 > 0.05 ** 2 for bx, bz in BURROWS)
-            clear_keep = (x - KEEP[0]) ** 2 + (z - KEEP[1]) ** 2 > 0.13 ** 2
-            if near_edge and clear and clear_keep:
-                return x, z
-
-    trees = [template(f"decoration/nature/{n}.gltf") for n in
-             ("tree_single_A", "tree_single_B", "trees_A_small", "trees_B_small")]
-    for i in range(9):
-        x, z = spot(0.29, 0.185)
-        place_copy(rng.choice(trees), x, z, rng.uniform(0.028, 0.036), yaw=rng.uniform(0, 6.3))
-    for i in range(16):
-        x, z = spot()
-        place_copy(rng.choice(rocks), x, z, rng.uniform(0.03, 0.05), yaw=rng.uniform(0, 6.3))
-    # The keep's yard: a few supplies and banners.
-    props = [("decoration/props/barrel.gltf", 0.08), ("decoration/props/crate_A_small.gltf", 0.08),
-             ("decoration/props/flag_blue.gltf", 0.1), ("decoration/props/bucket_arrows.gltf", 0.08),
-             ("decoration/props/resource_lumber.gltf", 0.06), ("decoration/props/weaponrack.gltf", 0.08)]
-    for i, (path, sc) in enumerate(props):
-        a = math.pi * (0.15 + 0.7 * i / (len(props) - 1))  # an arc in front of the keep
-        place_copy(template(path), KEEP[0] + math.cos(a) * 0.095, KEEP[1] + math.sin(a) * 0.09, sc,
-                   yaw=-a + math.pi / 2)
+        place_copy(pad, bx, bz, k, yaw=rng.uniform(0, 6.3))
 
     for o in [o for o in bpy.data.objects if o.hide_render]:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -408,7 +398,7 @@ MARKET_SLOTS = [(-0.066, 0.035), (-0.022, 0.042), (0.022, 0.042), (0.066, 0.035)
 
 def build_market(name="Market"):
     reset()
-    house = template("buildings/blue/building_market_blue.gltf")
+    house = template("quaternius/ShippingContainer.glb")
     lo, hi = world_bounds([o for o in house])
     s = 0.11 / (hi.x - lo.x)
     place_copy(house, 0, -0.04, s)
@@ -417,11 +407,11 @@ def build_market(name="Market"):
     for (x, z) in MARKET_SLOTS:
         place_copy(pallet, x, z, ps)
     print(f"MARKET_SLOT_TOP {0.08 * ps:.4f}")
-    for path, x, z, k, yaw in [("decoration/props/barrel.gltf", -0.085, -0.01, 0.1, 0),
-                               ("decoration/props/sack.gltf", 0.088, -0.005, 0.16, 0.6),
-                               ("decoration/props/crate_A_small.gltf", 0.072, -0.04, 0.12, 0.3),
-                               ("decoration/props/flag_blue.gltf", -0.07, -0.055, 0.14, 0)]:
-        place_copy(template(path), x, z, k, yaw)
+    crate = template("quaternius/ContainerSmall.glb")
+    lo, hi = world_bounds(crate)
+    k = 0.026 / (hi.x - lo.x)
+    place_copy(crate, -0.088, -0.012, k, 0.2)
+    place_copy(crate, 0.09, -0.01, k * 0.8, -0.4)
     for o in [o for o in bpy.data.objects if o.hide_render]:
         bpy.data.objects.remove(o, do_unlink=True)
     join_static(name)

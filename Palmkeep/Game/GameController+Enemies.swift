@@ -54,11 +54,12 @@ extension GameController {
             enemy.state = .walking
             enemy.target = ringTarget(from: local, kind: kind)
             entity.orientation = facing(enemy.target - local)
-            // Skinned raiders claw their way up out of the burrow before they march.
+            // Skinned raiders beam in on the teleporter pad and hop off it before they march.
             if let puppet {
-                puppet.once(.rise, speed: 3)
-                enemy.emerging = puppet.length(of: .rise) / 3
+                puppet.once(.rise, speed: 1)
+                enemy.emerging = max(puppet.length(of: .rise), 0.5)
             }
+            effects.puff(at: local + SIMD3<Float>(0, 0.01, 0), color: Models.wardBlue, count: 8, size: 0.003)
         }
         visual.scale = .zero
         if kind == .brute || kind.isBoss {
