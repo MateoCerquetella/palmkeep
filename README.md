@@ -138,6 +138,10 @@ Gesture thresholds are first guesses and need tuning on the device:
 
 `.github/workflows/visionos-build.yml` runs on every push on a GitHub-hosted Mac. It generates the project with XcodeGen and builds it with the newest Xcode there (26.3, visionOS 26.2 SDK as of Dec 2026): a simulator Debug build and an unsigned device Release build. Logs are uploaded as an artifact. Both builds pass with zero compiler warnings.
 
+The same job then boots an **Apple Vision Pro simulator**, installs the Debug build and launches it with `-demo`. That is a DEBUG-only autopilot in `Palmkeep/App/Demo.swift`: it enters the table, places the board (lifted into the simulator camera's view), builds, ranks a tower and starts wave 1. The job takes screenshots at 6 to 70 s and fails if the app is no longer running. Screenshots and logs are in the run's `build-logs-and-screenshots` artifact. `docs/simulator.png` is one of them.
+
+![Palmkeep in the visionOS simulator](docs/simulator.png)
+
 
 ### Headless play-through (Linux or macOS, needs Docker)
 
