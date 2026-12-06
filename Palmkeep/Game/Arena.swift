@@ -100,7 +100,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         switch self {
         case .palisade: return "Blocks a lane until raiders chew through it."
         case .archerTower: return "Shoots the nearest raider, kites included."
-        case .warden: return "Spears any raider that gets close."
+        case .warden: return "A knight who strikes any raider that gets close."
         case .bramble: return "Thorns slow raiders. Throw one in for extra pain."
         }
     }
@@ -118,7 +118,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case (.palisade, _): return "stone-shod, built to last"
         case (.archerTower, 2): return "faster volleys, longer reach"
         case (.archerTower, _): return "veteran archers: rapid, heavy arrows"
-        case (.warden, 2): return "harder, faster thrusts"
+        case (.warden, 2): return "harder, faster strikes"
         case (.warden, _): return "champion: deadly reach"
         case (.bramble, 2): return "wider and thornier"
         case (.bramble, _): return "briar thicket: a crawl, and cruel thorns"

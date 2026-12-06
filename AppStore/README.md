@@ -17,22 +17,24 @@ The Warlord is marching on your kitchen table. Pinch, fling, smash and ward off 
 
 Your table is the battlefield.
 
-Palmkeep turns any real table into a tiny storybook kingdom. Raiders crawl out of burrows, diggers tunnel under your walls, kite riders glide in from your actual walls, and they're all after your keep. Your weapons are your own two hands.
+Palmkeep turns any real table into a tiny storybook kingdom. An army of skeletons claws its way out of burrows, diggers tunnel under your walls, kite riders glide in from your actual walls, and they're all after your keep. Your weapons are your own two hands.
 
 PINCH AND FLING: grab a raider between thumb and finger and hurl it off the board. Hard landings hurt. Bowling it into its friends hurts more.
 
 STONE FIST: make a fist and slam the table. The shockwave crushes everything nearby and sends the survivors flying.
 
+LONGBOW: pinch both hands together, pull one back and aim along the glowing arc. Let go and the arrow skewers everything in its path, kites included.
+
 WARD: touch your thumbs and index fingers into a triangle over the board and hold. Everything inside the glowing circle is banished.
 
-BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, wardens with spears, and bramble patches that snag raiders (throw one in for extra pain). Pinch a defense to rank it up. Mend the keep when it gets rough.
+BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, warden knights with swords, and bramble patches that snag raiders (throw one in for extra pain). Pinch a defense to rank it up. Mend the keep when it gets rough.
 
 FACE THE WARLORD: too mighty to lift, it roars and rallies its horde as it marches. Crush it, shoot it, or burn it down with Wards.
 
 - Five campaign waves, then endless mode for high scores
 - Kill chains: DOUBLE, TRIPLE, MAYHEM, ROUT
 - Three difficulties, from Squire to Warlord
-- Spatial sound, an original score, and a hand-built diorama world
+- Spatial sound, an original score, and a hand-made diorama world with animated characters (models by Kay Lousberg, CC0)
 - Plays on any table. No table? Place the board in front of you.
 
 Built for Apple Vision Pro. Uses hand tracking and table detection; nothing ever leaves your device.

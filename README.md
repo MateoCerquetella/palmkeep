@@ -216,11 +216,12 @@ The checks cover:
 - **Physics:** impact damage from a drop.
 - **Fallback and re-entry:** the simulator fallback controls, and leaving and re-entering.
 - **Authored models:**
-  - Joints are found, and legs swing fore and aft, not sideways.
-  - The archer turns to face its target.
-  - The spear thrusts forward.
-  - The flag waves, and the keep casts grounding shadows.
-  - A missing model falls back to primitives.
+  - Every character has all ten clips; raiders climb out of the burrow, then walk with the walk clip.
+  - A hit flinches; a killed raider collapses where it stood and is cleared away.
+  - The archer turns to face its target and shoots; the warden knight faces a raider in reach and strikes.
+  - The keep casts grounding shadows, and a missing model falls back to primitives.
+- **Longbow:** nock, draw (the bow sits in the other hand, the arc shows), loose; a full draw pierces two raiders; a short twitch doesn't fire; kites can be shot down; it's never mistaken for a Ward.
+- **Rising defenses:** a new defense starts flat and grows to full height.
 - **The Warlord:** it can't be lifted, it rallies, the Ward burns a share of its health, the slam can't knock it over, and its defeat ends with a fanfare.
 - **Pause:** thrown raiders freeze mid-air and pick up again on resume.
 - **Settings:** difficulty, the music and sound toggles, and resetting records.
