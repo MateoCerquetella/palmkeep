@@ -34,6 +34,8 @@ final class Market {
     /// Where the carried defense would land: green when it can, red when it can't.
     var dropOK: ModelEntity?
     var dropBad: ModelEntity?
+    /// A thin line from the carried defense down to where it would land.
+    var dropLine: ModelEntity?
     var wasPinching = [false, false]
     /// Showcase only: keep holding the carried defense with no hand tracked.
     var demoHold = false
@@ -151,6 +153,10 @@ extension GameController {
         board.addChild(bad)
         market.dropOK = ok
         market.dropBad = bad
+        let line = ModelEntity(mesh: Models.cylinder(1, 0.0007), materials: [Models.glow(.white, opacity: 0.6)])
+        line.isEnabled = false
+        board.addChild(line)
+        market.dropLine = line
         board.addChild(root)
         market.root = root
     }
@@ -242,6 +248,12 @@ extension GameController {
         let ok = over && canDrop(carry.item, at: spot)
         market.dropOK?.isEnabled = over && ok
         market.dropBad?.isEnabled = over && !ok
+        if let line = market.dropLine {
+            let top = max(local.y - 0.012, 0.004)
+            line.isEnabled = over
+            line.position = SIMD3<Float>(spot.x, top / 2, spot.z)
+            line.scale = SIMD3<Float>(1, top, 1)
+        }
         for marker in [market.dropOK, market.dropBad] {
             marker?.position = SIMD3<Float>(spot.x, 0.0015, spot.z)
             marker?.scale = SIMD3<Float>(0.024, 1, 0.024)
@@ -264,6 +276,7 @@ extension GameController {
         market.carry = nil
         market.dropOK?.isEnabled = false
         market.dropBad?.isEnabled = false
+        market.dropLine?.isEnabled = false
         let local = carry.ghost.position + SIMD3<Float>(0, 0.012, 0)
         shelve(carry.item)
         let spot = SIMD3<Float>(local.x, 0, local.z)
@@ -329,17 +342,7 @@ extension GameController {
         market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
-        // Experiment: towers beside the carried one. B is a plain tower turned the same way,
-        // C a plain tower not turned, D the carried miniature's twin lifted 6 cm higher.
-        let b = Models.archerTower()
-        b.position = SIMD3<Float>(0.13, 0.058, 0.02)
-        b.orientation = facing(SIMD3<Float>(0.2, 0, -0.04))
-        board.addChild(b)
-        let c = Models.archerTower()
-        c.position = SIMD3<Float>(0.27, 0.058, 0.02)
-        board.addChild(c)
         if let ghost = market.carry?.ghost {
-            print("Palmkeep demo: ghost scale \(ghost.scale) turn \(ghost.orientation) mini \(ghost.children.first?.scale ?? .zero) world \(ghost.position(relativeTo: nil)) b \(b.position(relativeTo: nil))")
             print("Palmkeep demo: carrying \(item.rawValue) at \(ghost.position), enabled \(ghost.isEnabledInHierarchy)")
         }
     }
