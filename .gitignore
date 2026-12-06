@@ -1,0 +1,8 @@
+*.xcodeproj/
+Palmkeep/Info.plist
+DerivedData/
+build/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+tools/headless/out/

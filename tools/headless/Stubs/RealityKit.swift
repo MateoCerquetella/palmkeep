@@ -1,0 +1,420 @@
+// Headless stand-ins for the Apple frameworks Palmkeep's game code uses, so the real
+// game logic compiles and runs on Linux. Signatures follow the visionOS 2 SDK; behaviour
+// is the minimum the game needs (real transform math, no rendering, no audio).
+// Physics is NOT simulated here: the harness integrates dynamic bodies itself.
+@_exported import Foundation
+
+// MARK: - simd
+
+public typealias simd_float4 = SIMD4<Float>
+
+public struct simd_float4x4 {
+    public var columns: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
+    public init(_ c0: SIMD4<Float>, _ c1: SIMD4<Float>, _ c2: SIMD4<Float>, _ c3: SIMD4<Float>) {
+        columns = (c0, c1, c2, c3)
+    }
+    public static var identity: simd_float4x4 {
+        simd_float4x4([1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1])
+    }
+    public static func * (a: simd_float4x4, b: simd_float4x4) -> simd_float4x4 {
+        func mul(_ v: SIMD4<Float>) -> SIMD4<Float> {
+            a.columns.0 * v.x + a.columns.1 * v.y + a.columns.2 * v.z + a.columns.3 * v.w
+        }
+        return simd_float4x4(mul(b.columns.0), mul(b.columns.1), mul(b.columns.2), mul(b.columns.3))
+    }
+}
+
+public struct simd_quatf: Equatable {
+    public var vector: SIMD4<Float> // ix, iy, iz, r
+    public init(ix: Float, iy: Float, iz: Float, r: Float) { vector = [ix, iy, iz, r] }
+    public init(angle: Float, axis: SIMD3<Float>) {
+        let len = (axis * axis).sum().squareRoot()
+        let n = len > 0 ? axis / len : SIMD3<Float>(0, 1, 0)
+        let s = Foundation.sin(angle / 2)
+        vector = [n.x * s, n.y * s, n.z * s, Foundation.cos(angle / 2)]
+    }
+    public var imag: SIMD3<Float> { SIMD3(vector.x, vector.y, vector.z) }
+    public var real: Float { vector.w }
+    public var conjugate: simd_quatf { simd_quatf(ix: -vector.x, iy: -vector.y, iz: -vector.z, r: vector.w) }
+    public static func * (a: simd_quatf, b: simd_quatf) -> simd_quatf {
+        let v = a.imag * b.real + b.imag * a.real + cross(a.imag, b.imag)
+        let w = a.real * b.real - (a.imag * b.imag).sum()
+        return simd_quatf(ix: v.x, iy: v.y, iz: v.z, r: w)
+    }
+    public func act(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        let t = cross(imag, p) * 2
+        return p + t * real + cross(imag, t)
+    }
+}
+
+@inline(__always) func cross(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> SIMD3<Float> {
+    SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+
+public func simd_dot(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float { (a * b).sum() }
+public func simd_dot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { (a * b).sum() }
+public func simd_length_squared(_ v: SIMD2<Float>) -> Float { (v * v).sum() }
+public func simd_length_squared(_ v: SIMD3<Float>) -> Float { (v * v).sum() }
+public func simd_length(_ v: SIMD2<Float>) -> Float { simd_length_squared(v).squareRoot() }
+public func simd_length(_ v: SIMD3<Float>) -> Float { simd_length_squared(v).squareRoot() }
+public func simd_distance(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float { simd_length(a - b) }
+public func simd_distance(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { simd_length(a - b) }
+public func simd_normalize(_ v: SIMD3<Float>) -> SIMD3<Float> { v / simd_length(v) }
+
+// MARK: - QuartzCore
+
+/// The harness drives this clock so hand velocities are measured in simulated time.
+nonisolated(unsafe) public var headlessMediaTime: Double = 0
+public func CACurrentMediaTime() -> Double { headlessMediaTime }
+
+// MARK: - UIKit / CoreText
+
+public final class UIColor: @unchecked Sendable {
+    public let rgba: SIMD4<Float>
+    public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
+        rgba = [Float(red), Float(green), Float(blue), Float(alpha)]
+    }
+    public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
+    public static let black = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
+    public static let yellow = UIColor(red: 1, green: 1, blue: 0, alpha: 1)
+}
+
+public final class UIFont {
+    public struct Weight { public static let black = Weight(); public static let heavy = Weight() }
+    public let size: CGFloat
+    init(size: CGFloat) { self.size = size }
+    public static func systemFont(ofSize size: CGFloat, weight: Weight) -> UIFont { UIFont(size: size) }
+    public static func systemFont(ofSize size: CGFloat) -> UIFont { UIFont(size: size) }
+}
+
+public enum CTTextAlignment { case left, right, center, justified, natural }
+public enum CTLineBreakMode { case byWordWrapping, byCharWrapping, byClipping, byTruncatingHead, byTruncatingTail, byTruncatingMiddle }
+
+// MARK: - Resources
+
+public struct BoundingBox {
+    public var min: SIMD3<Float>
+    public var max: SIMD3<Float>
+    public var center: SIMD3<Float> { (min + max) / 2 }
+}
+
+@MainActor
+public final class MeshResource {
+    public typealias Font = UIFont
+    public let kind: String
+    public let bounds: BoundingBox
+    init(_ kind: String, half: SIMD3<Float>) {
+        self.kind = kind
+        bounds = BoundingBox(min: -half, max: half)
+    }
+    public static func generateSphere(radius: Float) -> MeshResource { MeshResource("sphere", half: SIMD3(repeating: radius)) }
+    public static func generateBox(size: SIMD3<Float>, cornerRadius: Float = 0) -> MeshResource { MeshResource("box", half: size / 2) }
+    public static func generateBox(width: Float, height: Float, depth: Float, cornerRadius: Float = 0, splitFaces: Bool = false) -> MeshResource {
+        MeshResource("box", half: SIMD3(width, height, depth) / 2)
+    }
+    public static func generateCylinder(height: Float, radius: Float) -> MeshResource { MeshResource("cylinder", half: SIMD3(radius, height / 2, radius)) }
+    public static func generateCone(height: Float, radius: Float) -> MeshResource { MeshResource("cone", half: SIMD3(radius, height / 2, radius)) }
+    public static func generateText(_ string: String, extrusionDepth: Float = 0.25, font: Font = .systemFont(ofSize: 0.1),
+                                    containerFrame: CGRect = .zero, alignment: CTTextAlignment = .left,
+                                    lineBreakMode: CTLineBreakMode = .byTruncatingTail) -> MeshResource {
+        let w = Float(font.size) * 0.6 * Float(string.count)
+        let m = MeshResource("text:\(string)", half: SIMD3(w / 2, Float(font.size) / 2, extrusionDepth / 2))
+        return m
+    }
+}
+
+public struct ShapeResource {
+    public var size: SIMD3<Float>
+    public var offset: SIMD3<Float> = .zero
+    public static func generateBox(size: SIMD3<Float>) -> ShapeResource { ShapeResource(size: size) }
+    public static func generateBox(width: Float, height: Float, depth: Float) -> ShapeResource { ShapeResource(size: SIMD3(width, height, depth)) }
+    public func offsetBy(rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), translation: SIMD3<Float> = .zero) -> ShapeResource {
+        var copy = self
+        copy.offset += translation
+        return copy
+    }
+}
+
+public enum MaterialScalarParameter: ExpressibleByFloatLiteral {
+    case float(Float)
+    public init(floatLiteral value: Float) { self = .float(value) }
+}
+
+public protocol Material {}
+
+public struct SimpleMaterial: Material {
+    public var color: UIColor
+    public init(color: UIColor, roughness: MaterialScalarParameter = 0.0, isMetallic: Bool) { self.color = color }
+}
+
+public struct UnlitMaterial: Material {
+    public enum Blending { case opaque; case transparent(opacity: MaterialScalarParameter) }
+    public var color: UIColor
+    public var blending: Blending = .opaque
+    public init(color: UIColor) { self.color = color }
+}
+
+public final class AudioFileResource {
+    public let name: String
+    public let loops: Bool
+    init(name: String, loops: Bool = false) { self.name = name; self.loops = loops }
+    public struct Configuration {
+        public var shouldLoop: Bool
+        public init(shouldLoop: Bool = false) { self.shouldLoop = shouldLoop }
+    }
+    public static func load(named name: String) throws -> AudioFileResource { AudioFileResource(name: name) }
+    public static func load(named name: String, configuration: Configuration) throws -> AudioFileResource {
+        AudioFileResource(name: name, loops: configuration.shouldLoop)
+    }
+}
+
+@MainActor
+public final class AudioPlaybackController {
+    public var gain: Double = 0
+    public let resource: AudioFileResource
+    init(resource: AudioFileResource) { self.resource = resource }
+    public func fade(to gain: Double, duration: TimeInterval) { self.gain = gain }
+    public func stop() {}
+}
+public struct AmbientAudioComponent: Component { public init() {} }
+
+/// Every sound the game starts, for the harness to inspect.
+@MainActor public var headlessAudioLog: [String] = []
+
+// MARK: - Components
+
+public protocol Component {}
+
+public struct ComponentSet {
+    var storage: [ObjectIdentifier: Any] = [:]
+    public subscript<T: Component>(_ type: T.Type) -> T? {
+        get { storage[ObjectIdentifier(type)] as? T }
+        set { storage[ObjectIdentifier(type)] = newValue }
+    }
+    public mutating func set<T: Component>(_ component: T) { storage[ObjectIdentifier(T.self)] = component }
+    public mutating func remove<T: Component>(_ type: T.Type) { storage[ObjectIdentifier(type)] = nil }
+    public func has<T: Component>(_ type: T.Type) -> Bool { storage[ObjectIdentifier(type)] != nil }
+}
+
+public struct CollisionComponent: Component {
+    public var shapes: [ShapeResource]
+    public init(shapes: [ShapeResource]) { self.shapes = shapes }
+}
+
+public enum PhysicsBodyMode { case `static`, kinematic, dynamic }
+
+public struct PhysicsMassProperties { public static let `default` = PhysicsMassProperties() }
+
+public final class PhysicsMaterialResource {
+    public let friction: Float
+    public let restitution: Float
+    init(friction: Float, restitution: Float) { self.friction = friction; self.restitution = restitution }
+    public static func generate(friction: Float = 0.8, restitution: Float = 0.8) -> PhysicsMaterialResource {
+        PhysicsMaterialResource(friction: friction, restitution: restitution)
+    }
+}
+
+public struct PhysicsBodyComponent: Component {
+    public var mode: PhysicsBodyMode
+    public var material: PhysicsMaterialResource?
+    public var isContinuousCollisionDetectionEnabled = false
+    public init(massProperties: PhysicsMassProperties = .default, material: PhysicsMaterialResource? = nil, mode: PhysicsBodyMode = .dynamic) {
+        self.mode = mode
+        self.material = material
+    }
+}
+
+public struct PhysicsMotionComponent: Component {
+    public var linearVelocity: SIMD3<Float>
+    public var angularVelocity: SIMD3<Float>
+    public init(linearVelocity: SIMD3<Float> = .zero, angularVelocity: SIMD3<Float> = .zero) {
+        self.linearVelocity = linearVelocity
+        self.angularVelocity = angularVelocity
+    }
+}
+
+public struct InputTargetComponent: Component { public init() {} }
+public struct HoverEffectComponent: Component { public init() {} }
+public struct BillboardComponent: Component { public init() {} }
+public struct OpacityComponent: Component {
+    public var opacity: Float
+    public init(opacity: Float) { self.opacity = opacity }
+}
+public enum HeadlessAssetError: Error { case unavailable(String) }
+public struct GroundingShadowComponent: Component {
+    public var castsShadow: Bool
+    public init(castsShadow: Bool) { self.castsShadow = castsShadow }
+}
+public struct ModelComponent: Component {
+    public var mesh: MeshResource
+    public var materials: [any Material]
+}
+
+// MARK: - Entity
+
+@MainActor
+open class Entity: Identifiable {
+    public typealias ID = UInt64
+    nonisolated(unsafe) static var nextID: UInt64 = 1
+
+    public let id: UInt64
+    public var name: String = ""
+    public var position: SIMD3<Float> = .zero
+    public var orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+    public var scale: SIMD3<Float> = .one
+    public var isEnabled = true
+    public var components = ComponentSet()
+    public private(set) weak var parent: Entity?
+    public private(set) var children: [Entity] = []
+
+    public required init() {
+        id = Entity.nextID
+        Entity.nextID += 1
+    }
+
+    public func addChild(_ child: Entity) {
+        child.removeFromParent()
+        child.parent = self
+        children.append(child)
+    }
+
+    public func removeFromParent() {
+        guard let parent else { return }
+        parent.children.removeAll { $0 === self }
+        self.parent = nil
+    }
+
+    // Local space <-> world space
+    func localToWorld(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        let inParent = position + orientation.act(p * scale)
+        return parent?.localToWorld(inParent) ?? inParent
+    }
+
+    func worldToLocal(_ p: SIMD3<Float>) -> SIMD3<Float> {
+        let inParent = parent?.worldToLocal(p) ?? p
+        return orientation.conjugate.act(inParent - position) / scale
+    }
+
+    func worldRotation() -> simd_quatf {
+        (parent?.worldRotation() ?? simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)) * orientation
+    }
+
+    public func position(relativeTo reference: Entity?) -> SIMD3<Float> {
+        let world = parent?.localToWorld(position) ?? position
+        return reference?.worldToLocal(world) ?? world
+    }
+
+    public func setPosition(_ p: SIMD3<Float>, relativeTo reference: Entity?) {
+        let world = reference?.localToWorld(p) ?? p
+        position = parent?.worldToLocal(world) ?? world
+    }
+
+    public func convert(position p: SIMD3<Float>, from reference: Entity?) -> SIMD3<Float> {
+        let world = reference?.localToWorld(p) ?? p
+        return worldToLocal(world)
+    }
+
+    public func convert(position p: SIMD3<Float>, to reference: Entity?) -> SIMD3<Float> {
+        let world = localToWorld(p)
+        return reference?.worldToLocal(world) ?? world
+    }
+
+    public func orientation(relativeTo reference: Entity?) -> simd_quatf {
+        let world = worldRotation()
+        return reference.map { $0.worldRotation().conjugate * world } ?? world
+    }
+
+    public func setOrientation(_ q: simd_quatf, relativeTo reference: Entity?) {
+        let world = (reference?.worldRotation() ?? simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))) * q
+        let parentWorld = parent?.worldRotation() ?? simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+        orientation = parentWorld.conjugate * world
+    }
+
+    public func convert(direction d: SIMD3<Float>, to reference: Entity?) -> SIMD3<Float> {
+        let world = worldRotation().act(d)
+        return reference?.worldRotation().conjugate.act(world) ?? world
+    }
+
+    public func convert(direction d: SIMD3<Float>, from reference: Entity?) -> SIMD3<Float> {
+        let world = reference?.worldRotation().act(d) ?? d
+        return worldRotation().conjugate.act(world)
+    }
+
+    public func findEntity(named name: String) -> Entity? {
+        for child in children {
+            if child.name == name { return child }
+            if let found = child.findEntity(named: name) { return found }
+        }
+        return nil
+    }
+
+    public func clone(recursive: Bool) -> Self {
+        let copy = type(of: self).init()
+        copy.name = name
+        copy.position = position
+        copy.orientation = orientation
+        copy.scale = scale
+        copy.isEnabled = isEnabled
+        copy.components = components
+        if recursive {
+            for child in children { copy.addChild(child.clone(recursive: true)) }
+        }
+        return copy
+    }
+
+    /// Headless builds have no USDZ loader: this always throws, and the harness installs
+    /// stand-in templates through `Art.install` instead.
+    public convenience init(named name: String, in bundle: Bundle? = nil) async throws {
+        self.init()
+        throw HeadlessAssetError.unavailable(name)
+    }
+
+    public enum ForwardDirection { case positiveZ, negativeZ }
+
+    public func look(at target: SIMD3<Float>, from p: SIMD3<Float>, upVector: SIMD3<Float> = SIMD3(0, 1, 0),
+                     relativeTo reference: Entity?, forward: ForwardDirection = .negativeZ) {
+        setPosition(p, relativeTo: reference)
+        let d = target - p
+        let yaw = atan2(d.x, d.z)
+        let pitch = -atan2(d.y, (d.x * d.x + d.z * d.z).squareRoot())
+        orientation = simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: pitch, axis: SIMD3(1, 0, 0))
+        precondition(!orientation.vector.x.isNaN, "look(at:) produced NaN")
+    }
+
+    @discardableResult
+    public func playAudio(_ resource: AudioFileResource) -> AudioPlaybackController {
+        headlessAudioLog.append(resource.name)
+        return AudioPlaybackController(resource: resource)
+    }
+
+    /// All descendants, depth-first (harness helper).
+    public func descendants() -> [Entity] {
+        children.flatMap { [$0] + $0.descendants() }
+    }
+}
+
+@MainActor
+open class ModelEntity: Entity {
+    public var model: ModelComponent? {
+        get { components[ModelComponent.self] }
+        set { components[ModelComponent.self] = newValue }
+    }
+    public required init() { super.init() }
+    public init(mesh: MeshResource, materials: [any Material]) {
+        super.init()
+        model = ModelComponent(mesh: mesh, materials: materials)
+    }
+}
+
+// MARK: - Events
+
+public final class EventSubscription {
+    public init() {}
+    public func cancel() {}
+}
+public enum SceneEvents {
+    public struct Update { public let deltaTime: TimeInterval }
+}
+public enum CollisionEvents {
+    @MainActor public struct Began { public let entityA: Entity; public let entityB: Entity }
+}

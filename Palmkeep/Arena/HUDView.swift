@@ -1,0 +1,226 @@
+import SwiftUI
+
+/// Floats behind the board. Shows status, the shop and the phase controls.
+struct HUDView: View {
+    let game: GameController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            powers
+            Divider()
+            phaseContent
+            if let toast = game.toast {
+                Text(toast)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.yellow)
+                    .transition(.opacity)
+            }
+        }
+        .padding(24)
+        .frame(width: 560)
+        .glassBackgroundEffect()
+        .animation(.easeInOut(duration: 0.2), value: game.toast)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("\(game.embers)", systemImage: "flame.fill")
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.orange)
+                Spacer()
+                Text(game.waveTitle)
+                    .font(.title3.weight(.semibold))
+            }
+            ProgressView(value: Double(game.keepHP), total: Double(game.keepMaxHP)) {
+                Text("Keep \(Int(game.keepHP.rounded())) / \(Int(game.keepMaxHP))")
+                    .font(.callout)
+            }
+            .tint(game.keepHP / game.keepMaxHP > 0.35 ? Color.green : Color.red)
+        }
+    }
+
+    private var powers: some View {
+        HStack(spacing: 18) {
+            PowerGauge(title: "Stone Fist", symbol: "hand.raised.fingers.spread.fill", charge: game.slamCharge)
+            PowerGauge(title: "Ward", symbol: "triangle", charge: game.wardCharge)
+            if !game.tracking.handTrackingAvailable {
+                Text("No hand tracking: look at a raider and pinch to flick it. Pinch on the board to slam, or to ward while the slam recharges.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var phaseContent: some View {
+        switch game.phase {
+        case .placing:
+            Text("Pick a table to start.")
+
+        case .tutorial:
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Training \(game.tutorialStep + 1) of 3")
+                    .font(.headline)
+                Text(game.tutorialText)
+                    .font(.title3)
+                HStack {
+                    Button("Skip training") { game.skipTutorial() }
+                    Spacer()
+                    pauseButton
+                }
+            }
+
+        case .building:
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Build phase. Pick a defense, then look at the board and pinch to place it. Pinch one of yours to rank it up.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                ForEach(ShopItem.allCases) { item in
+                    ShopRow(item: item,
+                            price: game.price(of: item),
+                            owned: game.owned(item),
+                            selected: game.selectedItem == item,
+                            affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
+                        game.selectedItem = game.selectedItem == item ? nil : item
+                    }
+                }
+                HStack {
+                    Button {
+                        game.mendKeep()
+                    } label: {
+                        Label("Mend keep (\(Tuning.mendCost))", systemImage: "hammer.fill")
+                    }
+                    .disabled(game.embers < Tuning.mendCost || game.keepHP >= game.keepMaxHP)
+                    Spacer()
+                    Button {
+                        game.startWave()
+                    } label: {
+                        Label("Start wave \(game.wave + 1)", systemImage: "flag.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+
+        case .wave:
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(game.paused ? "Paused" : "\(game.enemiesLeft) raiders left")
+                        .font(.title3.weight(.semibold))
+                    Spacer()
+                    pauseButton
+                }
+                if let boss = game.bossHealth {
+                    ProgressView(value: boss) {
+                        Label("The Warlord", systemImage: "crown.fill")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .tint(Color.purple)
+                    Text("Too mighty to lift. Crush it, shoot it, bowl raiders into it, or Ward it.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Fling them, crush them, ward them away.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+        case .victory:
+            VStack(alignment: .leading, spacing: 12) {
+                EndPanel(title: "The keep stands!",
+                         detail: "\(game.totalKills) raiders routed. Best chain: x\(game.bestChain).",
+                         button: "Play again") { game.restart() }
+                Button {
+                    game.continueEndless()
+                } label: {
+                    Label("Keep going: endless waves", systemImage: "infinity")
+                }
+            }
+
+        case .defeat:
+            EndPanel(title: "The keep has fallen",
+                     detail: "You held out until \(game.endless ? "endless " : "")wave \(game.wave). Best chain: x\(game.bestChain). Record: wave \(game.recordWave).",
+                     button: "Try again") { game.restart() }
+        }
+    }
+}
+
+extension HUDView {
+    private var pauseButton: some View {
+        Button {
+            if game.paused { game.resume() } else { game.pause() }
+        } label: {
+            Label(game.paused ? "Resume" : "Pause", systemImage: game.paused ? "play.fill" : "pause.fill")
+        }
+        .accessibilityLabel(game.paused ? "Resume the game" : "Pause the game")
+    }
+}
+
+private struct PowerGauge: View {
+    let title: String
+    let symbol: String
+    let charge: Float
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(charge >= 1 ? Color.cyan : Color.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.caption.weight(.semibold))
+                ProgressView(value: Double(charge))
+                    .frame(width: 90)
+                    .tint(charge >= 1 ? Color.cyan : Color.gray)
+            }
+        }
+    }
+}
+
+private struct ShopRow: View {
+    let item: ShopItem
+    let price: Int
+    let owned: Int
+    let selected: Bool
+    let affordable: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: item.symbol)
+                    .font(.title2)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(item.title)  \(owned)/\(Tuning.maxPerDefense)").font(.body.weight(.semibold))
+                    Text(item.blurb).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Label("\(price)", systemImage: "flame.fill")
+                    .foregroundStyle(affordable ? Color.orange : Color.secondary)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .background(selected ? Color.cyan.opacity(0.25) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .disabled(!affordable && !selected)
+    }
+}
+
+private struct EndPanel: View {
+    let title: String
+    let detail: String
+    let button: String
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.title.weight(.bold))
+            Text(detail).foregroundStyle(.secondary)
+            Button(button, action: action)
+                .buttonStyle(.borderedProminent)
+        }
+    }
+}

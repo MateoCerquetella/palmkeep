@@ -1,0 +1,946 @@
+// Headless play-through of Palmkeep. Runs the real GameController at 90 Hz with a small
+// physics integrator standing in for RealityKit, and a bot that plays using simulated hand
+// poses (pinch-fling, Stone Fist, Ward) and look-and-pinch taps for the shop.
+// Every scenario asserts on the outcome; the process exits non-zero on any failure.
+import Foundation
+import RealityKit
+
+let dt: Float = 1.0 / 90.0
+var failures: [String] = []
+
+func check(_ condition: Bool, _ message: String) {
+    if condition {
+        print("  ✓ \(message)")
+    } else {
+        print("  ✗ \(message)")
+        failures.append(message)
+    }
+}
+
+// MARK: - Hand poses
+
+extension HandPose {
+    /// Open hand (gap ~6 cm) or pinching hand (gap 1 cm), with the pinch point at `p`.
+    init(pinchAt p: SIMD3<Float>, pinched: Bool) {
+        let gap: Float = pinched ? 0.01 : 0.06
+        wrist = p + SIMD3(0, 0.04, 0.12)
+        thumbTip = p + SIMD3(gap / 2, 0, 0)
+        indexTip = p - SIMD3(gap / 2, 0, 0)
+        indexKnuckle = indexTip + SIMD3(0, 0.02, 0.05)
+        middleKnuckle = p + SIMD3(0.01, 0.03, 0.06)
+        ringKnuckle = p + SIMD3(0.025, 0.03, 0.06)
+        littleKnuckle = p + SIMD3(0.04, 0.03, 0.055)
+        middleTip = middleKnuckle + SIMD3(0, -0.065, 0)
+        ringTip = ringKnuckle + SIMD3(0, -0.065, 0)
+        littleTip = littleKnuckle + SIMD3(0, -0.06, 0)
+    }
+
+    /// Closed fist centred at `f`.
+    init(fistAt f: SIMD3<Float>) {
+        indexKnuckle = f + SIMD3(-0.03, 0, 0)
+        middleKnuckle = f + SIMD3(-0.01, 0, 0)
+        ringKnuckle = f + SIMD3(0.01, 0, 0)
+        littleKnuckle = f + SIMD3(0.03, 0, 0)
+        let curl = SIMD3<Float>(0, -0.02, 0.02)
+        indexTip = indexKnuckle + curl
+        middleTip = middleKnuckle + curl
+        ringTip = ringKnuckle + curl
+        littleTip = littleKnuckle + curl
+        thumbTip = f + SIMD3(0, 0.01, 0.03)
+        wrist = f + SIMD3(0, 0.02, 0.09)
+    }
+
+    /// One half of the Ward triangle: thumb tip toward the player, index tip away.
+    init(triangleAround c: SIMD3<Float>, side: Float) {
+        thumbTip = c + SIMD3(side * 0.004, 0, 0.03)
+        indexTip = c + SIMD3(side * 0.004, 0, -0.03)
+        wrist = c + SIMD3(side * 0.1, 0, 0.06)
+        indexKnuckle = indexTip + SIMD3(side * 0.06, 0, 0.03)
+        middleKnuckle = c + SIMD3(side * 0.07, 0, -0.01)
+        ringKnuckle = c + SIMD3(side * 0.075, 0, 0)
+        littleKnuckle = c + SIMD3(side * 0.08, 0, 0.01)
+        middleTip = middleKnuckle + SIMD3(-side * 0.07, 0, -0.02)
+        ringTip = ringKnuckle + SIMD3(-side * 0.065, 0, -0.02)
+        littleTip = littleKnuckle + SIMD3(-side * 0.06, 0, -0.02)
+    }
+}
+
+// MARK: - World
+
+@MainActor
+final class World {
+    let tracking = TrackingService()
+    let game: GameController
+    var time: Double = 0
+    var frames = 0
+    var frameDir: URL?
+    var frameIndex = 0
+    var slamFlash: (SIMD3<Float>, Float)?
+    /// Frames are only written while this is on (FRAMES=1 and wave 5 of the campaign).
+    var recording = false
+
+    init() {
+        game = GameController(tracking: tracking)
+        game.hud = Entity()
+    }
+
+    func enableFrames() {
+        guard ProcessInfo.processInfo.environment["FRAMES"] == "1" else { return }
+        frameDir = URL(fileURLWithPath: "/src/tools/headless/out/frames")
+        try? FileManager.default.removeItem(at: frameDir!)
+        try? FileManager.default.createDirectory(at: frameDir!, withIntermediateDirectories: true)
+    }
+
+    var board: Entity { game.board! }
+
+    func world(_ local: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: local, to: nil) }
+    func local(_ world: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: world, from: nil) }
+
+    /// One 90 Hz frame: physics, contact events, then the game's own update.
+    func step(left: HandPose? = nil, right: HandPose? = nil) {
+        time += Double(dt)
+        headlessMediaTime = time
+        tracking.injectHands(left: left, right: right)
+        if game.board != nil {
+            integratePhysics()
+            emitContacts()
+        }
+        game.update(dt: dt)
+        frames += 1
+        if let next = shotQueue.first, time >= next.at {
+            shotQueue.removeFirst()
+            Snapshot.take(next.name, self)
+        }
+        checkInvariants()
+        if recording, frameDir != nil, game.board != nil, frames % 6 == 0 { writeFrame() }
+    }
+
+    func idle(_ seconds: Float) {
+        for _ in 0..<Int(seconds / dt) { step() }
+    }
+
+    // A tiny rigid-body stand-in: gravity, the board slab and the keep's roof, bounce + friction.
+    func integratePhysics() {
+        for e in game.root.descendants() {
+            guard let body = e.components[PhysicsBodyComponent.self], body.mode == .dynamic else { continue }
+            var motion = e.components[PhysicsMotionComponent.self] ?? PhysicsMotionComponent()
+            var v = motion.linearVelocity
+            v.y -= 9.81 * dt
+            var p = local(e.position(relativeTo: nil)) + board.convert(direction: v, to: nil) * 0 + v * dt
+            let onBoard = Arena.inBounds(p)
+            let keepOffset = (p - Arena.keepCenter).flat
+            let overKeep = abs(keepOffset.x) < 0.05 && abs(keepOffset.z) < 0.05
+            let floor: Float = overKeep ? 0.13 : 0
+            if onBoard && p.y < floor && p.y > floor - 0.2 {
+                p.y = floor
+                v.y = abs(v.y) > 0.3 ? -v.y * 0.25 : 0
+                v.x *= 0.82
+                v.z *= 0.82
+                if simd_length(SIMD2(v.x, v.z)) < 0.03 { v.x = 0; v.z = 0 }
+            }
+            e.setPosition(world(p), relativeTo: nil)
+            motion.linearVelocity = v
+            e.components.set(motion)
+        }
+    }
+
+    /// RealityKit would raise CollisionEvents.Began for these overlaps.
+    func emitContacts() {
+        let raiders = game.enemies.values.filter { $0.isAlive }
+        for a in raiders where a.state == .airborne {
+            for b in raiders where b !== a && simd_distance(a.entity.position, b.entity.position) < 0.025 {
+                game.collision(a.entity, b.entity)
+            }
+        }
+    }
+
+    func checkInvariants() {
+        for e in game.enemies.values {
+            let p = e.entity.position
+            if p.x.isNaN || p.y.isNaN || p.z.isNaN { failures.append("NaN position at frame \(frames)") }
+        }
+        if game.keepHP < 0 || game.keepHP > game.keepMaxHP { failures.append("keep HP out of range: \(game.keepHP)") }
+        if game.embers < 0 { failures.append("negative embers: \(game.embers)") }
+    }
+
+    // MARK: Bot actions
+
+    /// Reach to a raider, pinch it, swing it outward and let go mid-swing.
+    /// Where the bot's right hand currently is (for travel time).
+    var handRest: SIMD3<Float>?
+    /// Casual-player imperfection knobs.
+    var handSpeed: Float = 0          // m/s of reach travel; 0 = instant
+    var aimError: Float = 0           // radians of random throw direction error
+    var throwSpeed: ClosedRange<Float> = 2.0...2.0
+    var bossLog = ""
+    /// Screenshots (SHOTS=1): taken when the clock passes `at`, or at the key moment of the next gesture.
+    var shotQueue: [(at: Double, name: String)] = []
+    /// Gesture ("fling", "slam", "ward") -> screenshot name, taken at that gesture's key moment.
+    var gestureShot: [String: String] = [:]
+
+    func shot(in seconds: Double, _ name: String) {
+        guard Snapshot.enabled else { return }
+        shotQueue.append((time + seconds, name))
+        shotQueue.sort { $0.at < $1.at }
+    }
+
+    private func takeGestureShot(_ gesture: String) {
+        if let name = gestureShot.removeValue(forKey: gesture) { Snapshot.take(name, self) }
+    }
+
+    @discardableResult
+    func fling(_ enemy: Enemy) -> Bool {
+        if handSpeed > 0, let rest = handRest {
+            idle(simd_distance(rest, enemy.worldCenter) / handSpeed)
+            guard enemy.isAlive else { return false }
+        }
+        let start = enemy.worldCenter
+        for _ in 0..<6 { step(right: HandPose(pinchAt: start + SIMD3(0, 0.02, 0), pinched: false)) }
+        let grabAt = enemy.isAlive ? enemy.worldCenter : start
+        for _ in 0..<4 { step(right: HandPose(pinchAt: grabAt, pinched: true)) }
+        guard enemy.state == .grabbed else {
+            for _ in 0..<3 { step() }
+            return false
+        }
+        var outward = (enemy.entity.position - Arena.keepCenter).flat
+        outward = simd_length(outward) > 1e-3 ? simd_normalize(outward) : SIMD3(0, 0, -1)
+        outward = rotateY(outward, by: Float.random(in: -aimError...aimError))
+        let velocity = board.convert(direction: outward * Float.random(in: throwSpeed) + SIMD3(0, 0.7, 0), to: nil)
+        var hand = grabAt
+        for i in 0..<18 {
+            hand += velocity * dt
+            step(right: HandPose(pinchAt: hand, pinched: true))
+            if i == 12 { takeGestureShot("fling") }
+        }
+        hand += velocity * dt
+        step(right: HandPose(pinchAt: hand, pinched: false))
+        handRest = hand
+        for _ in 0..<4 { step() }
+        return true
+    }
+
+    /// Raise a fist over `spot`, then bring it down hard onto the board.
+    func slam(at spot: SIMD3<Float>) {
+        let top = world(spot + SIMD3(0, 0.22, 0))
+        for _ in 0..<12 { step(right: HandPose(fistAt: top)) }
+        var f = top
+        let down = board.convert(direction: SIMD3(0, -1.6, 0), to: nil)
+        for _ in 0..<20 {
+            f += down * dt
+            step(right: HandPose(fistAt: f))
+            if local(f).y < 0.03 { break }
+        }
+        slamFlash = (spot, 0.3)
+        for i in 0..<8 {
+            step(right: HandPose(fistAt: f))
+            if i == 2 { takeGestureShot("slam") }
+        }
+        for _ in 0..<4 { step() }
+    }
+
+    /// Hold the thumb-and-index triangle over `spot` until the ward fires.
+    func ward(at spot: SIMD3<Float>) {
+        let c = world(spot + SIMD3(0, 0.12, 0))
+        for i in 0..<Int(1.25 / dt) {
+            step(left: HandPose(triangleAround: c, side: -1), right: HandPose(triangleAround: c, side: 1))
+            if i == Int(0.8 / dt) { takeGestureShot("ward") }
+        }
+        for _ in 0..<4 { step() }
+    }
+
+    /// Look at the board and pinch (system tap).
+    func tap(_ spot: SIMD3<Float>) {
+        game.handleTap(on: board, worldPoint: world(spot))
+        step()
+    }
+
+    // MARK: Bot strategy
+
+    let towerSpots: [SIMD3<Float>] = [[-0.11, 0, -0.07], [0.11, 0, -0.07], [0, 0, -0.12], [-0.2, 0, 0.05], [0.2, 0, 0.05]]
+    let wardenSpots: [SIMD3<Float>] = [[-0.08, 0, 0.13], [0.08, 0, 0.13], [-0.13, 0, 0.0], [0.13, 0, 0.0]]
+    let wallSpots: [SIMD3<Float>] = [[0, 0, -0.16], [-0.24, 0, -0.06], [0.24, 0, -0.06]]
+
+    func buy(_ item: ShopItem, spots: [SIMD3<Float>]) -> Bool {
+        guard game.embers >= game.price(of: item) else { return false }
+        game.selectedItem = item
+        for spot in spots where game.defense(at: spot) == nil {
+            let before = game.embers
+            tap(spot)
+            if game.embers < before { return true }
+        }
+        return false
+    }
+
+    func shop() {
+        if game.keepHP < game.keepMaxHP * 0.6 { game.mendKeep() }
+        let plan: [ShopItem] = [.archerTower, .warden, .archerTower, .palisade, .warden, .archerTower, .palisade]
+        var owned: [ShopItem: Int] = [.archerTower: game.towers.count, .warden: game.wardens.count, .palisade: game.walls.count]
+        var wanted: [ShopItem: Int] = [:]
+        for item in plan {
+            wanted[item, default: 0] += 1
+            if owned[item, default: 0] >= wanted[item]! { continue }
+            let spots = item == .archerTower ? towerSpots : item == .warden ? wardenSpots : wallSpots
+            guard buy(item, spots: spots) else { break }
+            owned[item, default: 0] += 1
+        }
+        game.selectedItem = nil
+        // Spare embers go into ranks, towers first, keeping enough to mend the keep.
+        let reserve = Tuning.mendCost * 2
+        let ranked: [SIMD3<Float>] = game.towers.map(\.position) + game.wardens.map(\.position)
+            + game.walls.map { $0.entity.position }
+        for spot in ranked + ranked {
+            guard let target = game.defense(at: spot), let cost = game.rankCost(target),
+                  game.embers - cost >= reserve else { continue }
+            tap(spot)
+        }
+    }
+
+    func cluster(radius: Float, min count: Int, maxHeight: Float, nearKeep: Float = .infinity) -> SIMD3<Float>? {
+        let alive = game.enemies.values.filter {
+            $0.isAlive && $0.state != .grabbed && $0.entity.position.y < maxHeight
+                && simd_length(($0.entity.position - Arena.keepCenter).flat) < nearKeep
+        }
+        var best: (SIMD3<Float>, Int)?
+        for e in alive {
+            let c = e.entity.position.flat
+            let n = alive.filter { simd_length(($0.entity.position - c).flat) < radius }.count
+            if n >= count, n > (best?.1 ?? 0) { best = (c, n) }
+        }
+        return best?.0
+    }
+
+    /// A reasonably competent player: wards crowds, slams clusters, flings the most dangerous raider.
+    func playWave(limit: Float = 420, reaction: Float = 0.25, wards: Bool = true, missChance: Float = 0) {
+        let deadline = time + Double(limit)
+        while game.phase == .wave && time < deadline {
+            let boss = game.enemies.values.first { $0.kind.isBoss && $0.isAlive }
+            if let boss {
+                bossLog = String(format: "boss hp %.0f/%.0f state %@ at d=%.2f, keep %.0f, raiders %d, t=%.0fs",
+                                 boss.hp, boss.maxHP, "\(boss.state)", simd_length((boss.entity.position - Arena.keepCenter).flat),
+                                 game.keepHP, game.enemies.count, game.waveClock)
+            }
+            // Raiders already hitting the keep come first; the Warlord gets whatever power is left.
+            let siege = cluster(radius: 0.07, min: 2, maxHeight: 0.05, nearKeep: 0.14)
+            if let boss, wards, game.wardCharge >= 1, siege == nil || boss.hp < boss.maxHP * 0.3 {
+                ward(at: boss.entity.position.flat)
+            } else if let boss, game.slamCharge >= 1, siege == nil {
+                slam(at: boss.entity.position.flat)
+            } else if let siege, game.slamCharge >= 1 {
+                slam(at: siege)
+            } else if wards, game.wardCharge >= 1, let c = cluster(radius: 0.08, min: 3, maxHeight: 0.24) {
+                ward(at: c)
+            } else if game.slamCharge >= 1, let c = cluster(radius: 0.07, min: 2, maxHeight: 0.05) {
+                slam(at: c)
+            } else if Float.random(in: 0...1) < missChance {
+                idle(0.6) // fumbled the grab
+            } else if let target = game.enemies.values
+                .filter({ $0.isAlive && !$0.kind.isBoss && $0.state != .airborne && $0.state != .grabbed && Arena.inBounds($0.entity.position, margin: 0.05) })
+                .min(by: { danger($0) > danger($1) }) {
+                fling(target)
+            } else {
+                idle(0.1)
+            }
+            idle(reaction)
+        }
+    }
+
+    func danger(_ e: Enemy) -> Float {
+        let d = simd_length((e.entity.position - Arena.keepCenter).flat)
+        let attacking: Float = (e.state == .attackingKeep || e.state == .hovering) ? 1 : 0
+        return attacking * 10 + (1 - d) + (e.kind == .brute ? 0.3 : 0)
+    }
+
+    // MARK: Top-down frames (1 px = 1 mm), for a quick video of the run
+
+    func writeFrame() {
+        guard let dir = frameDir else { return }
+        let w = 740, h = 520, ox = 370, oz = 250
+        var px = [UInt8](repeating: 30, count: w * h * 3)
+        func put(_ x: Int, _ y: Int, _ c: (UInt8, UInt8, UInt8)) {
+            guard x >= 0, y >= 0, x < w, y < h else { return }
+            let i = (y * w + x) * 3
+            px[i] = c.0; px[i + 1] = c.1; px[i + 2] = c.2
+        }
+        func rect(_ cx: Float, _ cz: Float, _ hw: Float, _ hd: Float, _ c: (UInt8, UInt8, UInt8)) {
+            for y in Int((cz - hd) * 1000) + oz...Int((cz + hd) * 1000) + oz {
+                for x in Int((cx - hw) * 1000) + ox...Int((cx + hw) * 1000) + ox { put(x, y, c) }
+            }
+        }
+        func disc(_ cx: Float, _ cz: Float, _ r: Float, _ c: (UInt8, UInt8, UInt8), ring: Bool = false) {
+            let R = Int(r * 1000)
+            for dy in -R...R {
+                for dx in -R...R {
+                    let d2 = dx * dx + dy * dy
+                    if d2 <= R * R && (!ring || d2 >= (R - 3) * (R - 3)) {
+                        put(Int(cx * 1000) + ox + dx, Int(cz * 1000) + oz + dy, c)
+                    }
+                }
+            }
+        }
+        rect(0, 0, Arena.halfWidth, Arena.halfDepth, (52, 86, 50))
+        for b in Arena.burrows { disc(b.x, b.z, 0.018, (40, 28, 20)) }
+        if game.keep?.isEnabled == true { rect(Arena.keepCenter.x, Arena.keepCenter.z, 0.045, 0.045, (165, 160, 150)) }
+        for wall in game.walls {
+            let a = wall.a, b = wall.b
+            for i in 0...60 { let t = Float(i) / 60; let p = a + (b - a) * t; disc(p.x, p.y, 0.005, (120, 80, 45)) }
+        }
+        for t in game.towers { disc(t.position.x, t.position.z, 0.016, (70, 150, 90)) }
+        for wd in game.wardens { disc(wd.position.x, wd.position.z, 0.01, (60, 110, 210)) }
+        for e in game.enemies.values where e.isAlive {
+            let p = e.entity.position
+            let r: Float = 0.009 * e.kind.scale
+            let lift = max(0, min(p.y, 0.3))
+            if lift > 0.01 { disc(p.x, p.z, r, (15, 15, 15)) } // shadow
+            let color: (UInt8, UInt8, UInt8) = e.kind == .kite ? (250, 150, 60) : e.kind == .brute ? (110, 80, 140) : (175, 140, 220)
+            disc(p.x, p.z - lift * 0.4, r * (1 + lift * 2), e.state == .grabbed ? (255, 230, 120) : color)
+        }
+        if let (spot, life) = slamFlash, life > 0 {
+            disc(spot.x, spot.z, 0.11 * (1.3 - life * 3), (245, 190, 80), ring: true)
+            slamFlash = (spot, life - Float(dt) * 6)
+        }
+        if game.wardHold > 0 { disc(game.wardCenter.x, game.wardCenter.z, game.wardRadius, (90, 215, 255), ring: true) }
+        // Keep HP bar + embers bar along the bottom
+        let hp = Int(Float(w - 40) * game.keepHP / game.keepMaxHP)
+        for y in h - 22..<h - 12 { for x in 20..<20 + max(0, hp) { put(x, y, (90, 200, 90)) } }
+        let em = min(w - 40, game.embers)
+        for y in h - 9..<h - 4 { for x in 20..<20 + em { put(x, y, (240, 150, 50)) } }
+        var data = Data("P6\n\(w) \(h)\n255\n".utf8)
+        data.append(contentsOf: px)
+        try? data.write(to: dir.appendingPathComponent(String(format: "f%05d.ppm", frameIndex)))
+        frameIndex += 1
+    }
+}
+
+// MARK: - Scenarios
+
+@MainActor
+func playThrough() {
+    UserDefaults.standard.removeObject(forKey: "recordWave")
+    UserDefaults.standard.removeObject(forKey: "recordChain")
+    let w = World()
+    w.enableFrames()
+    let game = w.game
+
+    print("\n▶ Setup")
+    w.idle(0.2)
+    check(game.phase == .placing, "starts in placement")
+    game.placeInFront()
+    w.idle(0.1)
+    check(game.board != nil && game.keep != nil, "board and keep placed")
+    check(game.phase == .tutorial && game.enemies.count == 1, "training starts with one practice raider")
+    check(game.hud?.parent === game.board, "HUD attached behind the board")
+
+    w.idle(0.1)
+    let hint = game.tutorialHint
+    let dummyAt = game.enemies.values.first?.entity.position ?? .zero
+    check(hint?.root.isEnabled == true && simd_length((hint!.root.position - dummyAt).flat) < 0.001,
+          "a gold arrow hovers over the practice raider")
+    Snapshot.take("01-training-start", w)
+    w.gestureShot["fling"] = "02-training-fling"
+
+    print("\n▶ Training, played with hand gestures")
+    if let dummy = game.enemies.values.first { w.fling(dummy) }
+    w.idle(1.5)
+    check(game.tutorialStep == 1, "step 1: pinch-and-fling the raider (step now \(game.tutorialStep))")
+    check(game.tutorialHint?.ring.isEnabled == true, "step 2 shows a pulsing ring where to slam")
+    w.slam(at: SIMD3(0.1, 0, -0.1))
+    w.idle(0.3)
+    check(game.tutorialStep == 2 && game.enemies.count == 3, "step 2: Stone Fist slam, three raiders appear for the ward")
+    let dummies = game.enemies.values.map { $0.entity.position }
+    let center = dummies.reduce(SIMD3<Float>.zero, +) / Float(max(dummies.count, 1))
+    w.gestureShot["ward"] = "03-training-ward"
+    w.ward(at: center)
+    w.idle(0.3)
+    check(game.phase == .building, "step 3: ward banishes them and training ends (phase \(game.phase))")
+    check(game.tutorialHint?.root.isEnabled != true, "training cue disappears once training ends")
+    check(game.embers == Tuning.startingEmbers, "starts building with \(Tuning.startingEmbers) embers")
+
+    print("\n▶ Shop validation")
+    game.selectedItem = .archerTower
+    let before = game.embers
+    w.tap(Arena.keepCenter + SIMD3(0.03, 0, 0))
+    check(game.embers == before && game.towers.isEmpty, "can't build on top of the keep")
+    w.tap(SIMD3(0.4, 0, 0))
+    check(game.embers == before, "can't build off the board")
+    w.tap(Arena.burrows[1])
+    check(game.embers == before, "can't build on a burrow")
+    w.tap(SIMD3(-0.11, 0, -0.07))
+    check(game.towers.count == 1 && game.embers == before - ShopItem.archerTower.cost, "tower placed and paid for")
+    check(game.price(of: .archerTower) == 190, "second tower costs more (\(game.price(of: .archerTower)))")
+    game.selectedItem = .warden
+    w.tap(SIMD3(-0.11, 0, -0.07))
+    check(game.towers.count == 1 && game.wardens.isEmpty && game.towers[0].rank == 1 && game.toast == "Something is already there.",
+          "can't stack a different defense on top of one")
+    check(game.price(of: .warden) == ShopItem.warden.cost && game.owned(.archerTower) == 1, "prices only rise for what you own")
+
+    print("\n▶ Ranks")
+    game.selectedItem = nil
+    let poor = game.embers
+    w.tap(SIMD3(-0.11, 0, -0.07))
+    check(game.towers[0].rank == 1 && game.embers == poor && game.toast?.contains("costs 240") == true,
+          "rank 2 needs 240 embers (toast: \(game.toast ?? "-"))")
+    game.embers += 1000
+    let rich = game.embers
+    w.tap(SIMD3(-0.105, 0, -0.065))
+    check(game.towers[0].rank == 2 && game.embers == rich - 240, "pinching your tower ranks it up to 2 for 240")
+    check(game.towers[0].entity.findEntity(named: "rank") != nil, "a pennant marks the ranked tower")
+    game.selectedItem = .archerTower
+    w.tap(SIMD3(-0.11, 0, -0.07))
+    check(game.towers[0].rank == 3 && game.embers == rich - 240 - 420 && game.towers.count == 1,
+          "with the same defense selected, pinching it ranks it up instead of stacking (rank 3 for 420)")
+    w.tap(SIMD3(-0.11, 0, -0.07))
+    check(game.towers[0].rank == 3 && game.toast?.contains("full rank") == true, "rank 3 is the top")
+    game.selectedItem = .palisade
+    w.tap(SIMD3(0.12, 0, 0.1))
+    game.selectedItem = nil
+    if let wall = game.walls.first {
+        w.tap(wall.entity.position)
+        check(wall.rank == 2 && wall.hp == Tuning.wallHP[1], "a ranked palisade is sturdier (\(wall.hp) HP)")
+        // Undo, so the campaign below starts as before.
+        wall.entity.removeFromParent()
+        game.walls.removeAll()
+    } else {
+        check(false, "palisade for the rank test")
+    }
+    game.towers[0].rank = 1
+    Models.setRankBadge(on: game.towers[0].entity, rank: 1, item: .archerTower, board: game.board)
+    check(game.towers[0].entity.findEntity(named: "rank") == nil, "rank 1 has no pennant")
+    game.embers = poor
+    game.selectedItem = nil
+
+    print("\n▶ Campaign: waves 1–5")
+    var audio = 0
+    for n in 1...Arena.totalWaves {
+        w.shop()
+        if n == 3 {
+            game.selectedItem = .warden
+            Snapshot.take("04-build-phase", w)
+            game.selectedItem = nil
+        }
+        let embersBefore = game.embers
+        game.startWave()
+        w.recording = n == Arena.totalWaves
+        check(game.phase == .wave && game.wave == n, "wave \(n) starts")
+        let killsBefore = game.totalKills
+        if n == 2 { w.shot(in: 12, "05-wave2") }
+        if n == 3 { w.gestureShot["slam"] = "07-wave3-slam"; w.gestureShot["fling"] = "07b-wave3-fling" }
+        if n == 4 { w.shot(in: 20, "06-wave4-kites") }
+        if n == 5 { w.shot(in: 30, "08-wave5-warlord"); w.shot(in: 45, "09-wave5-late") }
+        w.playWave()
+        let newSounds = headlessAudioLog.count - audio
+        audio = headlessAudioLog.count
+        print(String(format: "    wave %d → keep %3.0f/%3.0f, embers %4d (was %d), kills +%d, best chain x%d, defenses %d/%d/%d, sounds %d",
+                     n, game.keepHP, game.keepMaxHP, game.embers, embersBefore, game.totalKills - killsBefore,
+                     game.bestChain, game.towers.count, game.wardens.count, game.walls.count, newSounds))
+        w.recording = false
+        if game.phase == .defeat { break }
+        check(n < Arena.totalWaves ? game.phase == .building : game.phase == .victory,
+              n < Arena.totalWaves ? "wave \(n) cleared, back to building" : "wave 5 cleared: VICTORY")
+    }
+    check(game.phase == .victory, "campaign won by the bot")
+    w.idle(0.3)
+    Snapshot.take("10-victory", w)
+    check(game.recordWave == Arena.totalWaves, "record wave saved (\(game.recordWave))")
+    check(UserDefaults.standard.integer(forKey: "recordWave") == Arena.totalWaves, "record persisted to UserDefaults")
+
+    print("\n▶ Endless mode")
+    game.continueEndless()
+    check(game.phase == .building && game.endless, "endless mode continues from the victory screen")
+    for _ in 0..<2 {
+        w.shop()
+        game.startWave()
+        let queued = game.enemiesLeft
+        w.playWave()
+        print(String(format: "    %@ (%d raiders) → keep %3.0f, embers %d, phase %@",
+                     game.waveTitle, queued, game.keepHP, game.embers, "\(game.phase)"))
+        if game.phase == .defeat { break }
+    }
+    check(game.wave >= 6, "played into endless waves (reached wave \(game.wave))")
+    if game.phase == .building {
+        game.embers += 5000
+        let spots: [SIMD3<Float>] = [[-0.25, 0, 0.15], [0.25, 0, 0.15], [-0.2, 0, -0.15], [0.2, 0, -0.15], [0, 0, 0.18], [-0.28, 0, 0.0]]
+        game.selectedItem = .archerTower
+        for spot in spots { game.selectedItem = .archerTower; w.tap(spot) }
+        check(game.towers.count == Tuning.maxPerDefense, "defense cap holds even with 5000 spare embers (\(game.towers.count) towers)")
+        game.embers -= 5000
+        game.embers = max(game.embers, 0)
+    }
+
+    print("\n▶ Defeat and restart")
+    if game.phase == .building {
+        game.startWave()
+        // Hands off: let the raiders win.
+        w.shot(in: 14, "11-overrun")
+        var waited: Float = 0
+        while game.phase != .defeat && waited < 600 { w.idle(0.1); waited += 0.1 }
+    }
+    check(game.phase == .defeat, "keep falls when nobody defends it")
+    w.shot(in: 0.8, "12-defeat-crumble")
+    w.shot(in: 3.2, "13-defeat-ruins")
+    w.idle(3.5)
+    check(game.keep?.isEnabled == false, "keep crumbled into the table")
+    check(game.enemies.isEmpty, "raiders cleared on defeat")
+    check(game.ruins?.isEnabled == true && game.ruins?.scale.y == 1, "ruins rise where the keep stood")
+    check(game.celebrants.count == 5 && game.celebrants.allSatisfy { $0.root.parent === game.board },
+          "gnawlings dance on the rubble")
+    check(game.celebrants.allSatisfy { $0.root.components[PhysicsBodyComponent.self] == nil },
+          "the dancers are scenery: no physics, nothing to grab")
+    game.restart()
+    w.idle(0.2)
+    check(game.phase == .building && game.wave == 0 && game.keepHP == game.keepMaxHP, "restart resets the run")
+    check(game.keep?.isEnabled == true && game.towers.isEmpty, "keep restored, defenses cleared")
+    check(game.ruins?.isEnabled == false && game.celebrants.isEmpty, "restart sweeps away the ruins and the dancers")
+
+    print("\n▶ Impact damage: lift a raider high and drop it")
+    game.startWave()
+    w.idle(7)
+    if let e = game.enemies.values.first(where: { $0.isAlive && $0.state == .walking }) {
+        let smashesBefore = headlessAudioLog.filter { $0 == "smash.wav" }.count
+        var hand = e.worldCenter
+        for _ in 0..<5 { w.step(right: HandPose(pinchAt: hand, pinched: false)) }
+        for _ in 0..<4 { w.step(right: HandPose(pinchAt: hand, pinched: true)) }
+        check(e.state == .grabbed, "raider grabbed")
+        let up = w.board.convert(direction: SIMD3(0, 0.5, 0), to: nil)
+        for _ in 0..<45 { hand += up * dt; w.step(right: HandPose(pinchAt: hand, pinched: true)) }
+        for _ in 0..<20 { w.step(right: HandPose(pinchAt: hand, pinched: true)) }
+        check(e.entity.position.y > 0.2, String(format: "lifted to %.2f m above the table", e.entity.position.y))
+        w.step(right: HandPose(pinchAt: hand, pinched: false))
+        w.idle(1.2)
+        let smashes = headlessAudioLog.filter { $0 == "smash.wav" }.count - smashesBefore
+        check(smashes > 0 && (!e.isAlive || e.hp < e.maxHP), "dropped raider hits the table and takes SMASH damage (hp \(Int(e.hp)), alive \(e.isAlive))")
+    }
+    if let e = game.enemies.values.first(where: { $0.isAlive && $0.state == .walking }) {
+        let thudsBefore = headlessAudioLog.filter { $0 == "thud.wav" }.count
+        let hand = e.worldCenter + w.board.convert(direction: SIMD3(0, 0.03, 0), to: nil)
+        for _ in 0..<5 { w.step(right: HandPose(pinchAt: e.worldCenter, pinched: false)) }
+        for _ in 0..<4 { w.step(right: HandPose(pinchAt: e.worldCenter, pinched: true)) }
+        for _ in 0..<20 { w.step(right: HandPose(pinchAt: hand, pinched: true)) }
+        w.step(right: HandPose(pinchAt: hand, pinched: false))
+        w.idle(1)
+        let thuds = headlessAudioLog.filter { $0 == "thud.wav" }.count - thudsBefore
+        check(thuds > 0 && e.isAlive && e.state == .walking, "a gentle 3 cm drop lands unhurt and the raider walks on (state \(e.state))")
+    }
+
+    print("\n▶ Fallback controls (simulator, no hand tracking)")
+    if let e = game.enemies.values.first(where: { $0.isAlive }) {
+        let hp = e.hp
+        game.handleTap(on: e.entity, worldPoint: e.worldCenter)
+        w.step()
+        check(e.hp < hp || !e.isAlive, "look-and-pinch on a raider flicks it")
+    }
+    let slamBefore = game.slamCharge
+    w.tap(SIMD3(0, 0, -0.1))
+    w.idle(0.1)
+    check(game.slamCharge < slamBefore, "look-and-pinch on the board slams")
+    w.tap(SIMD3(0, 0, -0.1))
+    w.idle(0.1)
+    check(game.wardCharge < 1, "second board tap wards while slam recharges")
+
+    print("\n▶ Leave and come back")
+    game.resetToPlacement()
+    w.idle(0.2)
+    check(game.phase == .placing && game.board == nil && game.root.children.isEmpty, "leaving clears the scene")
+    game.placeInFront()
+    w.idle(0.2)
+    check(game.phase == .tutorial, "placing again restarts training")
+    game.skipTutorial()
+    check(game.phase == .building, "training can be skipped")
+
+    print(String(format: "\nSimulated %.0f s of play in %d frames.", w.time, w.frames))
+}
+
+
+/// Run last, after every section has had its chance to make noise.
+@MainActor
+func soundChecks() {
+    let counts = Dictionary(grouping: headlessAudioLog, by: { $0 }).mapValues(\.count)
+    print("\n▶ Sounds played: " + counts.sorted { $0.key < $1.key }.map { "\($0.key.replacingOccurrences(of: ".wav", with: "")) \($0.value)" }.joined(separator: ", "))
+    let missing = Sound.allCases.map { "\($0.rawValue).wav" }.filter { counts[$0] == nil }
+    check(missing.isEmpty, "every sound effect fired at least once" + (missing.isEmpty ? "" : " (missing: \(missing))"))
+    for sound in Sound.allCases {
+        let file = "/src/Palmkeep/Resources/Sounds/\(sound.rawValue).wav"
+        if !FileManager.default.fileExists(atPath: file) { failures.append("missing \(file)") }
+    }
+}
+
+/// The Warlord, pause, difficulty and audio settings.
+@MainActor
+func featureChecks() {
+    print("\n▶ Floating text")
+    do {
+        let fx = Effects()
+        let spot = SIMD3<Float>(0.1, 0.05, 0.1)
+        for label in ["BANISHED +14", "DOUBLE x2 +18", "TRIPLE x3 +20"] { fx.floatText(label, at: spot) }
+        let heights = fx.root.children.map(\.position.y)
+        check(heights.count == 3 && zip(heights, heights.dropFirst()).allSatisfy { $1 - $0 >= 0.012 },
+              "a burst of kill labels stacks instead of overlapping (\(heights.map { ($0 * 1000).rounded() }) mm)")
+        fx.update(dt: 0.6)
+        fx.floatText("LATER", at: spot)
+        check(fx.root.children.last?.position.y == spot.y, "labels start at the kill spot once the column has cleared")
+        fx.clear()
+        fx.title("WAVE CLEARED", at: spot, color: .white)
+        fx.update(dt: 0.5)
+        fx.title("THE KEEP HAS FALLEN", at: spot, color: .white)
+        check(fx.root.children.count == 1, "a new title replaces the one still on screen")
+        fx.update(dt: 1.7)
+        let title = fx.root.children.first?.components[OpacityComponent.self]?.opacity ?? 0
+        check(title == 1, "banners stay fully readable for their first ~1.8 s (opacity \(title) at 1.7 s)")
+    }
+    print("\n▶ The Warlord")
+    check(Waves.make(5).filter { $0.kind.isBoss }.count == 1, "wave 5 brings exactly one Warlord, whatever the crowd size")
+    check(Waves.make(4).allSatisfy { !$0.kind.isBoss } && Waves.make(6).allSatisfy { !$0.kind.isBoss },
+          "no Warlord on waves 4 and 6")
+    check(Waves.make(10).filter { $0.kind.isBoss }.count == 1, "endless wave 10 brings a Warlord")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    game.skipTutorial()
+    game.startWave()
+    let bossSpot = SIMD3<Float>(0, 0, -0.15)
+    guard let boss = game.spawnEnemy(.warlord, at: bossSpot) else { return check(false, "spawn Warlord") }
+    w.step()
+    check(game.bossHealth == 1 && boss.healthFill != nil && (boss.rig != nil || Art.loadedCount == 0), "Warlord has a HUD bar, a health bar and an animated model")
+    // Try to pinch it.
+    for _ in 0..<5 { w.step(right: HandPose(pinchAt: boss.worldCenter, pinched: false)) }
+    for _ in 0..<4 { w.step(right: HandPose(pinchAt: boss.worldCenter, pinched: true)) }
+    check(boss.state != .grabbed && (game.toast ?? "").contains("mighty"), "the Warlord can't be lifted (toast: \(game.toast ?? "-"))")
+    for _ in 0..<4 { w.step() }
+    let before = game.enemies.count
+    let roars = headlessAudioLog.filter { $0 == "roar.wav" }.count
+    w.idle(Tuning.bossRallyEvery + 0.3)
+    check(game.enemies.count >= before + Tuning.bossRallySize && headlessAudioLog.filter { $0 == "roar.wav" }.count > roars,
+          "it roars and rallies \(Tuning.bossRallySize) gnawlings (\(before) → \(game.enemies.count) raiders)")
+    let hp = boss.hp
+    w.ward(at: boss.entity.position.flat)
+    check(boss.isAlive && abs((hp - boss.hp) - boss.maxHP * Tuning.bossWardShare) < 1,
+          String(format: "a Ward burns %.0f%% of its health instead of banishing it", (hp - boss.hp) / boss.maxHP * 100))
+    w.idle(Tuning.slamCooldown)
+    let hp2 = boss.hp
+    w.slam(at: boss.entity.position.flat)
+    check(boss.isAlive && boss.hp < hp2 && boss.state != .airborne, "Stone Fist hurts it but can't knock it over")
+    let victories = headlessAudioLog.filter { $0 == "victory.wav" }.count
+    game.damage(boss, boss.hp + 1, reason: "TEST")
+    check(!boss.isAlive && game.bossHealth == nil && headlessAudioLog.filter { $0 == "victory.wav" }.count > victories,
+          "defeating it clears the boss bar with a fanfare")
+
+    print("\n▶ Pause")
+    let thrown = game.enemies.values.first { $0.isAlive && $0.state == .walking }!
+    game.launch(thrown, worldVelocity: w.board.convert(direction: SIMD3(0.3, 1.2, 0), to: nil))
+    w.idle(0.1)
+    game.pause()
+    let frozenAt = thrown.entity.position
+    let queue = game.spawnQueue.count
+    let wallClock = game.waveClock
+    w.idle(2)
+    check(game.paused && simd_distance(thrown.entity.position, frozenAt) < 1e-4 && game.waveClock == wallClock && game.spawnQueue.count == queue,
+          "pause freezes thrown raiders mid-air, spawns and the wave clock")
+    game.resume()
+    w.idle(0.2)
+    check(!game.paused && simd_distance(thrown.entity.position, frozenAt) > 0.01, "resume picks the throw back up")
+
+    print("\n▶ Difficulty and audio settings")
+    let oldDifficulty = game.difficulty
+    game.difficulty = .easy
+    game.resetToPlacement()
+    game.placeInFront()
+    game.skipTutorial()
+    check(game.keepMaxHP == Difficulty.easy.keepHP && game.embers == Difficulty.easy.startingEmbers,
+          "Squire: sturdier keep (\(Int(game.keepMaxHP))) and more embers (\(game.embers))")
+    game.startWave()
+    let easyCount = game.enemiesLeft
+    game.difficulty = .hard
+    game.restart()
+    game.startWave()
+    check(game.enemiesLeft > easyCount && game.keepMaxHP < Tuning.keepHP, "Warlord difficulty: bigger hordes (\(easyCount) → \(game.enemiesLeft)) and a weaker keep")
+    check(UserDefaults.standard.string(forKey: Prefs.difficulty) == "hard", "difficulty is remembered")
+    let battle = headlessAudioLog.filter { $0 == "music_battle.wav" }.count
+    let calm = headlessAudioLog.filter { $0 == "music_calm.wav" }.count
+    check(battle > 0 && calm > 0, "calm music while building, battle music during waves (\(calm)/\(battle))")
+    game.musicOn = false
+    game.soundEffectsOn = false
+    let logged = headlessAudioLog.count
+    w.idle(3)
+    game.restart()
+    w.idle(0.5)
+    check(headlessAudioLog.count == logged, "music and sound toggles silence everything")
+    game.musicOn = true
+    game.soundEffectsOn = true
+    game.difficulty = oldDifficulty
+    game.resetRecords()
+    check(game.recordWave == 0 && UserDefaults.standard.object(forKey: Prefs.recordWave) == nil, "records can be reset")
+}
+
+/// The authored-model path: joints found, posed about the right axes, and the fallback.
+@MainActor
+func artChecks() {
+    print("\n▶ Authored models (USDZ stand-ins with Blender's Z-up joint frames)")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    w.idle(0.1)
+    game.skipTutorial()
+    check(Art.loadedCount == Art.names.count, "all \(Art.names.count) models registered (\(Art.loadedCount))")
+    check(game.board?.findEntity(named: "Board") != nil && game.keep?.findEntity(named: "Keep") != nil,
+          "board and keep use the authored models")
+    let shadowed = game.keep?.descendants().filter { $0.components.has(GroundingShadowComponent.self) }.count ?? 0
+    check(shadowed > 0, "authored keep casts grounding shadows (\(shadowed) meshes)")
+    let flag = game.keep?.findEntity(named: "Flag")
+    let flagStart = flag?.orientation
+    w.idle(0.4)
+    check(flag != nil && flag?.orientation != flagStart, "keep flag waves")
+
+    // Build first (only allowed between waves), then fight.
+    game.embers += 1000
+    game.selectedItem = .archerTower
+    w.tap(SIMD3(-0.2, 0, 0.1))
+    game.selectedItem = .warden
+    w.tap(SIMD3(0.2, 0, -0.05))
+    game.selectedItem = nil
+
+    // Walk cycle: a foot must swing forward/back in model space, not sideways.
+    game.startWave()
+    guard let raider = game.spawnEnemy(.gnawling, at: SIMD3(0.25, 0, 0.15)) else { return check(false, "spawn raider") }
+    check(raider.rig != nil && raider.rig?.has("Leg_L") == true, "raider rig finds its leg joints")
+    let leg = raider.visual.findEntity(named: "Leg_L")!
+    var xs: [Float] = [], zs: [Float] = [], ys: [Float] = []
+    for _ in 0..<60 {
+        w.step()
+        let footInModel = leg.convert(position: SIMD3(0, 0, -0.006), to: raider.visual) // Blender -Z = down
+        xs.append(footInModel.x); ys.append(footInModel.y); zs.append(footInModel.z)
+    }
+    let range = { (v: [Float]) in (v.max() ?? 0) - (v.min() ?? 0) }
+    check(raider.state == .walking && range(zs) > 0.003 && range(xs) < 0.0005,
+          String(format: "legs swing fore/aft while walking (z range %.1f mm, x range %.2f mm)", range(zs) * 1000, range(xs) * 1000))
+
+    // Archer aims along the model's forward axis toward a raider beside the tower.
+    guard let tower = game.towers.last else { return check(false, "tower placed for aim test") }
+    check(tower.rig != nil, "tower rig finds the archer")
+    let dummy = game.spawnEnemy(.brute, at: SIMD3(-0.2, 0, 0.0))!  // a real target, held in place
+    dummy.state = .idle; dummy.hp = 10_000; dummy.maxHP = 10_000
+    w.idle(1.2)
+    let archer = tower.entity.findEntity(named: "Archer")!
+    let facing = archer.convert(direction: SIMD3(0, -1, 0), to: w.board).flat // Blender -Y = model forward
+    let toDummy = (dummy.entity.position - tower.position).flat
+    let aimDot = simd_dot(simd_normalize(facing), simd_normalize(toDummy))
+    check(aimDot > 0.95, String(format: "archer turns to face its target (cos %.2f)", aimDot))
+
+    // Warden thrusts its spear along its own forward axis.
+    guard let warden = game.wardens.last else { return check(false, "warden placed for thrust test") }
+    let poked = game.spawnEnemy(.brute, at: SIMD3(0.2, 0, -0.1))!
+    poked.state = .idle; poked.hp = 10_000; poked.maxHP = 10_000
+    let rest = warden.spear.position(relativeTo: warden.entity)
+    var best = SIMD3<Float>.zero
+    for _ in 0..<120 {
+        w.step()
+        let d = warden.spear.position(relativeTo: warden.entity) - rest
+        if simd_length(d) > simd_length(best) { best = d }
+    }
+    check(best.z > 0.008 && abs(best.x) < 0.001 && abs(best.y) < 0.001,
+          String(format: "warden's spear thrusts forward (%.1f, %.1f, %.1f) mm", best.x * 1000, best.y * 1000, best.z * 1000))
+
+    // Fallback: with no models loaded everything still builds from primitives.
+    Art.removeAll()
+    let plain = game.spawnEnemy(.kite, at: SIMD3(0, 0.1, -0.2))
+    check(plain != nil && plain?.rig == nil && plain?.visual.children.isEmpty == false, "missing models fall back to primitives")
+    w.idle(0.5)
+    FakeArt.install()
+    game.resetToPlacement()
+}
+
+enum Style: String {
+    case handsOff = "defenses only, no hands"
+    case casual = "casual: hand travel 0.6 m/s, 1.2 s reactions, fumbles 30%, ±57° aim, weak throws, no Ward"
+    case skilled = "skilled bot"
+}
+
+@MainActor
+func run(_ style: Style) -> (won: Bool, wave: Int, hpByWave: [Int]) {
+    let w = World()
+    let game = w.game
+    game.difficulty = Difficulty(rawValue: ProcessInfo.processInfo.environment["DIFFICULTY"] ?? "") ?? .normal
+    game.placeInFront()
+    game.skipTutorial()
+    var hp: [Int] = []
+    for _ in 1...Arena.totalWaves {
+        w.shop()
+        game.startWave()
+        switch style {
+        case .handsOff: w.idle(400); while game.phase == .wave { w.idle(10) }
+        case .casual:
+            w.handSpeed = 0.6
+            w.aimError = 1.0
+            w.throwSpeed = 0.8...1.8
+            w.playWave(reaction: 1.2, wards: false, missChance: 0.3)
+        case .skilled: w.playWave()
+        }
+        hp.append(Int(game.keepHP))
+        if ProcessInfo.processInfo.environment["ECON_LOG"] == "1" {
+            print("      wave \(game.wave): embers \(game.embers), owned P\(game.walls.count) A\(game.towers.count) W\(game.wardens.count), best chain x\(game.bestChain)")
+        }
+        if game.phase != .building { break }
+    }
+    if game.phase != .victory, ProcessInfo.processInfo.environment["BOSS_LOG"] == "1" { print("      last: \(w.bossLog)") }
+    return (game.phase == .victory, game.wave, hp)
+}
+
+@MainActor
+func balanceReport(runs: Int) -> [Style: Int] {
+    var wins: [Style: Int] = [:]
+    for style in [Style.handsOff, .casual, .skilled] {
+        print("\n▶ Balance: \(style.rawValue), \(runs) runs")
+        for i in 0..<runs {
+            let r = run(style)
+            wins[style, default: 0] += r.won ? 1 : 0
+            print("    run \(i + 1): \(r.won ? "won " : "lost at wave \(r.wave)"), keep HP after each wave \(r.hpByWave)")
+        }
+    }
+    return wins
+}
+
+/// TUNE="crowd=1.4,slamCooldown=4" overrides Tuning knobs for balance sweeps.
+func applyTuning(_ spec: String) {
+    for pair in spec.split(separator: ",") {
+        let kv = pair.split(separator: "=")
+        guard kv.count == 2, let v = Float(kv[1]) else { continue }
+        switch kv[0] {
+        case "crowd": Tuning.crowd = v
+        case "slamCooldown": Tuning.slamCooldown = v
+        case "wardCooldown": Tuning.wardCooldown = v
+        case "slamBase": Tuning.slamBaseDamage = v
+        case "slamCenter": Tuning.slamCenterDamage = v
+        case "hpGrowth": Tuning.hpGrowthPerWave = v
+        case "towerDamage": Tuning.towerDamage = v
+        case "towerInterval": Tuning.towerInterval = v
+        case "wardenDamage": Tuning.wardenDamage = v
+        case "bossHP": Tuning.bossHP = v
+        case "bossRallyEvery": Tuning.bossRallyEvery = v
+        case "bossWardShare": Tuning.bossWardShare = v
+        default: print("unknown knob \(kv[0])")
+        }
+    }
+    if !spec.isEmpty { print("Tuning overrides: \(spec)") }
+}
+
+MainActor.assumeIsolated {
+    let env = ProcessInfo.processInfo.environment
+    applyTuning(env["TUNE"] ?? "")
+    if env["NO_ART"] != "1" { FakeArt.install() }
+    if env["BALANCE_ONLY"] != "1" {
+        playThrough()
+        if env["NO_ART"] != "1" { artChecks() }
+        featureChecks()
+        soundChecks()
+    }
+    let runs = Int(env["RUNS"] ?? "") ?? 6
+    let wins = balanceReport(runs: runs)
+    check(wins[.handsOff, default: 0] == 0, "defenses alone can't win: the hands are needed (\(wins[.handsOff, default: 0])/\(runs))")
+    check(wins[.casual, default: 0] >= 1, "a casual player can win (\(wins[.casual, default: 0])/\(runs))")
+    check(wins[.skilled, default: 0] == runs, "a skilled player wins every run (\(wins[.skilled, default: 0])/\(runs))")
+}
+if failures.isEmpty {
+    print("ALL CHECKS PASSED")
+} else {
+    print("FAILED (\(failures.count)):")
+    failures.prefix(20).forEach { print("  - \($0)") }
+    exit(1)
+}

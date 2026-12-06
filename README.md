@@ -1,0 +1,207 @@
+# Palmkeep
+
+A mixed-reality tabletop defense game for Apple Vision Pro. Your real table becomes the battlefield: tiny raiders crawl out of burrows, kites drift in from your real walls, and a crowned Warlord marches on your keep. You defend it with your bare hands.
+
+![A battle on the table](docs/hero.png)
+
+## First run on your Vision Pro
+
+1. On the Mac: `brew install xcodegen`, then in this folder run `xcodegen` (or `tools/mac-build.sh` to also run a simulator build that shows any compile errors).
+2. `open Palmkeep.xcodeproj`. Under **Signing & Capabilities**, pick your team. If `dev.palmkeep.app` is taken, change the bundle ID.
+3. On the headset: **Settings > Privacy & Security > Developer Mode** on. Pair it with Xcode: **Window > Devices and Simulators**, with both on the same network.
+4. Pick the Vision Pro as the run destination and press Run.
+5. In the app, tap **Enter the table** and allow **hand tracking** and **world sensing**. Both prompts are needed: without them the game falls back to look-and-pinch controls.
+6. Look at a table until it glows, then pinch to drop the board. No table? Use "Place it in front of me".
+7. Play the 3-step training, then the 5 waves. Things to check on the device:
+   - Grab, fling and slam feel right. The thresholds are under [Tuning knobs](#tuning-knobs).
+   - The board sits flat on the table and faces you.
+   - Kites come in from your walls.
+   - Grounding shadows under the raiders.
+   - Music switches from calm to battle when a wave starts.
+   - Pause and resume. Also take the headset off mid-wave: it should pause by itself.
+
+> The **visionOS simulator** has no hand tracking or plane detection. The app still runs there in fallback mode: use "Place it in front of me", look at a raider and pinch to flick it, or look at the board and pinch to slam (or ward, while the slam recharges).
+
+## How it plays
+
+1. **Setup.** Tables glow as ARKit finds them. Look at one and pinch to drop the board there. The board turns to face you.
+2. **Training (3 steps).** Fling a raider, slam the board, cast a ward. A gold arrow and ring show where to act. You can skip it.
+3. **Build phase.** Spend embers in the shop floating behind the board, then look at the board and pinch to place:
+   - **Palisade (60):** blocks a lane until raiders chew through it.
+   - **Archer Tower (120):** its archer turns and shoots the nearest raider, kites included.
+   - **Warden (90):** thrusts its spear at anything that gets close.
+   - **Mend keep (50):** restores 120 HP.
+
+   Each extra copy of a defense costs 60% more, and the board holds at most 4 of each.
+
+   **Ranks:** pinch one of your own defenses (with nothing selected, or the same kind selected) to rank it up. Rank 2 costs 2× its base price and rank 3 costs 3.5×. A pennant beside it shows the rank: blue for 2, gold for 3.
+   - Towers fire faster and reach further; at rank 3 their arrows also hit harder.
+   - Wardens thrust harder, faster and further.
+   - Palisades are rebuilt with 200 HP at rank 2 and 300 HP at rank 3.
+
+   Ranks are where late-game embers go once the shop sells out.
+4. **Waves 1 to 5.**
+   - **Gnawlings:** small and fast, sometimes in packs of three.
+   - **Brutes:** big and heavy, with a health bar. Too heavy to yank or toss far.
+   - **Kite raiders:** come from your walls and drop rocks.
+   - **The Warlord:** marches in partway through wave 5, then returns every fifth endless wave.
+     - It's too mighty to lift, and it roars to rally gnawlings to its side.
+     - Crush it, shoot it, spear it, or bowl raiders into it. A Ward burns 22% of its health.
+
+   Clearing a wave pays a bonus. Kills within 1.5 s build a chain (DOUBLE, TRIPLE, MAYHEM, ROUT), and each chain step adds embers.
+5. **Win or lose.** Beat wave 5 to win, then optionally keep going in **endless mode**, where every wave grows. If the keep falls, it crumbles into the table and leaves smoking ruins, with gnawlings dancing on the rubble. Big titles like WAVE CLEARED hold for about two seconds, and a new one replaces the last. Your best wave and best chain are saved.
+
+**Difficulty** (launcher window):
+- **Squire:** fewer raiders, a sturdier keep and more embers.
+- **Knight:** the intended challenge.
+- **Warlord:** bigger hordes and tougher raiders.
+
+The launcher also has sound and music toggles and a reset for your records. **Pause** is in the HUD during waves and training. The game also pauses itself when the app leaves the foreground.
+
+### Hand powers
+
+| Power | Gesture | Effect |
+|---|---|---|
+| Pinch and fling | Thumb and index pinch near a raider, move, release | Physics throw. Hard landings, tosses off the board, and bowling into other raiders all do damage |
+| Stone Fist | Make a fist and bring it down fast onto the board | Shockwave: crushes nearby raiders and knocks them flying. 5 s cooldown |
+| Ward | Thumbs touching, index fingers touching (a triangle), held over the board for 1 s | Banishes everything inside the circle, including hovering kites. 8 s cooldown |
+
+## Art, sound and music
+
+Everything is original and generated by scripts in this repo, so there are no licensing questions.
+
+![Models](docs/models.png)
+
+| Asset | Made by | Output |
+|---|---|---|
+| 3D models (board, keep, ruins, tower, warden, palisade, arrow, 4 raiders) | `tools/assets/build_assets.py` (Blender, headless; tested with 5.3) | `Palmkeep/Resources/Models/*.usdz` |
+| App icon (3 parallax layers) | `tools/assets/render_icon.py` (Blender) + `tools/assets/compose_icon.py` (Pillow) | `Palmkeep/Resources/Assets.xcassets/AppIcon.solidimagestack` |
+| Sound effects (22) | `tools/make_sounds.py` (Python stdlib) | `Palmkeep/Resources/Sounds/*.wav` |
+| Music loops (calm, battle) | `tools/make_music.py` (Python stdlib) | `Palmkeep/Resources/Sounds/music_*.wav` |
+| Hero shot | `tools/assets/render_hero.py` (Blender) | `docs/hero.png` |
+
+```sh
+blender -b --factory-startup --python tools/assets/build_assets.py -- Palmkeep/Resources/Models
+blender -b --factory-startup --python tools/assets/render_previews.py -- Palmkeep/Resources/Models /tmp/previews
+```
+
+How the models are built:
+- **Units and orientation.** Modeled in real meters and exported Y-up. Characters face +Z (toward the player).
+- **Triangles and draw calls.** Meshes are triangulated, and all meshes under one joint are merged into one, which keeps draw calls low (a raider is about 6–8k triangles in 9 meshes).
+- **Named joints** the game animates: `Body`, `Head`, `Ear_L/R`, `Arm_L/R`, `Leg_L/R` and `Kite` on raiders, `Flag` on the keep, `Archer` on the tower, `Spear` on the warden.
+- **`Art.swift`** loads them at launch and clones them per use.
+- **`Rig`** poses joints using axes in the model's own space, so it doesn't care that Blender writes Z-up joint frames.
+- **Fallback.** If a model is missing, `Models.swift` builds a primitive version, so the game always runs.
+
+## Code map
+
+```
+Palmkeep/
+  App/        PalmkeepApp (window + mixed ImmersiveSpace), AppModel, ContentView (launcher, settings, help)
+  Arena/      ArenaView (RealityView, frame + collision subscriptions, tap gesture, auto-pause), HUDView (shop, status, boss bar, pause)
+  Tracking/   TrackingService (ARKitSession: hands, planes, head pose), HandPose (joint extraction, curl/pinch metrics)
+  Game/
+    GameController.swift            phases, placement, frame loop, keep HP, pause, settings, music, training cues
+    GameController+Hands.swift      pinch-grab/throw, Stone Fist, Ward gesture detection
+    GameController+Enemies.swift    spawning, walking/flying AI, Warlord rallies, landing, impact damage, bowling, kill chains
+    GameController+Defenses.swift   shop placement, palisades, towers (aiming archers), wardens, arrows
+    Arena.swift                     board layout, tuning numbers, shop items, enemy stats, wave tables
+    Settings.swift                  difficulty levels, UserDefaults keys
+    Units.swift                     Enemy (with limb animation) / Wall / Tower / Warden / Arrow runtime objects
+    Art.swift                       USDZ loading + cloning, grounding shadows, Rig (joint posing)
+    Models.swift                    builds every object: authored model if loaded, primitives otherwise
+    Effects.swift                   puffs, shockwaves, ward bursts, floating combat text
+    SoundBank.swift                 spatial one-shots, ambient music with crossfades
+  Resources/  Models (USDZ), Sounds (WAV), Assets.xcassets (icon), PrivacyInfo.xcprivacy
+```
+
+All gameplay runs in **board-local space** (+Z points at the player, y = 0 is the table top). Hand joints arrive in world space and are converted to board space with `board.convert(position:from:)`.
+
+## Tuning knobs
+
+Gesture thresholds are first guesses and need tuning on the device:
+
+- `GameController+Hands.swift`:
+  - Pinch is on below 1.8 cm and off above 3.5 cm.
+  - A fist is an average fingertip-to-knuckle distance under 4.6 cm.
+  - A slam needs downward speed over 0.45 m/s.
+  - A Ward needs both the thumb gap and the index gap under 3.5 cm.
+- `GameController+Enemies.swift`: an impact counts as damage above a 1.1 m/s change in velocity.
+- `Arena.swift`:
+  - `Tuning`: cooldowns, damage, tower and warden stats, per-wave HP growth, `crowd`, the defense cap, and the Warlord's HP, rally timing and Ward share.
+  - `EnemyKind` stats, and `Waves.groups(for:)`.
+- `Settings.swift`: what each difficulty multiplies.
+
+## Tools
+
+### Headless play-through (Linux or macOS, needs Docker)
+
+`tools/headless/build.sh` compiles the **real** game code (`Palmkeep/Game`, `Palmkeep/Tracking`) against small stand-ins for RealityKit, ARKit and UIKit (`tools/headless/Stubs`). Then it runs a bot that plays the game at 90 Hz using simulated hand poses: pinch-and-fling, Stone Fist and Ward. A minimal physics integrator stands in for RealityKit's. The authored models are replaced by stand-ins with the same joint structure as the USDZ files, Z-up frames included, so the rig math is tested too.
+
+```sh
+tools/headless/build.sh                          # full play-through + balance report
+tools/headless/build.sh --typecheck-only         # type-check ALL app code, SwiftUI files included
+NO_ART=1 tools/headless/build.sh                 # same, using only the primitive fallback models
+BALANCE_ONLY=1 RUNS=10 DIFFICULTY=easy tools/headless/build.sh
+TUNE="crowd=2,bossHP=600" BALANCE_ONLY=1 BOSS_LOG=1 tools/headless/build.sh   # try new numbers
+FRAMES=1 tools/headless/build.sh                 # also dump top-down frames of wave 5
+ECON_LOG=1 BALANCE_ONLY=1 tools/headless/build.sh # embers and defenses after each wave
+```
+
+### Simulated screenshots
+
+`tools/screenshots/run.sh` plays the game headless with `SHOTS=1`, which snapshots the scene at 14 key moments:
+- training
+- the build phase
+- waves 2 to 5, including mid-fling, mid-slam, the kites and the Warlord
+- victory
+- the siege and the defeat
+
+Each snapshot records every visible entity, the joint poses of the authored models, both hands, and the HUD's state. `tools/screenshots/render_shot.py` then rebuilds each moment in Blender with the real USDZ models, on a table in a room, from the player's seat. `tools/screenshots/hud_mock.py` paints a stand-in HUD panel from the state. Output goes to `tools/headless/out/screens/`.
+
+```sh
+tools/screenshots/run.sh                                   # play + render all (Cycles CPU, ~1 min per shot)
+SAMPLES=40 RES=1920x1080 tools/screenshots/run.sh --render-only 08-wave5-warlord
+```
+
+These are design-review renders, not device captures. The HUD is an approximation of the SwiftUI panel, and the hands are simple stand-ins.
+
+The checks cover:
+- **Setup and training:** placement, the training cues, all three training steps done with gestures.
+- **Shop rules:** the keep, edge, burrow and stacking checks, rising prices, and the cap of 4 per defense.
+- **Ranks:** costs, the same-kind and nothing-selected rank-ups, the rank 3 cap, sturdier palisades, and the pennants.
+- **Text:** kill labels stack instead of overlapping, titles hold and replace each other.
+- **Campaign and endless:** waves 1 to 5 through victory, records, endless mode, then defeat with the crumbling keep, the ruins and dancers, and a restart that sweeps them away.
+- **Physics:** impact damage from a drop.
+- **Fallback and re-entry:** the simulator fallback controls, and leaving and re-entering.
+- **Authored models:**
+  - Joints are found, and legs swing fore and aft, not sideways.
+  - The archer turns to face its target.
+  - The spear thrusts forward.
+  - The flag waves, and the keep casts grounding shadows.
+  - A missing model falls back to primitives.
+- **The Warlord:** it can't be lifted, it rallies, the Ward burns a share of its health, the slam can't knock it over, and its defeat ends with a fanfare.
+- **Pause:** thrown raiders freeze mid-air and pick up again on resume.
+- **Settings:** difficulty, the music and sound toggles, and resetting records.
+- **Sound:** every sound effect fires.
+
+Balance, 10 runs per cell. The bots buy defenses, then spend spare embers on ranks:
+
+| Player | Squire | Knight | Warlord |
+|---|---|---|---|
+| Defenses only, never uses hands | loses | loses | loses |
+| Casual: slow reach, 1.2 s reactions, fumbles 30% of grabs, sloppy aim, no Ward | 10/10 | 7/10, losses at the Warlord | 0/10 |
+| Skilled bot | 10/10 | 10/10 | 10/10 |
+
+**What this does not cover:** it can't tell you how the gestures *feel* on a headset, and the stubs model the Apple APIs as documented, not as compiled against the real SDK. The project file itself was checked by generating it with XcodeGen 2.44.1, and every resource lands in the bundle. Build in Xcode, then tune on the device.
+
+## Shipping
+
+See [AppStore/README.md](AppStore/README.md) for the listing text, privacy answers, review notes and the submission checklist.
+
+## Next steps
+
+- Wrist menu: a hand-anchored shop instead of the floating panel
+- Occlusion: use scene reconstruction so real objects on the table block raiders
+- Persist the board spot with a `WorldAnchor`
+- Game Center leaderboards for endless mode

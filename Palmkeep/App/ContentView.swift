@@ -1,0 +1,138 @@
+import SwiftUI
+
+/// The launcher window. It stays open next to the battle and carries setup help.
+struct ContentView: View {
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+
+    var body: some View {
+        let game = appModel.game
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Palmkeep")
+                    .font(.extraLargeTitle)
+                Text("Defend a tiny keep on your real table, using only your hands.")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+
+            switch appModel.immersiveState {
+            case .closed:
+                Button {
+                    Task { await enter() }
+                } label: {
+                    Label("Enter the table", systemImage: "hand.raised.fill")
+                        .padding(.horizontal, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.extraLarge)
+
+            case .inTransition:
+                ProgressView("Opening…")
+
+            case .open:
+                if game.phase == .placing {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Look at a table. When it glows, look at the spot you want and pinch to drop your keep there.")
+                        Text(appModel.tracking.status)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Text("Tables found: \(appModel.tracking.tableCount)")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Button("No table? Place it in front of me") { game.placeInFront() }
+                    }
+                } else {
+                    HStack {
+                        Button("Move the board") { game.resetToPlacement() }
+                        Spacer()
+                    }
+                }
+                Button("Leave", role: .destructive) {
+                    Task { await dismissImmersiveSpace() }
+                }
+            }
+
+            if game.recordWave > 0 {
+                Label("Best: wave \(game.recordWave), chain x\(game.recordChain)", systemImage: "trophy.fill")
+                    .foregroundStyle(.yellow)
+            }
+
+            Divider()
+
+            SettingsSection(game: game)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Your hands").font(.headline)
+                ControlRow(symbol: "hand.pinch.fill", title: "Pinch, lift, fling",
+                           detail: "Grab a raider and throw it. Hard landings, off-board tosses, and bowling into others all count.")
+                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Stone Fist",
+                           detail: "Make a fist and slam the board. Everything nearby gets crushed or knocked flying.")
+                ControlRow(symbol: "triangle", title: "Ward",
+                           detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
+                ControlRow(symbol: "eye", title: "Look + pinch",
+                           detail: "Buy and place defenses during the build phase.")
+            }
+        }
+        .padding(40)
+    }
+
+    @MainActor
+    private func enter() async {
+        appModel.immersiveState = .inTransition
+        let result = await openImmersiveSpace(id: AppModel.arenaID)
+        if case .opened = result { return }
+        appModel.immersiveState = .closed
+    }
+}
+
+private struct SettingsSection: View {
+    let game: GameController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Difficulty").font(.headline)
+            HStack(spacing: 10) {
+                ForEach(Difficulty.allCases) { level in
+                    Button {
+                        game.difficulty = level
+                    } label: {
+                        Label(level.title, systemImage: game.difficulty == level ? "checkmark.circle.fill" : "circle")
+                    }
+                    .tint(game.difficulty == level ? Color.accentColor : Color.gray)
+                    .accessibilityLabel("\(level.title) difficulty\(game.difficulty == level ? ", selected" : "")")
+                }
+            }
+            Text(game.difficulty.detail + (game.difficulty != game.runDifficulty && game.phase != .placing
+                                            ? " Applies from your next run." : ""))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
+            Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
+            if game.recordWave > 0 {
+                Button("Reset records", role: .destructive) { game.resetRecords() }
+            }
+        }
+    }
+}
+
+private struct ControlRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .frame(width: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold))
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

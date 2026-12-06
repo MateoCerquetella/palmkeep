@@ -1,0 +1,189 @@
+import ARKit
+import QuartzCore
+import Observation
+import simd
+
+/// A horizontal surface that is a good candidate for the board.
+struct TableSurface {
+    var center: SIMD3<Float>
+    var yaw: Float
+    var width: Float
+    var depth: Float
+}
+
+/// Owns the ARKit session: hands, planes (tables and walls) and the head pose.
+@MainActor
+@Observable
+final class TrackingService {
+    // High-frequency data: read by the game loop, not observed by SwiftUI.
+    @ObservationIgnored private(set) var leftHand: HandPose?
+    @ObservationIgnored private(set) var rightHand: HandPose?
+    @ObservationIgnored private(set) var tables: [UUID: TableSurface] = [:]
+    @ObservationIgnored private(set) var wallPoints: [UUID: SIMD3<Float>] = [:]
+
+    private(set) var tableCount = 0
+    private(set) var status = "Idle"
+    private(set) var isRunning = false
+    private(set) var handsAuthorized = false
+
+    /// False in the simulator or if the person declined hand tracking.
+    var handTrackingAvailable: Bool { HandTrackingProvider.isSupported && handsAuthorized }
+
+    @ObservationIgnored private var session: ARKitSession?
+    @ObservationIgnored private var worldTracking: WorldTrackingProvider?
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    /// Changes on every start/stop, so a start() that resumes after stop() knows to bail.
+    @ObservationIgnored private var generation = 0
+
+    func start() async {
+        guard !isRunning else { return }
+        generation += 1
+        let myGeneration = generation
+        status = "Starting tracking…"
+        let session = ARKitSession()
+
+        var wanted: [ARKitSession.AuthorizationType] = []
+        if HandTrackingProvider.isSupported { wanted.append(.handTracking) }
+        if PlaneDetectionProvider.isSupported { wanted.append(.worldSensing) }
+        var granted: [ARKitSession.AuthorizationType: ARKitSession.AuthorizationStatus] = [:]
+        if !wanted.isEmpty {
+            granted = await session.requestAuthorization(for: wanted)
+        }
+        guard generation == myGeneration else { return }
+
+        var providers: [any DataProvider] = []
+        var hands: HandTrackingProvider?
+        var planes: PlaneDetectionProvider?
+        if HandTrackingProvider.isSupported, granted[.handTracking] == .allowed {
+            let provider = HandTrackingProvider()
+            hands = provider
+            providers.append(provider)
+        }
+        if PlaneDetectionProvider.isSupported, granted[.worldSensing] == .allowed {
+            let provider = PlaneDetectionProvider(alignments: [.horizontal, .vertical])
+            planes = provider
+            providers.append(provider)
+        }
+        let world: WorldTrackingProvider? = WorldTrackingProvider.isSupported ? WorldTrackingProvider() : nil
+        if let world { providers.append(world) }
+
+        handsAuthorized = hands != nil
+        guard !providers.isEmpty else {
+            status = "No tracking available here. Use “Place it in front of me”."
+            return
+        }
+
+        do {
+            try await session.run(providers)
+        } catch {
+            if generation == myGeneration {
+                status = "Couldn't start tracking: \(error.localizedDescription)"
+            }
+            return
+        }
+        guard generation == myGeneration else {
+            session.stop()
+            return
+        }
+
+        self.session = session
+        self.worldTracking = world
+        isRunning = true
+        status = planes == nil
+            ? "Table detection is off. Use “Place it in front of me”."
+            : "Scanning for tables…"
+
+        if let hands {
+            tasks.append(Task { [weak self] in await self?.consume(hands) })
+        }
+        if let planes {
+            tasks.append(Task { [weak self] in await self?.consume(planes) })
+        }
+    }
+
+    func stop() {
+        generation += 1
+        tasks.forEach { $0.cancel() }
+        tasks.removeAll()
+        session?.stop()
+        session = nil
+        worldTracking = nil
+        leftHand = nil
+        rightHand = nil
+        tables.removeAll()
+        wallPoints.removeAll()
+        tableCount = 0
+        isRunning = false
+        status = "Idle"
+    }
+
+    #if DEBUG
+    /// Test hook: lets the headless harness (tools/headless) drive the hands.
+    func injectHands(left: HandPose?, right: HandPose?) {
+        leftHand = left
+        rightHand = right
+    }
+    #endif
+
+    /// Head pose in world space, if world tracking is running.
+    func devicePose() -> simd_float4x4? {
+        guard let worldTracking, worldTracking.state == .running,
+              let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime())
+        else { return nil }
+        return anchor.originFromAnchorTransform
+    }
+
+    private func consume(_ provider: HandTrackingProvider) async {
+        for await update in provider.anchorUpdates {
+            let anchor = update.anchor
+            let pose: HandPose? = update.event == .removed ? nil : HandPose(anchor: anchor)
+            if anchor.chirality == .left {
+                leftHand = pose
+            } else {
+                rightHand = pose
+            }
+        }
+    }
+
+    private func consume(_ provider: PlaneDetectionProvider) async {
+        for await update in provider.anchorUpdates {
+            let anchor = update.anchor
+            if update.event == .removed {
+                tables[anchor.id] = nil
+                wallPoints[anchor.id] = nil
+            } else {
+                record(anchor)
+            }
+            if tableCount != tables.count {
+                tableCount = tables.count
+                status = tableCount == 0 ? "Scanning for tables…" : "Table found. Look at it and pinch."
+            }
+        }
+    }
+
+    private func record(_ anchor: PlaneAnchor) {
+        let extent = anchor.geometry.extent
+        let transform = anchor.originFromAnchorTransform * extent.anchorFromExtentTransform
+        let center = transform.translation
+
+        if anchor.alignment == .horizontal {
+            let classifiedTable = anchor.classification == .table
+            let unlabelledButTableHeight = anchor.classification != .floor
+                && anchor.classification != .ceiling
+                && center.y > 0.35 && center.y < 1.3
+            if (classifiedTable || unlabelledButTableHeight) && extent.width > 0.3 && extent.height > 0.25 {
+                let xAxis = SIMD3<Float>(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z)
+                tables[anchor.id] = TableSurface(center: center,
+                                                 yaw: atan2(-xAxis.z, xAxis.x),
+                                                 width: extent.width,
+                                                 depth: extent.height)
+            } else {
+                tables[anchor.id] = nil
+            }
+        } else if anchor.alignment == .vertical {
+            if anchor.classification == .wall || extent.width > 0.6 {
+                wallPoints[anchor.id] = center
+            }
+        }
+    }
+}

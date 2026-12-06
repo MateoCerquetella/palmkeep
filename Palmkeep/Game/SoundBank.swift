@@ -1,0 +1,127 @@
+import RealityKit
+
+/// Every effect lives in Resources/Sounds as `<rawValue>.wav` (made by tools/make_sounds.py).
+enum Sound: String, CaseIterable {
+    case grab, whoosh, thud, smash, slam, ward, arrow, stab, pop, coin, chain
+    case keepHit, build, crack, dig, kite, horn, clear, victory, defeat, nope, roar
+
+    /// Per-sound loudness trim, in decibels.
+    var gain: Double {
+        switch self {
+        case .horn, .victory, .defeat, .clear, .roar: return -4
+        case .stab, .arrow, .dig, .coin: return -9
+        case .grab, .whoosh, .kite: return -6
+        default: return -3
+        }
+    }
+
+    /// Minimum seconds between two plays of the same sound, so big chains don't turn into noise.
+    var spacing: Double {
+        switch self {
+        case .pop, .coin, .thud, .stab, .arrow, .keepHit, .dig: return 0.06
+        default: return 0.02
+        }
+    }
+}
+
+/// Plays spatial one-shots from short-lived emitter entities placed where the action is.
+@MainActor
+final class SoundBank {
+    private var resources: [Sound: AudioFileResource] = [:]
+    private var loaded = false
+    private var lastPlayed: [Sound: Double] = [:]
+    private var emitters: [(entity: Entity, expires: Double)] = []
+    private var clock: Double = 0
+
+    var effectsOn = true
+    var musicOn = true {
+        didSet { if !musicOn { stopMusic() } }
+    }
+
+    // MARK: Music
+
+    enum Music: String {
+        case calm = "music_calm"
+        case battle = "music_battle"
+
+        var gain: Double { self == .battle ? -14 : -16 }
+    }
+
+    private var musicResources: [Music: AudioFileResource] = [:]
+    private var musicPlayer: (track: Music, entity: Entity, controller: AudioPlaybackController)?
+
+    /// Crossfades to `track` (nil = silence). Cheap to call every frame.
+    func music(_ track: Music?, in parent: Entity) {
+        guard musicOn, let track else {
+            stopMusic()
+            return
+        }
+        if let current = musicPlayer, current.track == track, current.entity.parent === parent { return }
+        stopMusic()
+        if musicResources[track] == nil {
+            musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).wav",
+                                                                configuration: .init(shouldLoop: true))
+        }
+        guard let resource = musicResources[track] else { return }
+        let entity = Entity()
+        entity.components.set(AmbientAudioComponent())
+        parent.addChild(entity)
+        let controller = entity.playAudio(resource)
+        controller.gain = -40
+        controller.fade(to: track.gain, duration: 1.2)
+        musicPlayer = (track, entity, controller)
+    }
+
+    private func stopMusic() {
+        guard let current = musicPlayer else { return }
+        musicPlayer = nil
+        current.controller.fade(to: -60, duration: 0.8)
+        emitters.append((entity: current.entity, expires: clock + 0.9))
+    }
+
+    private func loadIfNeeded() {
+        guard !loaded else { return }
+        loaded = true
+        for sound in Sound.allCases {
+            if let resource = try? AudioFileResource.load(named: "\(sound.rawValue).wav") {
+                resources[sound] = resource
+            }
+        }
+    }
+
+    /// Plays `sound` at `position`, in the coordinate space of `parent`.
+    func play(_ sound: Sound, at position: SIMD3<Float>, in parent: Entity?) {
+        guard effectsOn, let parent else { return }
+        loadIfNeeded()
+        guard let resource = resources[sound] else { return }
+        if let last = lastPlayed[sound], clock - last < sound.spacing { return }
+        lastPlayed[sound] = clock
+
+        let emitter = Entity()
+        emitter.position = position
+        parent.addChild(emitter)
+        let controller = emitter.playAudio(resource)
+        controller.gain = sound.gain
+        emitters.append((entity: emitter, expires: clock + 2.5))
+    }
+
+    func update(dt: Float) {
+        clock += Double(dt)
+        let now = clock
+        guard emitters.contains(where: { $0.expires <= now }) else { return }
+        emitters.removeAll { item in
+            if item.expires <= now {
+                item.entity.removeFromParent()
+                return true
+            }
+            return false
+        }
+    }
+
+    func stopAll() {
+        emitters.forEach { $0.entity.removeFromParent() }
+        emitters.removeAll()
+        musicPlayer?.entity.removeFromParent()
+        musicPlayer = nil
+    }
+}

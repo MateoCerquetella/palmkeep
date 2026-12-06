@@ -1,0 +1,27 @@
+import SwiftUI
+import Observation
+
+@MainActor
+@Observable
+final class AppModel {
+    static let arenaID = "Arena"
+
+    enum ImmersiveState { case closed, inTransition, open }
+
+    var immersiveState: ImmersiveState = .closed
+    let tracking: TrackingService
+    let game: GameController
+
+    init() {
+        let tracking = TrackingService()
+        self.tracking = tracking
+        self.game = GameController(tracking: tracking)
+        // Start loading the USDZ models while the player reads the launcher window.
+        Task { await Art.preload() }
+    }
+
+    func teardown() {
+        game.resetToPlacement()
+        tracking.stop()
+    }
+}
