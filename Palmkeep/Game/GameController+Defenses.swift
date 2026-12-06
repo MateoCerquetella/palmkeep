@@ -26,11 +26,11 @@ extension GameController {
     /// Why `item` can't be built at `spot` right now, or nil if it can.
     func placementProblem(_ item: ShopItem, at spot: SIMD3<Float>) -> String? {
         guard Arena.inBounds(spot, margin: -0.02) else { return "Too close to the edge." }
-        guard simd_distance(spot, Arena.keepCenter) > Arena.keepRadius + 0.03 else { return "Too close to the keep." }
+        guard simd_distance(spot, Arena.keepCenter) > Arena.keepRadius + 0.03 else { return "Too close to the core." }
         guard !isOccupied(spot, radius: 0.035) else { return "Something is already there." }
         guard !isSoldOut(item) else { return "The board can only hold \(Tuning.maxPerDefense) of those." }
         let cost = price(of: item)
-        guard embers >= cost else { return "You need \(cost) embers." }
+        guard embers >= cost else { return "You need \(cost) credits." }
         return nil
     }
 
@@ -148,7 +148,7 @@ extension GameController {
             return
         }
         guard embers >= cost else {
-            refuse("Rank \(target.rank + 1) costs \(cost) embers.")
+            refuse("Rank \(target.rank + 1) costs \(cost) credits.")
             return
         }
         embers -= cost

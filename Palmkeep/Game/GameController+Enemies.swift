@@ -44,7 +44,7 @@ extension GameController {
             enemy.mound = mound
             if !diggerWarned && phase == .wave {
                 diggerWarned = true
-                say("A Digger is tunnelling under the board! Slam its mound to dig it out, or Ward it.", for: 5)
+                say("A Driller is tunnelling under the board! Slam its mound to dig it out, or Ward it.", for: 5)
             }
         } else if kind == .kite {
             enemy.state = .flying
@@ -287,7 +287,7 @@ extension GameController {
             effects.puff(at: at + SIMD3<Float>(0, 0.004, 0), color: Models.dirt, count: 6, size: 0.003)
         }
         effects.shockwave(at: boss.entity.position, radius: 0.06)
-        say("The Warlord rallies its gnawlings!", for: 2)
+        say("The Overlord rallies its scrappers!", for: 2)
     }
 
     func updateBossHealth() {
@@ -498,7 +498,7 @@ extension GameController {
         removeEnemy(enemy)
         if enemy.kind.isBoss {
             updateBossHealth()
-            banner("WARLORD DEFEATED!")
+            banner("OVERLORD DOWN!")
             effects.shockwave(at: local, radius: 0.12)
             effects.puff(at: local + SIMD3<Float>(0, 0.03, 0), color: Models.gold, count: 24, size: 0.004)
             play(.victory, at: local)

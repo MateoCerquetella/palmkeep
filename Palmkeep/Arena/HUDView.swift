@@ -45,7 +45,7 @@ struct HUDView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("\(game.embers)", systemImage: "flame.fill")
+                Label("\(game.embers)", systemImage: "bolt.fill")
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.orange)
                 Spacer()
@@ -60,7 +60,7 @@ struct HUDView: View {
                 .accessibilityLabel("Menu: difficulty, sound, move the board or leave")
             }
             ProgressView(value: Double(game.keepHP), total: Double(game.keepMaxHP)) {
-                Text("Keep \(Int(game.keepHP.rounded())) / \(Int(game.keepMaxHP))")
+                Text("Core \(Int(game.keepHP.rounded())) / \(Int(game.keepMaxHP))")
                     .font(.callout)
             }
             .tint(game.keepHP / game.keepMaxHP > 0.35 ? Color.green : Color.red)
@@ -69,7 +69,7 @@ struct HUDView: View {
 
     private var powers: some View {
         HStack(spacing: 18) {
-            PowerGauge(title: "Stone Fist", symbol: "hand.raised.fingers.spread.fill", charge: game.slamCharge)
+            PowerGauge(title: "Fist Slam", symbol: "hand.raised.fingers.spread.fill", charge: game.slamCharge)
             PowerGauge(title: "Ward", symbol: "triangle", charge: game.wardCharge)
             if !game.tracking.handTrackingAvailable {
                 Text("No hand tracking: look at a raider and pinch to flick it. Pinch on the board to slam, or to ward while the slam recharges.")
@@ -127,7 +127,7 @@ struct HUDView: View {
                     Button {
                         game.mendKeep()
                     } label: {
-                        Label("Mend keep (\(Tuning.mendCost))", systemImage: "hammer.fill")
+                        Label("Repair core (\(Tuning.mendCost))", systemImage: "hammer.fill")
                     }
                     .disabled(game.embers < Tuning.mendCost || game.keepHP >= game.keepMaxHP)
                     Spacer()
@@ -150,7 +150,7 @@ struct HUDView: View {
                 }
                 if let boss = game.bossHealth {
                     ProgressView(value: boss) {
-                        Label("The Warlord", systemImage: "crown.fill")
+                        Label("The Overlord", systemImage: "crown.fill")
                             .font(.callout.weight(.semibold))
                     }
                     .tint(Color.purple)
@@ -166,7 +166,7 @@ struct HUDView: View {
 
         case .victory:
             VStack(alignment: .leading, spacing: 12) {
-                EndPanel(title: "The keep stands!", stars: game.runStars,
+                EndPanel(title: "The core holds!", stars: game.runStars,
                          detail: "\(game.totalKills) raiders routed. Best chain: x\(game.bestChain).",
                          button: "Play again", thumbs: game.thumbsProgress) { game.restart() }
                 Button {
@@ -177,7 +177,7 @@ struct HUDView: View {
             }
 
         case .defeat:
-            EndPanel(title: "The keep has fallen",
+            EndPanel(title: "The core has fallen",
                      detail: "You held out until \(game.endless ? "endless " : "")wave \(game.wave). Best chain: x\(game.bestChain). Record: wave \(game.recordWave).",
                      button: "Try again", thumbs: game.thumbsProgress) { game.restart() }
         }
@@ -233,7 +233,7 @@ private struct ShopRow: View {
                     Text(item.blurb).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Label("\(price)", systemImage: "flame.fill")
+                Label("\(price)", systemImage: "bolt.fill")
                     .foregroundStyle(affordable ? Color.orange : Color.secondary)
             }
             .padding(.vertical, 6)
@@ -265,8 +265,8 @@ private struct EndPanel: View {
                     star(2, of: stars)
                     star(3, of: stars)
                     Text(stars == 3 ? "A near-perfect defense"
-                         : stars == 2 ? "Finish with 85% of the keep standing for the third star"
-                         : "Finish with half the keep standing for a second star")
+                         : stars == 2 ? "Finish with 85% of the core intact for the third star"
+                         : "Finish with half the core intact for a second star")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

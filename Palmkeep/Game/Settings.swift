@@ -8,15 +8,15 @@ enum Difficulty: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .easy: return "Squire"
-        case .normal: return "Knight"
-        case .hard: return "Warlord"
+        case .easy: return "Rookie"
+        case .normal: return "Runner"
+        case .hard: return "Legend"
         }
     }
 
     var detail: String {
         switch self {
-        case .easy: return "Fewer raiders, a sturdier keep and more embers. Good for learning the gestures."
+        case .easy: return "Fewer raiders, a sturdier core and more credits. Good for learning the gestures."
         case .normal: return "The intended challenge."
         case .hard: return "Bigger hordes and tougher raiders. Every gesture counts."
         }

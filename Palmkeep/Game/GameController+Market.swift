@@ -222,7 +222,7 @@ extension GameController {
         }
         // Picking it up is free; it's paid for when it lands. Short of embers, you can still
         // carry it onto one of yours to rank that up, so only warn here.
-        if embers < price(of: item) { say("\(item.title): \(price(of: item)) embers to build.") }
+        if embers < price(of: item) { say("\(item.title): \(price(of: item)) credits to build.") }
         // The miniature itself leaves the shelf and grows to full size in your fingers.
         guard let slot = market.slots.first(where: { $0.item == item }) else { return }
         let ghost = slot.holder
@@ -304,7 +304,7 @@ extension GameController {
         for slot in market.slots where isEntity(entity, inside: slot.holder) {
             selectedItem = slot.item
             if let item = selectedItem, embers < price(of: item) {
-                say("\(item.title): \(price(of: item)) embers.")
+                say("\(item.title): \(price(of: item)) credits.")
             }
             return true
         }

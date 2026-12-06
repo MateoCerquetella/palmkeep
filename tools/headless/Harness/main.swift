@@ -839,7 +839,7 @@ func featureChecks() {
         guard let digger = game.spawnEnemy(.digger, at: Arena.burrows[0]) else { return check(false, "spawn digger") }
         check(digger.state == .burrowing && digger.visual.isEnabled == false && digger.mound != nil,
               "a digger travels underground: only its mound shows")
-        check(game.toast?.contains("Digger") == true, "the first digger of a run explains itself")
+        check(game.toast?.contains("Driller") == true, "the first digger of a run explains itself")
         check(digger.entity.components[CollisionComponent.self]?.mode == .trigger,
               "nothing bounces off the empty air above a mound (trigger collision while underground)")
         w.idle(1)

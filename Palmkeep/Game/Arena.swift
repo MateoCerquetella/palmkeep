@@ -92,9 +92,9 @@ enum ShopItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .palisade: return "Palisade"
-        case .archerTower: return "Archer Tower"
-        case .warden: return "Warden"
+        case .palisade: return "Barrier"
+        case .archerTower: return "Gun Tower"
+        case .warden: return "Trooper"
         case .bramble: return "Bramble Patch"
         }
     }
@@ -102,7 +102,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
     var blurb: String {
         switch self {
         case .palisade: return "Blocks a lane until raiders chew through it."
-        case .archerTower: return "Shoots the nearest raider, kites included."
+        case .archerTower: return "Shoots the nearest raider, drones included."
         case .warden: return "A knight who strikes any raider that gets close."
         case .bramble: return "Thorns slow raiders. Throw one in for extra pain."
         }
@@ -120,7 +120,7 @@ enum ShopItem: String, CaseIterable, Identifiable {
         case (.palisade, 2): return "sturdier, freshly patched"
         case (.palisade, _): return "stone-shod, built to last"
         case (.archerTower, 2): return "faster volleys, longer reach"
-        case (.archerTower, _): return "veteran archers: rapid, heavy arrows"
+        case (.archerTower, _): return "veteran gunners: rapid, heavy shots"
         case (.warden, 2): return "harder, faster strikes"
         case (.warden, _): return "champion: deadly reach"
         case (.bramble, 2): return "wider and thornier"
@@ -168,11 +168,11 @@ enum EnemyKind {
 
     func title(plural: Bool) -> String {
         switch self {
-        case .gnawling: return plural ? "Gnawlings" : "Gnawling"
-        case .brute: return plural ? "Brutes" : "Brute"
-        case .kite: return plural ? "Kite raiders" : "Kite raider"
-        case .digger: return plural ? "Diggers" : "Digger"
-        case .warlord: return plural ? "Warlords" : "The Warlord"
+        case .gnawling: return plural ? "Scrappers" : "Scrapper"
+        case .brute: return plural ? "Crushers" : "Crusher"
+        case .kite: return plural ? "Drones" : "Drone"
+        case .digger: return plural ? "Drillers" : "Driller"
+        case .warlord: return plural ? "Overlords" : "The Overlord"
         }
     }
 
@@ -331,7 +331,7 @@ enum WaveTwist: CaseIterable {
         case .swift: return "Swift raiders"
         case .swarm: return "Swarm"
         case .armored: return "Armored"
-        case .kiteStorm: return "Kite storm"
+        case .kiteStorm: return "Drone swarm"
         case .deepDig: return "Deep dig"
         }
     }
@@ -339,9 +339,9 @@ enum WaveTwist: CaseIterable {
     var detail: String {
         switch self {
         case .swift: return "Everyone marches a quarter faster."
-        case .swarm: return "Half again as many gnawlings."
+        case .swarm: return "Half again as many scrappers."
         case .armored: return "Raiders take a third more punishment."
-        case .kiteStorm: return "Twice the kites. Keep the towers busy."
+        case .kiteStorm: return "Twice the drones. Keep the towers busy."
         case .deepDig: return "Twice the diggers. Watch for mounds."
         }
     }

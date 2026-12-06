@@ -319,7 +319,7 @@ extension GameController {
             if p.y < 0.25 && simd_length((p - center).flat) <= radius {
                 if enemy.kind.isBoss {
                     damage(enemy, enemy.maxHP * Tuning.bossWardShare, reason: "BANISHED")
-                    if enemy.isAlive { say("The Warlord resists the Ward!", for: 2) }
+                    if enemy.isAlive { say("The Overlord resists the Ward!", for: 2) }
                 } else {
                     kill(enemy, reason: "BANISHED", bonus: 4)
                     banished += 1

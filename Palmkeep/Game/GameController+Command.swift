@@ -50,7 +50,7 @@ extension GameController {
             let touched = towers.first { simd_distance($0.top, tip) < Tuning.commandTouch }
             if let tower = touched, !command.touching[i], command.tower == nil {
                 if command.cooldown > 0 {
-                    say("The archers need \(Int(command.cooldown.rounded(.up))) s before they take orders again.")
+                    say("The gunners need \(Int(command.cooldown.rounded(.up))) s before they take orders again.")
                 } else {
                     command.tower = tower
                     command.hand = i
@@ -117,7 +117,7 @@ extension GameController {
         command.tower = nil
         command.aim = nil
         command.cooldown = Tuning.commandCooldown
-        if phase == .wave { say("The archers fight on their own again.") }
+        if phase == .wave { say("The gunners fight on their own again.") }
     }
 
     private func commandReticle(on board: Entity) -> Entity {

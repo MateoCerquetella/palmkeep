@@ -895,7 +895,7 @@ final class GameController {
         recordRun()
         banner("WAVE CLEARED")
         play(.clear)
-        say("Wave \(wave) cleared! +\(bonus) embers", for: 4)
+        say("Wave \(wave) cleared! +\(bonus) credits", for: 4)
     }
 
     func damageKeep(_ amount: Float, from position: SIMD3<Float>) {
@@ -929,7 +929,7 @@ final class GameController {
         endless = true
         embers += 100
         beginBuilding()
-        say("Endless mode. Every wave grows. +100 embers to prepare.", for: 5)
+        say("Endless mode. Every wave grows. +100 credits to prepare.", for: 5)
     }
 
     func restart() {

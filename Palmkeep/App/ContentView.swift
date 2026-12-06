@@ -13,7 +13,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Palmkeep")
                     .font(.extraLargeTitle)
-                Text("Defend a tiny keep on your real table, using only your hands.")
+                Text("Defend a tiny neon core on your real desk, using only your hands.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
@@ -80,12 +80,12 @@ struct ContentView: View {
                 Text("Your hands").font(.headline)
                 ControlRow(symbol: "hand.pinch.fill", title: "Pinch, lift, fling",
                            detail: "Grab a raider and throw it. Hard landings, off-board tosses, and bowling into others all count.")
-                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Stone Fist",
+                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Fist Slam",
                            detail: "Make a fist and slam the board. Everything nearby gets crushed or knocked flying.")
                 ControlRow(symbol: "scope", title: "Longbow",
                            detail: "Pinch both hands together, pull one back, aim along the gold arc, let go. A longer draw shoots harder; arrows pierce what they kill.")
                 ControlRow(symbol: "circle.circle", title: "Gauntlet ring",
-                           detail: "A ring on the back of your left hand shows the Stone Fist and Ward charging. Touch it with your right index finger to switch between bare hands and javelins (pinch the air, throw).")
+                           detail: "A ring on the back of your left hand shows the Fist Slam and Ward charging. Touch it with your right index finger to switch between bare hands and javelins (pinch the air, throw).")
                 ControlRow(symbol: "arrow.triangle.2.circlepath", title: "Turn a raider",
                            detail: "Cup a raider between your open palms and hold. It switches sides and fights for you for a while.")
                 ControlRow(symbol: "hand.thumbsup", title: "Thumbs up / down",
@@ -97,7 +97,7 @@ struct ContentView: View {
                 ControlRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Size the board",
                            detail: "Pinch thumb, index and middle finger together on both hands: pull apart to grow the board, push together to shrink it, turn or move your hands to turn or slide it.")
                 ControlRow(symbol: "scope", title: "Command a tower",
-                           detail: "In a wave, touch an archer on top of its tower, then point at raiders: it fires fast, hard arrows wherever you point for 8 seconds.")
+                           detail: "In a wave, touch a gunner on top of its tower, then point at raiders: it fires fast, hard shots wherever you point for 8 seconds.")
                 ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Neon claws",
                            detail: "In a wave, make a fist: three blades slide out of your knuckles. Swipe across the table through raiders to slash them; keep slashing for a rampage.")
                 ControlRow(symbol: "storefront", title: "Market stall",
@@ -213,7 +213,7 @@ private struct HandFeelSection: View {
                            value: binding(\.reach), range: HandFeel.ranges.reach)
                 FeelSlider(title: "Throw power", low: "Gentle", high: "Strong",
                            value: binding(\.throwPower), range: HandFeel.ranges.throwPower)
-                FeelSlider(title: "Stone Fist", low: "Gentle slam", high: "Hard slam",
+                FeelSlider(title: "Fist Slam", low: "Gentle slam", high: "Hard slam",
                            value: binding(\.slamSpeed), range: HandFeel.ranges.slamSpeed)
                 FeelSlider(title: "Panel height", low: "Lower", high: "Higher",
                            value: binding(\.hudFloor), range: HandFeel.ranges.hudFloor)
