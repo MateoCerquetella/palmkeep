@@ -277,29 +277,49 @@ enum Models {
     /// Joints the authored raiders carry (see tools/assets/build_assets.py).
     static let raiderJoints = ["Body", "Head", "Ear_L", "Ear_R", "Arm_L", "Arm_R", "Leg_L", "Leg_R", "Kite"]
 
-    static func creature(_ kind: EnemyKind) -> (root: Entity, visual: Entity, rig: Rig?) {
+    static func creature(_ kind: EnemyKind) -> (root: Entity, visual: Entity, rig: Rig?, puppet: Puppet?) {
         let root = Entity()
         root.name = "raider"
         let visual = Entity()
         root.addChild(visual)
 
         var rig: Rig?
+        var puppet: Puppet?
         if let art = Art.instance(kind.artName) {
             visual.addChild(art)
-            rig = Rig(art, joints: raiderJoints)
+            puppet = Puppet(art, name: kind.artName)
+            if puppet == nil { rig = Rig(art, joints: raiderJoints) }
+            if puppet != nil && kind == .kite { kite(in: visual, at: 0.088) }
         } else {
             proceduralCreature(kind, in: visual)
         }
 
         let s = kind.scale
-        let shape = ShapeResource.generateBox(size: SIMD3<Float>(0.022, 0.036, 0.02) * s)
-            .offsetBy(translation: SIMD3<Float>(0, 0.018 * s, 0))
+        let shape = ShapeResource.generateBox(size: SIMD3<Float>(0.024, 0.044, 0.022) * s)
+            .offsetBy(translation: SIMD3<Float>(0, 0.022 * s, 0))
         root.components.set(CollisionComponent(shapes: [shape]))
         let body = PhysicsBodyComponent(massProperties: .default,
                                         material: .generate(friction: 0.9, restitution: 0.25),
                                         mode: .kinematic)
         root.components.set(body)
-        return (root, visual, rig)
+        return (root, visual, rig, puppet)
+    }
+
+    /// The kite a kite raider hangs from: a diamond of cloth on a spar, a line and a tail of bows.
+    static func kite(in visual: Entity, at height: Float) {
+        let tilt = simd_quatf(angle: -0.35, axis: SIMD3<Float>(1, 0, 0))
+        let diamond = simd_quatf(angle: .pi / 4, axis: SIMD3<Float>(0, 0, 1))
+        add(visual, box(0.032, 0.032, 0.0015), matte(kiteCloth), at: SIMD3<Float>(0, height, -0.004),
+            rotation: tilt * diamond)
+        add(visual, box(0.0015, 0.044, 0.002), matte(darkWood), at: SIMD3<Float>(0, height, -0.0035),
+            rotation: tilt)
+        add(visual, cylinder(height - 0.042, 0.0005), matte(.white),
+            at: SIMD3<Float>(0, (height + 0.042) / 2 - 0.004, -0.002))
+        for i in 0..<3 {
+            add(visual, box(0.004, 0.004, 0.001), glow(gold),
+                at: SIMD3<Float>(0, height - 0.024 - Float(i) * 0.008, -0.012 - Float(i) * 0.003),
+                rotation: diamond)
+        }
     }
 
     private static func proceduralCreature(_ kind: EnemyKind, in visual: Entity) {
@@ -417,6 +437,14 @@ enum Models {
         staticBody(root, size: SIMD3<Float>(0.036, 0.085, 0.036), centerY: 0.0425)
         if let art = Art.instance("ArcherTower") {
             root.addChild(art)
+            // The archer stands on the battlements, grouped under "Archer" so the Rig turns it to aim.
+            if let archer = Art.instance("Archer") {
+                let post = Entity()
+                post.name = "Archer"
+                post.position = SIMD3<Float>(0, 0.0745, 0)
+                post.addChild(archer)
+                root.addChild(post)
+            }
             return root
         }
         for x: Float in [-0.012, 0.012] {
@@ -442,8 +470,12 @@ enum Models {
     static func warden() -> (root: Entity, spear: Entity) {
         let root = Entity()
         root.name = "warden"
-        if let art = Art.instance("Warden"), let spear = art.findEntity(named: "Spear") {
+        if let art = Art.instance("Warden") {
             root.addChild(art)
+            // The knight's sword is part of its skinned mesh and its strike is an animation; the
+            // spear entity is only a handle the procedural warden moves.
+            let spear = art.findEntity(named: "Spear") ?? Entity()
+            if spear.parent == nil { root.addChild(spear) }
             return (root, spear)
         }
         add(root, sphere(0.0095), matte(wardenBlue), at: SIMD3<Float>(0, 0.012, 0), scale: SIMD3<Float>(1, 1.2, 0.9))

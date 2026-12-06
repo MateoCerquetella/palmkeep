@@ -243,6 +243,61 @@ public struct ModelComponent: Component {
     public var materials: [any Material]
 }
 
+// MARK: - Animation
+
+public protocol AnimationDefinition {
+    var name: String { get }
+}
+public enum AnimationRepeatMode { case none, `repeat`, autoReverse, cumulative }
+public struct AnimationFillMode: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let forwards = AnimationFillMode(rawValue: 1)
+    public static let backwards = AnimationFillMode(rawValue: 2)
+}
+/// Headless: a named clip with a duration; nothing is evaluated.
+public struct HeadlessClip: AnimationDefinition {
+    public var name: String
+    public var duration: Double
+    public init(name: String, duration: Double) { self.name = name; self.duration = duration }
+}
+public struct AnimationView: AnimationDefinition {
+    public var name: String
+    public var source: any AnimationDefinition
+    public var repeatMode: AnimationRepeatMode
+    public var trimStart: TimeInterval?
+    public var trimEnd: TimeInterval?
+    public init(source: any AnimationDefinition, name: String = "", bindTarget: String? = nil, blendLayer: Int32 = 0,
+                repeatMode: AnimationRepeatMode = .none, fillMode: AnimationFillMode = [],
+                trimStart: TimeInterval? = nil, trimEnd: TimeInterval? = nil, trimDuration: TimeInterval? = nil,
+                offset: TimeInterval = 0, delay: TimeInterval = 0, speed: Float = 1) {
+        self.name = name
+        self.source = source
+        self.repeatMode = repeatMode
+        self.trimStart = trimStart
+        self.trimEnd = trimEnd
+    }
+}
+public final class AnimationResource {
+    public let definition: any AnimationDefinition
+    public init(definition: any AnimationDefinition) { self.definition = definition }
+    public static func generate(with definition: any AnimationDefinition) throws -> AnimationResource {
+        if let view = definition as? AnimationView, let a = view.trimStart, let b = view.trimEnd, b <= a {
+            throw HeadlessAssetError.unavailable("empty trim for \(view.name)")
+        }
+        return AnimationResource(definition: definition)
+    }
+}
+public final class AnimationPlaybackController {
+    public var speed: Float = 1
+    public private(set) var isPaused: Bool
+    public let clip: String
+    init(clip: String, paused: Bool) { self.clip = clip; self.isPaused = paused }
+    public func pause() { isPaused = true }
+    public func resume() { isPaused = false }
+    public func stop() {}
+}
+
 // MARK: - Entity
 
 @MainActor
@@ -257,6 +312,9 @@ open class Entity: Identifiable {
     public var scale: SIMD3<Float> = .one
     public var isEnabled = true
     public var components = ComponentSet()
+    public var availableAnimations: [AnimationResource] = []
+    /// Headless: the last clip started on this entity.
+    public private(set) var headlessPlaying: AnimationPlaybackController?
     public private(set) weak var parent: Entity?
     public private(set) var children: [Entity] = []
 
@@ -355,6 +413,7 @@ open class Entity: Identifiable {
         copy.scale = scale
         copy.isEnabled = isEnabled
         copy.components = components
+        copy.availableAnimations = availableAnimations
         if recursive {
             for child in children { copy.addChild(child.clone(recursive: true)) }
         }
@@ -378,6 +437,14 @@ open class Entity: Identifiable {
         let pitch = -atan2(d.y, (d.x * d.x + d.z * d.z).squareRoot())
         orientation = simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: pitch, axis: SIMD3(1, 0, 0))
         precondition(!orientation.vector.x.isNaN, "look(at:) produced NaN")
+    }
+
+    @discardableResult
+    public func playAnimation(_ animation: AnimationResource, transitionDuration: TimeInterval = 0,
+                              startsPaused: Bool = false) -> AnimationPlaybackController {
+        let controller = AnimationPlaybackController(clip: animation.definition.name, paused: startsPaused)
+        headlessPlaying = controller
+        return controller
     }
 
     @discardableResult

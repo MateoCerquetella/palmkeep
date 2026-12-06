@@ -175,6 +175,7 @@ final class GameController {
             enemy.heldMotion = (motion?.linearVelocity ?? .zero, motion?.angularVelocity ?? .zero)
             setKinematic(enemy.entity)
         }
+        setPuppetsPaused(true)
         reachMarker?.isEnabled = false
         slamMarker?.isEnabled = false
         wardRing?.isEnabled = false
@@ -200,9 +201,17 @@ final class GameController {
     }
     #endif
 
+    /// Skinned characters animate on their own clock, so they need telling when the game stops.
+    func setPuppetsPaused(_ pause: Bool) {
+        for enemy in enemies.values { enemy.puppet?.setPaused(pause) }
+        for warden in wardens { warden.puppet?.setPaused(pause) }
+        for tower in towers { tower.puppet?.setPaused(pause) }
+    }
+
     func resume() {
         guard paused else { return }
         paused = false
+        setPuppetsPaused(false)
         for enemy in enemies.values {
             if let held = enemy.heldMotion, enemy.state == .airborne {
                 setDynamic(enemy.entity, velocity: held.linear, spin: held.angular)
@@ -311,6 +320,7 @@ final class GameController {
             let toward = Arena.keepCenter - spot
             made.root.orientation = simd_quatf(angle: atan2(toward.x, toward.z), axis: SIMD3<Float>(0, 1, 0))
             board.addChild(made.root)
+            made.puppet?.loop(.cheer, speed: 0.85 + Float(i) * 0.07)
             celebrants.append((made.root, made.visual, made.rig, Float(i) * 1.7))
         }
     }
@@ -322,7 +332,7 @@ final class GameController {
             effects.smoke(at: Arena.keepCenter + SIMD3<Float>(Float.random(in: -0.03...0.03), 0.03, Float.random(in: -0.03...0.03)))
         }
         let t = Float(clock)
-        for c in celebrants {
+        for c in celebrants where c.rig != nil {
             // Hop with arms up, out of step with each other.
             let hop = abs(sin(t * 7 + c.phase))
             c.visual.position.y = hop * 0.012

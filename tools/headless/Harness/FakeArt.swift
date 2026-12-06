@@ -21,18 +21,16 @@ enum FakeArt {
             ("Leg_L", nil, SIMD3(-0.0048, 0, 0.0072), .zero),
             ("Leg_R", nil, SIMD3(0.0048, 0, 0.0072), .zero),
         ]
-        for name in ["Gnawling", "Brute", "Warlord", "Digger"] {
-            Art.install(model(name, joints: raider), as: name)
+        // The characters are skinned (tools/assets/import_kaykit.py): one mesh, one animation
+        // timeline carrying every clip, which the game trims per ArtClips.
+        for name in ["Gnawling", "Brute", "Warlord", "Digger", "KiteRaider", "Warden", "Archer"] {
+            let file = model(name, joints: [])
+            let end = ArtClips.table[name]?.values.map(\.end).max() ?? 1
+            file.availableAnimations = [AnimationResource(definition: HeadlessClip(name: "timeline", duration: end))]
+            Art.install(file, as: name)
         }
-        Art.install(model("KiteRaider", joints: raider + [("Kite", nil, SIMD3(0, 0.002, 0.034), .zero)]), as: "KiteRaider")
-        Art.install(model("Keep", joints: [("Flag", nil, SIMD3(0, 0, 0.21), .zero)]), as: "Keep")
-        Art.install(model("ArcherTower", rootName: "Tower", joints: [("Archer", nil, SIMD3(0, 0, 0.0855), .zero)]), as: "ArcherTower")
-        Art.install(model("Warden", joints: [
-            ("Head", nil, SIMD3(0, 0, 0.022), .zero),
-            ("Arm_L", nil, SIMD3(-0.0095, 0, 0.0175), .zero),
-            ("Arm_R", nil, SIMD3(0.0095, 0, 0.0175), .zero),
-            ("Spear", "Arm_R", SIMD3(0.001, -0.002, -0.007), SIMD3(1.082, 0, 0)),
-        ]), as: "Warden")
+        Art.install(model("Keep", joints: []), as: "Keep")
+        Art.install(model("ArcherTower", joints: []), as: "ArcherTower")
         for name in ["Board", "Ruins", "Palisade", "Bramble", "Arrow"] {
             Art.install(model(name, joints: []), as: name)
         }

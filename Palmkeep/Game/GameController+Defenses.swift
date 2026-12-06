@@ -215,12 +215,15 @@ extension GameController {
             let r = tower.rank - 1
             if let target = nearestEnemy(to: tower.top, within: Tuning.towerRange * Tuning.towerRankRange[r], includeFlying: true) {
                 tower.aim(along: target.entity.position - tower.position)
+                tower.shoot()
                 fireArrow(from: tower.top, at: target, damage: Tuning.towerDamage * Tuning.towerRankDamage[r])
                 tower.cooldown = Tuning.towerInterval * Tuning.towerRankInterval[r]
             }
         }
 
         for warden in wardens {
+            warden.puppet?.tick(dt: dt)
+            warden.puppet?.loop(.idle)
             warden.cooldown -= dt
             warden.thrust = max(0, warden.thrust - dt)
             warden.spear.position = warden.spearRest + warden.thrustAxis * (0.01 * (warden.thrust / 0.15))
@@ -231,6 +234,7 @@ extension GameController {
             warden.entity.orientation = facing(target.entity.position - warden.position)
             warden.cooldown = Tuning.wardenInterval * Tuning.wardenRankInterval[r]
             warden.thrust = 0.15
+            warden.puppet?.once(.attack, speed: 1.8)
             play(.stab, at: warden.position)
             damage(target, Tuning.wardenDamage * Tuning.wardenRankDamage[r], reason: "SPEARED")
         }

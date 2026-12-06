@@ -1011,10 +1011,17 @@ BUILDERS = [
     ("Board", board),
 ]
 
+# These now come from hand-made CC0 models (tools/assets/import_kaykit.py). The procedural
+# versions stay buildable for comparison with ONLY=Name or LEGACY=1.
+KAYKIT = {"Gnawling", "Brute", "KiteRaider", "Warlord", "Digger", "Keep", "Ruins", "ArcherTower", "Warden",
+          "Palisade", "Board"}
+
 if __name__ == "__main__":
     only = os.environ.get("ONLY")
     for name, build in BUILDERS:
         if only and name not in only.split(","):
+            continue
+        if not only and name in KAYKIT and not os.environ.get("LEGACY"):
             continue
         reset_scene()
         build()

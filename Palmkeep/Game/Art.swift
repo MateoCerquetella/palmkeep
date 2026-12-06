@@ -8,7 +8,7 @@ import simd
 @MainActor
 enum Art {
     static let names = ["Board", "Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
-                        "ArcherTower", "Warden", "Palisade", "Bramble", "Arrow"]
+                        "ArcherTower", "Archer", "Warden", "Palisade", "Bramble", "Arrow"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true
@@ -54,6 +54,112 @@ enum Art {
             entity.components.set(GroundingShadowComponent(castsShadow: true))
         }
         for child in entity.children { castShadows(child) }
+    }
+}
+
+/// Plays the clips of a skinned character (the KayKit models, see tools/assets/import_kaykit.py).
+/// Each USDZ carries every clip end to end on one timeline; `ArtClips` says where each one sits,
+/// and the trimmed clips are built once per model and shared by every copy.
+@MainActor
+final class Puppet {
+    enum Clip: String, CaseIterable {
+        case idle, walk, attack, held, fly, hit, die, rise, taunt, cheer
+
+        /// Clips that cycle; the rest play once.
+        var loops: Bool {
+            switch self {
+            case .idle, .walk, .attack, .held, .fly, .cheer: return true
+            case .hit, .die, .rise, .taunt: return false
+            }
+        }
+    }
+
+    private struct Built {
+        let resource: AnimationResource
+        let length: Float
+    }
+
+    private static var library: [String: [Clip: Built]] = [:]
+
+    /// The entity that carries the animation (the model's root, or the first descendant with one).
+    private let target: Entity
+    private let clips: [Clip: Built]
+    private var controller: AnimationPlaybackController?
+    private(set) var current: Clip?
+    /// Time left on a one-shot clip. State clips wait for it, except the ones that must cut in.
+    private(set) var busy: Float = 0
+    private var paused = false
+
+    /// Nil when the model has no animation (procedural fallbacks, a failed load).
+    init?(_ model: Entity, name: String) {
+        guard let table = ArtClips.table[name], let target = Puppet.animated(in: model) else {
+            if ArtClips.table[name] != nil { print("Palmkeep: \(name) has no animation, using the static model") }
+            return nil
+        }
+        if Puppet.library[name] == nil, let source = target.availableAnimations.first {
+            var built: [Clip: Built] = [:]
+            for clip in Clip.allCases {
+                guard let range = table[clip.rawValue] else { continue }
+                let view = AnimationView(source: source.definition, name: clip.rawValue,
+                                         repeatMode: clip.loops ? .repeat : .none,
+                                         fillMode: clip.loops ? [] : .forwards,
+                                         trimStart: range.start, trimEnd: range.end)
+                if let resource = try? AnimationResource.generate(with: view) {
+                    built[clip] = Built(resource: resource, length: Float(range.end - range.start))
+                }
+            }
+            Puppet.library[name] = built
+            print("Palmkeep: \(name) clips \(built.count)/\(Clip.allCases.count)")
+        }
+        guard let clips = Puppet.library[name], !clips.isEmpty else { return nil }
+        self.target = target
+        self.clips = clips
+    }
+
+    private static func animated(in entity: Entity) -> Entity? {
+        if !entity.availableAnimations.isEmpty { return entity }
+        for child in entity.children {
+            if let found = animated(in: child) { return found }
+        }
+        return nil
+    }
+
+    func length(of clip: Clip) -> Float { clips[clip]?.length ?? 0 }
+
+    /// Keeps a looping clip going. `cutIn` interrupts a one-shot (a hit can't delay a grab).
+    func loop(_ clip: Clip, speed: Float = 1, cutIn: Bool = false) {
+        if busy > 0 && !cutIn { return }
+        if current == clip {
+            controller?.speed = speed
+            return
+        }
+        start(clip, speed: speed, blend: 0.18)
+    }
+
+    /// Plays a clip once; `hold` keeps its last frame (a death).
+    func once(_ clip: Clip, speed: Float = 1, blend: TimeInterval = 0.1) {
+        guard let built = clips[clip] else { return }
+        start(clip, speed: speed, blend: blend)
+        busy = built.length / max(speed, 0.01)
+    }
+
+    private func start(_ clip: Clip, speed: Float, blend: TimeInterval) {
+        guard let built = clips[clip] else { return }
+        busy = 0
+        current = clip
+        let playing = target.playAnimation(built.resource, transitionDuration: blend, startsPaused: paused)
+        playing.speed = speed
+        controller = playing
+    }
+
+    func tick(dt: Float) {
+        if !paused { busy = max(0, busy - dt) }
+    }
+
+    func setPaused(_ pause: Bool) {
+        guard pause != paused else { return }
+        paused = pause
+        if pause { controller?.pause() } else { controller?.resume() }
     }
 }
 

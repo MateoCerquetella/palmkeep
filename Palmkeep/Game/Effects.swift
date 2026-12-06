@@ -76,6 +76,14 @@ final class Effects {
 
     // MARK: - Library
 
+    /// A fallen raider's body: plays out its death where it fell, then sinks into the board.
+    func corpse(_ body: Entity, at position: SIMD3<Float>, orientation: simd_quatf, scale: SIMD3<Float>) {
+        body.orientation = orientation
+        body.components.remove(CollisionComponent.self)
+        spawn(body, at: position, life: 2.2, velocity: SIMD3<Float>(0, -0.006, 0),
+              scaleFrom: scale, scaleTo: scale * 0.85, fade: true, hold: 0.55)
+    }
+
     func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.0035) {
         for _ in 0..<count {
             let bit = ModelEntity(mesh: Models.sphere(size), materials: [Models.glow(color)])

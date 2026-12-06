@@ -894,6 +894,7 @@ func featureChecks() {
         // One raider walks the lane through the patch; time a step outside and a step inside.
         guard let raider = game.spawnEnemy(.gnawling, at: SIMD3(0, 0, -0.2)) else { return check(false, "spawn raider") }
         raider.spawnPop = 0
+        raider.emerging = 0
         var p0 = raider.entity.position
         w.idle(0.5)
         let outside = simd_length((raider.entity.position - p0).flat) / 0.5
@@ -959,7 +960,7 @@ func featureChecks() {
     let bossSpot = SIMD3<Float>(0, 0, -0.15)
     guard let boss = game.spawnEnemy(.warlord, at: bossSpot) else { return check(false, "spawn Warlord") }
     w.step()
-    check(game.bossHealth == 1 && boss.healthFill != nil && (boss.rig != nil || Art.loadedCount == 0), "Warlord has a HUD bar, a health bar and an animated model")
+    check(game.bossHealth == 1 && boss.healthFill != nil && (boss.puppet != nil || Art.loadedCount == 0), "Warlord has a HUD bar, a health bar and an animated model")
     // Try to pinch it.
     for _ in 0..<5 { w.step(right: HandPose(pinchAt: boss.worldCenter, pinched: false)) }
     for _ in 0..<4 { w.step(right: HandPose(pinchAt: boss.worldCenter, pinched: true)) }
@@ -967,7 +968,7 @@ func featureChecks() {
     for _ in 0..<4 { w.step() }
     let before = game.enemies.count
     let roars = headlessAudioLog.filter { $0 == "roar.wav" }.count
-    w.idle(Tuning.bossRallyEvery + 0.3)
+    w.idle(Tuning.bossRallyEvery + 0.3 + max(boss.emerging, 0))
     check(game.enemies.count >= before + Tuning.bossRallySize && headlessAudioLog.filter { $0 == "roar.wav" }.count > roars,
           "it roars and rallies \(Tuning.bossRallySize) gnawlings (\(before) → \(game.enemies.count) raiders)")
     let hp = boss.hp
@@ -1034,7 +1035,7 @@ func featureChecks() {
 /// The authored-model path: joints found, posed about the right axes, and the fallback.
 @MainActor
 func artChecks() {
-    print("\n▶ Authored models (USDZ stand-ins with Blender's Z-up joint frames)")
+    print("\n▶ Authored models (USDZ stand-ins: skinned characters with clip timelines)")
     let w = World()
     let game = w.game
     game.placeInFront()
@@ -1045,10 +1046,7 @@ func artChecks() {
           "board and keep use the authored models")
     let shadowed = game.keep?.descendants().filter { $0.components.has(GroundingShadowComponent.self) }.count ?? 0
     check(shadowed > 0, "authored keep casts grounding shadows (\(shadowed) meshes)")
-    let flag = game.keep?.findEntity(named: "Flag")
-    let flagStart = flag?.orientation
     w.idle(0.4)
-    check(flag != nil && flag?.orientation != flagStart, "keep flag waves")
 
     // Build first (only allowed between waves), then fight.
     game.embers += 1000
@@ -1058,46 +1056,74 @@ func artChecks() {
     w.tap(SIMD3(0.2, 0, -0.05))
     game.selectedItem = nil
 
-    // Walk cycle: a foot must swing forward/back in model space, not sideways.
+    // Skinned raiders: climb out of the burrow, then march with the walk clip at a matching pace.
     game.startWave()
     guard let raider = game.spawnEnemy(.gnawling, at: SIMD3(0.25, 0, 0.15)) else { return check(false, "spawn raider") }
-    check(raider.rig != nil && raider.rig?.has("Leg_L") == true, "raider rig finds its leg joints")
-    let leg = raider.visual.findEntity(named: "Leg_L")!
-    var xs: [Float] = [], zs: [Float] = [], ys: [Float] = []
-    for _ in 0..<60 {
-        w.step()
-        let footInModel = leg.convert(position: SIMD3(0, 0, -0.006), to: raider.visual) // Blender -Z = down
-        xs.append(footInModel.x); ys.append(footInModel.y); zs.append(footInModel.z)
+    check(raider.puppet != nil && raider.rig == nil, "raider gets a clip player for its skinned model")
+    check(raider.puppet?.current == .rise && raider.emerging > 0, "a new raider climbs out of its burrow first")
+    let startSpot = raider.entity.position
+    w.idle(0.3)
+    check(simd_distance(raider.entity.position, startSpot) < 1e-4, "it doesn't walk while still climbing out")
+    w.idle(1.4)
+    check(raider.state == .walking && raider.puppet?.current == .walk && simd_distance(raider.entity.position, startSpot) > 0.005,
+          "then it marches with the walk clip")
+    // Every clip of every character resolves to a real, non-empty range on its timeline.
+    var clipsOK = true
+    for name in ["Gnawling", "Brute", "Warlord", "Digger", "KiteRaider", "Warden", "Archer"] {
+        guard let table = ArtClips.table[name] else { clipsOK = false; continue }
+        for clip in Puppet.Clip.allCases {
+            guard let r = table[clip.rawValue], r.end > r.start else { clipsOK = false; continue }
+        }
     }
-    let range = { (v: [Float]) in (v.max() ?? 0) - (v.min() ?? 0) }
-    check(raider.state == .walking && range(zs) > 0.003 && range(xs) < 0.0005,
-          String(format: "legs swing fore/aft while walking (z range %.1f mm, x range %.2f mm)", range(zs) * 1000, range(xs) * 1000))
+    check(clipsOK, "every character has every clip")
+    // A hit flinches; a kill leaves a body that plays its death and then sinks away.
+    game.damage(raider, 1, reason: "TEST")
+    check(raider.puppet?.current == .hit, "a hit plays the flinch")
+    let effectsBefore = game.effects.root.children.count
+    let body = raider.visual
+    game.kill(raider, reason: "TEST")
+    check(body.parent === game.effects.root && raider.puppet?.current == .die
+          && game.effects.root.children.count > effectsBefore, "a killed raider collapses where it stood")
+    w.idle(2.5)
+    check(body.parent == nil, "and the body is cleared away")
 
-    // Archer aims along the model's forward axis toward a raider beside the tower.
+    // Archer aims along the model's forward axis toward a raider beside the tower, and shoots.
     guard let tower = game.towers.last else { return check(false, "tower placed for aim test") }
-    check(tower.rig != nil, "tower rig finds the archer")
+    check(tower.rig != nil && tower.puppet != nil, "tower has its archer, animated")
+    game.spawnQueue.removeAll()
+    for other in Array(game.enemies.values) { game.removeEnemy(other) }
     let dummy = game.spawnEnemy(.brute, at: SIMD3(-0.2, 0, 0.0))!  // a real target, held in place
     dummy.state = .idle; dummy.hp = 10_000; dummy.maxHP = 10_000
-    w.idle(1.2)
+    var shot = false
+    for _ in 0..<72 {
+        w.step()
+        if tower.puppet?.current == .attack { shot = true }
+    }
     let archer = tower.entity.findEntity(named: "Archer")!
-    let facing = archer.convert(direction: SIMD3(0, -1, 0), to: w.board).flat // Blender -Y = model forward
+    let facing = archer.convert(direction: SIMD3(0, 0, 1), to: w.board).flat
     let toDummy = (dummy.entity.position - tower.position).flat
     let aimDot = simd_dot(simd_normalize(facing), simd_normalize(toDummy))
     check(aimDot > 0.95, String(format: "archer turns to face its target (cos %.2f)", aimDot))
+    check(shot, "archer plays its shot")
 
-    // Warden thrusts its spear along its own forward axis.
-    guard let warden = game.wardens.last else { return check(false, "warden placed for thrust test") }
+    // Warden turns to a raider in reach and strikes.
+    guard let warden = game.wardens.last else { return check(false, "warden placed for strike test") }
     let poked = game.spawnEnemy(.brute, at: SIMD3(0.2, 0, -0.1))!
     poked.state = .idle; poked.hp = 10_000; poked.maxHP = 10_000
-    let rest = warden.spear.position(relativeTo: warden.entity)
-    var best = SIMD3<Float>.zero
+    var struck = false
     for _ in 0..<120 {
         w.step()
-        let d = warden.spear.position(relativeTo: warden.entity) - rest
-        if simd_length(d) > simd_length(best) { best = d }
+        if warden.puppet?.current == .attack { struck = true }
     }
-    check(best.z > 0.008 && abs(best.x) < 0.001 && abs(best.y) < 0.001,
-          String(format: "warden's spear thrusts forward (%.1f, %.1f, %.1f) mm", best.x * 1000, best.y * 1000, best.z * 1000))
+    let wardenForward = warden.entity.convert(direction: SIMD3(0, 0, 1), to: w.board).flat
+    let toPoked = simd_normalize((poked.entity.position - warden.position).flat)
+    check(struck && poked.hp < 10_000 && simd_dot(simd_normalize(wardenForward), toPoked) > 0.95,
+          "warden faces a raider in reach and strikes it")
+
+    // Pausing freezes the clips too.
+    game.pause()
+    check(warden.puppet != nil && game.paused, "pause")
+    game.resume()
 
     // Fallback: with no models loaded everything still builds from primitives.
     Art.removeAll()

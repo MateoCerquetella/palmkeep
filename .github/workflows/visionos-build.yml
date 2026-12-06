@@ -62,6 +62,7 @@ jobs:
             xcrun simctl io "$dev" screenshot "shots/t$(printf %02d $t)s.png" || true
           done
           echo "--- console"; cat shots/console.log | tail -40
+          echo "--- skinned characters"; grep -E "clips [0-9]+/|has no animation|unavailable" shots/console.log || echo "no clip log lines"
           if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; else echo "APP NOT RUNNING"; exit 1; fi
           ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i palmkeep && exit 1 || true
       - name: Stage App Store screenshots in the simulator (3840 x 2160)

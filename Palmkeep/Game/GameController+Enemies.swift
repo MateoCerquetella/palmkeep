@@ -9,7 +9,7 @@ extension GameController {
     @discardableResult
     func spawnEnemy(_ kind: EnemyKind, at local: SIMD3<Float>, stationary: Bool = false) -> Enemy? {
         guard let board else { return nil }
-        let (entity, visual, rig) = Models.creature(kind)
+        let (entity, visual, rig, puppet) = Models.creature(kind)
         entity.position = local
         board.addChild(entity)
         if !tracking.handTrackingAvailable {
@@ -18,6 +18,7 @@ extension GameController {
 
         let enemy = Enemy(kind: kind, entity: entity, visual: visual, stationary: stationary)
         enemy.rig = rig
+        enemy.puppet = puppet
         if !stationary {
             // Bosses only start growing in endless mode; the rank and file grow every wave.
             let grownWaves = kind.isBoss ? max(wave - Arena.totalWaves, 0) : max(wave - 1, 0)
@@ -53,6 +54,11 @@ extension GameController {
             enemy.state = .walking
             enemy.target = ringTarget(from: local, kind: kind)
             entity.orientation = facing(enemy.target - local)
+            // Skinned raiders claw their way up out of the burrow before they march.
+            if let puppet {
+                puppet.once(.rise, speed: 3)
+                enemy.emerging = puppet.length(of: .rise) / 3
+            }
         }
         visual.scale = .zero
         if kind == .brute || kind.isBoss {
@@ -162,6 +168,10 @@ extension GameController {
     }
 
     private func walk(_ enemy: Enemy, dt: Float) {
+        if enemy.emerging > 0 {
+            enemy.emerging -= dt
+            return
+        }
         let position = enemy.entity.position
         let toTarget = (enemy.target - position).flat
         let distance = simd_length(toTarget)
@@ -247,6 +257,8 @@ extension GameController {
         enemy.visual.isEnabled = true
         enemy.spawnPop = 0.3
         enemy.state = .walking
+        // Claws its way out of the ground (sped up: the stock clip is a slow, spooky rise).
+        if !launched { enemy.puppet?.once(.rise, speed: 2.6) }
         let p = enemy.entity.position
         effects.puff(at: p + SIMD3<Float>(0, 0.006, 0), color: Models.freshEarth,
                      count: 10, size: 0.0035)
@@ -260,6 +272,7 @@ extension GameController {
     /// The Warlord roars and gnawlings scramble out of the ground beside it.
     private func rally(_ boss: Enemy) {
         boss.roar = 1.2
+        boss.puppet?.once(.taunt, speed: 1.1)
         play(.roar, at: boss.entity.position)
         let forward = boss.entity.orientation.act(SIMD3<Float>(0, 0, 1))
         let side = SIMD3<Float>(-forward.z, 0, forward.x)
@@ -457,6 +470,9 @@ extension GameController {
         guard enemy.isAlive, amount > 0 else { return }
         enemy.hp -= amount
         enemy.hitFlash = 0.15
+        if enemy.hp > 0, enemy.state == .walking || enemy.state.isAttacking {
+            enemy.puppet?.once(.hit, speed: 1.6)
+        }
         if let fill = enemy.healthFill {
             fill.scale = SIMD3<Float>(max(0.001, enemy.hp / enemy.maxHP), 1, 1)
         }
@@ -468,6 +484,15 @@ extension GameController {
         guard enemy.isAlive else { return }
         let local = enemy.entity.position
         effects.puff(at: local + SIMD3<Float>(0, 0.015, 0), color: enemy.kind.skin)
+        // Skinned raiders collapse in a heap of bones where they fell, then sink away.
+        if let puppet = enemy.puppet, enemy.state != .burrowing, local.y < 0.03, Arena.inBounds(local) {
+            let body = enemy.visual
+            let at = body.position(relativeTo: effects.root)
+            let turn = body.orientation(relativeTo: effects.root)
+            let size = body.scale
+            puppet.once(.die, speed: 1.5)
+            effects.corpse(body, at: at, orientation: turn, scale: size)
+        }
         removeEnemy(enemy)
         if enemy.kind.isBoss {
             updateBossHealth()

@@ -260,6 +260,16 @@ enum EnemyKind {
         }
     }
 
+    /// Ground speed (m/s) at which the walk clip's feet don't slide, at this kind's scale.
+    var gaitSpeed: Float {
+        switch self {
+        case .gnawling, .digger: return 0.032  // a running clip
+        case .brute: return 0.02
+        case .kite: return 0.022
+        case .warlord: return 0.014
+        }
+    }
+
     /// USDZ model name in Resources/Models.
     var artName: String {
         switch self {

@@ -14,6 +14,13 @@ enum EnemyState: Equatable {
     /// A digger tunnelling under the board: only its mound shows.
     case burrowing
     case dead
+
+    var isAttacking: Bool {
+        switch self {
+        case .attackingKeep, .attackingWall: return true
+        default: return false
+        }
+    }
 }
 
 @MainActor
@@ -38,6 +45,10 @@ final class Enemy {
     var healthFill: Entity?
     /// Limbs of the authored model; nil for procedural raiders.
     var rig: Rig?
+    /// Clip player of the skinned model; when set, it animates instead of `rig`.
+    var puppet: Puppet?
+    /// Seconds left climbing out of the burrow (skinned raiders), before it starts walking.
+    var emerging: Float = 0
     var clock = Float.random(in: 0...10)
     /// Warlord only: time since its last rally, and the roar animation timer.
     var rallyTimer: Float = 0
@@ -88,7 +99,35 @@ final class Enemy {
         visual.position.z = 0.007 * kind.scale * (lunge / 0.2)
         roar = max(0, roar - dt)
         clock += dt
-        animateRig()
+        if puppet != nil {
+            visual.position.z = 0
+            animatePuppet(dt: dt)
+        } else {
+            animateRig()
+        }
+    }
+
+    /// Picks the clip for the current state. Gait and attack clips run at the pace the game moves.
+    private func animatePuppet(dt: Float) {
+        guard let puppet else { return }
+        puppet.tick(dt: dt)
+        switch state {
+        case .walking:
+            puppet.loop(.walk, speed: min(max(kind.walkSpeed * speedScale / kind.gaitSpeed, 0.6), 2.2))
+        case .attackingKeep, .attackingWall:
+            let length = puppet.length(of: .attack)
+            puppet.loop(.attack, speed: max(0.8, length / max(kind.attackInterval, 0.1)))
+        case .grabbed:
+            puppet.loop(.held, speed: 1.8, cutIn: true)
+        case .airborne:
+            puppet.loop(.fly, speed: 1.4, cutIn: true)
+        case .flying, .hovering:
+            puppet.loop(.fly, speed: 0.6)
+        case .idle:
+            puppet.loop(.idle)
+        case .dead, .burrowing:
+            break
+        }
     }
 
     /// Procedural animation on the authored joints. Angles are about the model's axes:
@@ -235,10 +274,18 @@ final class Tower {
     var aimYaw: Float = 0
     var targetYaw: Float = 0
 
+    /// The archer's clip player, when the tower has the skinned archer.
+    let puppet: Puppet?
+
     init(entity: Entity, position: SIMD3<Float>) {
         self.entity = entity
         self.position = position
         self.rig = Rig(entity, joints: ["Archer"])
+        self.puppet = entity.findEntity(named: "Archer")?.children.first.flatMap { Puppet($0, name: "Archer") }
+    }
+
+    func shoot() {
+        puppet?.once(.attack, speed: 1.5)
     }
 
     /// `direction` is in board space; the tower itself may be rotated on the board.
@@ -254,6 +301,8 @@ final class Tower {
         while delta < -.pi { delta += 2 * .pi }
         aimYaw += delta * min(1, dt * 12)
         rig?.pose("Archer", y: aimYaw)
+        puppet?.tick(dt: dt)
+        puppet?.loop(.idle)
     }
 }
 
@@ -268,10 +317,13 @@ final class Warden {
     var cooldown: Float = 0
     var thrust: Float = 0
     var rank = 1
+    /// The knight's clip player, when the warden has the skinned model.
+    let puppet: Puppet?
 
     init(entity: Entity, spear: Entity, position: SIMD3<Float>) {
         self.entity = entity
         self.spear = spear
+        self.puppet = entity.children.first.flatMap { Puppet($0, name: "Warden") }
         self.position = position
         self.spearRest = spear.position
         let axis = spear.parent?.convert(direction: SIMD3<Float>(0, 0, 1), from: entity) ?? SIMD3<Float>(0, 0, 1)
