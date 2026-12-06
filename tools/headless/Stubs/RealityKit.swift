@@ -188,7 +188,9 @@ public struct ComponentSet {
 }
 
 public struct CollisionComponent: Component {
+    public enum Mode { case `default`, trigger }
     public var shapes: [ShapeResource]
+    public var mode: Mode = .default
     public init(shapes: [ShapeResource]) { self.shapes = shapes }
 }
 

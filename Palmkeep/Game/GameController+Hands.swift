@@ -159,6 +159,7 @@ extension GameController {
         enemy.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
         if speed > 0.6 { play(.whoosh, at: enemy.entity.position) }
         launch(enemy, worldVelocity: velocity)
+        enemy.thrownByHand = true
     }
 
     /// Hands a raider to the physics engine with a world-space velocity.
@@ -170,6 +171,7 @@ extension GameController {
         enemy.lastWorld = enemy.entity.position(relativeTo: nil)
         enemy.lastVelocity = velocity
         enemy.bowled.removeAll()
+        enemy.thrownByHand = false
         let spin = SIMD3<Float>(Float.random(in: -8...8), Float.random(in: -8...8), Float.random(in: -8...8))
         setDynamic(enemy.entity, velocity: velocity, spin: spin)
     }

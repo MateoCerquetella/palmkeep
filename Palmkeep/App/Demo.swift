@@ -21,6 +21,7 @@ enum Demo {
     static func run(_ game: GameController) async {
         guard enabled, !started else { return }
         started = true
+        GameController.persistsProgress = false
         print("Palmkeep demo: start (\(stage))")
         // The simulator has no head pose: put the board at table height, in clear view.
         GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -0.95)

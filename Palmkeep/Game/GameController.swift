@@ -39,6 +39,9 @@ final class GameController {
     var feats = Feat.load()
     var latestFeat: Feat?
     @ObservationIgnored var latestFeatTimer: Float = 0
+    @ObservationIgnored var pendingFeats: [Feat] = []
+    /// Off for the DEBUG demo autopilot, so staged runs don't save records or feats.
+    static var persistsProgress = true
     /// Cleared at the start of each wave; set when a raider lands a blow on the keep.
     @ObservationIgnored var keepHitThisWave = false
     /// The newest chain label, so kills in the same instant update it instead of stacking.
@@ -147,6 +150,8 @@ final class GameController {
         UserDefaults.standard.removeObject(forKey: Prefs.recordWave)
         UserDefaults.standard.removeObject(forKey: Prefs.recordChain)
         feats = []
+        pendingFeats = []
+        latestFeat = nil
         Feat.save(feats)
     }
 
@@ -339,6 +344,7 @@ final class GameController {
     private func recordRun() {
         // Only finished waves count: on defeat, or when a run is abandoned mid-wave.
         let reached = phase == .defeat || phase == .wave ? wave - 1 : wave
+        guard GameController.persistsProgress else { return }
         if reached > recordWave {
             recordWave = reached
             UserDefaults.standard.set(reached, forKey: Prefs.recordWave)

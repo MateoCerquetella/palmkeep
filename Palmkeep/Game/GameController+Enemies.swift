@@ -32,12 +32,14 @@ extension GameController {
             enemy.target = ringTarget(from: local, kind: kind)
             entity.orientation = facing(enemy.target - local)
             visual.isEnabled = false
+            // Underground: nothing bounces off the empty air above the mound (taps still find it).
+            entity.components[CollisionComponent.self]?.mode = .trigger
             let mound = Models.dirtMound()
             entity.addChild(mound)
             enemy.mound = mound
             if !diggerWarned && phase == .wave {
                 diggerWarned = true
-                say("A Digger is tunnelling under the board! Slam its mound to dig it out.", for: 5)
+                say("A Digger is tunnelling under the board! Slam its mound to dig it out, or Ward it.", for: 5)
             }
         } else if kind == .kite {
             enemy.state = .flying
@@ -168,7 +170,10 @@ extension GameController {
         }
         let direction = toTarget / distance
         var next = position + direction * min(distance, enemy.kind.walkSpeed * dt)
-        if let wall = blockingWall(near: next, radius: 0.016 * enemy.kind.scale) {
+        // Only a wall ahead blocks: a raider already past it (a Digger that tunnelled under,
+        // or one thrown over) walks on instead of turning back to chew it.
+        if let wall = blockingWall(near: next, radius: 0.016 * enemy.kind.scale),
+           distanceToSegment(next.xz, wall.a, wall.b) < distanceToSegment(position.xz, wall.a, wall.b) {
             enemy.state = .attackingWall(wall.id)
             enemy.attackTimer = 0
             return
@@ -219,6 +224,7 @@ extension GameController {
         guard enemy.state == .burrowing else { return }
         enemy.mound?.removeFromParent()
         enemy.mound = nil
+        enemy.entity.components[CollisionComponent.self]?.mode = .default
         enemy.visual.isEnabled = true
         enemy.spawnPop = 0.3
         enemy.state = .walking
@@ -408,7 +414,7 @@ extension GameController {
         let speed = simd_length(thrown.lastVelocity)
         guard speed > 0.35 else { return }
         thrown.bowled.insert(hit.entity.id)
-        if thrown.bowled.count >= 3 { earn(.strike) }
+        if thrown.thrownByHand && thrown.bowled.count >= 3 { earn(.strike) }
 
         damage(hit, 20 + speed * 12, reason: "BOWLED")
         if hit.isAlive && !hit.kind.isBoss {
@@ -466,9 +472,10 @@ extension GameController {
         if reward > 0 { play(.coin, at: local) }
 
         // A Ward or a slam can rout a crowd in one frame: one growing chain label, with the
-        // embers added up, instead of a stack of labels.
+        // embers added up (the first kill's included), instead of a stack of labels.
         var shown = reward
-        if chain >= 2, let previous = chainLabel, clock - previous.time < 0.3 {
+        if chain >= 2, let previous = chainLabel, clock - previous.time < 0.3,
+           simd_distance(previous.entity.position.flat, local.flat) < 0.3 {
             effects.remove(previous.entity)
             shown += previous.reward
         }
@@ -480,7 +487,7 @@ extension GameController {
         let labelEntity = effects.floatText(text, at: textPosition,
                                             color: chain >= 2 ? Models.gold : .white,
                                             size: chain >= 2 ? 0.014 : 0.01)
-        chainLabel = chain >= 2 ? (labelEntity, clock, shown) : nil
+        chainLabel = (labelEntity, clock, shown)
 
         if inTraining && tutorialStep == 0 && enemy.stationary {
             advanceTutorial()

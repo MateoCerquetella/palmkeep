@@ -568,6 +568,15 @@ func playThrough() {
     let featCount = game.feats.count
     game.earn(.victory)
     check(game.feats.count == featCount && game.latestFeat == nil, "a feat is earned only once")
+    let fresh = Feat.allCases.filter { !game.feats.contains($0) }.prefix(2)
+    if fresh.count == 2 {
+        fresh.forEach { game.earn($0) }
+        check(game.latestFeat == fresh.first, "two feats at once: the first is announced")
+        w.idle(5.2)
+        check(game.latestFeat == fresh.last, "then the second gets its turn")
+        w.idle(4.2)
+        check(game.latestFeat == nil, "and the notice clears after the queue")
+    }
 
     print("\n▶ Endless mode")
     game.continueEndless()
@@ -597,11 +606,15 @@ func playThrough() {
         w.idle(9)
         let labels = { game.effects.root.children.filter { $0.components.has(BillboardComponent.self) }.count }
         let crowd = game.enemies.values.filter { $0.isAlive && !$0.kind.isBoss && $0.state == .walking }.count
+        // The biggest Ward a player can cast (0.13 m), over the thickest part of the crowd.
+        let alive = game.enemies.values.filter { $0.isAlive && !$0.kind.isBoss && $0.state == .walking }.map { $0.entity.position.flat }
+        let center = alive.max { a, b in alive.filter { simd_distance($0, a) < 0.13 }.count < alive.filter { simd_distance($0, b) < 0.13 }.count } ?? .zero
+        let caught = alive.filter { simd_distance($0, center) <= 0.13 }.count
         let before = labels()
         game.wardCooldown = 0
-        game.fireWard(at: .zero, radius: 0.6)
-        check(crowd >= 4 && labels() - before <= 3,
-              "a Ward routing \(crowd) raiders at once shows one chain label (\(labels() - before) new labels)")
+        game.fireWard(at: center, radius: 0.13)
+        check(crowd >= 4 && caught >= 3 && labels() - before <= 2,
+              "a Ward routing \(caught) raiders at once shows one chain label (\(labels() - before) new labels)")
         w.playWave()
     }
 
@@ -768,13 +781,20 @@ func featureChecks() {
         game.skipTutorial()
         game.selectedItem = .palisade
         w.tap(SIMD3(0, 0, -0.16))
+        // And a tight one right where a digger from the north will surface: it comes up past it.
+        game.embers += 500
+        game.selectedItem = .palisade
+        w.tap(SIMD3(0, 0, -0.05))
         game.selectedItem = nil
+        check(game.walls.count == 2, "a palisade close to the keep (\(game.toast ?? ""))")
         game.startWave()
         game.spawnQueue.removeAll()
         guard let digger = game.spawnEnemy(.digger, at: Arena.burrows[0]) else { return check(false, "spawn digger") }
         check(digger.state == .burrowing && digger.visual.isEnabled == false && digger.mound != nil,
               "a digger travels underground: only its mound shows")
         check(game.toast?.contains("Digger") == true, "the first digger of a run explains itself")
+        check(digger.entity.components[CollisionComponent.self]?.mode == .trigger,
+              "nothing bounces off the empty air above a mound (trigger collision while underground)")
         w.idle(1)
         check(!w.fling(digger) && digger.state == .burrowing, "you can't pinch a digger out of the ground")
         w.idle(2.5)
@@ -785,6 +805,7 @@ func featureChecks() {
         Snapshot.take("15-digger-unearthed", w)
         check(digger.state != .burrowing && digger.visual.isEnabled && digger.mound == nil,
               "a Stone Fist on the mound digs it out (state \(digger.state))")
+        check(digger.entity.components[CollisionComponent.self]?.mode == .default, "a surfaced digger is solid again")
         // A second digger left alone surfaces by the keep, under any palisade.
         guard let lone = game.spawnEnemy(.digger, at: SIMD3(0, 0, -0.21)) else { return check(false, "spawn digger 2") }
         var t: Float = 0
@@ -792,6 +813,13 @@ func featureChecks() {
         let d = simd_length((lone.entity.position - Arena.keepCenter).flat)
         check(lone.state != .burrowing && d < Arena.keepRadius + 0.04 && !game.walls.isEmpty,
               "left alone it tunnels under the palisade and bursts out by the keep (\(t) s, \(d) m)")
+        var chewedWall = false
+        for _ in 0..<30 {
+            w.idle(0.1)
+            if case .attackingWall = lone.state { chewedWall = true }
+        }
+        check(!chewedWall && lone.state == .attackingKeep,
+              "it doesn't turn back to chew the palisade it tunnelled under (state \(lone.state))")
     }
 
     print("\n▶ Floating text")

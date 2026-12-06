@@ -56,6 +56,8 @@ final class Enemy {
     var restTime: Float = 0
     var sinceMove: Float = 0
     var bowled: Set<Entity.ID> = []
+    /// Launched by a player's throw (not a slam or a bowling hit): Strike! needs one.
+    var thrownByHand = false
 
     init(kind: EnemyKind, entity: Entity, visual: Entity, stationary: Bool) {
         self.kind = kind

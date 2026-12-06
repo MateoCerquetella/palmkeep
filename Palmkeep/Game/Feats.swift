@@ -69,9 +69,14 @@ extension GameController {
     func earn(_ feat: Feat) {
         guard phase != .tutorial, !feats.contains(feat) else { return }
         feats.insert(feat)
-        Feat.save(feats)
-        latestFeat = feat
-        latestFeatTimer = 5
+        if GameController.persistsProgress { Feat.save(feats) }
+        // Several at once (say, Victory, Unbreakable and Not a Scratch): announce them in turn.
+        if latestFeat == nil {
+            latestFeat = feat
+            latestFeatTimer = 5
+        } else {
+            pendingFeats.append(feat)
+        }
         // The HUD names the feat; on the board, just a burst of gold over the keep's flag.
         effects.puff(at: Arena.keepCenter + SIMD3<Float>(0, 0.2, 0), color: Models.gold, count: 14, size: 0.003)
         play(.chain)
@@ -80,6 +85,12 @@ extension GameController {
     func tickFeatToast(dt: Float) {
         guard latestFeat != nil else { return }
         latestFeatTimer -= dt
-        if latestFeatTimer <= 0 { latestFeat = nil }
+        guard latestFeatTimer <= 0 else { return }
+        if pendingFeats.isEmpty {
+            latestFeat = nil
+        } else {
+            latestFeat = pendingFeats.removeFirst()
+            latestFeatTimer = 4
+        }
     }
 }
