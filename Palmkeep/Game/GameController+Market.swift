@@ -338,6 +338,14 @@ extension GameController {
             node.position = SIMD3<Float>(x, 0.04, -0.1)
             board.addChild(node)
         }
+        // V5 display() as built for carrying, V6 the same turned like the carried one.
+        let v5 = display(.archerTower)
+        v5.position = SIMD3<Float>(0.2, 0.04, -0.1)
+        board.addChild(v5)
+        let v6 = display(.archerTower)
+        v6.position = SIMD3<Float>(0.3, 0.04, -0.1)
+        v6.orientation = facing(SIMD3<Float>(0.2, 0, -0.04))
+        board.addChild(v6)
         if let ghost = market.carry?.ghost {
             print("Palmkeep demo: children \(ghost.children.map(\.name))")
             print("Palmkeep demo: carrying \(ghost.parent?.name ?? "-")  \(item.rawValue) at \(ghost.position(relativeTo: nil)), enabled \(ghost.isEnabledInHierarchy), bounds \(ghost.visualBounds(relativeTo: nil).extents)")
