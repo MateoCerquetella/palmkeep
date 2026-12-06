@@ -329,7 +329,17 @@ extension GameController {
         market.demoHold = true
         pickUp(item, hand: 1)
         moveCarry(to: board.convert(position: spot + SIMD3<Float>(0, 0.07, 0), to: nil), board: board)
+        // Experiment: towers beside the carried one. B is a plain tower turned the same way,
+        // C a plain tower not turned, D the carried miniature's twin lifted 6 cm higher.
+        let b = Models.archerTower()
+        b.position = SIMD3<Float>(0.13, 0.058, 0.02)
+        b.orientation = facing(SIMD3<Float>(0.2, 0, -0.04))
+        board.addChild(b)
+        let c = Models.archerTower()
+        c.position = SIMD3<Float>(0.27, 0.058, 0.02)
+        board.addChild(c)
         if let ghost = market.carry?.ghost {
+            print("Palmkeep demo: ghost scale \(ghost.scale) turn \(ghost.orientation) mini \(ghost.children.first?.scale ?? .zero) world \(ghost.position(relativeTo: nil)) b \(b.position(relativeTo: nil))")
             print("Palmkeep demo: carrying \(item.rawValue) at \(ghost.position), enabled \(ghost.isEnabledInHierarchy)")
         }
     }
