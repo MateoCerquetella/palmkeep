@@ -18,11 +18,28 @@ struct HUDView: View {
                     .foregroundStyle(.yellow)
                     .transition(.opacity)
             }
+            if let feat = game.latestFeat {
+                HStack(spacing: 10) {
+                    Image(systemName: feat.symbol)
+                        .font(.title3)
+                        .foregroundStyle(.yellow)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Feat earned: \(feat.title)").font(.callout.weight(.bold))
+                        Text(feat.detail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.yellow.opacity(0.18), in: Capsule())
+                .transition(.opacity)
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(24)
         .frame(width: 560)
         .glassBackgroundEffect()
         .animation(.easeInOut(duration: 0.2), value: game.toast)
+        .animation(.easeInOut(duration: 0.3), value: game.latestFeat)
     }
 
     private var header: some View {

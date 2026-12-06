@@ -47,6 +47,7 @@ enum Snapshot {
             "selected": game.selectedItem.map { "\($0)" } ?? "", "bestChain": game.bestChain,
             "totalKills": game.totalKills, "recordWave": game.recordWave, "endless": game.endless,
             "difficulty": game.runDifficulty.title,
+            "feat": game.latestFeat.map { ["title": $0.title, "detail": $0.detail] } ?? [:],
             "shop": ShopItem.allCases.map { ["name": $0.title, "price": game.price(of: $0), "owned": game.owned($0),
                                               "soldOut": game.isSoldOut($0)] as [String: Any] },
             // The bot plays with simulated hands, so show the HUD a hand-tracking player sees.

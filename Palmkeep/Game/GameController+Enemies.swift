@@ -228,6 +228,7 @@ extension GameController {
         play(.dig, at: p)
         if launched {
             effects.floatText("UNEARTHED", at: p + SIMD3<Float>(0, 0.05, 0), color: Models.gold, size: 0.011)
+            earn(.unearthed)
         }
     }
 
@@ -387,6 +388,7 @@ extension GameController {
         let outside = !Arena.inBounds(p, margin: 0.015)
         if (outside && p.y < 0.005) || p.y < -0.25 || simd_length(p) > 3 {
             kill(enemy, reason: "OVERBOARD", bonus: 5)
+            earn(.overboard)
         }
     }
 
@@ -406,6 +408,7 @@ extension GameController {
         let speed = simd_length(thrown.lastVelocity)
         guard speed > 0.35 else { return }
         thrown.bowled.insert(hit.entity.id)
+        if thrown.bowled.count >= 3 { earn(.strike) }
 
         damage(hit, 20 + speed * 12, reason: "BOWLED")
         if hit.isAlive && !hit.kind.isBoss {
@@ -440,6 +443,7 @@ extension GameController {
             effects.shockwave(at: local, radius: 0.12)
             effects.puff(at: local + SIMD3<Float>(0, 0.03, 0), color: Models.gold, count: 24, size: 0.004)
             play(.victory, at: local)
+            earn(.warlord)
         }
 
         let inTraining = phase == .tutorial
@@ -451,6 +455,7 @@ extension GameController {
         }
         lastKillTime = clock
         if !inTraining { bestChain = max(bestChain, chain) }
+        if chain >= 8 { earn(.chain8) }
 
         play(.pop, at: local)
         if chain >= 2 { play(.chain, at: local) }

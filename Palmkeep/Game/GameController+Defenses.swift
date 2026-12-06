@@ -141,6 +141,7 @@ extension GameController {
         play(.build, at: p)
         play(.chain, at: p)
         say("\(target.item.title) rank \(rank): \(target.item.perk(rank: rank)).")
+        if rank == Tuning.maxRank { earn(.master) }
     }
 
     private func isOccupied(_ spot: SIMD3<Float>, radius: Float) -> Bool {

@@ -50,6 +50,16 @@ extension ShapeStyle where Self == HierarchicalShapeStyle {
 }
 public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat) {} }
 public struct Capsule: Shape { public init() {} }
+public struct Circle: Shape { public init() {} }
+public struct GridItem {
+    public enum Size { case fixed(CGFloat), flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity), adaptive(minimum: CGFloat, maximum: CGFloat = .infinity) }
+    public init(_ size: Size = .flexible(), spacing: CGFloat? = nil) {}
+}
+public struct LazyVGrid: View {
+    public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil,
+                @ViewBuilder content: () -> AnyView) {}
+    public typealias Body = Never
+}
 
 public struct Font {
     public enum Weight { case bold, semibold, regular, black }
@@ -146,6 +156,7 @@ extension View {
     public func accessibilityLabel(_ label: String) -> AnyView { AnyView(self) }
     public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> AnyView { AnyView(self) }
     public func accessibilityHint(_ hint: String) -> AnyView { AnyView(self) }
+    public func help(_ text: String) -> AnyView { AnyView(self) }
 }
 
 // MARK: - State and environment

@@ -59,6 +59,8 @@ struct ContentView: View {
                     .foregroundStyle(.yellow)
             }
 
+            FeatsSection(feats: game.feats)
+
             Divider()
 
             SettingsSection(game: game)
@@ -125,8 +127,31 @@ private struct SettingsSection: View {
                 .foregroundStyle(.secondary)
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
-            if game.recordWave > 0 {
-                Button("Reset records", role: .destructive) { game.resetRecords() }
+            if game.recordWave > 0 || !game.feats.isEmpty {
+                Button("Reset records and feats", role: .destructive) { game.resetRecords() }
+            }
+        }
+    }
+}
+
+private struct FeatsSection: View {
+    let feats: Set<Feat>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Feats \(feats.count) of \(Feat.allCases.count)").font(.headline)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], alignment: .leading, spacing: 10) {
+                ForEach(Feat.allCases) { feat in
+                    let earned = feats.contains(feat)
+                    Image(systemName: feat.symbol)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(earned ? Color.yellow : Color.white.opacity(0.3))
+                        .background(Color.white.opacity(earned ? 0.16 : 0.06), in: Circle())
+                        .help("\(feat.title): \(feat.detail)")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(feat.title), \(earned ? "earned" : "not yet earned"). \(feat.detail)")
+                }
             }
         }
     }

@@ -299,6 +299,7 @@ extension GameController {
 
         effects.wardBurst(at: SIMD3<Float>(center.x, 0, center.z), radius: radius)
         play(.ward, at: center)
+        var banished = 0
         for enemy in Array(enemies.values) where enemy.isAlive && enemy.state != .grabbed {
             let p = enemy.entity.position
             if p.y < 0.25 && simd_length((p - center).flat) <= radius {
@@ -307,9 +308,11 @@ extension GameController {
                     if enemy.isAlive { say("The Warlord resists the Ward!", for: 2) }
                 } else {
                     kill(enemy, reason: "BANISHED", bonus: 4)
+                    banished += 1
                 }
             }
         }
+        if banished >= 5 { earn(.massBanish) }
 
         if wasTutorial && stepAtWard == 2 { advanceTutorial() }
     }

@@ -63,6 +63,7 @@ enum Prefs {
     static let music = "music"
     static let recordWave = "recordWave"
     static let recordChain = "recordChain"
+    static let feats = "feats"
 
     static func bool(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.bool(forKey: key)

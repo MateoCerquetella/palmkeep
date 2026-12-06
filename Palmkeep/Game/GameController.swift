@@ -35,6 +35,12 @@ final class GameController {
     /// Persisted personal bests, shown in the launcher window.
     var recordWave = UserDefaults.standard.integer(forKey: Prefs.recordWave)
     var recordChain = UserDefaults.standard.integer(forKey: Prefs.recordChain)
+    /// Feats earned in any run, and the one to celebrate in the HUD right now.
+    var feats = Feat.load()
+    var latestFeat: Feat?
+    @ObservationIgnored var latestFeatTimer: Float = 0
+    /// Cleared at the start of each wave; set when a raider lands a blow on the keep.
+    @ObservationIgnored var keepHitThisWave = false
 
     // MARK: - Settings (persisted)
 
@@ -135,6 +141,8 @@ final class GameController {
         recordChain = 0
         UserDefaults.standard.removeObject(forKey: Prefs.recordWave)
         UserDefaults.standard.removeObject(forKey: Prefs.recordChain)
+        feats = []
+        Feat.save(feats)
     }
 
     // MARK: - Pause
@@ -203,6 +211,7 @@ final class GameController {
         let dt = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(dt)
         tickToast(dt: dt)
+        tickFeatToast(dt: dt)
         sounds.update(dt: dt)
         sounds.music(musicForPhase, in: root)
         layoutHUD()
@@ -675,6 +684,7 @@ final class GameController {
     func startWave() {
         guard phase == .building else { return }
         resetChain()
+        keepHitThisWave = false
         wave += 1
         spawnQueue = Waves.make(wave, crowd: Tuning.crowd * runDifficulty.crowd)
         waveClock = 0
@@ -689,7 +699,11 @@ final class GameController {
         let left = spawnQueue.count + enemies.count
         if left != enemiesLeft { enemiesLeft = left }
         guard spawnQueue.isEmpty, enemies.isEmpty else { return }
+        if wave >= 3 && !keepHitThisWave { earn(.untouched) }
+        if endless && wave >= 10 { earn(.endless10) }
         if !endless && wave >= Arena.totalWaves {
+            earn(.victory)
+            if runDifficulty == .hard { earn(.unbreakable) }
             phase = .victory
             recordRun()
             banner("VICTORY")
@@ -708,6 +722,7 @@ final class GameController {
     func damageKeep(_ amount: Float, from position: SIMD3<Float>) {
         guard phase == .wave else { return }
         keepHP = max(0, keepHP - amount)
+        keepHitThisWave = true
         keepShake = 0.15
         effects.sparks(at: position + SIMD3<Float>(0, 0.02, 0))
         play(.keepHit, at: position)

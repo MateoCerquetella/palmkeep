@@ -164,6 +164,13 @@ def draw(state):
         p.y += 52
     if state["toast"]:
         p.text(state["toast"], "calloutb", YELLOW)
+    if state.get("feat"):
+        top = p.y
+        p.d.rounded_rectangle((PAD * PX, top * PX, (W - PAD) * PX, (top + 50) * PX), 25 * PX, fill=(255, 214, 10, 46))
+        p.sym("★", PAD + 14, top + 12, YELLOW)
+        p.text_at(f"Feat earned: {state['feat']['title']}", "calloutb", PAD + 44, top + 6)
+        p.text_at(state["feat"]["detail"], "caption", PAD + 44, top + 28, SECONDARY)
+        p.y = top + 60
     h = int(p.y + PAD - 6)
     out = Image.new("RGBA", (W * PX, h * PX), (0, 0, 0, 0))
     glass = Image.new("RGBA", out.size, (0, 0, 0, 0))

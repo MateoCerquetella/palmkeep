@@ -424,6 +424,7 @@ final class World {
 func playThrough() {
     UserDefaults.standard.removeObject(forKey: "recordWave")
     UserDefaults.standard.removeObject(forKey: "recordChain")
+    UserDefaults.standard.removeObject(forKey: Prefs.feats)
     let w = World()
     w.enableFrames()
     let game = w.game
@@ -467,6 +468,7 @@ func playThrough() {
     w.idle(0.3)
     check(game.phase == .building, "step 3: ward banishes them and training ends (phase \(game.phase))")
     check(game.tutorialHint?.root.isEnabled != true, "training cue disappears once training ends")
+    check(game.feats.isEmpty, "no feats are earned in training")
     check(game.embers == Tuning.startingEmbers, "starts building with \(Tuning.startingEmbers) embers")
 
     print("\n▶ Shop validation")
@@ -556,6 +558,16 @@ func playThrough() {
     Snapshot.take("10-victory", w)
     check(game.recordWave == Arena.totalWaves, "record wave saved (\(game.recordWave))")
     check(UserDefaults.standard.integer(forKey: "recordWave") == Arena.totalWaves, "record persisted to UserDefaults")
+    print("    feats earned: \(Feat.allCases.filter { game.feats.contains($0) }.map(\.title).joined(separator: ", "))")
+    check(game.feats.contains(.victory) && Feat.load().contains(.victory), "winning earns The Keep Stands, saved across launches")
+    check(game.feats.contains(.warlord), "felling the Warlord earns its feat")
+    check(game.runDifficulty == .hard || !game.feats.contains(.unbreakable), "Unbreakable only on Warlord difficulty")
+    check(game.latestFeat != nil, "the HUD shows the newest feat")
+    w.idle(5.5)
+    check(game.latestFeat == nil, "the feat notice clears after a few seconds")
+    let featCount = game.feats.count
+    game.earn(.victory)
+    check(game.feats.count == featCount && game.latestFeat == nil, "a feat is earned only once")
 
     print("\n▶ Endless mode")
     game.continueEndless()
@@ -871,6 +883,7 @@ func featureChecks() {
     game.difficulty = oldDifficulty
     game.resetRecords()
     check(game.recordWave == 0 && UserDefaults.standard.object(forKey: Prefs.recordWave) == nil, "records can be reset")
+    check(game.feats.isEmpty && Feat.load().isEmpty, "resetting records clears feats too")
 }
 
 /// The authored-model path: joints found, posed about the right axes, and the fallback.
