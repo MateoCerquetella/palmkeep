@@ -41,6 +41,9 @@ final class GameController {
     @ObservationIgnored var latestFeatTimer: Float = 0
     /// Cleared at the start of each wave; set when a raider lands a blow on the keep.
     @ObservationIgnored var keepHitThisWave = false
+    #if DEBUG
+    @ObservationIgnored var photoFreeze = false
+    #endif
 
     // MARK: - Settings (persisted)
 
@@ -166,6 +169,24 @@ final class GameController {
         wardHold = 0
     }
 
+    #if DEBUG
+    /// Demo screenshots: stops the world like a pause, but the HUD keeps showing the action.
+    func photo(freeze: Bool) {
+        guard freeze != photoFreeze else { return }
+        photoFreeze = freeze
+        for enemy in enemies.values where enemy.state == .airborne {
+            if freeze {
+                let motion = enemy.entity.components[PhysicsMotionComponent.self]
+                enemy.heldMotion = (motion?.linearVelocity ?? .zero, motion?.angularVelocity ?? .zero)
+                setKinematic(enemy.entity)
+            } else if let held = enemy.heldMotion {
+                setDynamic(enemy.entity, velocity: held.linear, spin: held.angular)
+                enemy.heldMotion = nil
+            }
+        }
+    }
+    #endif
+
     func resume() {
         guard paused else { return }
         paused = false
@@ -216,6 +237,9 @@ final class GameController {
         sounds.music(musicForPhase, in: root)
         layoutHUD()
         if paused { return }
+        #if DEBUG
+        if photoFreeze { return }
+        #endif
 
         if phase == .placing {
             syncTableHighlights()

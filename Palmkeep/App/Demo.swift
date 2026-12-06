@@ -5,7 +5,9 @@ import simd
 
 /// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator):
 /// launch with `-demo` and the app enters the table, places the board, builds a few defenses
-/// and starts wave 1 on its own. `-demo build` stops in the build phase.
+/// and starts wave 1 on its own. `-demo build` stops in the build phase. `-demo showcase` stages
+/// App Store screenshots: it freezes the game at each moment and prints `PALMKEEP_SHOT <name>`,
+/// which the CI job waits for before it captures the simulator screen.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -27,8 +29,16 @@ enum Demo {
         // The simulator camera can't look down at a table: lift the board to just below eye level
         // and push it back a little so the whole diorama is in frame.
         if let board = game.board {
-            board.position.y += 0.38
-            board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.25), to: board.parent)
+            if stage == "showcase" {
+                // Closer, and tipped toward the camera as if seen from above a real table.
+                board.position.y += 0.26
+                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.08), to: board.parent)
+                board.orientation = simd_quatf(angle: 0.42, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
+                game.hud?.orientation = simd_quatf(angle: -0.42, axis: SIMD3<Float>(1, 0, 0))  // HUD stays upright
+            } else {
+                board.position.y += 0.38
+                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.25), to: board.parent)
+            }
         }
         game.skipTutorial()
         game.embers += 800
@@ -44,6 +54,10 @@ enum Demo {
         game.placeSelectedItem(at: [-0.11, 0, -0.07])  // rank up the first tower: shows the pennant
         print("Palmkeep demo: built \(game.towers.count) towers, \(game.wardens.count) wardens, \(game.walls.count) walls; phase \(game.phase)")
         guard stage != "build" else { return }
+        if stage == "showcase" {
+            await showcase(game)
+            return
+        }
         try? await Task.sleep(for: .seconds(8))
         game.startWave()
         print("Palmkeep demo: wave \(game.wave) started")
@@ -51,6 +65,55 @@ enum Demo {
             try? await Task.sleep(for: .seconds(5))
             print("Palmkeep demo: phase \(game.phase), raiders \(game.enemies.count), keep \(Int(game.keepHP)), embers \(game.embers)")
         }
+    }
+
+    /// Freezes the scene, signals the CI job to capture it, and carries on.
+    private static func shot(_ name: String, _ game: GameController, hold: Double = 4) async {
+        game.photo(freeze: true)
+        print("PALMKEEP_SHOT \(name)")
+        try? await Task.sleep(for: .seconds(hold))
+        game.photo(freeze: false)
+    }
+
+    /// The board point with the most raiders around it.
+    private static func crowd(_ game: GameController) -> SIMD3<Float>? {
+        let points = game.enemies.values.filter { $0.isAlive && $0.state != .burrowing && !$0.kind.isBoss }
+            .map { $0.entity.position }
+        return points.max { a, b in
+            points.filter { simd_distance($0, a) < 0.1 }.count < points.filter { simd_distance($0, b) < 0.1 }.count
+        }.map { SIMD3<Float>($0.x, 0, $0.z) }
+    }
+
+    private static func showcase(_ game: GameController) async {
+        // The last campaign wave: the preview warns of the Warlord.
+        game.wave = Arena.totalWaves - 1
+        try? await Task.sleep(for: .seconds(4))
+        await shot("1-build", game)
+        game.startWave()
+        try? await Task.sleep(for: .seconds(16))
+        await shot("2-battle", game)
+        if let p = crowd(game) {
+            game.slam(at: p)
+            try? await Task.sleep(for: .seconds(0.25))
+            await shot("3-stone-fist", game)
+        }
+        try? await Task.sleep(for: .seconds(6))
+        if let p = crowd(game) {
+            game.fireWard(at: p, radius: 0.12)
+            try? await Task.sleep(for: .seconds(0.2))
+            await shot("4-ward", game)
+        }
+        // Wait for the Warlord to stride in, then catch it rallying near the keep.
+        for _ in 0..<40 where !game.enemies.values.contains(where: { $0.kind.isBoss && simd_length($0.entity.position.flat) < 0.2 }) {
+            try? await Task.sleep(for: .seconds(1))
+        }
+        await shot("5-warlord", game)
+        // Rout the rest and take the victory.
+        game.spawnQueue.removeAll()
+        for enemy in Array(game.enemies.values) { game.kill(enemy, reason: "ROUTED") }
+        try? await Task.sleep(for: .seconds(1.2))
+        await shot("6-victory", game)
+        print("PALMKEEP_SHOT done")
     }
 }
 #endif
