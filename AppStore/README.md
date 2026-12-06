@@ -64,7 +64,10 @@ tabletop,tower defense,mixed reality,hands,castle,strategy,fling,spatial,arcade,
 
 ## Screenshots and preview
 
-visionOS screenshots are 3840 × 2160 and must be captured on the device or in the simulator. Suggested shots:
+**Ready to upload:** `AppStore/screenshots/` holds six 3840 × 2160 captures from the Apple Vision Pro simulator: build phase, battle, Stone Fist, Ward, Warlord and victory. CI stages them on every push with `-demo showcase` (a DEBUG autopilot that freezes each moment). Fresh copies are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. The simulator has no hands, so none of them show a hand mid-fling. Captures from the device are better for that one.
+
+
+visionOS screenshots are 3840 × 2160 and must be captured on the device or in the simulator. More shots worth taking on the device:
 1. A wave in full swing: raiders on the paths, a tower firing, your hand mid-fling.
 2. The Stone Fist shockwave hitting a crowd.
 3. The Ward circle filling between your hands.
