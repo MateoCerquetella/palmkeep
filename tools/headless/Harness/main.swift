@@ -591,6 +591,19 @@ func playThrough() {
         game.embers -= 5000
         game.embers = max(game.embers, 0)
     }
+    if game.phase == .building {
+        // A Ward over a crowd: one chain label that adds up the embers, not a stack of them.
+        game.startWave()
+        w.idle(9)
+        let labels = { game.effects.root.children.filter { $0.components.has(BillboardComponent.self) }.count }
+        let crowd = game.enemies.values.filter { $0.isAlive && !$0.kind.isBoss && $0.state == .walking }.count
+        let before = labels()
+        game.wardCooldown = 0
+        game.fireWard(at: .zero, radius: 0.6)
+        check(crowd >= 4 && labels() - before <= 3,
+              "a Ward routing \(crowd) raiders at once shows one chain label (\(labels() - before) new labels)")
+        w.playWave()
+    }
 
     print("\n▶ Defeat and restart")
     if game.phase == .building {

@@ -134,6 +134,15 @@ final class Effects {
 
     private var currentTitle: Entity?
 
+    /// Takes a label away early (a newer one says the same thing better).
+    func remove(_ entity: Entity) {
+        guard let index = live.firstIndex(where: { $0.entity === entity }) else { return }
+        live.remove(at: index)
+        let p = entity.position
+        recentTexts.removeAll { simd_distance(SIMD2($0.origin.x, $0.origin.z), SIMD2(p.x, p.z)) < 0.001 && $0.origin.y <= p.y + 0.001 }
+        entity.removeFromParent()
+    }
+
     /// A big title. Only one at a time: a new title (say, "WAVE 3" right after "WAVE CLEARED")
     /// replaces the old one instead of printing over it.
     func title(_ text: String, at p: SIMD3<Float>, color: UIColor) {

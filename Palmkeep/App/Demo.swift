@@ -31,10 +31,10 @@ enum Demo {
         if let board = game.board {
             if stage == "showcase" {
                 // Closer, and tipped toward the camera as if seen from above a real table.
-                board.position.y += 0.26
-                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.08), to: board.parent)
-                board.orientation = simd_quatf(angle: 0.42, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-                game.hud?.orientation = simd_quatf(angle: -0.42, axis: SIMD3<Float>(1, 0, 0))  // HUD stays upright
+                board.position.y += 0.3
+                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.2), to: board.parent)
+                board.orientation = simd_quatf(angle: 0.32, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
+                game.hud?.orientation = simd_quatf(angle: -0.32, axis: SIMD3<Float>(1, 0, 0))  // HUD stays upright
             } else {
                 board.position.y += 0.38
                 board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.25), to: board.parent)
@@ -90,6 +90,14 @@ enum Demo {
         try? await Task.sleep(for: .seconds(4))
         await shot("1-build", game)
         game.startWave()
+        // Nobody is defending in the simulator: keep the keep standing for the shots.
+        let guardKeep = Task { @MainActor in
+            while !Task.isCancelled {
+                game.keepHP = max(game.keepHP, game.keepMaxHP * 0.85)
+                try? await Task.sleep(for: .seconds(0.5))
+            }
+        }
+        defer { guardKeep.cancel() }
         try? await Task.sleep(for: .seconds(16))
         await shot("2-battle", game)
         if let p = crowd(game) {

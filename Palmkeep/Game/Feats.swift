@@ -72,8 +72,8 @@ extension GameController {
         Feat.save(feats)
         latestFeat = feat
         latestFeatTimer = 5
-        effects.floatText("FEAT: \(feat.title.uppercased())", at: Arena.keepCenter + SIMD3<Float>(0, 0.24, 0.02),
-                          color: Models.gold, size: 0.012, life: 2.6, hold: 0.6, rise: 0.01)
+        // The HUD names the feat; on the board, just a burst of gold over the keep's flag.
+        effects.puff(at: Arena.keepCenter + SIMD3<Float>(0, 0.2, 0), color: Models.gold, count: 14, size: 0.003)
         play(.chain)
     }
 

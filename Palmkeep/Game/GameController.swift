@@ -41,6 +41,8 @@ final class GameController {
     @ObservationIgnored var latestFeatTimer: Float = 0
     /// Cleared at the start of each wave; set when a raider lands a blow on the keep.
     @ObservationIgnored var keepHitThisWave = false
+    /// The newest chain label, so kills in the same instant update it instead of stacking.
+    @ObservationIgnored var chainLabel: (entity: Entity, time: Double, reward: Int)?
     #if DEBUG
     @ObservationIgnored var photoFreeze = false
     #endif

@@ -465,14 +465,22 @@ extension GameController {
         embers += reward
         if reward > 0 { play(.coin, at: local) }
 
+        // A Ward or a slam can rout a crowd in one frame: one growing chain label, with the
+        // embers added up, instead of a stack of labels.
+        var shown = reward
+        if chain >= 2, let previous = chainLabel, clock - previous.time < 0.3 {
+            effects.remove(previous.entity)
+            shown += previous.reward
+        }
         let label = chain >= 2 ? "\(chainName(chain)) x\(chain)" : reason
-        let text = reward > 0 ? "\(label)  +\(reward)" : label
+        let text = shown > 0 ? "\(label)  +\(shown)" : label
         let textPosition = SIMD3<Float>(min(max(local.x, -Arena.halfWidth), Arena.halfWidth),
                                         max(local.y, 0) + 0.05,
                                         min(max(local.z, -Arena.halfDepth), Arena.halfDepth))
-        effects.floatText(text, at: textPosition,
-                          color: chain >= 2 ? Models.gold : .white,
-                          size: chain >= 2 ? 0.014 : 0.01)
+        let labelEntity = effects.floatText(text, at: textPosition,
+                                            color: chain >= 2 ? Models.gold : .white,
+                                            size: chain >= 2 ? 0.014 : 0.01)
+        chainLabel = chain >= 2 ? (labelEntity, clock, shown) : nil
 
         if inTraining && tutorialStep == 0 && enemy.stationary {
             advanceTutorial()
