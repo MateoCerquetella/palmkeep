@@ -82,6 +82,9 @@ final class GameController {
     let effects: Effects
     let sounds: SoundBank
     @ObservationIgnored var reachMarker: Entity?
+    @ObservationIgnored var longbow = Longbow()
+    /// Defenses still growing up out of the table: entity, age, full scale.
+    @ObservationIgnored var rising: [(entity: Entity, age: Float, base: SIMD3<Float>)] = []
     @ObservationIgnored var slamMarker: Entity?
     @ObservationIgnored var keepCrumble: Float = 0
     /// The keep's flag, when the authored model is loaded.
@@ -270,6 +273,7 @@ final class GameController {
         guard board != nil else { return }
 
         updateHands(dt: dt)
+        updateBow(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         updateTutorialHint()
@@ -539,6 +543,7 @@ final class GameController {
         effects.root.removeFromParent()
         board?.removeFromParent()
         board = nil
+        longbow = Longbow()
         keep = nil
         wardRing = nil
         wardFill = nil
@@ -743,7 +748,12 @@ final class GameController {
         phase = .wave
         enemiesLeft = spawnQueue.count
         banner(endless ? "ENDLESS \(wave)" : "WAVE \(wave)")
-        if let twist = Waves.twist(for: wave) { say("\(twist.title)! \(twist.detail)", for: 5) }
+        if let twist = Waves.twist(for: wave) {
+            say("\(twist.title)! \(twist.detail)", for: 5)
+        } else if !longbow.hinted && tracking.handTrackingAvailable {
+            longbow.hinted = true
+            say("Longbow: pinch both hands together, pull one back, aim along the arc, let go.", for: 6)
+        }
         play(.horn)
     }
 
@@ -823,6 +833,9 @@ final class GameController {
     /// Removes raiders, defenses, projectiles and effects. Keeps the board and keep.
     func clearBattlefield() {
         for i in hands.indices { hands[i].grabbed = nil }
+        clearBow()
+        for r in rising { r.entity.scale = r.base }
+        rising.removeAll()
         enemies.values.forEach { $0.entity.removeFromParent() }
         enemies.removeAll()
         walls.forEach { $0.entity.removeFromParent() }

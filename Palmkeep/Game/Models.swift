@@ -503,6 +503,19 @@ enum Models {
         return root
     }
 
+    /// The player's longbow (22 cm USDZ, shooting toward -Z), or a plain stave if it's missing.
+    static func longbow() -> Entity {
+        let root = Entity()
+        root.name = "longbow"
+        if let art = Art.instance("Bow", shadows: false) {
+            root.addChild(art)
+            return root
+        }
+        add(root, box(0.007, 0.2, 0.007), matte(darkWood), at: SIMD3<Float>(0, 0, 0.015))
+        add(root, box(0.011, 0.034, 0.011), matte(gold), at: .zero)
+        return root
+    }
+
     // MARK: - Training cue
 
     /// A bobbing gold arrow plus a pulsing ring, moved around by the tutorial.

@@ -248,7 +248,7 @@ extension GameController {
         guard let board, let ring = wardRing, let fill = wardFill else { return }
 
         var posed = false
-        if combatEnabled, wardCooldown <= 0, let l = left, let r = right,
+        if combatEnabled, wardCooldown <= 0, let l = left, let r = right, !longbow.nocked,
            hands[0].grabbed == nil, hands[1].grabbed == nil {
             let thumbs = simd_distance(l.thumbTip, r.thumbTip)
             let indices = simd_distance(l.indexTip, r.indexTip)

@@ -535,9 +535,11 @@ extension GameController {
         let textPosition = SIMD3<Float>(min(max(local.x, -Arena.halfWidth), Arena.halfWidth),
                                         max(local.y, 0) + 0.05,
                                         min(max(local.z, -Arena.halfDepth), Arena.halfDepth))
+        // Big, gold and punchy for chains and trick kills; plain white for the everyday ones.
+        let special = chain >= 2 || bonus > 0
         let labelEntity = effects.floatText(text, at: textPosition,
-                                            color: chain >= 2 ? Models.gold : .white,
-                                            size: chain >= 2 ? 0.014 : 0.01)
+                                            color: special ? Models.gold : .white,
+                                            size: chain >= 2 ? 0.018 : (bonus > 0 ? 0.015 : 0.012))
         chainLabel = (labelEntity, clock, shown)
 
         if inTraining && tutorialStep == 0 && enemy.stationary {

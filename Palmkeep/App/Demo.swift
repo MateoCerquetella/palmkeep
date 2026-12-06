@@ -26,6 +26,9 @@ enum Demo {
         // The simulator has no head pose: put the board at table height, in clear view.
         GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -0.95)
         try? await Task.sleep(for: .seconds(3))
+        // The models must be in before the board goes down, or it's built from the fallbacks.
+        await Art.preload()
+        print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
         game.placeInFront()
         // The simulator camera can't look down at a table: lift the board to just below eye level
         // and push it back a little so the whole diorama is in frame.

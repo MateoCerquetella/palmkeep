@@ -76,6 +76,8 @@ struct ContentView: View {
                            detail: "Grab a raider and throw it. Hard landings, off-board tosses, and bowling into others all count.")
                 ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Stone Fist",
                            detail: "Make a fist and slam the board. Everything nearby gets crushed or knocked flying.")
+                ControlRow(symbol: "scope", title: "Longbow",
+                           detail: "Pinch both hands together, pull one back, aim along the gold arc, let go. A longer draw shoots harder; arrows pierce what they kill.")
                 ControlRow(symbol: "triangle", title: "Ward",
                            detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
                 ControlRow(symbol: "eye", title: "Look + pinch",

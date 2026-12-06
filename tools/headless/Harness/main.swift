@@ -888,6 +888,10 @@ func featureChecks() {
         w.tap(spot)
         game.selectedItem = nil
         check(game.brambles.count == 1 && game.embers == before - ShopItem.bramble.cost, "a bramble patch is planted for \(ShopItem.bramble.cost) embers")
+        let planted = game.brambles[0].entity
+        check(planted.scale.y < 0.1, "a new defense starts flat on the table")
+        w.idle(0.7)
+        check(abs(planted.scale.y - 1) < 1e-3 && game.rising.isEmpty, "and rises to full height")
         check(game.brambles.first?.entity.components[CollisionComponent.self] == nil, "brambles have no collision: raiders wade in and land in them")
         game.startWave()
         game.spawnQueue.removeAll()
@@ -1032,6 +1036,83 @@ func featureChecks() {
     check(game.feats.isEmpty && Feat.load().isEmpty, "resetting records clears feats too")
 }
 
+/// The longbow: nock with both hands, draw, loose; arrows fly an arc, pierce and stick.
+@MainActor
+func bowChecks() {
+    print("\n▶ Longbow")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    w.idle(0.1)
+    game.skipTutorial()
+    game.startWave()
+    game.spawnQueue.removeAll()
+    func stand(_ kind: EnemyKind, _ at: SIMD3<Float>) -> Enemy {
+        let e = game.spawnEnemy(kind, at: at)!
+        e.state = .idle
+        e.emerging = 0
+        e.spawnPop = 1
+        return e
+    }
+    let keepsWaveGoing = stand(.brute, SIMD3(-0.3, 0, 0.19))
+    keepsWaveGoing.hp = 10_000
+    let near = stand(.gnawling, SIMD3(0, 0, -0.08))
+    let far = stand(.gnawling, SIMD3(0, 0, -0.125))
+    let target = near.entity.position + SIMD3(0, 0.024, 0)
+    // The bow hand hovers in front of the board, the draw hand pulls back toward the player.
+    let front = SIMD3<Float>(0, 0.045, 0.2)
+    let aim = simd_normalize(target - front)
+    let rear = front - aim * 0.3
+    for _ in 0..<4 { w.step(left: HandPose(pinchAt: w.world(front), pinched: true),
+                           right: HandPose(pinchAt: w.world(front + SIMD3(0.01, 0, 0)), pinched: true)) }
+    check(game.longbow.nocked && !game.longbow.drawn, "pinching both hands together nocks an arrow")
+    for k in 1...20 {
+        let t = Float(k) / 20
+        w.step(left: HandPose(pinchAt: w.world(front), pinched: true),
+               right: HandPose(pinchAt: w.world(front + (rear - front) * t + SIMD3(0.01, 0, 0) * (1 - t)), pinched: true))
+    }
+    check(game.longbow.drawn && game.longbow.front == 0 && game.longbow.bow?.isEnabled == true,
+          "pulling one hand back draws: the bow sits in the other hand")
+    check((game.longbow.aim?.power ?? 0) > 0.9 && game.longbow.dots.contains { $0.isEnabled },
+          "a long draw is full power, and the arc shows where it will fly")
+    check(game.wardRing?.isEnabled != true, "a drawn bow is never mistaken for a Ward")
+    let killsBefore = game.totalKills
+    w.step(left: HandPose(pinchAt: w.world(front), pinched: true),
+           right: HandPose(pinchAt: w.world(rear), pinched: false))
+    check(game.longbow.shots.count == 1 && game.longbow.bow?.isEnabled == false, "opening the drawing hand looses the arrow")
+    w.idle(0.6)
+    check(!near.isAlive && !far.isAlive && game.totalKills == killsBefore + 2,
+          "a full-power arrow pierces one raider and takes the one behind it")
+    check(game.longbow.shots.allSatisfy { $0.stuck != nil } || game.longbow.shots.isEmpty, "then sticks in the board or flies off the table")
+
+    // A short twitch doesn't fire; a kite raider can be shot out of the sky.
+    w.idle(0.6)
+    let kite = game.spawnEnemy(.kite, at: SIMD3(0.1, 0.17, -0.05))!
+    kite.state = .hovering
+    let kiteCenter = kite.entity.position + SIMD3(0, 0.022 * kite.kind.scale, 0)
+    let up = SIMD3<Float>(0.1, 0.12, 0.2)
+    let skyAim = simd_normalize(kiteCenter - up)
+    for _ in 0..<4 { w.step(left: HandPose(pinchAt: w.world(up), pinched: true),
+                           right: HandPose(pinchAt: w.world(up + SIMD3(0.01, 0, 0)), pinched: true)) }
+    for _ in 0..<3 { w.step(left: HandPose(pinchAt: w.world(up), pinched: true),
+                           right: HandPose(pinchAt: w.world(up - skyAim * 0.05), pinched: true)) }
+    w.step(left: HandPose(pinchAt: w.world(up), pinched: true), right: HandPose(pinchAt: w.world(up - skyAim * 0.05), pinched: false))
+    check(game.longbow.shots.allSatisfy { $0.stuck != nil } && !game.longbow.nocked, "a short draw just lowers the bow")
+    w.idle(0.5)
+    for _ in 0..<4 { w.step(left: HandPose(pinchAt: w.world(up), pinched: true),
+                           right: HandPose(pinchAt: w.world(up + SIMD3(0.01, 0, 0)), pinched: true)) }
+    for k in 1...15 {
+        w.step(left: HandPose(pinchAt: w.world(up), pinched: true),
+               right: HandPose(pinchAt: w.world(up - skyAim * 0.3 * Float(k) / 15), pinched: true))
+    }
+
+    w.step(left: HandPose(pinchAt: w.world(up), pinched: true), right: HandPose(pinchAt: w.world(up - skyAim * 0.3), pinched: false))
+    w.idle(0.4)
+    check(!kite.isAlive && game.feats.contains(.skyShot), "a kite raider can be shot out of the sky (Out of the Sky)")
+    game.resetToPlacement()
+    check(game.longbow.shots.isEmpty && game.longbow.bow == nil, "leaving the board puts the bow away")
+}
+
 /// The authored-model path: joints found, posed about the right axes, and the fallback.
 @MainActor
 func artChecks() {
@@ -1095,7 +1176,7 @@ func artChecks() {
     let dummy = game.spawnEnemy(.brute, at: SIMD3(-0.2, 0, 0.0))!  // a real target, held in place
     dummy.state = .idle; dummy.hp = 10_000; dummy.maxHP = 10_000
     var shot = false
-    for _ in 0..<72 {
+    for _ in 0..<150 {
         w.step()
         if tower.puppet?.current == .attack { shot = true }
     }
@@ -1216,6 +1297,7 @@ MainActor.assumeIsolated {
         playThrough()
         if env["NO_ART"] != "1" { artChecks() }
         featureChecks()
+        bowChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

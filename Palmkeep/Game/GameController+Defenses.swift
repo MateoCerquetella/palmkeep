@@ -58,6 +58,7 @@ extension GameController {
         }
         embers -= cost
 
+        var placed: Entity?
         switch item {
         case .palisade:
             var radial = (spot - Arena.keepCenter).flat
@@ -67,6 +68,7 @@ extension GameController {
             entity.position = spot
             entity.orientation = facing(radial)
             board.addChild(entity)
+            placed = entity
             walls.append(Wall(entity: entity,
                               a: (spot - across * 0.06).xz,
                               b: (spot + across * 0.06).xz))
@@ -76,6 +78,7 @@ extension GameController {
             entity.position = spot
             entity.orientation = facing(spot - Arena.keepCenter)
             board.addChild(entity)
+            placed = entity
             towers.append(Tower(entity: entity, position: spot))
 
         case .warden:
@@ -83,6 +86,7 @@ extension GameController {
             entity.position = spot
             entity.orientation = facing(spot - Arena.keepCenter)
             board.addChild(entity)
+            placed = entity
             wardens.append(Warden(entity: entity, spear: spear, position: spot))
 
         case .bramble:
@@ -90,9 +94,11 @@ extension GameController {
             entity.position = spot
             entity.orientation = simd_quatf(angle: Float.random(in: 0..<(2 * .pi)), axis: SIMD3<Float>(0, 1, 0))
             board.addChild(entity)
+            placed = entity
             brambles.append(Bramble(entity: entity, position: spot))
         }
 
+        if let placed { raise(placed) }
         effects.puff(at: spot + SIMD3<Float>(0, 0.01, 0), color: Models.gold, count: 6, size: 0.0025)
         play(.build, at: spot)
         if embers < price(of: item) || isSoldOut(item) { selectedItem = nil }
@@ -191,7 +197,41 @@ extension GameController {
 
     // MARK: - Per-frame
 
+    /// A new defense grows up out of the table with a little overshoot, shedding dust.
+    func raise(_ entity: Entity) {
+        rising.append((entity, 0, entity.scale))
+        entity.scale = entity.scale * SIMD3<Float>(1, 0.02, 1)
+    }
+
+    private func tickRising(dt: Float) {
+        let duration: Float = 0.5
+        var i = rising.count - 1
+        while i >= 0 {
+            rising[i].age += dt
+            // Ranked up mid-rise (a bramble grows): grow toward the new size instead.
+            if abs(rising[i].entity.scale.x - rising[i].base.x) > 1e-4 {
+                rising[i].base = rising[i].entity.scale.x * SIMD3<Float>(repeating: 1)
+            }
+            let (entity, age, base) = rising[i]
+            let t = min(age / duration, 1)
+            // Ease out with a small bounce past full height.
+            let k = 1 + 2.2 * pow(t - 1, 3) + 1.2 * pow(t - 1, 2)
+            entity.scale = base * SIMD3<Float>(1, max(0.02, k), 1)
+            if Float.random(in: 0...1) < dt * 30 && t < 0.8 {
+                let a = Float.random(in: 0..<(2 * .pi))
+                effects.puff(at: entity.position + SIMD3<Float>(cos(a) * 0.025, 0.003, sin(a) * 0.025),
+                             color: Models.dirt, count: 1, size: 0.003)
+            }
+            if t >= 1 {
+                entity.scale = base
+                rising.remove(at: i)
+            }
+            i -= 1
+        }
+    }
+
     func updateDefenses(dt: Float) {
+        tickRising(dt: dt)
         for wall in walls where wall.shake > 0 {
             wall.shake = max(0, wall.shake - dt)
             let jitter = wall.shake > 0

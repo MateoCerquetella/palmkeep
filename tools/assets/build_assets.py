@@ -886,6 +886,27 @@ def arrow():
     return root
 
 
+def bow():
+    """The player's longbow, held in the hand: 22 cm, grip at the origin, limbs along Y, shooting
+    toward RealityKit -Z with the tips swept back toward the archer (+Z). The string is drawn by
+    the game from the tips (0, +-0.108, 0.034) to the drawing hand."""
+    root = empty("Bow")
+    n = 28
+
+    def limb_point(t):
+        sweep = 0.03 * t * t + 0.012 * max(0.0, abs(t) - 0.8) / 0.2  # tips flick back
+        return rk(0, 0.108 * t, sweep)
+
+    pts = [limb_point(-1 + 2 * i / n) for i in range(n + 1)]
+    tube("Limbs", pts, lambda k: 0.0018 + 0.0032 * (1 - abs(2 * k - 1)) ** 0.7, "wood_dark", root, ring=10)
+    cylinder("Grip", 0.0052, 0.034, rk(0, 0, 0.0005), "rope", root, rot=(0, 0, 0), verts=12)
+    for sign in (1, -1):
+        sphere("Nock", 0.0026, rk(0, 0.108 * sign, 0.034), "gold", root, seg=10, rings=6)
+        cylinder("Band", 0.0042, 0.003, rk(0, 0.019 * sign, 0.0006), "gold", root, verts=12)
+    box("Rest", (0.003, 0.004, 0.006), rk(0.004, 0.012, -0.001), "wood_dark", root, bev=0.001)
+    return root
+
+
 # ----------------------------------------------------------------------------- the board
 
 BURROWS = [(-0.22, -0.195), (0, -0.2), (0.22, -0.195), (-0.315, -0.06), (0.315, -0.06)]  # RealityKit x, z
@@ -1008,6 +1029,7 @@ BUILDERS = [
     ("Palisade", palisade),
     ("Bramble", bramble),
     ("Arrow", arrow),
+    ("Bow", bow),
     ("Board", board),
 ]
 
