@@ -1288,6 +1288,63 @@ func tableChecks() {
     check(game.market.root?.isEnabled == false, "the stall closes when the wave starts")
 }
 
+
+/// Take command of a tower: touch its archer, point at raiders.
+@MainActor
+func commandChecks() {
+    print("\n▶ Commanding a tower")
+    let w = World()
+    let game = w.game
+    game.placeInFront()
+    w.idle(0.1)
+    game.skipTutorial()
+    game.embers = 500
+    game.selectedItem = .archerTower
+    game.placeSelectedItem(at: SIMD3(-0.2, 0, -0.05))
+    game.selectedItem = nil
+    game.startWave()
+    game.spawnQueue.removeAll()
+    func stand(_ kind: EnemyKind, _ at: SIMD3<Float>) -> Enemy {
+        let e = game.spawnEnemy(kind, at: at)!
+        e.state = .idle
+        e.emerging = 0
+        e.spawnPop = 1
+        e.hp = 10_000
+        return e
+    }
+    let anchor = stand(.brute, SIMD3(-0.3, 0, 0.19))
+    let far = stand(.gnawling, SIMD3(0.25, 0, -0.1))   // well out of the tower's own range
+    guard let tower = game.towers.first else {
+        check(false, "a tower to command")
+        return
+    }
+    w.idle(0.6)  // let it rise
+    var touch = HandPose(pinchAt: w.world(tower.top + SIMD3(0, 0.05, 0.05)), pinched: false)
+    touch.indexTip = w.world(tower.top)
+    w.step(right: touch)
+    check(game.command.tower === tower, "touching the archer takes command of the tower")
+    // Point at the far raider: knuckle above and behind, fingertip toward it.
+    let goal = far.entity.position + SIMD3(0, 0.02, 0)
+    let knuckle = goal + SIMD3(0, 0.25, 0.25)
+    var point = HandPose(pinchAt: w.world(knuckle), pinched: false)
+    point.indexKnuckle = w.world(knuckle)
+    point.indexTip = w.world(knuckle + simd_normalize(goal - knuckle) * 0.07)
+    point.middleTip = point.middleKnuckle + SIMD3(0, -0.03, 0)
+    point.ringTip = point.ringKnuckle + SIMD3(0, -0.03, 0)
+    point.littleTip = point.littleKnuckle + SIMD3(0, -0.03, 0)
+    let hp = far.hp
+    for _ in 0..<120 { w.step(right: point) }
+    check(game.command.aim.map { simd_length(($0 - far.entity.position).flat) < 0.03 } == true
+          && game.command.reticle?.isEnabled == true, "pointing puts a reticle where you point")
+    check(far.hp < hp, "the commanded tower shoots the raider you point at, out of its normal range")
+    check(anchor.hp == 10_000 || anchor.hp > 9_000, "and not the one beside it")
+    for _ in 0..<Int(Tuning.commandTime * 90) { w.step(right: point) }
+    check(game.command.tower == nil && game.command.cooldown > 0, "command runs out and has a cooldown")
+    w.step(right: touch)
+    w.step(right: touch)
+    check(game.command.tower == nil, "it can't be taken again during the cooldown")
+}
+
 /// The longbow: nock with both hands, draw, loose; arrows fly an arc, pierce and stick.
 @MainActor
 func bowChecks() {
@@ -1552,6 +1609,7 @@ MainActor.assumeIsolated {
         bowChecks()
         gauntletChecks()
         tableChecks()
+        commandChecks()
         soundChecks()
     }
     let runs = Int(env["RUNS"] ?? "") ?? 6

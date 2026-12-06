@@ -248,6 +248,17 @@ extension GameController {
             tower.cooldown -= dt
             guard tower.cooldown <= 0 else { continue }
             let r = tower.rank - 1
+            if tower === command.tower {
+                // Under your command: fast, hard shots at what you point to, at any range.
+                if let target = commandTarget() {
+                    tower.aim(along: target.entity.position - tower.position)
+                    tower.shoot()
+                    fireArrow(from: tower.top, at: target,
+                              damage: Tuning.towerDamage * Tuning.towerRankDamage[r] * Tuning.commandDamage)
+                    tower.cooldown = Tuning.commandInterval
+                }
+                continue
+            }
             if let target = nearestEnemy(to: tower.top, within: Tuning.towerRange * Tuning.towerRankRange[r], includeFlying: true) {
                 tower.aim(along: target.entity.position - tower.position)
                 tower.shoot()

@@ -94,6 +94,7 @@ final class GameController {
     @ObservationIgnored var gauntlet = Gauntlet()
     @ObservationIgnored var market = Market()
     @ObservationIgnored var touch = TableTouch()
+    @ObservationIgnored var command = Command()
     @ObservationIgnored var glow = HandGlow()
     /// End screen: how far a thumbs up (positive) or thumbs down (negative) has been held, -1...1.
     var thumbsProgress: Double = 0
@@ -301,6 +302,7 @@ final class GameController {
         updateBow(dt: dt)
         updateGauntlet(dt: dt)
         updateMarket(dt: dt)
+        updateCommand(dt: dt)
         if phase == .wave { tickSpawns(dt: dt) }
         updateEnemies(dt: dt)
         updateTutorialHint()
@@ -624,6 +626,7 @@ final class GameController {
         gauntlet = Gauntlet()
         gauntlet.weapon = weapon
         market = Market()
+        command = Command()
         hudOffset = .zero
         hudMoved = false
         hudDrag = nil

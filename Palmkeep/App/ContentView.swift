@@ -92,6 +92,8 @@ struct ContentView: View {
                            detail: "On the end screen: thumbs up to play again, thumbs down to pick a new table.")
                 ControlRow(symbol: "triangle", title: "Ward",
                            detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
+                ControlRow(symbol: "scope", title: "Command a tower",
+                           detail: "In a wave, touch an archer on top of its tower, then point at raiders: it fires fast, hard arrows wherever you point for 8 seconds.")
                 ControlRow(symbol: "storefront", title: "Market stall",
                            detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
                 ControlRow(symbol: "hand.point.up.left.fill", title: "Touch the table",
