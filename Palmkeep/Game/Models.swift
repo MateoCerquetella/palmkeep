@@ -329,7 +329,7 @@ enum Models {
             visual.addChild(art)
             puppet = Puppet(art, name: kind.artName)
             if puppet == nil { rig = Rig(art, joints: raiderJoints) }
-            if puppet != nil && kind == .kite { kite(in: visual, at: 0.088) }
+            // The flying robot keeps itself up: no kite.
         } else {
             proceduralCreature(kind, in: visual)
         }
