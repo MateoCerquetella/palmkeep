@@ -694,6 +694,9 @@ final class GameController {
         var id: String { kind.title(plural: false) }
     }
 
+    /// The next wave's twist (endless mode only), for the HUD's preview.
+    var nextWaveTwist: WaveTwist? { Waves.twist(for: wave + 1) }
+
     /// What the next wave will send, for the HUD's preview.
     var nextWavePreview: [WavePreviewEntry] {
         let next = wave + 1
@@ -725,6 +728,7 @@ final class GameController {
         phase = .wave
         enemiesLeft = spawnQueue.count
         banner(endless ? "ENDLESS \(wave)" : "WAVE \(wave)")
+        if let twist = Waves.twist(for: wave) { say("\(twist.title)! \(twist.detail)", for: 5) }
         play(.horn)
     }
 

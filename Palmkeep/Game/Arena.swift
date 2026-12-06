@@ -308,7 +308,53 @@ struct SpawnEvent {
 }
 
 /// Wave tables. Balanced against the real game code with tools/headless (BALANCE_ONLY=1).
+/// Endless waves each bring a twist, in rotation, so a long run doesn't feel like the same wave
+/// getting bigger. Shown in the build phase's preview and called out when the wave starts.
+enum WaveTwist: CaseIterable {
+    case swift, swarm, armored, kiteStorm, deepDig
+
+    var title: String {
+        switch self {
+        case .swift: return "Swift raiders"
+        case .swarm: return "Swarm"
+        case .armored: return "Armored"
+        case .kiteStorm: return "Kite storm"
+        case .deepDig: return "Deep dig"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .swift: return "Everyone marches a quarter faster."
+        case .swarm: return "Half again as many gnawlings."
+        case .armored: return "Raiders take a third more punishment."
+        case .kiteStorm: return "Twice the kites. Keep the towers busy."
+        case .deepDig: return "Twice the diggers. Watch for mounds."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .swift: return "hare.fill"
+        case .swarm: return "ant.fill"
+        case .armored: return "shield.fill"
+        case .kiteStorm: return "wind"
+        case .deepDig: return "mountain.2.fill"
+        }
+    }
+
+    var speedScale: Float { self == .swift ? 1.25 : 1 }
+    var hpScale: Float { self == .armored ? 1.35 : 1 }
+}
+
 enum Waves {
+    /// Campaign waves have none; endless waves rotate through them.
+    static func twist(for number: Int) -> WaveTwist? {
+        guard number > Arena.totalWaves else { return nil }
+        let all = WaveTwist.allCases
+        return all[(number - Arena.totalWaves - 1) % all.count]
+    }
+
     /// One line of a wave: `count` groups of `pack` raiders, the first group at `start` s, then every `every` s.
     struct Group {
         let kind: EnemyKind
@@ -319,6 +365,26 @@ enum Waves {
     }
 
     static func groups(for number: Int) -> [Group] {
+        let base = baseGroups(for: number)
+        guard let twist = twist(for: number) else { return base }
+        return base.map { g in
+            let scale: Float
+            switch (twist, g.kind) {
+            case (.swarm, .gnawling): scale = 1.5
+            case (.kiteStorm, .kite), (.deepDig, .digger): scale = 2
+            default: return g
+            }
+            return Group(kind: g.kind, count: Int((Float(g.count) * scale).rounded()), start: g.start,
+                         every: g.every / scale, pack: g.pack)
+        }
+    }
+
+    /// Gnawlings in a wave before any twist (for checks).
+    static func baseGnawlings(_ number: Int) -> Int {
+        baseGroups(for: number).filter { $0.kind == .gnawling }.reduce(0) { $0 + $1.count * $1.pack }
+    }
+
+    private static func baseGroups(for number: Int) -> [Group] {
         switch number {
         case 1:
             return [Group(kind: .gnawling, count: 8, start: 1, every: 1.8, pack: 1)]

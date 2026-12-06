@@ -103,7 +103,7 @@ struct HUDView: View {
                 Text("Build phase. Pick a defense, then look at the board and pinch to place it. Pinch one of yours to rank it up.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                WavePreview(entries: game.nextWavePreview)
+                WavePreview(entries: game.nextWavePreview, twist: game.nextWaveTwist)
                 ForEach(ShopItem.allCases) { item in
                     ShopRow(item: item,
                             price: game.price(of: item),
@@ -255,12 +255,22 @@ private struct EndPanel: View {
 /// "Coming next": one chip per raider type with its count, tagged NEW on its first wave.
 private struct WavePreview: View {
     let entries: [GameController.WavePreviewEntry]
+    let twist: WaveTwist?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Coming next")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+            if let twist {
+                HStack(spacing: 6) {
+                    Image(systemName: twist.symbol)
+                    Text(twist.title).font(.callout.weight(.bold))
+                    Text(twist.detail).font(.caption).foregroundStyle(.secondary)
+                }
+                .foregroundStyle(.orange)
+                .accessibilityElement(children: .combine)
+            }
             HStack(spacing: 8) {
                 ForEach(entries) { entry in
                     HStack(spacing: 4) {

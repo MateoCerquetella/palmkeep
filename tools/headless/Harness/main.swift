@@ -742,6 +742,24 @@ func featureChecks() {
               "the wave 3 preview tags Diggers as NEW")
         game.wave = 4
         check(game.nextWavePreview.contains { $0.kind == .warlord && $0.isNew }, "the wave 5 preview warns of the Warlord")
+        check(game.nextWaveTwist == nil && (1...Arena.totalWaves).allSatisfy { Waves.twist(for: $0) == nil }, "campaign waves have no twist")
+        let twists = (6...10).compactMap { Waves.twist(for: $0) }
+        check(Set(twists.map { "\($0)" }).count == WaveTwist.allCases.count, "endless waves 6 to 10 bring every twist once (\(twists.map(\.title)))")
+        let swarm = (6...12).first { Waves.twist(for: $0) == .swarm }!
+        let plain = Waves.baseGnawlings(swarm), swarmed = Waves.preview(swarm, crowd: 1).first { $0.kind == .gnawling }!.count
+        check(Float(swarmed) >= Float(plain) * 1.4, "a Swarm wave sends half again as many gnawlings (\(plain) → \(swarmed))")
+        // Swift and Armored change the raiders themselves.
+        let w2 = World()
+        let g2 = w2.game
+        g2.placeInFront()
+        g2.skipTutorial()
+        g2.endless = true
+        g2.wave = (6...12).first { Waves.twist(for: $0) == .swift }! - 1
+        g2.startWave()
+        check(g2.toast?.contains(WaveTwist.swift.title) == true, "the twist is called out when the wave starts")
+        let quick = g2.spawnEnemy(.gnawling, at: Arena.burrows[1])
+        check(quick?.speedScale == WaveTwist.swift.speedScale, "Swift raiders walk faster")
+        g2.clearBattlefield()
     }
 
     print("\n▶ Review fixes")

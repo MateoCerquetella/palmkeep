@@ -22,6 +22,10 @@ extension GameController {
             // Bosses only start growing in endless mode; the rank and file grow every wave.
             let grownWaves = kind.isBoss ? max(wave - Arena.totalWaves, 0) : max(wave - 1, 0)
             enemy.maxHP *= runDifficulty.enemyHP * (1 + Tuning.hpGrowthPerWave * Float(grownWaves))
+            if phase == .wave, let twist = Waves.twist(for: wave) {
+                enemy.maxHP *= twist.hpScale
+                if !kind.isBoss { enemy.speedScale = twist.speedScale }
+            }
             enemy.hp = enemy.maxHP
         }
         if stationary {
@@ -170,7 +174,7 @@ extension GameController {
         }
         let direction = toTarget / distance
         // Pushing through brambles: slow going, and the thorns bite (bosses shrug off the slow).
-        var speed = enemy.kind.walkSpeed
+        var speed = enemy.kind.walkSpeed * enemy.speedScale
         if let patch = bramble(at: position) {
             if !enemy.kind.isBoss { speed *= Tuning.brambleSlow[patch.rank - 1] }
             patch.rustle = 0.3
@@ -220,7 +224,7 @@ extension GameController {
             return
         }
         let direction = toTarget / distance
-        enemy.entity.position = SIMD3<Float>(position.x, 0, position.z) + direction * enemy.kind.digSpeed * dt
+        enemy.entity.position = SIMD3<Float>(position.x, 0, position.z) + direction * enemy.kind.digSpeed * enemy.speedScale * dt
         enemy.entity.orientation = facing(direction)
         enemy.walkPhase += dt * 9
         enemy.mound?.scale = SIMD3<Float>(1 + sin(enemy.walkPhase) * 0.12, 1 + abs(cos(enemy.walkPhase * 1.3)) * 0.35, 1)

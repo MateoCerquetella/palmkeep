@@ -60,6 +60,8 @@ final class Enemy {
     var thrownByHand = false
     /// Thorn damage builds up here and lands in small bites.
     var thorns: Float = 0
+    /// Walking (and tunnelling) pace multiplier, from the wave's twist.
+    var speedScale: Float = 1
 
     init(kind: EnemyKind, entity: Entity, visual: Entity, stationary: Bool) {
         self.kind = kind
