@@ -209,7 +209,7 @@ extension GameController {
             enemy.trailTimer = 0.28
             effects.furrow(at: position, along: direction)
             effects.puff(at: position + SIMD3<Float>(0, 0.004, 0),
-                         color: UIColor(red: 0.47, green: 0.35, blue: 0.23, alpha: 1), count: 2, size: 0.0022)
+                         color: Models.freshEarth, count: 2, size: 0.0022)
         }
     }
 
@@ -223,7 +223,7 @@ extension GameController {
         enemy.spawnPop = 0.3
         enemy.state = .walking
         let p = enemy.entity.position
-        effects.puff(at: p + SIMD3<Float>(0, 0.006, 0), color: UIColor(red: 0.47, green: 0.35, blue: 0.23, alpha: 1),
+        effects.puff(at: p + SIMD3<Float>(0, 0.006, 0), color: Models.freshEarth,
                      count: 10, size: 0.0035)
         play(.dig, at: p)
         if launched {

@@ -14,17 +14,18 @@ OUT=/tmp/headless; mkdir -p $OUT/mods; cd /src
 S=tools/headless/Stubs
 FLAGS="-swift-version 5 -O -D DEBUG"
 lib() { swiftc $FLAGS -parse-as-library -emit-library -emit-module -module-name "$1" -emit-module-path $OUT/mods/$1.swiftmodule -I $OUT/mods -L $OUT/mods -o $OUT/mods/lib$1.so "${@:2}"; }
-lib RealityKit $S/RealityKit.swift
-for m in ARKit simd UIKit QuartzCore; do lib $m $S/$m.swift -lRealityKit; done
+lib UIKit $S/UIKit.swift
+lib RealityKit $S/RealityKit.swift -lUIKit
+for m in ARKit simd QuartzCore; do lib $m $S/$m.swift -lRealityKit -lUIKit; done
 GAME=$(ls Palmkeep/Game/*.swift Palmkeep/Tracking/*.swift)
 LIBS="-lRealityKit -lARKit -lsimd -lUIKit -lQuartzCore -lSwiftUI"
 if [ "'"$MODE"'" = "--typecheck-only" ]; then
   # Everything, including the SwiftUI app/HUD files, against the stubs.
-  lib SwiftUI $S/SwiftUI.swift -lRealityKit
+  lib SwiftUI $S/SwiftUI.swift -lRealityKit -lUIKit
   swiftc $FLAGS -parse-as-library -typecheck -I $OUT/mods $(ls Palmkeep/*/*.swift) && echo TYPECHECK_OK
   exit 0
 fi
-lib SwiftUI $S/SwiftUIGame.swift -lRealityKit
+lib SwiftUI $S/SwiftUIGame.swift -lRealityKit -lUIKit
 swiftc $FLAGS -I $OUT/mods -L $OUT/mods $LIBS -o $OUT/palmkeep-headless $GAME tools/headless/Harness/*.swift
 echo BUILD_OK
 cd /src

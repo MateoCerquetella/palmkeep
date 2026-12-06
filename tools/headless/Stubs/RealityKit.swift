@@ -3,6 +3,8 @@
 // is the minimum the game needs (real transform math, no rendering, no audio).
 // Physics is NOT simulated here: the harness integrates dynamic bodies itself.
 import Foundation
+// UIColor and UIFont come from UIKit, which (like the real RealityKit) this does not re-export.
+import UIKit
 
 // MARK: - simd
 
@@ -66,29 +68,6 @@ public func simd_normalize(_ v: SIMD3<Float>) -> SIMD3<Float> { v / simd_length(
 /// The harness drives this clock so hand velocities are measured in simulated time.
 nonisolated(unsafe) public var headlessMediaTime: Double = 0
 public func CACurrentMediaTime() -> Double { headlessMediaTime }
-
-// MARK: - UIKit / CoreText
-
-public final class UIColor: @unchecked Sendable {
-    public let rgba: SIMD4<Float>
-    public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
-        rgba = [Float(red), Float(green), Float(blue), Float(alpha)]
-    }
-    public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
-    public static let black = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
-    public static let yellow = UIColor(red: 1, green: 1, blue: 0, alpha: 1)
-}
-
-public final class UIFont {
-    public struct Weight { public static let black = Weight(); public static let heavy = Weight() }
-    public let size: CGFloat
-    init(size: CGFloat) { self.size = size }
-    public static func systemFont(ofSize size: CGFloat, weight: Weight) -> UIFont { UIFont(size: size) }
-    public static func systemFont(ofSize size: CGFloat) -> UIFont { UIFont(size: size) }
-}
-
-public enum CTTextAlignment { case left, right, center, justified, natural }
-public enum CTLineBreakMode { case byWordWrapping, byCharWrapping, byClipping, byTruncatingHead, byTruncatingTail, byTruncatingMiddle }
 
 // MARK: - Resources
 

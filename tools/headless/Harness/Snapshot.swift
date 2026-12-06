@@ -1,5 +1,6 @@
 import Foundation
 import RealityKit
+import UIKit
 import simd
 
 /// Writes what the player would see at this moment (every visible entity under the board, the

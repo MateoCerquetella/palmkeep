@@ -17,6 +17,8 @@ enum Models {
     static let darkWood = UIColor(red: 0.28, green: 0.19, blue: 0.11, alpha: 1)
     static let gold = UIColor(red: 0.96, green: 0.74, blue: 0.30, alpha: 1)
     static let dirt = UIColor(red: 0.16, green: 0.11, blue: 0.08, alpha: 1)
+    /// Freshly turned earth thrown up by a digger.
+    static let freshEarth = UIColor(red: 0.47, green: 0.35, blue: 0.23, alpha: 1)
     static let wardBlue = UIColor(red: 0.35, green: 0.85, blue: 1.0, alpha: 1)
     static let wardenBlue = UIColor(red: 0.20, green: 0.42, blue: 0.78, alpha: 1)
     static let archerGreen = UIColor(red: 0.26, green: 0.56, blue: 0.36, alpha: 1)
