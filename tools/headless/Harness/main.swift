@@ -436,6 +436,13 @@ func playThrough() {
     check(game.board != nil && game.keep != nil, "board and keep placed")
     check(game.phase == .tutorial && game.enemies.count == 1, "training starts with one practice raider")
     check(game.hud?.parent === game.board, "HUD attached behind the board")
+    // A 600 pt tall panel (0.44 m): its lower edge rises above the keep, whatever its height.
+    game.hud?.headlessSize = SIMD3(0.41, 0.44, 0)
+    w.idle(0.05)
+    if let h = game.hud { check(abs(h.position.y - 0.22 - Arena.hudFloor) < 0.003, "HUD lower edge sits above the keep") }
+    game.hud?.headlessSize = SIMD3(0.41, 0.30, 0)
+    w.idle(0.05)
+    if let h = game.hud { check(abs(h.position.y - 0.15 - Arena.hudFloor) < 0.003, "HUD follows its height as the panel shrinks") }
 
     w.idle(0.1)
     let hint = game.tutorialHint
@@ -616,7 +623,9 @@ func playThrough() {
         let smashes = headlessAudioLog.filter { $0 == "smash.wav" }.count - smashesBefore
         check(smashes > 0 && (!e.isAlive || e.hp < e.maxHP), "dropped raider hits the table and takes SMASH damage (hp \(Int(e.hp)), alive \(e.isAlive))")
     }
-    if let e = game.enemies.values.first(where: { $0.isAlive && $0.state == .walking }) {
+    // The raider farthest from the keep, so it is still walking (not at the walls) a second later.
+    if let e = game.enemies.values.filter({ $0.isAlive && $0.state == .walking })
+        .max(by: { simd_length($0.entity.position - Arena.keepCenter) < simd_length($1.entity.position - Arena.keepCenter) }) {
         let thudsBefore = headlessAudioLog.filter { $0 == "thud.wav" }.count
         let hand = e.worldCenter + w.board.convert(direction: SIMD3(0, 0.03, 0), to: nil)
         for _ in 0..<5 { w.step(right: HandPose(pinchAt: e.worldCenter, pinched: false)) }

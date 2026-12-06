@@ -188,7 +188,10 @@ def place_hud(name, hud):
     img = bpy.data.images.load(path)
     w = img.size[0] / 2 / PT_PER_M
     h = img.size[1] / 2 / PT_PER_M
-    bpy.ops.mesh.primitive_plane_add(size=1, location=rk(hud["position"]), rotation=(math.radians(90), 0, 0))
+    pos = list(hud["position"])
+    if "floor" in hud:  # the game keeps the panel's lower edge at a fixed height (GameController.layoutHUD)
+        pos[1] = hud["floor"] + h / 2
+    bpy.ops.mesh.primitive_plane_add(size=1, location=rk(pos), rotation=(math.radians(90), 0, 0))
     o = bpy.context.object
     o.scale = (w, h, 1)
     m = bpy.data.materials.new("hud"); m.use_nodes = True

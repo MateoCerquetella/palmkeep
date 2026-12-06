@@ -75,6 +75,8 @@ public struct BoundingBox {
     public var min: SIMD3<Float>
     public var max: SIMD3<Float>
     public var center: SIMD3<Float> { (min + max) / 2 }
+    public var extents: SIMD3<Float> { max - min }
+    public init(min: SIMD3<Float>, max: SIMD3<Float>) { self.min = min; self.max = max }
 }
 
 @MainActor
@@ -265,6 +267,12 @@ open class Entity: Identifiable {
         child.removeFromParent()
         child.parent = self
         children.append(child)
+    }
+
+    /// Headless: a view attachment reports the size the harness gave it; anything else is empty.
+    public var headlessSize: SIMD3<Float> = .zero
+    public func visualBounds(relativeTo: Entity?) -> BoundingBox {
+        BoundingBox(min: -headlessSize / 2, max: headlessSize / 2)
     }
 
     public func removeFromParent() {

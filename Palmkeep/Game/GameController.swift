@@ -205,6 +205,7 @@ final class GameController {
         tickToast(dt: dt)
         sounds.update(dt: dt)
         sounds.music(musicForPhase, in: root)
+        layoutHUD()
         if paused { return }
 
         if phase == .placing {
@@ -459,6 +460,18 @@ final class GameController {
             board.addChild(hud)
         }
         hud.position = SIMD3<Float>(0, 0.25, -Arena.halfDepth - 0.04)
+        layoutHUD()
+    }
+
+    /// The HUD floats behind the board with its lower edge above the keep's silhouette, so the
+    /// castle never hides the shop. The panel grows and shrinks with the phase, so this follows
+    /// its height every frame.
+    func layoutHUD() {
+        guard let hud, hud.parent != nil else { return }
+        let height = hud.visualBounds(relativeTo: hud).extents.y
+        guard height > 0.01 else { return }
+        let y = Arena.hudFloor + height / 2
+        if abs(hud.position.y - y) > 0.002 { hud.position.y = y }
     }
 
     /// Wipes the board so the player can pick a new spot.

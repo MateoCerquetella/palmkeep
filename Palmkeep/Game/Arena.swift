@@ -11,6 +11,9 @@ enum Arena {
     static let halfWidth: Float = 0.35
     static let halfDepth: Float = 0.225
     static let keepCenter = SIMD3<Float>(0, 0, 0.06)
+    /// Height of the HUD's lower edge above the board: seen from a seated or standing player,
+    /// the keep's flag stays below it.
+    static let hudFloor: Float = 0.2
     static let keepRadius: Float = 0.068
     static let totalWaves = 5
 

@@ -36,6 +36,7 @@ enum Snapshot {
         var hud: [String: Any] = [:]
         if let h = game.hud, h.parent === board, h.isEnabled {
             hud["position"] = arr(h.position)
+            hud["floor"] = Arena.hudFloor  // the panel's lower edge, in board space
         }
         let state: [String: Any] = [
             "phase": "\(game.phase)", "embers": game.embers, "wave": game.wave, "waveTitle": game.waveTitle,
