@@ -134,6 +134,11 @@ Gesture thresholds are first guesses and need tuning on the device:
 
 ## Tools
 
+### Real visionOS build in CI
+
+`.github/workflows/visionos-build.yml` runs on every push on a GitHub-hosted Mac. It generates the project with XcodeGen and builds it with the newest Xcode there (26.3, visionOS 26.2 SDK as of Dec 2026): a simulator Debug build and an unsigned device Release build. Logs are uploaded as an artifact. Both builds pass with zero compiler warnings.
+
+
 ### Headless play-through (Linux or macOS, needs Docker)
 
 `tools/headless/build.sh` compiles the **real** game code (`Palmkeep/Game`, `Palmkeep/Tracking`) against small stand-ins for RealityKit, ARKit and UIKit (`tools/headless/Stubs`). Then it runs a bot that plays the game at 90 Hz using simulated hand poses: pinch-and-fling, Stone Fist and Ward. A minimal physics integrator stands in for RealityKit's. The authored models are replaced by stand-ins with the same joint structure as the USDZ files, Z-up frames included, so the rig math is tested too.
