@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import RealityKit
 import simd
 
 /// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator):
@@ -23,6 +24,12 @@ enum Demo {
         GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -0.95)
         try? await Task.sleep(for: .seconds(3))
         game.placeInFront()
+        // The simulator camera can't look down at a table: lift the board to just below eye level
+        // and push it back a little so the whole diorama is in frame.
+        if let board = game.board {
+            board.position.y += 0.38
+            board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.25), to: board.parent)
+        }
         game.skipTutorial()
         game.embers += 800
         let build: [(ShopItem, SIMD3<Float>)] = [
