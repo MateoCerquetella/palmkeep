@@ -943,6 +943,48 @@ func bombChecks() {
 }
 
 @MainActor
+func hackChecks() {
+    print("Hack")
+    check(Campaign.levels.contains { $0.unlocks == .hack } && CardKind.hack.role == .spell, "Hack is a spell card a level unlocks")
+    let w = World()
+    w.setUp(level: 9)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 100; g.setState(c, .stunned) }
+
+    // Nothing there: no signal, no card wasted on a ghost.
+    g.cast(.hack, team: .player, at: SIMD3(0, 0, -0.05), cardLevel: 1)
+    w.step()
+    check(g.stats.hacks == 0 && g.popups.contains { $0.text == "NO SIGNAL" }, "hacking empty table says NO SIGNAL")
+
+    // The biggest robot in range switches sides, then reboots.
+    let small = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.02, 0, -0.08), cardLevel: 1, count: 1).first!
+    let big = g.spawn(.crusher, team: .enemy, at: SIMD3(-0.01, 0, -0.08), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    g.cast(.hack, team: .player, at: SIMD3(0, 0, -0.08), cardLevel: 1)
+    w.step()
+    check(big.team == .player && big.hackedFrom == .enemy && small.team == .enemy, "it takes the biggest robot in range (the crusher)")
+    let z0 = big.position.z
+    w.idle(2)
+    check(big.position.z < z0 - 0.01, "which turns round and marches on their base (z \(z0) -> \(big.position.z))")
+    w.idle(Tuning.hackTime - 2.5)
+    check(big.team == .player, "still yours just before the time's up")
+    w.idle(0.8)
+    check(big.team == .enemy && big.hackedFrom == nil && g.popups.contains { $0.text == "REBOOTED" }, "it reboots to their side after \(Int(Tuning.hackTime)) s")
+
+    // A hacked bomb carrier takes its bomb to their turret.
+    let tower = g.combatants.first { $0.team == .enemy && $0.role == .tower(lane: 2) }!
+    let towerHP = tower.hp
+    let carrier = g.spawn(.scrappers, team: .enemy, at: SIMD3(tower.position.x, 0, tower.position.z + 0.07), cardLevel: 1, count: 1).first!
+    g.addBomb(carrier)
+    w.idle(0.7)
+    g.cast(.hack, team: .player, at: carrier.position, cardLevel: 1)
+    w.idle(4)
+    check(!carrier.isAlive && towerHP - tower.hp >= Tuning.bombStructure - 1, "a hacked bomb carrier blows up their own turret (\(towerHP - tower.hp))")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1194,6 +1236,7 @@ func main() {
         gloveChecks()
         eventChecks()
         bombChecks()
+        hackChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

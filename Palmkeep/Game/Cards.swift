@@ -28,7 +28,7 @@ struct UnitStats {
 }
 
 enum CardKind: String, CaseIterable, Identifiable, Codable {
-    case troopers, scrappers, hazmat, drones, crusher, mech, titan, turret, orbital, emp
+    case troopers, scrappers, hazmat, drones, crusher, mech, titan, turret, orbital, emp, hack
 
     var id: String { rawValue }
 
@@ -37,7 +37,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
     var role: Role {
         switch self {
         case .turret: return .building
-        case .orbital, .emp: return .spell
+        case .orbital, .emp, .hack: return .spell
         default: return .unit
         }
     }
@@ -46,7 +46,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .scrappers: return 2
         case .troopers, .drones, .emp: return 3
-        case .hazmat, .turret, .orbital: return 4
+        case .hazmat, .turret, .orbital, .hack: return 4
         case .crusher: return 5
         case .mech: return 6
         case .titan: return 8
@@ -59,7 +59,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .troopers, .scrappers, .drones: return .common
         case .hazmat, .turret, .emp: return .rare
-        case .crusher, .orbital, .mech: return .epic
+        case .crusher, .orbital, .mech, .hack: return .epic
         case .titan: return .legendary
         }
     }
@@ -87,6 +87,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.turret, _): return "Turret"
         case (.orbital, _): return "Orbital"
         case (.emp, _): return "EMP"
+        case (.hack, _): return "Hack"
         }
     }
 
@@ -103,6 +104,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .turret: return "Gun turret for your half. 35 s."
         case .orbital: return "Beam from orbit. Big area damage."
         case .emp: return "Stuns everything in range."
+        case .hack: return "Takes over their biggest robot in range."
         }
     }
 
@@ -118,6 +120,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .turret: return "scope"
         case .orbital: return "sun.max.fill"
         case .emp: return "bolt.circle.fill"
+        case .hack: return "antenna.radiowaves.left.and.right"
         }
     }
 
@@ -134,7 +137,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
         case (.titan, _): return "Warlord"
         case (.turret, _): return Art.has("Turret") ? "Turret" : "ArcherTower"
-        case (.orbital, _), (.emp, _): return ""
+        case (.orbital, _), (.emp, _), (.hack, _): return ""
         }
     }
 
@@ -174,7 +177,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .turret:
             return UnitStats(hp: 520, damage: 20, interval: 0.6, range: 0.11, sight: 0.11, speed: 0,
                              targetsAir: true, heavy: true, scale: 1, radius: 0.016)
-        case .orbital, .emp:
+        case .orbital, .emp, .hack:
             return UnitStats(hp: 1, damage: 0, interval: 1, range: 0, sight: 0, speed: 0)
         }
     }
@@ -184,6 +187,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .orbital: return (0.055, 260, 0)
         case .emp: return (0.065, 45, 2.6)
+        // Radius; the hack's seconds are Tuning.hackTime.
+        case .hack: return (0.06, 0, 0)
         default: return (0, 0, 0)
         }
     }

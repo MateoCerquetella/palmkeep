@@ -32,7 +32,7 @@ THREE STARS: each turret is a star, the core is all three. Two minutes, then ove
 - Grid events mid-fight: EMP bursts, gravity glitches, laser sweeps
 - Bomb-carrying robots to flick back into their own lines
 - A bonus goal on every level: ring-outs, strikes, flawless defence, speed runs
-- Ten cards with five levels each, and a deck builder
+- Eleven cards with five levels each (including a Hack that turns their robots against them), and a deck builder
 - Four AI personalities: rushers, turtlers, swarmers and the balanced ones
 - Resize, move and turn the board with its corner handles to fit any table
 - Spatial sound, a synthwave soundtrack, and hand-made animated models

@@ -37,6 +37,7 @@ A battle takes 2 to 3 minutes.
 | Turret | 4 | A gun turret for your half. Lasts 35 s |
 | Orbital Strike | 4 | A beam from orbit, after a short warning. Knocks troops back |
 | EMP | 3 | Stuns everything in range and zaps it |
+| Hack | 4 | Takes over their biggest robot in range (not a boss) for 7 s, +1 s per card level. It turns round and fights for you; a hacked bomb carrier walks its bomb to their turret. Unlocked on level 9 |
 
 Each card has five levels (+10% health and damage per level), bought with scrap won in battle.
 

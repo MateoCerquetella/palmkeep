@@ -97,6 +97,7 @@ extension GameController {
             c.age += dt
             c.stateTime += dt
             c.cooldown -= dt
+            if c.hackedFrom != nil && c.isAlive { tickHack(c, dt: dt) }
             switch c.state {
             case .spawning:
                 if c.stateTime > 0.55 { setState(c, c.isStructure ? .attacking : .moving) }
@@ -452,7 +453,7 @@ extension GameController {
             effects.orbitalWarning(at: p, radius: spell.radius, delay: 0.75)
             pendingSpells.append((card, team, p, 0.75, cardLevel))
             play(.orbitalCharge, at: p)
-        case .emp:
+        case .emp, .hack:
             pendingSpells.append((card, team, p, 0, cardLevel))
         default:
             break
@@ -491,6 +492,8 @@ extension GameController {
                        from: nil, team: team, label: true)
             }
             slowMo = (0.25, 0.4)
+        case .hack:
+            hack(at: p, radius: spell.radius, for: team, cardLevel: cardLevel)
         case .emp:
             effects.empBurst(at: p, radius: spell.radius)
             play(.zap, at: p)

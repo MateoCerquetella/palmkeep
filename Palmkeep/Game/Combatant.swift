@@ -29,7 +29,8 @@ final class Combatant {
     private static var nextID = 1
 
     let id: Int
-    let team: Team
+    /// Whose side it fights for (a hacked robot switches until it reboots).
+    var team: Team
     let role: Role
     let card: CardKind?
     var stats: UnitStats
@@ -70,6 +71,10 @@ final class Combatant {
     /// Carries a bomb (GameController+Bombs): goes off on a turret it reaches, or where it's flicked to.
     var bomb = false
     var bombLight: Entity?
+    /// Hacked (GameController+Hack): the side it really belongs to, seconds left, and its glow.
+    var hackedFrom: Team?
+    var hackTime: Float = 0
+    var hackGlow: Entity?
     /// In the air from a charged flick: stuns robots where it lands.
     var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)

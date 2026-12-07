@@ -427,7 +427,7 @@ enum Models {
             made.root.scale = SIMD3<Float>(repeating: 0.8)
             figure.addChild(made.root)
         case .spell:
-            let color = kind == .emp ? Palette.cyan : Palette.orange
+            let color = kind == .emp ? Palette.cyan : kind == .hack ? Palette.magenta : Palette.orange
             add(figure, sphere(0.009), glow(color, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
             add(figure, cylinder(0.03, 0.0025), glow(.white, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
             add(figure, cylinder(0.001, 0.016), glow(color, opacity: 0.45), at: SIMD3<Float>(0, 0.001, 0))

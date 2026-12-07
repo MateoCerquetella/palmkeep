@@ -122,7 +122,7 @@ enum Campaign {
 
         Level(id: 9, name: "Server Farm", district: 2, enemyDeck: [.scrappers, .troopers, .drones, .emp, .orbital],
               ai: AIProfile(style: .balanced, income: 1.15, reaction: 1, pushAt: 7), toughness: 1.15,
-              brief: "Every trick they have."),
+              unlocks: .hack, brief: "Every trick they have."),
         Level(id: 10, name: "Firewall", district: 2, enemyDeck: [.turret, .crusher, .troopers, .orbital, .emp],
               ai: AIProfile(style: .turtler, income: 1.2, reaction: 0.9, pushAt: 9), toughness: 1.2,
               brief: "Break the wall before it breaks you."),

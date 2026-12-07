@@ -1,0 +1,64 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+extension Tuning {
+    /// Seconds a hacked robot fights for you at card level 1; each level adds one.
+    static let hackTime: Float = 7
+}
+
+/// The Hack card: their biggest robot in range (not the boss) switches sides for a few seconds,
+/// turns round and fights for you, then reboots. A hacked bomb carrier walks its bomb to their turret.
+extension GameController {
+    func hack(at p: SIMD3<Float>, radius: Float, for team: Team, cardLevel: Int) {
+        let spot = SIMD2<Float>(p.x, p.z)
+        effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: radius, color: Palette.magenta, life: 0.45)
+        effects.sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: Palette.magenta, count: 10, speed: 0.12)
+        play(.zap, at: p)
+        let victim = combatants.filter {
+            $0.team != team && $0.role == .unit && $0.isTargetable && !$0.isBoss && $0.hackedFrom == nil
+                && simd_distance($0.flat, spot) < radius + $0.stats.radius
+        }.max { $0.maxHP < $1.maxHP }
+        guard let victim else {
+            popup("NO SIGNAL", at: p + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .magenta, detail: "nothing to hack there", life: 1)
+            return
+        }
+        victim.hackedFrom = victim.team
+        victim.team = team
+        victim.hackTime = Tuning.hackTime + Float(max(cardLevel - 1, 0))
+        victim.target = nil
+        if victim.state == .attacking { setState(victim, .moving) }
+        // A magenta crown of light so you can see whose it is now.
+        let glow = Entity()
+        glow.name = "hacked"
+        let r = victim.stats.radius * 1.4 + 0.003
+        Models.add(glow, Models.cylinder(0.0008, 1), Models.glow(Palette.magenta, opacity: 0.6), at: SIMD3<Float>(0, 0.0016, 0),
+                   scale: SIMD3<Float>(r, 1, r))
+        Models.add(glow, Models.sphere(1), Models.glow(Palette.magenta), at: SIMD3<Float>(0, 0.06 * victim.stats.scale + 0.006, 0),
+                   scale: SIMD3<Float>(repeating: 0.003))
+        victim.entity.addChild(glow)
+        victim.hackGlow = glow
+        stats.hacks += 1
+        popup("HACKED", at: victim.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta,
+              detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy).uppercased() ?? "ROBOT") · \(Int(victim.hackTime))s")
+    }
+
+    func tickHack(_ c: Combatant, dt: Float) {
+        c.hackTime -= dt
+        if let glow = c.hackGlow {
+            // It flickers in its last two seconds.
+            let on = c.hackTime > 2 || Int(c.hackTime * 8) % 2 == 0
+            if glow.isEnabled != on { glow.isEnabled = on }
+        }
+        guard c.hackTime <= 0, let home = c.hackedFrom else { return }
+        c.team = home
+        c.hackedFrom = nil
+        c.target = nil
+        c.hackGlow?.removeFromParent()
+        c.hackGlow = nil
+        if c.state == .attacking { setState(c, .moving) }
+        effects.sparks(at: c.aimPoint, color: Palette.red, count: 6, speed: 0.1)
+        popup("REBOOTED", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, life: 0.9)
+    }
+}
