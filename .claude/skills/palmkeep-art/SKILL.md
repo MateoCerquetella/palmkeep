@@ -6,7 +6,7 @@ description: Add or change a 3D model, character or animation in Palmkeep (visio
 # Palmkeep art
 
 The bar: every visible model is hand-made by an artist. Today: CC0 Quaternius models (cyberpunk
-robots, Toon Shooter characters, sci-fi props, from poly.pizza) plus a few KayKit pieces. The look
+robots, street punks with sci-fi guns, the Toon Shooter hazmat, sci-fi props, from poly.pizza) plus a few KayKit pieces. The look
 is cyberpunk: no medieval or skeleton art.
 Don't model units or buildings from primitives in Blender or Swift. Primitives are only
 acceptable for effects (puffs, rings, text) and tiny props with no artist-made match (the kite).

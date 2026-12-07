@@ -16,8 +16,7 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
 - Sci-fi props: Scifi Container (the core), Scifi Pod (the gun tower), Barrier Single (walls),
   Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
 - [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
-  soldier below)
-- [Character Soldier](https://poly.pizza/m/PpLF4rt4ah) (the mech's pilot)
+  cyan punk)
 - [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
 - [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured; the board's floor
   panels and corner pylons; the crate, energy cell, terminal, container, pod, laser and shelf props)

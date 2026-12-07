@@ -29,7 +29,7 @@ CLIPS_SWIFT = os.path.join(HERE, "..", "..", "Palmkeep", "Game", "ArtClips.swift
 SKEL = "KayKit-Character-Pack-Skeletons-1.0/addons/kaykit_character_pack_skeletons"
 ADV = "KayKit-Character-Pack-Adventures-1.0/addons/kaykit_character_pack_adventures"
 HEX = "KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf"
-# CC0 models by Quaternius (quaternius.com, Cyberpunk Game Kit and Toon Shooter characters), saved
+# CC0 models by Quaternius (quaternius.com, Cyberpunk Game Kit, modular punks, Toon Shooter hazmat), saved
 # as quaternius/<Name>.glb: see CREDITS.md for the source of each.
 QUAT = "quaternius"
 KIT = "quaternius/ScifiKit.glb"  # Quaternius' Scifi Kit: one file holding every piece, picked by name.
@@ -74,11 +74,11 @@ CHARACTERS = {
     # Street punks (Quaternius modular characters) with Quaternius sci-fi guns: the riflemen and the gunners.
     "Soldier": (QUAT, "Punk", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiSmg", 0.85, (-0.03, 0.0))),
     "Warden": (QUAT, "PunkPink", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiPistol", 0.5, (-0.05, -0.05))),
-    # The Quaternius mech (Ultimate Space Kit) with the Toon Shooter soldier seated in place of its frog pilot.
+    # The Quaternius mech (Ultimate Space Kit) with the cyan punk seated in place of its frog pilot.
     "Mech": (QUAT, "MechFrog", None, [], 0.06,
              {"idle": "Idle", "walk": "Walk", "attack": "Shoot_Big", "held": "Jump_NoHeight", "fly": "Jump",
               "hit": "HitRecieve_1", "die": "Death", "rise": "Jump_Landing", "taunt": "No", "cheer": "Dance"},
-             lambda arm: seat_pilot(arm, "Soldier")),
+             lambda arm: seat_pilot(arm, "Punk", "Idle_Gun", ("Punk_Body", "Punk_Head"))),
 }
 
 PROPS = {
@@ -127,19 +127,11 @@ def reset():
     s.unit_settings.system = "METRIC"
 
 
-# Files whose bone-parented meshes (the Toon Shooter soldier's helmet, shoulder pads and gun) land in the
-# wrong place with the glTF importer's default bone orientation; its "Temperance" guess places them right.
-TEMPERANCE_BONES = {"Soldier"}
-
-
 def import_gltf(path):
     """Import a glTF; "file.glb#Name" keeps just that object of a kit file (unparented, placed as in the kit)."""
     path, _, pick = path.partition("#")
     before = set(bpy.data.objects)
-    extra = {}
-    if os.path.splitext(os.path.basename(path))[0] in TEMPERANCE_BONES:
-        extra["bone_heuristic"] = "TEMPERANCE"
-    bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, path), **extra)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, path))
     new = [o for o in bpy.data.objects if o not in before]
     if pick:
         keep = next(o for o in new if o.name.rsplit(".", 1)[0] == pick)  # a second copy gets a .001 suffix
@@ -241,9 +233,9 @@ def flatten_vertex_colors():
 PILOT_BONES = ("Head", "Neck", "Chest")  # the Quaternius mech rigs carry their animal pilot on these
 
 
-def seat_pilot(arm, pilot, pose="Idle_Shoot"):
-    """Swap a Quaternius mech's animal pilot for a Toon Shooter character's upper body (head, torso, arms in
-    the pose's first frame, hands forward on the controls), riding the old pilot's Chest bone."""
+def seat_pilot(arm, pilot, pose="Idle_Shoot", parts_named=("Body", "Head", "ShoulderPad.L", "ShoulderPad.R")):
+    """Swap a Quaternius mech's animal pilot for a character's upper body (the meshes parts_named: head, torso,
+    arms in the pose's first frame), riding the old pilot's Chest bone."""
     import bmesh
     mech = next(o for o in bpy.data.objects if o.type == "MESH" and o.parent == arm)
     if arm.animation_data:
@@ -276,7 +268,7 @@ def seat_pilot(arm, pilot, pose="Idle_Shoot"):
     hips = (parm.matrix_world @ parm.pose.bones["Hips"].head).z
     body = []
     for o in parts:
-        if o.type == "MESH" and o.name in ("Body", "Head", "ShoulderPad.L", "ShoulderPad.R"):
+        if o.type == "MESH" and o.name in parts_named:
             me = bpy.data.meshes.new_from_object(o.evaluated_get(deps), depsgraph=deps)
             me.transform(o.matrix_world)
             body.append(bpy.data.objects.new("Pilot" + o.name, me))
