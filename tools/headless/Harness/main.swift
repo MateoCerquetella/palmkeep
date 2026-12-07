@@ -865,6 +865,12 @@ func gloveChecks() {
     g.flickCharges = 1
     w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
     check(glove.pipLook == "1/\(Tuning.flickCharges)", "a spent charge goes dark on the glove")
+    if let cuff = glove.cuff {
+        // Seen down the forearm, a round cuff is a black disc over the hand: the bracer stays flat.
+        check(cuff.scale.y < 0.01 && cuff.scale.x < 0.12, "the wrist bracer is a flat plate, not a disc (\(cuff.scale))")
+    } else {
+        check(false, "the glove has a wrist bracer")
+    }
     w.step()
     check(glove.root?.isEnabled == false, "the glove goes when the hand does")
     g.handGlowOn = false

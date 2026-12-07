@@ -5,7 +5,7 @@ import simd
 
 /// A cyberpunk glove drawn over one tracked hand: armour plates along each finger bone with a
 /// neon edge, lit joints and fingertips, a back plate whose lights show your flick charges, and
-/// a wrist cuff. The fingertips that flick go gold when a flick is loaded and pulse magenta
+/// a wrist bracer. The fingertips that flick go gold when a flick is loaded and pulse magenta
 /// once it's charged. Everything sits a centimetre toward your eyes so your real hand can't hide it.
 @MainActor
 final class Glove {
@@ -175,19 +175,19 @@ extension GameController {
             }
         }
 
-        // The cuff: a ring around the wrist with a magenta band.
-        let cuff = glove.cuff ?? Models.add(holder, Models.cylinder(1, 1), armor, at: .zero)
+        // The cuff: a bracer plate over the back of the wrist with a magenta band across it. Flat on
+        // purpose: you look down your forearm at your hand, so anything round would show its end cap.
+        let cuff = glove.cuff ?? Models.add(holder, Models.box(1, 1, 1, corner: 0), armor, at: .zero)
         glove.cuff = cuff
-        let band = glove.cuffBand ?? Models.add(holder, Models.cylinder(1, 1), Models.glow(Palette.magenta, opacity: 0.95), at: .zero)
+        let band = glove.cuffBand ?? Models.add(holder, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.magenta, opacity: 0.95), at: .zero)
         glove.cuffBand = band
-        let wristAt = wrist - forward * 0.012
-        let ring = rotation(from: SIMD3<Float>(0, 1, 0), to: forward)
+        let wristAt = wrist - forward * 0.014
         cuff.position = wristAt
-        cuff.orientation = ring
-        cuff.scale = SIMD3<Float>(width * 0.62, 0.022, width * 0.62)
-        band.position = wristAt + forward * 0.004
-        band.orientation = ring
-        band.scale = SIMD3<Float>(width * 0.64, 0.004, width * 0.64)
+        cuff.orientation = basis
+        cuff.scale = SIMD3<Float>(width * 0.95, 0.007, 0.03)
+        band.position = wristAt + forward * 0.006 + up * 0.0037
+        band.orientation = basis
+        band.scale = SIMD3<Float>(width * 0.9, 0.0012, 0.0035)
     }
 
     private func part(_ parts: inout [ModelEntity], _ index: Int, in holder: Entity, mesh: MeshResource, material: any RealityKit.Material) -> ModelEntity {
