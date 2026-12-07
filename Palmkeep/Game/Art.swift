@@ -27,6 +27,8 @@ enum Art {
 
     /// Tinted copies of templates, per team: built once, cloned after.
     private static var tinted: [String: Entity] = [:]
+    /// Whether a team-tinted copy of a model is already built.
+    static func isTinted(_ name: String, team: Team) -> Bool { tinted["\(name)|\(team.rawValue)"] != nil }
 
     /// Safe to call many times; every caller waits for the same load.
     static func preload() async {
@@ -157,6 +159,11 @@ final class Puppet {
     }
 
     private static var library: [String: [Clip: Built]] = [:]
+    /// Whether a model's clips are already trimmed.
+    static func isBuilt(_ name: String) -> Bool { library[name] != nil }
+    #if DEBUG
+    static func forgetAll() { library.removeAll() }
+    #endif
 
     /// The entity that carries the animation (the model's root, or the first descendant with one).
     private let target: Entity

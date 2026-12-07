@@ -16,6 +16,7 @@ final class SupplyDrop {
     var landed = false
     /// The Rogue AI has sent someone for it.
     var contested = false
+    var ring: Entity?
 
     init(entity: Entity, spot: SIMD3<Float>, lane: Int) {
         self.entity = entity
@@ -73,6 +74,10 @@ extension GameController {
             return
         }
         crate.entity.orientation = simd_quatf(angle: sin(crate.age * 2) * 0.08, axis: SIMD3<Float>(0, 1, 0))
+        if let ring = crate.ring {
+            let pulse = 0.032 + 0.008 * (0.5 + 0.5 * sin(crate.age * 6))
+            ring.scale = SIMD3<Float>(pulse, 1, pulse)
+        }
         if crate.age >= Tuning.supplyLife {
             effects.puff(at: crate.spot, color: Palette.smoke, count: 8, size: 0.005, speed: 0.05)
             removeSupply()
@@ -95,20 +100,27 @@ extension GameController {
         let entity: Entity
         if let art = Art.instance("PropCrate") {
             Art.tint(art, to: Palette.gold)
-            art.scale = SIMD3<Float>(repeating: 0.9)
+            art.scale = SIMD3<Float>(repeating: 1.5)
             entity = Entity()
             entity.addChild(art)
         } else {
             entity = Entity()
             Models.add(entity, Models.box(0.022, 0.018, 0.022, corner: 0.002), Models.glow(Palette.gold), at: SIMD3<Float>(0, 0.009, 0))
         }
+        // A pulsing gold ring on the table and a beacon of light: it has to read from across the room.
+        let ring = Models.add(entity, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.45), at: SIMD3<Float>(0, 0.0012, 0),
+                              scale: SIMD3<Float>(0.032, 1, 0.032))
+        ring.name = "supplyRing"
+        Models.add(entity, Models.box(0.003, 1, 0.003), Models.glow(Palette.gold, opacity: 0.35), at: SIMD3<Float>(0, 0.09, 0),
+                   scale: SIMD3<Float>(1, 0.16, 1))
         entity.name = "supply"
         entity.position = spot + SIMD3<Float>(0, 0.25, 0)
         board.addChild(entity)
         supply = SupplyDrop(entity: entity, spot: spot, lane: lane)
+        supply?.ring = ring
         effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
-              detail: "+\(Int(Tuning.supplyEnergy)) ⚡ · first robot there takes it")
+              detail: "+\(Int(Tuning.supplyEnergy)) ⚡ · first robot there takes it", life: 3)
         play(.whoosh, at: spot)
     }
 

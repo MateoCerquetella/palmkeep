@@ -43,6 +43,20 @@ extension GameController {
         board?.findEntity(named: "pushZone0")?.isEnabled = false
         board?.findEntity(named: "pushZone2")?.isEnabled = false
         layoutPanels()
+        warmUp()
+    }
+
+    /// Builds every model this battle can spawn (the team tint, the trimmed clips) while the
+    /// brief is up, so the first robot of each kind doesn't stall a frame mid-fight.
+    func warmUp() {
+        guard board != nil else { return }
+        var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
+        if level.isBoss { cards.append((.titan, .enemy)) }
+        Profile.measure("warmUp") {
+            for (card, team) in cards where card.role == .unit {
+                _ = Models.unit(card, team: team)
+            }
+        }
     }
 
     func buildBase(_ team: Team) {

@@ -141,7 +141,7 @@ enum Demo {
         }
         // A supply crate landing on the midline.
         if game.supply == nil { game.nextSupply = game.battleTime }
-        try? await Task.sleep(for: .seconds(1.3))
+        try? await Task.sleep(for: .seconds(1.1))
         if game.supply != nil { await shot("4b-supply", game) }
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {

@@ -665,6 +665,29 @@ func dropChecks() {
 }
 
 @MainActor
+func warmUpChecks() {
+    print("Warm-up")
+    guard ProcessInfo.processInfo.environment["NO_ART"] != "1" else { return }
+    // Start cold: forget every built tint and clip set from earlier checks.
+    Art.removeAll()
+    Puppet.forgetAll()
+    FakeArt.install()
+    let w = World()
+    w.setUp(level: 8)
+    let g = w.game
+    var cold: [String] = []
+    let cards = g.progress.activeDeck.map { ($0, Team.player) } + g.level.enemyDeck.map { ($0, Team.enemy) } + [(CardKind.titan, Team.enemy)]
+    for (card, team) in cards where card.role == .unit {
+        let name = card.artName(for: team)
+        guard Art.has(name) else { continue }
+        if (card.isRobot(for: team) && !Art.isTinted(name, team: team)) || (ArtClips.table[name] != nil && !Puppet.isBuilt(name)) {
+            cold.append("\(card.rawValue)/\(team)")
+        }
+    }
+    check(cold.isEmpty, "the brief builds every model the battle can spawn (cold: \(cold))")
+}
+
+@MainActor
 func artChecks() {
     print("Art")
     let w = World()
@@ -866,6 +889,7 @@ func main() {
         progressChecks()
         challengeChecks()
         dropChecks()
+        warmUpChecks()
         performanceChecks()
         artChecks()
         balanceReport(runs: runs)
