@@ -70,6 +70,8 @@ final class Combatant {
     var shieldBubble: Entity?
     /// Carries a bomb (GameController+Bombs): goes off on a turret it reaches, or where it's flicked to.
     var bomb = false
+    /// A Gauntlet elite: tougher, gold, and worth a lot off the table.
+    var elite = false
     var bombLight: Entity?
     /// Hacked (GameController+Hack): the side it really belongs to, seconds left, and its glow.
     var hackedFrom: Team?

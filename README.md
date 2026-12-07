@@ -64,6 +64,8 @@ Beat level 4 and the endless **Gauntlet** opens under the campaign map. Each rou
 
 After each round you win, you draft one of three **augments**, and it stays for the rest of the run. Repeats stack. Spare Cell (+1 flick charge, up to three), Fast Charge (flicks recharge 30% faster), Iron Knuckles (flicks hit 60% harder), Bulwark (turrets and core +30%), Hot Start (+3 starting energy), Generator (+15% energy), Hardware (your robots +12% health and damage), Payload (spells +25%).
 
+From round 3 some of their robots come **elite**: a gold ring and crest, 1.8× health and 1.3× damage. Flick one off the table for a 3-energy bounty (and 10 scrap at the end of the round).
+
 One loss ends the run. The launcher keeps your best round count. **Daily** plays today's run: it's seeded by the date, so everyone gets the same rounds that day, and it keeps its own best for the day. A run's rounds come from a seed, so restarting a round deals the same one again.
 
 ## Run it

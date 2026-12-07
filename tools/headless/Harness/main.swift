@@ -1117,6 +1117,29 @@ func gauntletChecks() {
     g.finish(won: true)
     w.idle(3)
     check(g.progress.dailyBest(on: day) == 1 && g.progress.dailyBest(on: "1999-01-01") == 0, "it keeps today's best, and only today's")
+    // Elites: none early, gold and tougher later, a bounty when flicked off the table.
+    var late = GauntletRun(seed: 11)
+    check(g.eliteChance == 0, "no elites outside the Gauntlet's later rounds")
+    for _ in 1..<6 { late.advance() }
+    g.gauntlet = late
+    g.prepareLevel(g.levelID)
+    g.ai.enabled = false
+    check(g.eliteChance > 0.1 && g.eliteChance <= 0.35, "round 6 rolls elites (\(g.eliteChance))")
+    w.fight()
+    let plain = g.spawn(.troopers, team: .enemy, at: SIMD3(-0.1, 0, -0.1), cardLevel: 1, count: 1).first!
+    let elite = g.spawn(.troopers, team: .enemy, at: SIMD3(0.18, 0, 0.0), cardLevel: 1, count: 1).first!
+    if plain.elite { plain.elite = false; plain.maxHP /= Tuning.eliteHealth }
+    g.addElite(elite)
+    check(elite.elite && abs(elite.maxHP - plain.maxHP * Tuning.eliteHealth) < 1 && elite.entity.findEntity(named: "elite") != nil,
+          "an elite has \(Tuning.eliteHealth)× health and a gold mark")
+    w.idle(0.7)
+    elite.stats.speed = 0
+    g.energy = 0
+    g.launch(elite, along: SIMD3(1, 0, 0), power: 2)
+    w.idle(2)
+    check(!elite.isAlive && g.stats.elites == 1 && g.energy >= Tuning.eliteBounty + 0.99,
+          "flicking an elite off the table pays the bounty (\(g.energy) energy)")
+    g.endEvent()
     g.progress.stars[1] = 1
     g.choose(level: 2)
     check(g.gauntlet == nil && g.level.id == 2, "picking a campaign level leaves the Gauntlet")

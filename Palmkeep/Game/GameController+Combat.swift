@@ -79,6 +79,7 @@ extension GameController {
                 } else if !stats.flying && roll < shieldChance + bombChance {
                     addBomb(c)
                 }
+                if Float.random(in: 0..<1) < eliteChance { addElite(c) }
             }
             board.addChild(model.root)
             combatants.append(c)

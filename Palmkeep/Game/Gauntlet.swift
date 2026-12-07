@@ -1,4 +1,6 @@
 import Foundation
+import RealityKit
+import simd
 
 /// The rule twist on a Gauntlet round. Some help you, some don't; every round from the second
 /// rolls one, never the same twice running.
@@ -232,5 +234,51 @@ extension GameController {
             c.maxHP *= 1 + 0.3 * Float(n)
             c.hp = c.maxHP
         }
+    }
+}
+
+extension Tuning {
+    /// Elites appear from this Gauntlet round on, more each round.
+    static let eliteFrom = 3
+    static let eliteHealth: Float = 1.8
+    static let eliteDamage: Float = 1.3
+    /// Energy for flicking an elite off the table (on top of the ring-out's).
+    static let eliteBounty: Float = 3
+}
+
+extension GameController {
+    /// The chance an enemy robot of this round spawns elite (none outside the Gauntlet).
+    var eliteChance: Float {
+        guard let round = gauntlet?.round, round >= Tuning.eliteFrom else { return 0 }
+        return min(0.35, 0.1 + 0.03 * Float(round - Tuning.eliteFrom))
+    }
+
+    /// Makes `c` an elite: more health and bite, a gold ring and a gold crest.
+    func addElite(_ c: Combatant) {
+        guard !c.elite else { return }
+        c.elite = true
+        c.maxHP *= Tuning.eliteHealth
+        c.hp = c.maxHP
+        c.stats.damage *= Tuning.eliteDamage
+        let mark = Entity()
+        mark.name = "elite"
+        let r = c.stats.radius * 1.35 + 0.003
+        Models.add(mark, Models.cylinder(0.0012, 1), Models.glow(Palette.gold, opacity: 0.9), at: SIMD3<Float>(0, 0.0015, 0),
+                   scale: SIMD3<Float>(r, 1, r))
+        let top = (c.stats.flying ? 0.07 : 0.056) * c.stats.scale + 0.012
+        Models.add(mark, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.gold), at: SIMD3<Float>(0, top, 0),
+                   scale: SIMD3<Float>(repeating: 0.0045))
+        mark.children.last?.orientation = simd_quatf(angle: .pi / 4, axis: simd_normalize(SIMD3<Float>(1, 0, 1)))
+        c.entity.addChild(mark)
+    }
+
+    /// An elite flicked off the table: a bounty and a moment.
+    func eliteRingOut(_ c: Combatant, at edge: SIMD3<Float>) {
+        stats.elites += 1
+        energy = min(Tuning.maxEnergy, energy + Tuning.eliteBounty)
+        popup("ELITE DOWN", at: edge + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.eliteBounty)) ⚡ BOUNTY")
+        effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.gold, count: 6)
+        play(.coin, at: .zero)
+        if slowMo.left <= 0 { slowMo = (0.3, 0.35) }
     }
 }

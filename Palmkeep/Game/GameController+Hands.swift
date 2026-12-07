@@ -226,6 +226,7 @@ extension GameController {
                 if slowMo.left <= 0 { slowMo = (0.3, 0.4) }
             }
             energy = min(Tuning.maxEnergy, energy + reward)
+            if c.elite { eliteRingOut(c, at: edge) }
             energyShown = Double(energy)
             effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.magenta, count: 4)
             play(.fall, at: c.position)

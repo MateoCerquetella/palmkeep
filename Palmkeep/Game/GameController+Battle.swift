@@ -26,7 +26,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0)
+        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         combo = 0
         comboTimer = 0
         removeSupply()
@@ -395,7 +395,8 @@ extension GameController {
         if let run = gauntlet {
             outcome.bestCombo = stats.bestCombo
             outcome.gauntletRound = run.round
-            outcome.scrap = won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round
+            outcome.elites = stats.elites
+            outcome.scrap = (won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round) + 10 * stats.elites
             outcome.newBest = Gauntlet.cleared(run.round, won: won) > progress.gauntletBest
             pendingResult = outcome
             return

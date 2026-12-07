@@ -717,7 +717,7 @@ struct ResultsView: View {
                 .tracking(6)
                 .foregroundStyle(LinearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
                 .outlined(accent)
-            HStack(spacing: 14) {
+            if round == nil { HStack(spacing: 14) {
                 ForEach(0..<3, id: \.self) { i in
                     Image(systemName: i < shownStars ? "star.fill" : "star")
                         .font(.system(size: 64, weight: .black))
@@ -725,11 +725,14 @@ struct ResultsView: View {
                         .shadow(color: i < shownStars ? Look.gold : .clear, radius: 14)
                         .scaleEffect(i < shownStars ? 1 : 0.8)
                 }
-            }
+            } }
             HStack(spacing: 28) {
                 Stat(symbol: "gearshape.2.fill", value: "+\(result.scrap)", label: "SCRAP", color: Look.lime)
                 Stat(symbol: "hand.point.up.left.fill", value: "\(result.flicks)", label: "FLICKS", color: Look.gold)
                 Stat(symbol: "arrow.down.forward.circle.fill", value: "\(result.ringOuts)", label: "RING OUTS", color: Look.magenta)
+                if result.elites > 0 {
+                    Stat(symbol: "crown.fill", value: "\(result.elites)", label: "ELITES", color: Look.gold)
+                }
                 if result.bestCombo >= 2 {
                     Stat(symbol: "flame.fill", value: "×\(result.bestCombo)", label: "BEST COMBO", color: Look.cyan)
                 }
