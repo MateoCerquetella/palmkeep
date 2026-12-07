@@ -144,6 +144,8 @@ struct CampaignMap: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
+            // Once it's open, the endless mode leads the list; until then it's the goal at the end.
+            if game.progress.gauntletOpen { GauntletTile(game: game, play: play) }
             ForEach(Campaign.districts.indices, id: \.self) { d in
                 let gate = Campaign.districtGate[d]
                 let open = game.progress.totalStars >= gate
@@ -164,7 +166,7 @@ struct CampaignMap: View {
                     }
                 }
             }
-            GauntletTile(game: game, play: play)
+            if !game.progress.gauntletOpen { GauntletTile(game: game, play: play) }
         }
     }
 }
