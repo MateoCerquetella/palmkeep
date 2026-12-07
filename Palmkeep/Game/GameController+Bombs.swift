@@ -63,6 +63,8 @@ extension GameController {
         if flicked {
             stats.bombTosses += 1
             popup("BOMB TOSS", at: p + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .gold, detail: robots > 0 ? "×\(robots)" : nil)
+            // A big one gets a beat of slow motion to watch it land.
+            if robots >= 2 && slowMo.left <= 0 { slowMo = (0.35, 0.35) }
         }
     }
 }

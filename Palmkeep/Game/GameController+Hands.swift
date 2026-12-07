@@ -221,7 +221,10 @@ extension GameController {
                 detail += " · +1 FLICK"
             }
             popup(GameController.comboName(step), at: edge, style: .callout, tone: step >= 3 ? .magenta : .gold, detail: detail)
-            if step >= 3 { play(.star, at: .zero) }
+            if step >= 3 {
+                play(.star, at: .zero)
+                if slowMo.left <= 0 { slowMo = (0.3, 0.4) }
+            }
             energy = min(Tuning.maxEnergy, energy + reward)
             energyShown = Double(energy)
             effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.magenta, count: 4)

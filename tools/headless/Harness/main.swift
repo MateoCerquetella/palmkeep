@@ -864,6 +864,7 @@ func eventChecks() {
     g.startEvent(.zeroG)
     g.flickCharges = 0
     let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.05, 0, -0.05), cardLevel: 1, count: 1).first!
+    g.breakShield(robot)  // this district rolls shields; a shield would take the flick
     w.idle(0.7)
     let flicks = g.stats.flicks
     g.tapFlick(robot)
