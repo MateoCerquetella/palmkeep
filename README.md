@@ -62,6 +62,8 @@ Beat level 4 and the endless **Gauntlet** opens under the campaign map. Each rou
 | Grid Storm | A grid event every ten seconds or so |
 | Overclock | Energy flows 60% faster, for both sides |
 
+After each round you win, you draft one of three **augments**, and it stays for the rest of the run. Repeats stack. Spare Cell (+1 flick charge, up to three), Fast Charge (flicks recharge 30% faster), Iron Knuckles (flicks hit 60% harder), Bulwark (turrets and core +30%), Hot Start (+3 starting energy), Generator (+15% energy), Hardware (your robots +12% health and damage), Payload (spells +25%).
+
 One loss ends the run. The launcher keeps your best round count. A run's rounds come from a seed, so restarting a round deals the same one again.
 
 ## Run it

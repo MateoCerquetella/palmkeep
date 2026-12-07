@@ -256,6 +256,7 @@ extension View {
     public func rotationEffect(_ a: Angle) -> AnyView { AnyView(self) }
     public func allowsHitTesting(_ on: Bool) -> AnyView { AnyView(self) }
     public func lineLimit(_ n: Int?) -> AnyView { AnyView(self) }
+    public func multilineTextAlignment(_ a: TextAlignment) -> AnyView { AnyView(self) }
     public func minimumScaleFactor(_ f: CGFloat) -> AnyView { AnyView(self) }
     public func tracking(_ t: CGFloat) -> AnyView { AnyView(self) }
     public func monospacedDigit() -> AnyView { AnyView(self) }
@@ -412,3 +413,5 @@ public struct ButtonBorderShape {
     public static let capsule = ButtonBorderShape()
     public static let roundedRectangle = ButtonBorderShape()
 }
+
+public enum TextAlignment { case leading, center, trailing }

@@ -177,6 +177,7 @@ enum Demo {
         game.startGauntlet()
         game.gauntlet?.advance()
         game.gauntlet?.advance()
+        game.gauntlet?.augments = [.spareCell, .hardware, .hardware]
         game.prepareLevel(game.levelID)
         try? await Task.sleep(for: .seconds(2))
         await shot("8-gauntlet", game)

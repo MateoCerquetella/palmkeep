@@ -138,7 +138,7 @@ extension GameController {
             c.position += dir * 0.015
             c.stun = 0.6
             setState(c, .stunned)
-            damage(c, Tuning.flickDamage, from: nil, team: .player, label: true)
+            damage(c, flickDamage, from: nil, team: .player, label: true)
             popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
             return
         }
@@ -197,7 +197,7 @@ extension GameController {
             // A hard landing.
             c.position.y = 0
             let impact = max(0, -c.velocity.y)
-            let hurt = Tuning.flickDamage * (0.6 + impact)
+            let hurt = flickDamage * (0.6 + impact)
             c.velocity = .zero
             c.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
             c.stun = 0.7

@@ -19,7 +19,7 @@ extension GameController {
         enemyStars = 0
         battleTime = 0
         secondsLeft = Int(Tuning.battleLength)
-        energy = Tuning.startEnergy
+        energy = min(Tuning.maxEnergy, Tuning.startEnergy + 3 * Float(augments(.hotStart)))
         energyShown = Double(energy)
         flickCharges = maxFlickCharges
         flickTimer = 0
@@ -40,6 +40,7 @@ extension GameController {
         nextCard = nil
         tutorialStep = nil
         for team in [Team.player, .enemy] { buildBase(team) }
+        applyBulwark()
         ai = EnemyAI(level: level)
         phase = .ready
         handles?.isEnabled = true
@@ -218,7 +219,7 @@ extension GameController {
             return
         }
 
-        let rate = (overtime ? 2 : 1) * (gauntlet?.twist == .overclock ? 1.6 : 1) / Tuning.energyInterval
+        let rate = (overtime ? 2 : 1) * energyBoost / Tuning.energyInterval
         if tutorialStep == nil || tutorialStep! > 0 {
             energy = min(Tuning.maxEnergy, energy + dt * rate)
         } else {

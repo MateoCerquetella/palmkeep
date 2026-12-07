@@ -474,7 +474,7 @@ extension GameController {
 
     private func resolve(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int) {
         let spell = card.spell
-        let boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : 1)
+        let boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : playerSpellBoost)
         switch card {
         case .orbital:
             effects.orbitalHit(at: p, radius: spell.radius)

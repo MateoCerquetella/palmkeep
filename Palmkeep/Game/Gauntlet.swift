@@ -42,12 +42,61 @@ enum GauntletProtocol: CaseIterable {
     var helps: Bool { self == .overcharge || self == .zeroG }
 }
 
+/// An upgrade you draft after each Gauntlet round won: one of three, kept (and stacked) for the
+/// rest of the run.
+enum Augment: String, CaseIterable, Identifiable {
+    case spareCell, fastCharge, ironKnuckles, bulwark, hotStart, generator, hardware, payload
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .spareCell: return "SPARE CELL"
+        case .fastCharge: return "FAST CHARGE"
+        case .ironKnuckles: return "IRON KNUCKLES"
+        case .bulwark: return "BULWARK"
+        case .hotStart: return "HOT START"
+        case .generator: return "GENERATOR"
+        case .hardware: return "HARDWARE"
+        case .payload: return "PAYLOAD"
+        }
+    }
+
+    var text: String {
+        switch self {
+        case .spareCell: return "One more flick charge."
+        case .fastCharge: return "Flicks recharge 30% faster."
+        case .ironKnuckles: return "Flicks hit 60% harder."
+        case .bulwark: return "Your turrets and core get 30% more armor."
+        case .hotStart: return "Start each round with 3 more energy."
+        case .generator: return "15% more energy, all battle."
+        case .hardware: return "Your robots get 12% more health and damage."
+        case .payload: return "Your spells hit 25% harder."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .spareCell: return "battery.100.bolt"
+        case .fastCharge: return "bolt.badge.clock.fill"
+        case .ironKnuckles: return "hand.raised.fill"
+        case .bulwark: return "building.columns.fill"
+        case .hotStart: return "flame.fill"
+        case .generator: return "powerplug.fill"
+        case .hardware: return "cpu.fill"
+        case .payload: return "scope"
+        }
+    }
+}
+
 /// An endless run: battle after battle, each one tougher, until you lose one.
 struct GauntletRun {
     let seed: UInt64
     private(set) var round = 1
     private(set) var level: Level
     private(set) var twist: GauntletProtocol?
+    /// Drafted so far, in order (repeats stack).
+    var augments: [Augment] = []
 
     init(seed: UInt64 = .random(in: 1...UInt64.max)) {
         self.seed = seed
@@ -60,6 +109,16 @@ struct GauntletRun {
     }
 
     var symbol: String { twist?.symbol ?? "flag.checkered" }
+
+    func count(_ a: Augment) -> Int { augments.filter { $0 == a }.count }
+
+    /// The three augments on offer after winning this round (the same every time for this seed).
+    var offer: [Augment] {
+        var rng = SplitMix(seed: seed ^ (UInt64(round) &* 0xD1B5_4A32_D192_ED03))
+        // A run can't hold more than three spare cells.
+        let pool = Augment.allCases.filter { $0 != .spareCell || count(.spareCell) < 3 }
+        return Array(pool.shuffled(using: &rng).prefix(3))
+    }
 }
 
 enum Gauntlet {
@@ -84,7 +143,7 @@ enum Gauntlet {
         let twist: GauntletProtocol? = n == 1 ? nil
             : GauntletProtocol.allCases.filter { $0 != previous }.randomElement(using: &rng)
         let styles: [AIProfile.Style] = [.balanced, .rusher, .turtler, .swarmer]
-        var income = min(1.6, 0.85 + 0.08 * k)
+        var income = min(1.7, 0.85 + 0.09 * k)
         if twist == .overclock { income *= 1.6 }
         let ai = AIProfile(style: styles.randomElement(using: &rng)!, income: income,
                            reaction: max(0.6, 2.2 - 0.15 * k), pushAt: Float(Int.random(in: 5...9, using: &rng)))
@@ -93,7 +152,7 @@ enum Gauntlet {
         let boss = n % bossEvery == 0
         let level = Level(id: idBase + n, name: names[(n - 1 + Int(seed % 7)) % names.count],
                           district: min((n - 1) / 3, Campaign.districts.count - 1),
-                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.08 * k, bossAt: boss ? 45 : nil,
+                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.1 * k, bossAt: boss ? 45 : nil,
                           brief: twist?.text ?? "Round one. Warm up.")
         return (level, twist)
     }
@@ -121,7 +180,36 @@ extension Tuning {
 }
 
 extension GameController {
-    /// Flick charges you can hold (Overcharge raises it).
-    var maxFlickCharges: Int { gauntlet?.twist == .overcharge ? Tuning.flickCharges + 1 : Tuning.flickCharges }
-    var flickRechargeTime: Float { gauntlet?.twist == .overcharge ? Tuning.flickRecharge / 2 : Tuning.flickRecharge }
+    /// How many of augment `a` the run holds (0 outside the Gauntlet).
+    func augments(_ a: Augment) -> Int { gauntlet?.count(a) ?? 0 }
+
+    /// Flick charges you can hold (Overcharge and Spare Cells raise it).
+    var maxFlickCharges: Int {
+        Tuning.flickCharges + (gauntlet?.twist == .overcharge ? 1 : 0) + augments(.spareCell)
+    }
+    var flickRechargeTime: Float {
+        (gauntlet?.twist == .overcharge ? Tuning.flickRecharge / 2 : Tuning.flickRecharge) * pow(0.7, Float(augments(.fastCharge)))
+    }
+    var flickDamage: Float { Tuning.flickDamage * (1 + 0.6 * Float(augments(.ironKnuckles))) }
+    /// Your robots' health and damage (Hardware).
+    var playerToughness: Float { 1 + 0.12 * Float(augments(.hardware)) }
+    var playerSpellBoost: Float { 1 + 0.25 * Float(augments(.payload)) }
+    var energyBoost: Float { (gauntlet?.twist == .overclock ? 1.6 : 1) * (1 + 0.15 * Float(augments(.generator))) }
+
+    /// After a round is won: take augment `a` and go on to the next round.
+    func pickAugment(_ a: Augment) {
+        guard let run = gauntlet, result?.won == true, run.offer.contains(a) else { return }
+        gauntlet?.augments.append(a)
+        nextGauntletRound()
+    }
+
+    /// Bulwark: your base buildings come in tougher.
+    func applyBulwark() {
+        let n = augments(.bulwark)
+        guard n > 0 else { return }
+        for c in combatants where c.team == .player && c.isBaseBuilding {
+            c.maxHP *= 1 + 0.3 * Float(n)
+            c.hp = c.maxHP
+        }
+    }
 }

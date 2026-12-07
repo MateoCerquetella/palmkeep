@@ -233,7 +233,7 @@ extension GameController {
     /// Plays a card for either side (no cost check).
     func deploy(_ kind: CardKind, team: Team, at p: SIMD3<Float>) {
         let cardLevel = team == .player ? progress.level(of: kind) : 1
-        let toughness = team == .enemy ? level.toughness : 1
+        let toughness = team == .enemy ? level.toughness : playerToughness
         if kind.role == .spell {
             cast(kind, team: team, at: p, cardLevel: cardLevel)
         } else {

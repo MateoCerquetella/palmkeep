@@ -1036,9 +1036,33 @@ func gauntletChecks() {
           "winning round one sets a best of 1")
     check(g.progress.scrap - scrap == Tuning.gauntletScrap(1) && g.progress.stars[Gauntlet.idBase + 1] == nil,
           "pays scrap and leaves the campaign's stars alone")
-    g.nextGauntletRound()
+    let offer = g.gauntlet!.offer
+    check(offer.count == 3 && Set(offer).count == 3 && offer == g.gauntlet!.offer, "a win offers three different augments, the same each time you look")
+    let other = Augment.allCases.first { !offer.contains($0) }!
+    g.pickAugment(other)
+    check(g.gauntlet?.round == 1, "an augment that wasn't offered can't be taken")
+    g.pickAugment(offer[0])
     w.step()
-    check(g.gauntlet?.round == 2 && g.phase == .ready && g.result == nil && g.gauntlet?.twist != nil, "Next deals round two, with a protocol")
+    check(g.gauntlet?.round == 2 && g.gauntlet?.augments == [offer[0]] && g.phase == .ready && g.result == nil && g.gauntlet?.twist != nil,
+          "picking one keeps it and deals round two, with a protocol")
+
+    // Each augment does what it says, and repeats stack.
+    var stacked = GauntletRun(seed: 7)
+    stacked.augments = [.spareCell, .spareCell, .fastCharge, .ironKnuckles, .bulwark, .hotStart, .generator, .hardware, .payload]
+    g.gauntlet = stacked
+    g.prepareLevel(g.levelID)
+    check(g.maxFlickCharges == Tuning.flickCharges + 2 && g.flickCharges == g.maxFlickCharges, "Spare Cells stack: +2 flick charges")
+    check(abs(g.flickRechargeTime - Tuning.flickRecharge * 0.7) < 1e-4 && abs(g.flickDamage - Tuning.flickDamage * 1.6) < 1e-3,
+          "Fast Charge and Iron Knuckles")
+    let core = g.combatants.first { $0.team == .player && $0.role == .core }!
+    let theirs = g.combatants.first { $0.team == .enemy && $0.role == .core }!
+    check(abs(core.maxHP - theirs.maxHP * 1.3) < 1 && core.hp == core.maxHP, "Bulwark: your core is 30% tougher (\(core.maxHP) vs \(theirs.maxHP))")
+    check(abs(g.energy - min(Tuning.maxEnergy, Tuning.startEnergy + 3)) < 1e-3, "Hot Start: 3 more energy at the start")
+    check(abs(g.energyBoost - 1.15) < 1e-4 && abs(g.playerToughness - 1.12) < 1e-4 && abs(g.playerSpellBoost - 1.25) < 1e-4,
+          "Generator, Hardware and Payload")
+    var capped = GauntletRun(seed: 7)
+    capped.augments = [.spareCell, .spareCell, .spareCell]
+    check(!capped.offer.contains(.spareCell), "no more than three Spare Cells")
 
     g.gauntlet = gauntletRun(with: .overcharge)
     g.prepareLevel(g.levelID)
@@ -1332,6 +1356,7 @@ func gauntletReport(runs: Int) {
                     break
                 }
                 cleared += 1
+                run.augments.append(run.offer.randomElement()!)
                 run.advance()
             }
             reached[style, default: []].append(cleared)

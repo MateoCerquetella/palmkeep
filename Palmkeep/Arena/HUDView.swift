@@ -519,6 +519,7 @@ struct BriefView: View {
                 .foregroundStyle(.white.opacity(0.75))
             if let run {
                 TwistChip(twist: run.twist)
+                if !run.augments.isEmpty { AugmentRow(run: run) }
             } else {
                 BonusLine(game: game, level: level)
             }
@@ -599,6 +600,69 @@ struct TwistChip: View {
         .padding(.horizontal, 16).padding(.vertical, 6)
         .background(Chamfer(cut: 7).fill(color.opacity(0.14)))
         .overlay(Chamfer(cut: 7).stroke(color.opacity(0.6), lineWidth: 1.2))
+    }
+}
+
+/// Pick one of three: the Gauntlet's between-rounds draft.
+struct AugmentDraft: View {
+    let game: GameController
+    let offer: [Augment]
+    let run: GauntletRun
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("PICK AN AUGMENT FOR ROUND \(run.round + 1)")
+                .font(Look.label(18)).tracking(3).foregroundStyle(Look.cyan)
+            HStack(spacing: 12) {
+                ForEach(offer) { a in
+                    Button {
+                        game.pickAugment(a)
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: a.symbol).font(.system(size: 34, weight: .bold)).foregroundStyle(Look.lime)
+                            Text(a.title).font(Look.display(20)).tracking(1).foregroundStyle(.white)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                            Text(a.text).font(Look.body(15)).foregroundStyle(.white.opacity(0.7))
+                                .multilineTextAlignment(.center).lineLimit(3)
+                            let held = run.count(a)
+                            if held > 0 {
+                                Text("HELD ×\(held)").font(Look.label(12)).tracking(1.5).foregroundStyle(Look.gold)
+                            }
+                        }
+                        .padding(12)
+                        .frame(width: 176, height: 172)
+                        .background(Chamfer(cut: 14).fill(Look.ink.opacity(0.7)))
+                        .overlay(Chamfer(cut: 14).stroke(Look.lime.opacity(0.7), lineWidth: 1.5))
+                        .contentShape(.hoverEffect, Chamfer(cut: 14))
+                        .hoverEffect()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(a.title), \(a.text)")
+                }
+            }
+        }
+    }
+}
+
+/// The augments a run holds, as small chips on the brief.
+struct AugmentRow: View {
+    let run: GauntletRun
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("AUGMENTS").font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.5))
+            ForEach(Augment.allCases.filter { run.count($0) > 0 }) { a in
+                HStack(spacing: 4) {
+                    Image(systemName: a.symbol)
+                    if run.count(a) > 1 { Text("×\(run.count(a))").font(Look.label(14)) }
+                }
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Look.lime)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(Chamfer(cut: 6).fill(Look.lime.opacity(0.14)))
+                .accessibilityLabel(a.title)
+            }
+        }
     }
 }
 
@@ -695,13 +759,15 @@ struct ResultsView: View {
                 .padding(.horizontal, 22).padding(.vertical, 10)
                 .neonPanel(Look.rarity(card), radius: 22)
             }
+            if round != nil, result.won, let run = game.gauntlet {
+                AugmentDraft(game: game, offer: run.offer, run: run)
+            }
             HStack(spacing: 14) {
-                if round != nil {
+                if round != nil && !result.won {
                     Button {
-                        if result.won { game.nextGauntletRound() } else { game.startGauntlet() }
+                        game.startGauntlet()
                     } label: {
-                        Label(result.won ? "Round \(round! + 1)" : "New run",
-                              systemImage: result.won ? "chevron.right.2" : "arrow.counterclockwise")
+                        Label("New run", systemImage: "arrow.counterclockwise")
                             .font(Look.display(30)).padding(.horizontal, 16)
                     }
                     .buttonStyle(.neon(Look.cyan))
