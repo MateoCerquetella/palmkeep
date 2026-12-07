@@ -181,6 +181,14 @@ enum Demo {
         game.prepareLevel(game.levelID)
         try? await Task.sleep(for: .seconds(2))
         await shot("8-gauntlet", game)
+        // Win the round for the augment draft.
+        game.startBattle()
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
+            game.damage(core, core.hp + 1, from: nil, team: .player)
+        }
+        try? await Task.sleep(for: .seconds(4.5))
+        await shot("9-augments", game)
         print("PALMKEEP_SHOT done")
     }
 }

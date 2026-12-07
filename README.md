@@ -156,7 +156,7 @@ Balance, 4 runs per level. The bots drag cards and flick through the same entry 
 
 ### Real visionOS build in CI
 
-`.github/workflows/visionos-build.yml` runs on every push. It builds for the visionOS simulator and for the device (unsigned), using the newest Xcode on GitHub's macOS runners. Then it plays the DEBUG autopilot (`-demo`) in an Apple Vision Pro simulator and takes screenshots. With `-demo showcase` it also stages the App Store shots: brief, battle, flick, gloves, orbital, supply drop, laser sweep, turret down, boss and victory. Everything is uploaded as the `build-logs-and-screenshots` artifact.
+`.github/workflows/visionos-build.yml` runs on every push. It builds for the visionOS simulator and for the device (unsigned), using the newest Xcode on GitHub's macOS runners. Then it plays the DEBUG autopilot (`-demo`) in an Apple Vision Pro simulator and takes screenshots. With `-demo showcase` it also stages the App Store shots: brief, battle, flick, gloves, orbital, supply drop, laser sweep, turret down, boss, victory, a Gauntlet brief and its augment draft. Everything is uploaded as the `build-logs-and-screenshots` artifact.
 
 ### Frame budget
 
