@@ -266,9 +266,9 @@ extension GameController {
         Models.add(mark, Models.cylinder(0.0012, 1), Models.glow(Palette.gold, opacity: 0.9), at: SIMD3<Float>(0, 0.0015, 0),
                    scale: SIMD3<Float>(r, 1, r))
         let top = (c.stats.flying ? 0.07 : 0.056) * c.stats.scale + 0.012
-        Models.add(mark, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.gold), at: SIMD3<Float>(0, top, 0),
-                   scale: SIMD3<Float>(repeating: 0.0045))
-        mark.children.last?.orientation = simd_quatf(angle: .pi / 4, axis: simd_normalize(SIMD3<Float>(1, 0, 1)))
+        let crest = Models.add(mark, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.gold), at: SIMD3<Float>(0, top, 0),
+                               scale: SIMD3<Float>(repeating: 0.0045))
+        crest.orientation = simd_quatf(angle: .pi / 4, axis: simd_normalize(SIMD3<Float>(1, 0, 1)))
         c.entity.addChild(mark)
     }
 

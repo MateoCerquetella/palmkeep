@@ -340,7 +340,16 @@ open class Entity: Identifiable {
     /// Headless: the last clip started on this entity.
     public private(set) var headlessPlaying: AnimationPlaybackController?
     public private(set) weak var parent: Entity?
-    public private(set) var children: [Entity] = []
+    var childList: [Entity] = []
+    /// Like RealityKit's: a plain Collection (no `last`, no index math the real one lacks).
+    public var children: ChildCollection { ChildCollection(items: childList) }
+    public struct ChildCollection: Collection {
+        let items: [Entity]
+        public var startIndex: Int { items.startIndex }
+        public var endIndex: Int { items.endIndex }
+        public func index(after i: Int) -> Int { i + 1 }
+        public subscript(i: Int) -> Entity { items[i] }
+    }
 
     public required init() {
         id = Entity.nextID
@@ -350,7 +359,7 @@ open class Entity: Identifiable {
     public func addChild(_ child: Entity) {
         child.removeFromParent()
         child.parent = self
-        children.append(child)
+        childList.append(child)
     }
 
     /// Headless: a view attachment reports the size the harness gave it; anything else is empty.
@@ -361,7 +370,7 @@ open class Entity: Identifiable {
 
     public func removeFromParent() {
         guard let parent else { return }
-        parent.children.removeAll { $0 === self }
+        parent.childList.removeAll { $0 === self }
         self.parent = nil
     }
 
