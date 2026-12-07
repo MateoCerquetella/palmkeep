@@ -9,6 +9,12 @@ extension GameController {
     /// Puts a card's units (or turret) on the board around `p`. Returns what it made.
     @discardableResult
     func spawn(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float = 1, count: Int? = nil) -> [Combatant] {
+        Profile.measure("spawn \(card.rawValue)") {
+            makeUnits(card, team: team, at: p, cardLevel: cardLevel, toughness: toughness, count: count)
+        }
+    }
+
+    private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?) -> [Combatant] {
         guard let board else { return [] }
         var stats = card.stats
         let boost = Tuning.levelBoost(cardLevel) * toughness
@@ -99,8 +105,10 @@ extension GameController {
                 c.hp -= c.maxHP / CardKind.turretLifetime * dt
                 if c.hp <= 0 { kill(c, by: nil) }
             }
-            c.tickVisual(dt: dt)
-            c.setHealthBar(visible: true)
+            Profile.measure("unitVisuals") {
+                c.tickVisual(dt: dt)
+                c.setHealthBar(visible: true)
+            }
         }
         separate(dt: dt)
         combatants.removeAll { c in

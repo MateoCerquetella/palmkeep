@@ -231,18 +231,20 @@ final class GameController {
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
         tickToast(dt: realDT)
-        sounds.update(dt: realDT)
-        sounds.music(musicForPhase, in: root)
-        tickPopups(dt: realDT)
-        updateHandGlow()
+        Profile.measure("sound") {
+            sounds.update(dt: realDT)
+            sounds.music(musicForPhase, in: root)
+        }
+        Profile.measure("popups") { tickPopups(dt: realDT) }
+        Profile.measure("handGlow") { updateHandGlow() }
         if phase == .placing {
             syncTableHighlights()
             updateTouchPlacement(dt: realDT)
             return
         }
         guard board != nil else { return }
-        animateTray(dt: realDT)
-        layoutPanels()
+        Profile.measure("tray") { animateTray(dt: realDT) }
+        Profile.measure("panels") { layoutPanels() }
         if paused || photoFreeze { return }
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
         var dt = realDT
@@ -250,7 +252,7 @@ final class GameController {
             slowMo.left -= realDT
             dt *= slowMo.scale
         }
-        effects.update(dt: dt)
+        Profile.measure("effects") { effects.update(dt: dt) }
         if phase == .battle {
             tickBattle(dt: dt, realDT: realDT)
         } else {
@@ -397,7 +399,7 @@ final class GameController {
                     let slot = k % 3
                     let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
                     entity.position = spot + SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0)
-                    entity.components.set(BillboardComponent())
+                    if !entity.components.has(BillboardComponent.self) { entity.components.set(BillboardComponent()) }
                     entity.isEnabled = phase == .battle || phase == .results
                 }
             }

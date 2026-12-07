@@ -123,7 +123,6 @@ extension GameController {
     // MARK: - The battle clock
 
     func tickBattle(dt: Float, realDT: Float) {
-        layoutPanels()
         updateChallenge()
         if let left = countdown {
             countdownTimer -= realDT
@@ -177,18 +176,18 @@ extension GameController {
         if abs(Double(energy) - energyShown) >= 0.05 || (energy >= Tuning.maxEnergy && energyShown < Double(Tuning.maxEnergy)) {
             energyShown = Double(energy)
         }
-        ai.tick(dt: dt, overtime: overtime, game: self)
+        Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
         tickTutorial(dt: dt)
-        updateFlicks(dt: dt)
-        updateCombat(dt: dt)
-        syncStructureHealth()
+        Profile.measure("flicks") { updateFlicks(dt: dt) }
+        Profile.measure("combat") { updateCombat(dt: dt) }
+        Profile.measure("structureHP") { syncStructureHealth() }
     }
 
     func updateCombat(dt: Float) {
-        updateCombatants(dt: dt)
-        updateProjectiles(dt: dt)
-        updateSpells(dt: dt)
+        Profile.measure("units") { updateCombatants(dt: dt) }
+        Profile.measure("projectiles") { updateProjectiles(dt: dt) }
+        Profile.measure("spells") { updateSpells(dt: dt) }
     }
 
     private func tickBoss() {

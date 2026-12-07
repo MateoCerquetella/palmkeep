@@ -22,6 +22,7 @@ enum Demo {
         guard enabled, !started else { return }
         started = true
         GameController.persistsProgress = false
+        Profile.on = true
         print("Palmkeep demo: start (\(stage))")
         // The simulator's camera sits about 1.7 m up looking level: put the board a bit below
         // eye height and far enough out that the whole board, tray and panels are in frame.
@@ -54,6 +55,7 @@ enum Demo {
             let units = game.combatants.filter { $0.role == .unit && $0.isAlive }
             print("Palmkeep demo: phase \(game.phase), t \(game.secondsLeft), units \(units.count), stars \(game.playerStars)-\(game.enemyStars), energy \(Int(game.energyShown)), popups \(game.popups.count)")
             print("PALMKEEP_PERF units \(game.combatants.count), \(game.frameStats.summary)")
+            print("PALMKEEP_PROFILE " + Profile.report())
             game.frameStats = .init()
         }
         pilot.cancel()

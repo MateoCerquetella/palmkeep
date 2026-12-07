@@ -552,9 +552,13 @@ func performanceChecks() {
     }
     let crowd = g.combatants.count
     g.frameStats = .init()
+    Profile.on = true
+    _ = Profile.report()
     w.idle(8)
     let f = g.frameStats
     print("    \(crowd) on the board: \(f.summary)")
+    print("    " + Profile.report(top: 8))
+    Profile.on = false
     check(g.overtime && g.bossSpawned && crowd >= 60, "the stress scene: overtime, the boss out, \(crowd) things on the board")
     check(f.averageMS < 1.5, String(format: "the game's update averages under 1.5 ms (%.2f ms)", f.averageMS))
     check(f.worstMS < 6, String(format: "and never takes over 6 ms of an 11 ms frame (%.2f ms)", f.worstMS))
