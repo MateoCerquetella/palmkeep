@@ -77,6 +77,14 @@ enum Art {
     }
 
     static func tint(_ entity: Entity, to color: UIColor) {
+        // Saturated accents (panels, eyes, stripes) take the team colour. A model with none, like a
+        // textured grey robot, gets a wash of it instead so you can still tell the sides apart.
+        if recolor(entity, to: color) == 0 { wash(entity, with: color) }
+    }
+
+    @discardableResult
+    private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
+        var count = 0
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
                 guard var pbr = material as? PhysicallyBasedMaterial else { return material }
@@ -90,11 +98,30 @@ enum Art {
                 pbr.baseColor.tint = color
                 pbr.emissiveColor = .init(color: color)
                 pbr.emissiveIntensity = isEye ? 2.5 : 0.35
+                count += 1
                 return pbr
             }
             entity.components.set(model)
         }
-        for child in entity.children { tint(child, to: color) }
+        for child in entity.children { count += recolor(child, to: color) }
+        return count
+    }
+
+    private static func wash(_ entity: Entity, with color: UIColor) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let mix = UIColor(red: 0.45 + r * 0.55, green: 0.45 + g * 0.55, blue: 0.45 + b * 0.55, alpha: 1)
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { material in
+                guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                pbr.baseColor.tint = mix
+                pbr.emissiveColor = .init(color: color)
+                pbr.emissiveIntensity = 0.12
+                return pbr
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { wash(child, with: color) }
     }
 
     /// Grounding shadows make small models read as standing on the real table.

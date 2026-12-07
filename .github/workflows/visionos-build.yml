@@ -57,7 +57,7 @@ jobs:
           xcrun simctl spawn "$dev" log stream --style compact --predicate 'process == "Palmkeep"' > shots/app.log 2>&1 &
           xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo > shots/console.log 2>&1 &
           elapsed=0
-          for t in 6 12 22 35 50 70; do
+          for t in 15 30 45 60 80 100; do
             sleep $((t - elapsed)); elapsed=$t
             xcrun simctl io "$dev" screenshot "shots/t$(printf %02d $t)s.png" || true
           done

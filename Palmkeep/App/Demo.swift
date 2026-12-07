@@ -22,7 +22,9 @@ enum Demo {
         started = true
         GameController.persistsProgress = false
         print("Palmkeep demo: start (\(stage))")
-        GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.05, -0.95)
+        // The simulator's camera sits about 1.7 m up looking level: put the board a bit below
+        // eye height and far enough out that the whole board, tray and panels are in frame.
+        GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -1.45)
         try? await Task.sleep(for: .seconds(3))
         await Art.preload()
         for name in ArtClips.table.keys.sorted() {
@@ -41,8 +43,7 @@ enum Demo {
         game.placeInFront()
         guard let board = game.board else { return }
         // The simulator camera can't look down at a table: tip the board toward it.
-        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.05), to: board.parent)
-        board.orientation = simd_quatf(angle: 0.55, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
+        board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
         board.scale = SIMD3<Float>(repeating: 0.9)
         if stage == "showcase" {
             await showcase(game)
@@ -51,7 +52,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(6))
         game.startBattle()
         let pilot = Task { @MainActor in await autopilot(game) }
-        for _ in 0..<14 {
+        for _ in 0..<22 {
             try? await Task.sleep(for: .seconds(5))
             let units = game.combatants.filter { $0.role == .unit && $0.isAlive }
             print("Palmkeep demo: phase \(game.phase), t \(game.secondsLeft), units \(units.count), stars \(game.playerStars)-\(game.enemyStars), energy \(Int(game.energyShown)), popups \(game.popups.count)")
@@ -85,7 +86,7 @@ enum Demo {
         }
     }
 
-    private static func shot(_ name: String, _ game: GameController, hold: Double = 4) async {
+    private static func shot(_ name: String, _ game: GameController, hold: Double = 14) async {
         game.photoFreeze = true
         print("PALMKEEP_SHOT \(name)")
         try? await Task.sleep(for: .seconds(hold))
