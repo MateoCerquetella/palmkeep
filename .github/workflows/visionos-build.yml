@@ -109,28 +109,45 @@ jobs:
           mkdir -p shots/appstore
           xcrun simctl terminate "$dev" dev.palmkeep.app || true
           sleep 2
-          xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > shots/showcase.log 2>&1 &
+          log=shots/showcase.log
+          xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > "$log" 2>&1 &
           # The app freezes each moment and prints PALMKEEP_SHOT <name>; capture it, then move on.
           taken=""
+          crashes=0
           for i in $(seq 1 3000); do
             sleep 0.5
             # The simulator sometimes starts the app without attaching its console: nothing at all
             # after two minutes means a dead launch, so launch once more.
-            if [ "$i" = 240 ] && [ ! -s shots/showcase.log ]; then
+            if [ "$i" = 240 ] && [ ! -s "$log" ]; then
               echo "no output from the showcase launch; relaunching"
               xcrun simctl terminate "$dev" dev.palmkeep.app || true
               sleep 2
-              xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > shots/showcase.log 2>&1 &
+              xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > "$log" 2>&1 &
             fi
-            name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" shots/showcase.log | awk '{print $2}' | tail -1)
+            # The simulator's backboardd sometimes dies under the app ("Failed to create remote render
+            # context"): reboot it and run the showcase again, skipping the shots already taken.
+            if grep -q "Terminating app\|terminating due to" "$log"; then
+              crashes=$((crashes + 1))
+              grep -m1 "Terminating app" "$log" || true
+              [ "$crashes" -ge 2 ] && { echo "the showcase crashed twice"; tail -60 "$log"; exit 1; }
+              echo "showcase crashed; rebooting the simulator and starting again"
+              xcrun simctl shutdown "$dev" || true
+              xcrun simctl boot "$dev"
+              xcrun simctl bootstatus "$dev" -b
+              log=shots/showcase-$crashes.log
+              xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > "$log" 2>&1 &
+              continue
+            fi
+            name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" "$log" | awk '{print $2}' | tail -1)
             [ -z "$name" ] && continue
             [ "$name" = "done" ] && break
-            case " $taken " in *" $name "*) continue;; esac
+            docs="$(xcrun simctl get_app_container "$dev" dev.palmkeep.app data)/Documents"
+            # Already have it (from before a relaunch): just let the app move on.
+            case " $taken " in *" $name "*) mkdir -p "$docs" && touch "$docs/ack-$name"; continue;; esac
             sleep 0.6
             xcrun simctl io "$dev" screenshot "shots/appstore/$name.png" || true
             taken="$taken $name"
             # Tell the app it can move on (it holds each moment until this file appears).
-            docs="$(xcrun simctl get_app_container "$dev" dev.palmkeep.app data)/Documents"
             mkdir -p "$docs" && touch "$docs/ack-$name"
           done
           echo "taken:$taken"
