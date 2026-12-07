@@ -136,7 +136,17 @@ Balance, 4 runs per level. The bots drag cards and flick through the same entry 
 
 `.github/workflows/visionos-build.yml` runs on every push. It builds for the visionOS simulator and for the device (unsigned), using the newest Xcode on GitHub's macOS runners. Then it plays the DEBUG autopilot (`-demo`) in an Apple Vision Pro simulator and takes screenshots. With `-demo showcase` it also stages the App Store shots: brief, battle, flick, orbital, turret down, boss and victory. Everything is uploaded as the `build-logs-and-screenshots` artifact.
 
-**What none of this covers:** how the flick and drags *feel* on a headset. That needs a device.
+### Frame budget
+
+The demo prints `PALMKEEP_PERF` (the game update's cost and late frames) and `PALMKEEP_PROFILE` (the costliest sections, from `Profile.swift`) every 5 s; the CI log has them. The game never makes assets mid-battle: collision shapes, materials and meshes are cached, and effect particles are pooled. Measured December 2026:
+
+| | Game update, average | Worst frame | Late frames |
+|---|---|---|---|
+| Headless, level 12 overtime, boss + 79 on the board | 0.26 ms | 1.2 ms | 0 |
+| Simulator demo on a CI runner, before the asset fixes | 1.0–4.8 ms | 84 ms | 8–20% |
+| Simulator demo on a CI runner, after | 0.5–1.1 ms | 15 ms | 0.2–2% |
+
+**What none of this covers:** how the flick and drags *feel* on a headset, and the frame rate on a real Vision Pro (render cost included). That needs a device; `Instruments` on level 12 in overtime is the test to run.
 
 ## Shipping
 
