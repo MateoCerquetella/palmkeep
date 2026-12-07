@@ -100,6 +100,14 @@ jobs:
           taken=""
           for i in $(seq 1 3000); do
             sleep 0.5
+            # The simulator sometimes starts the app without attaching its console: nothing at all
+            # after two minutes means a dead launch, so launch once more.
+            if [ "$i" = 240 ] && [ ! -s shots/showcase.log ]; then
+              echo "no output from the showcase launch; relaunching"
+              xcrun simctl terminate "$dev" dev.palmkeep.app || true
+              sleep 2
+              xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo showcase > shots/showcase.log 2>&1 &
+            fi
             name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" shots/showcase.log | awk '{print $2}' | tail -1)
             [ -z "$name" ] && continue
             [ "$name" = "done" ] && break
