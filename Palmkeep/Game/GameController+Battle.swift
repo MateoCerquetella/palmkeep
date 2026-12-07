@@ -1,0 +1,367 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+extension GameController {
+    // MARK: - Level setup
+
+    /// Puts both bases on the board and waits on the brief (phase `.ready`).
+    func prepareLevel(_ id: Int) {
+        clearBattlefield()
+        levelID = id
+        result = nil
+        paused = false
+        overtime = false
+        countdown = nil
+        endTimer = nil
+        playerStars = 0
+        enemyStars = 0
+        battleTime = 0
+        secondsLeft = Int(Tuning.battleLength)
+        energy = Tuning.startEnergy
+        energyShown = Double(energy)
+        flickCharges = Tuning.flickCharges
+        flickTimer = 0
+        flickRefill = 0
+        stats = (0, 0, 0)
+        bossSpawned = false
+        bossHealth = nil
+        structureHealth = Array(repeating: 1, count: 6)
+        hand = [nil, nil, nil, nil]
+        nextCard = nil
+        tutorialStep = nil
+        for team in [Team.player, .enemy] { buildBase(team) }
+        ai = EnemyAI(level: level)
+        phase = .ready
+        handles?.isEnabled = true
+        board?.findEntity(named: "pushZone0")?.isEnabled = false
+        board?.findEntity(named: "pushZone2")?.isEnabled = false
+        layoutPanels()
+    }
+
+    func buildBase(_ team: Team) {
+        guard let board else { return }
+        for lane in [0, 2] {
+            let made = Models.tower(team)
+            let s = StructureStats.turret
+            let stats = UnitStats(hp: s.hp, damage: s.damage, interval: s.interval, range: s.range, sight: s.range,
+                                  speed: 0, targetsAir: true, heavy: true, radius: 0.02)
+            let tower = Combatant(team: team, role: .tower(lane: lane), card: nil, stats: stats, lane: lane,
+                                  entity: made.root, visual: made.root)
+            tower.head = made.head
+            tower.puppet = made.puppet
+            tower.puppet?.loop(.idle)
+            tower.state = .attacking
+            made.root.position = Layout.turretSpot(team, lane: lane)
+            made.head.orientation = yawRotation(team == .player ? .pi : 0)
+            board.addChild(made.root)
+            combatants.append(tower)
+        }
+        let made = Models.core(team)
+        let s = StructureStats.core
+        let stats = UnitStats(hp: s.hp, damage: s.damage, interval: s.interval, range: s.range, sight: s.range,
+                              speed: 0, targetsAir: true, heavy: true, radius: 0.04)
+        let core = Combatant(team: team, role: .core, card: nil, stats: stats, lane: 1, entity: made.root, visual: made.root)
+        core.head = made.beam
+        core.state = .attacking
+        made.root.position = Layout.coreSpot(team)
+        board.addChild(made.root)
+        combatants.append(core)
+    }
+
+    /// Removes every unit, building, shot and effect.
+    func clearBattlefield() {
+        for c in combatants { c.entity.removeFromParent() }
+        combatants.removeAll()
+        for p in projectiles { p.entity.removeFromParent() }
+        projectiles.removeAll()
+        pendingSpells.removeAll()
+        board?.children.filter { $0.name == "wreck" }.forEach { $0.removeFromParent() }
+        effects.clear()
+        for slot in cards { slot?.root.removeFromParent() }
+        cards = [nil, nil, nil, nil]
+        nextCardEntity?.removeFromParent()
+        nextCardEntity = nil
+        ghost?.root.removeFromParent()
+        ghost = nil
+        endTutorial()
+        for p in popups { removePopup(p.id) }
+        slowMo = (0, 1)
+    }
+
+    // MARK: - Starting
+
+    /// The Fight button.
+    func startBattle() {
+        guard phase == .ready, board != nil else { return }
+        phase = .battle
+        handles?.isEnabled = false
+        countdown = 3
+        countdownTimer = Tuning.countdown
+        dealHand()
+        layoutPanels()
+        popup("3", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
+        play(.countdown, at: .zero)
+        if level.tutorial && !progress.tutorialDone { beginTutorial() }
+    }
+
+    func retry() { prepareLevel(levelID) }
+
+    func playNext() {
+        let next = min(levelID + 1, Campaign.levels.count)
+        prepareLevel(progress.isOpen(Campaign.level(next)) ? next : levelID)
+    }
+
+    func choose(level id: Int) {
+        guard progress.isOpen(Campaign.level(id)) else { return }
+        levelID = id
+        if board != nil && phase != .battle { prepareLevel(id) }
+    }
+
+    // MARK: - The battle clock
+
+    func tickBattle(dt: Float, realDT: Float) {
+        layoutPanels()
+        if let left = countdown {
+            countdownTimer -= realDT
+            let shown = Int(countdownTimer.rounded(.up))
+            if shown != left && shown > 0 {
+                countdown = shown
+                popup("\(shown)", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
+                play(.countdown, at: .zero)
+            }
+            if countdownTimer <= 0 {
+                countdown = nil
+                popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
+                play(.horn, at: .zero)
+            }
+            for c in combatants { c.tickVisual(dt: dt) }
+            return
+        }
+        if let left = endTimer {
+            endTimer = left - realDT
+            updateCombat(dt: dt * 0.5)
+            if left - realDT <= 0 { showResults() }
+            return
+        }
+        battleTime += dt
+        let total = Tuning.battleLength + (overtime ? Tuning.overtimeLength : 0)
+        let left = max(0, Int((total - battleTime).rounded(.up)))
+        if left != secondsLeft {
+            secondsLeft = left
+            if left <= 10 && left > 0 && overtime { play(.countdown, at: .zero) }
+        }
+        if !overtime && battleTime >= Tuning.battleLength {
+            if playerStars != enemyStars {
+                finish(won: playerStars > enemyStars)
+                return
+            }
+            overtime = true
+            secondsLeft = Int(Tuning.overtimeLength)
+            popup("OVERTIME", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .magenta, detail: "2× ENERGY", life: 2.2)
+            play(.overtime, at: .zero)
+        } else if overtime && battleTime >= Tuning.battleLength + Tuning.overtimeLength {
+            decideOnTime()
+            return
+        }
+
+        let rate = (overtime ? 2 : 1) / Tuning.energyInterval
+        if tutorialStep == nil || tutorialStep! > 0 {
+            energy = min(Tuning.maxEnergy, energy + dt * rate)
+        } else {
+            energy = max(energy, 6)
+        }
+        if abs(Double(energy) - energyShown) >= 0.05 || (energy >= Tuning.maxEnergy && energyShown < Double(Tuning.maxEnergy)) {
+            energyShown = Double(energy)
+        }
+        ai.tick(dt: dt, overtime: overtime, game: self)
+        tickBoss()
+        tickTutorial(dt: dt)
+        updateFlicks(dt: dt)
+        updateCombat(dt: dt)
+        syncStructureHealth()
+    }
+
+    func updateCombat(dt: Float) {
+        updateCombatants(dt: dt)
+        updateProjectiles(dt: dt)
+        updateSpells(dt: dt)
+    }
+
+    private func tickBoss() {
+        guard let at = level.bossAt, !bossSpawned, battleTime >= at else { return }
+        bossSpawned = true
+        let spot = SIMD3<Float>(0, 0, -0.27)
+        if let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first {
+            boss.isBoss = true
+            boss.maxHP *= 1 + Float(level.id) * 0.04
+            // Big and slow: a race to bring it down before it flattens a turret, not a sure loss.
+            boss.stats.damage *= 0.7
+            boss.stats.speed *= 0.85
+            boss.hp = boss.maxHP
+            boss.stats.scale *= 1.15
+        }
+        popup(level.name.uppercased(), at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "BOSS INCOMING", life: 2.4)
+        play(.roar, at: spot)
+    }
+
+    func syncStructureHealth() {
+        var values = structureHealth
+        for c in combatants where c.isBaseBuilding {
+            let index: Int
+            switch c.role {
+            case .tower(let lane): index = (c.team == .player ? 0 : 3) + (lane == 0 ? 0 : 2)
+            case .core: index = c.team == .player ? 1 : 4
+            default: continue
+            }
+            values[index] = c.isAlive ? Double(max(0, c.hp / c.maxHP)) : 0
+        }
+        if zip(values, structureHealth).contains(where: { abs($0 - $1) > 0.008 }) || values.contains(0) && values != structureHealth {
+            structureHealth = values
+        }
+        if let boss = combatants.first(where: { $0.isBoss && $0.isAlive }) {
+            let share = Double(boss.hp / boss.maxHP)
+            if abs((bossHealth ?? 2) - share) > 0.01 { bossHealth = share }
+        } else if bossHealth != nil {
+            bossHealth = nil
+        }
+    }
+
+    /// Time's up in overtime: more stars wins, then more health left in the base.
+    private func decideOnTime() {
+        if playerStars != enemyStars {
+            finish(won: playerStars > enemyStars)
+            return
+        }
+        func share(_ team: Team) -> Float {
+            let mine = combatants.filter { $0.team == team && $0.isBaseBuilding }
+            return mine.reduce(0) { $0 + max(0, $1.hp) / $1.maxHP }
+        }
+        finish(won: share(.player) > share(.enemy))
+    }
+
+    // MARK: - The end
+
+    /// A base building fell. Stars, slow motion, and maybe the end.
+    func structureDestroyed(_ c: Combatant) {
+        let scorer = c.team.opponent
+        let tone: Popup.Tone = scorer == .player ? .gold : .red
+        let at = c.position + SIMD3<Float>(0, 0.08, 0)
+        if c.role == .core {
+            if scorer == .player { playerStars = 3 } else { enemyStars = 3 }
+            popup(scorer == .player ? "CORE DESTROYED" : "CORE LOST", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: tone, life: 2.5)
+            slowMo = (1.4, 0.2)
+            finish(won: scorer == .player)
+        } else {
+            if scorer == .player { playerStars += 1 } else { enemyStars += 1 }
+            popup(scorer == .player ? "TURRET DOWN" : "TURRET LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
+                  detail: scorer == .player ? "+1 ★" : nil)
+            popup("★", at: at, style: .callout, tone: tone, life: 1.6)
+            play(.star, at: c.position)
+            slowMo = (0.5, 0.3)
+            if scorer == .player, case .tower(let lane) = c.role {
+                // Their side of that lane opens up for your deploys.
+                board?.findEntity(named: "pushZone\(lane)")?.isEnabled = activeSlot != nil
+            }
+        }
+    }
+
+    func isPushOpen(lane: Int) -> Bool {
+        !combatants.contains { $0.team == .enemy && $0.role == .tower(lane: lane) && $0.isAlive }
+    }
+
+    /// Ends the battle; the results panel follows after a beat of slow motion.
+    func finish(won: Bool) {
+        guard endTimer == nil, result == nil else { return }
+        cancelDrag()
+        endTimer = 2.2
+        play(won ? .victory : .defeat, at: .zero)
+        if won {
+            popup("VICTORY", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .gold, life: 2.6)
+        } else {
+            popup("DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .red, life: 2.6)
+        }
+        var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
+                                   flicks: stats.flicks, ringOuts: stats.ringOuts)
+        outcome.scrap = won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars
+        if won {
+            let previous = progress.stars[levelID] ?? 0
+            if previous == 0, let card = level.unlocks, !progress.unlocked.contains(card) {
+                outcome.unlocked = card
+                outcome.scrap += 100
+            }
+            outcome.newBest = outcome.stars > previous
+        }
+        pendingResult = outcome
+    }
+
+    private func showResults() {
+        endTimer = nil
+        guard let outcome = pendingResult else { return }
+        pendingResult = nil
+        do {
+            var p = progress
+            if outcome.won {
+                p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
+                if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }
+            }
+            p.scrap += outcome.scrap
+            if level.tutorial { p.tutorialDone = true }
+            progress = p
+            if GameController.persistsProgress { p.save() }
+        }
+        result = outcome
+        phase = .results
+        for c in combatants where c.role == .unit && c.isAlive {
+            c.state = .stunned
+            c.stun = 1000
+            let cheer = c.team == .player ? outcome.won : !outcome.won
+            if cheer { c.puppet?.loop(.cheer, cutIn: true) } else { c.puppet?.loop(.idle, cutIn: true) }
+        }
+        for slot in cards { slot?.root.isEnabled = false }
+        nextCardEntity?.isEnabled = false
+        handles?.isEnabled = true
+        layoutPanels()
+    }
+
+    // MARK: - Upgrades
+
+    func upgradeCost(_ card: CardKind) -> Int? {
+        let level = progress.level(of: card)
+        guard level < Tuning.maxCardLevel else { return nil }
+        return Tuning.upgradeCost(toLevel: level + 1)
+    }
+
+    func upgrade(_ card: CardKind) {
+        guard let cost = upgradeCost(card), progress.scrap >= cost, progress.unlocked.contains(card) else { return }
+        var p = progress
+        p.scrap -= cost
+        p.cardLevels[card] = p.level(of: card) + 1
+        progress = p
+        if GameController.persistsProgress { p.save() }
+        play(.coin, at: .zero)
+    }
+
+    func toggleDeck(_ card: CardKind) {
+        guard progress.unlocked.contains(card) else { return }
+        var p = progress
+        var deck = p.activeDeck
+        if let i = deck.firstIndex(of: card) {
+            guard deck.count > 5 else { return }
+            deck.remove(at: i)
+        } else {
+            guard deck.count < 8 else { return }
+            deck.append(card)
+        }
+        p.deck = deck
+        progress = p
+        if GameController.persistsProgress { p.save() }
+    }
+
+    func resetProgress() {
+        progress = Progress()
+        if GameController.persistsProgress { progress.save() }
+        levelID = 1
+    }
+}

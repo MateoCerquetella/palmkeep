@@ -1,0 +1,294 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+/// One card in your hand, on the tray.
+@MainActor
+final class CardSlot {
+    let kind: CardKind
+    let root: Entity
+    let face: Entity
+    let figure: Entity
+    let puppet: Puppet?
+    var home: SIMD3<Float>
+    /// Set while carried: where the card hovers (board space).
+    var carried: SIMD3<Float>?
+    var pop: Float = 0
+    var dim: Float = 1
+
+    init(kind: CardKind, root: Entity, face: Entity, figure: Entity, puppet: Puppet?, home: SIMD3<Float>) {
+        self.kind = kind
+        self.root = root
+        self.face = face
+        self.figure = figure
+        self.puppet = puppet
+        self.home = home
+    }
+}
+
+/// The landing marker under a carried card.
+@MainActor
+final class Ghost {
+    let root: Entity
+    var ring: Entity
+    var valid = true
+    var radius: Float = 0.02
+
+    init(root: Entity, ring: Entity) {
+        self.root = root
+        self.ring = ring
+    }
+}
+
+extension GameController {
+    // MARK: - The hand
+
+    func dealHand() {
+        var pool = progress.activeDeck.shuffled()
+        // The tutorial deals Troopers first, so the first drag is the simplest card.
+        if level.tutorial && !progress.tutorialDone, let i = pool.firstIndex(of: .troopers) { pool.swapAt(0, i) }
+        hand = Array(pool.prefix(4)).map { Optional($0) }
+        deck = Array(pool.dropFirst(4))
+        nextCard = deck.first
+        for i in 0..<4 { rebuildCard(i) }
+        rebuildNextCard()
+    }
+
+    static func cardHome(_ slot: Int) -> SIMD3<Float> {
+        SIMD3<Float>((Float(slot) - 1.5) * Layout.cardSpacing - 0.02, Layout.trayY, Layout.trayZ)
+    }
+
+    func rebuildCard(_ i: Int) {
+        cards[i]?.root.removeFromParent()
+        cards[i] = nil
+        guard let tray, let kind = hand[i] else { return }
+        let made = Models.card(kind)
+        made.root.name = "card-\(i)"
+        let home = GameController.cardHome(i)
+        made.root.position = home + SIMD3<Float>(0, -0.03, 0.04)
+        made.root.orientation = GameController.cardTilt
+        tray.addChild(made.root)
+        let slot = CardSlot(kind: kind, root: made.root, face: made.face, figure: made.figure, puppet: made.puppet, home: home)
+        slot.pop = 0
+        cards[i] = slot
+    }
+
+    func rebuildNextCard() {
+        nextCardEntity?.removeFromParent()
+        nextCardEntity = nil
+        guard let tray, let kind = nextCard else { return }
+        let made = Models.card(kind)
+        made.root.components.remove(InputTargetComponent.self)
+        made.root.components.remove(CollisionComponent.self)
+        made.root.name = "nextCard"
+        made.root.position = SIMD3<Float>(2.5 * Layout.cardSpacing + 0.004, Layout.trayY - 0.012, Layout.trayZ + 0.012)
+        made.root.orientation = GameController.cardTilt
+        made.root.scale = SIMD3<Float>(repeating: 0.58)
+        made.root.components.set(OpacityComponent(opacity: 0.75))
+        tray.addChild(made.root)
+        nextCardEntity = made.root
+    }
+
+    /// Cards lean back toward you.
+    static let cardTilt = simd_quatf(angle: 0.75, axis: SIMD3<Float>(1, 0, 0))
+
+    /// Hover, settle, dim what you can't afford, follow the hand while carried.
+    func animateTray(dt: Float) {
+        let show = phase == .battle && result == nil
+        for (i, slot) in cards.enumerated() {
+            guard let slot else { continue }
+            slot.root.isEnabled = show
+            slot.puppet?.tick(dt: dt)
+            slot.pop = min(1, slot.pop + dt * 4)
+            let affordable = energy >= Float(slot.kind.cost) - 0.001
+            let targetDim: Float = affordable ? 1 : 0.45
+            slot.dim += (targetDim - slot.dim) * min(1, dt * 8)
+            slot.face.components.set(OpacityComponent(opacity: slot.dim))
+            slot.figure.orientation = yawRotation(sin(Float(clock) * 0.8 + Float(i)) * 0.5)
+            if let carried = slot.carried {
+                slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
+                slot.root.orientation = simd_slerp(slot.root.orientation, simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), min(1, dt * 12))
+                slot.root.scale = SIMD3<Float>(repeating: 0.8)
+            } else {
+                let selected = activeSlot == i
+                let bob = sin(Float(clock) * 2 + Float(i) * 1.3) * 0.0015
+                let target = slot.home + SIMD3<Float>(0, bob + (selected ? 0.014 : 0) + (affordable ? 0.004 : 0), 0)
+                slot.root.position = lerp(slot.root.position, target, min(1, dt * 10))
+                slot.root.orientation = simd_slerp(slot.root.orientation, GameController.cardTilt, min(1, dt * 10))
+                let s = (0.6 + 0.4 * easeOutBack(slot.pop)) * (selected ? 1.08 : 1)
+                slot.root.scale = SIMD3<Float>(repeating: s)
+            }
+        }
+        nextCardEntity?.isEnabled = show
+    }
+
+    // MARK: - Dragging a card
+
+    /// The card is pinched and moving. `world` is the drag point in scene space.
+    func dragCard(_ i: Int, to world: SIMD3<Float>) {
+        guard phase == .battle, !paused, countdown == nil, endTimer == nil, let slot = cards[i] else { return }
+        if activeSlot != i {
+            if let other = activeSlot, other != i { cards[other]?.carried = nil }
+            activeSlot = i
+            play(.cardLift, at: slot.home)
+            showZones(true)
+        }
+        let p = local(world)
+        slot.carried = SIMD3<Float>(p.x, max(p.y, 0.035), p.z)
+        let drop = deployPoint(below: p)
+        showGhost(for: slot.kind, at: drop, valid: canDeploy(slot.kind, at: drop, team: .player))
+    }
+
+    func dropCard(_ i: Int) {
+        guard let slot = cards[i], slot.carried != nil else { return }
+        let drop = deployPoint(below: slot.carried!)
+        slot.carried = nil
+        hideGhost()
+        showZones(false)
+        activeSlot = nil
+        // A drop back on the tray just puts it back.
+        guard drop.z < Layout.halfDepth else { return }
+        tryDeploy(slot: i, at: drop)
+    }
+
+    /// Lets go of whatever is carried without playing it.
+    func cancelDrag() {
+        for slot in cards { slot?.carried = nil }
+        activeSlot = nil
+        hideGhost()
+        showZones(false)
+    }
+
+    /// Look-and-pinch without a drag: tap a card to pick it, tap the board to play it.
+    func tapCard(_ i: Int) {
+        guard phase == .battle, !paused, countdown == nil, cards[i] != nil else { return }
+        if activeSlot == i {
+            activeSlot = nil
+            showZones(false)
+        } else {
+            activeSlot = i
+            showZones(true)
+            play(.cardLift, at: GameController.cardHome(i))
+        }
+    }
+
+    func tapBoard(at world: SIMD3<Float>) {
+        guard let i = activeSlot, cards[i] != nil else { return }
+        let p = deployPoint(below: local(world))
+        tryDeploy(slot: i, at: p)
+        activeSlot = nil
+        showZones(false)
+    }
+
+    /// Straight down onto the table, kept on the board.
+    func deployPoint(below p: SIMD3<Float>) -> SIMD3<Float> {
+        SIMD3<Float>(min(max(p.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01), 0, p.z)
+    }
+
+    func canDeploy(_ kind: CardKind, at p: SIMD3<Float>, team: Team) -> Bool {
+        guard Layout.inBounds(p, margin: 0.001) else { return false }
+        if kind.role == .spell { return true }
+        let z = team == .player ? p.z : -p.z
+        var ok = z >= Layout.deployFront && z <= Layout.deployBack
+        if !ok && team == .player && z >= Layout.pushFront && z < Layout.deployFront {
+            for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= 0.06 { ok = true }
+        }
+        guard ok else { return false }
+        if kind.role == .building {
+            for c in combatants where c.isStructure && c.isAlive && simd_distance(c.flat, SIMD2(p.x, p.z)) < c.stats.radius + 0.03 {
+                return false
+            }
+        }
+        return true
+    }
+
+    private func tryDeploy(slot i: Int, at p: SIMD3<Float>) {
+        guard let slot = cards[i] else { return }
+        let kind = slot.kind
+        guard energy >= Float(kind.cost) else {
+            popup("NOT ENOUGH ENERGY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .magenta)
+            play(.nope, at: p)
+            return
+        }
+        guard canDeploy(kind, at: p, team: .player) else {
+            popup("YOUR SIDE ONLY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .red)
+            play(.nope, at: p)
+            return
+        }
+        energy -= Float(kind.cost)
+        energyShown = Double(energy)
+        play(.cardDrop, at: p)
+        deploy(kind, team: .player, at: p)
+        stats.deployed += 1
+        // The next card slides into the empty slot.
+        hand[i] = nextCard
+        deck.removeFirst()
+        deck.append(kind)
+        nextCard = deck.first
+        rebuildCard(i)
+        rebuildNextCard()
+    }
+
+    /// Plays a card for either side (no cost check).
+    func deploy(_ kind: CardKind, team: Team, at p: SIMD3<Float>) {
+        let cardLevel = team == .player ? progress.level(of: kind) : 1
+        let toughness = team == .enemy ? level.toughness : 1
+        if kind.role == .spell {
+            cast(kind, team: team, at: p, cardLevel: cardLevel)
+        } else {
+            spawn(kind, team: team, at: p, cardLevel: cardLevel, toughness: toughness)
+        }
+    }
+
+    // MARK: - Markers
+
+    private func showZones(_ on: Bool) {
+        board?.findEntity(named: "deployZone")?.isEnabled = on
+        for lane in [0, 2] {
+            board?.findEntity(named: "pushZone\(lane)")?.isEnabled = on && isPushOpen(lane: lane)
+        }
+    }
+
+    private func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool) {
+        guard let board else { return }
+        let radius: Float
+        switch kind.role {
+        case .spell: radius = kind.spell.radius
+        case .building: radius = 0.02
+        case .unit: radius = kind.stats.radius + (kind.stats.count > 1 ? 0.018 : 0.006)
+        }
+        if ghost == nil || ghost?.root.parent == nil {
+            let root = Entity()
+            root.name = "ghost"
+            let ring = Models.ring(Palette.white, fill: 0.15)
+            root.addChild(ring)
+            board.addChild(root)
+            ghost = Ghost(root: root, ring: ring)
+            ghost?.valid = !valid
+        }
+        guard let ghost else { return }
+        if ghost.valid != valid {
+            ghost.ring.removeFromParent()
+            let color = valid ? (kind.role == .spell ? Palette.orange : Palette.cyan) : Palette.red
+            ghost.ring = Models.ring(color, fill: valid ? 0.18 : 0.1)
+            ghost.root.addChild(ghost.ring)
+            ghost.valid = valid
+        }
+        ghost.root.isEnabled = true
+        ghost.root.position = SIMD3<Float>(p.x, 0.0015, p.z)
+        let pulse = 1 + sin(Float(clock) * 8) * 0.04
+        ghost.root.scale = SIMD3<Float>(radius * pulse, 1, radius * pulse)
+    }
+
+    private func hideGhost() {
+        ghost?.root.isEnabled = false
+    }
+}
+
+func easeOutBack(_ t: Float) -> Float {
+    let c1: Float = 1.70158
+    let c3 = c1 + 1
+    let x = t - 1
+    return 1 + c3 * x * x * x + c1 * x * x
+}

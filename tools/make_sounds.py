@@ -1,200 +1,559 @@
 #!/usr/bin/env python3
-"""Synthesizes every Palmkeep sound effect into Palmkeep/Resources/Sounds/*.wav.
+"""Synthesizes every Palmkeep sound effect into Palmkeep/Resources/Sounds/<name>.wav.
 
-Pure standard library, deterministic (fixed seed). Re-run after tweaking:
-    python3 tools/make_sounds.py
+Neon cyberpunk tabletop battler: layered synthesis (noise transients + pitched bodies + sub
+thumps + modal metal), short reverb/echo tails, gentle saturation, every file mono 44.1 kHz
+16-bit, peak-normalised to -1 dBFS (very frequent sounds get a fixed trim below that).
+
+Pure standard library (DSP lives in tools/synth.py), deterministic (each sound seeds its own RNG
+from its name). Re-run after tweaking:
+    python3 tools/make_sounds.py            # all sounds
+    python3 tools/make_sounds.py laser hit  # just these
+    python3 tools/make_sounds.py --out DIR  # somewhere else
 """
 import math
 import random
-import struct
 import sys
-import wave
+import zlib
 from pathlib import Path
 
-RATE = 44100
-random.seed(7)
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "Palmkeep" / "Resources" / "Sounds"
+sys.dont_write_bytecode = True  # no __pycache__ in tools/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from synth import (RATE, TAU, adsr, band, db, loudness, drive, echo, fit, fm, hz, mix, modal, mul, n, noise,  # noqa: E402
+                   norm, osc, perc, reverb, seg, slow_random, supersaw, svf, vibrato, write_wav)
+
+OUT = Path(__file__).resolve().parent.parent / "Palmkeep" / "Resources" / "Sounds"
+R = random.Random(0)  # reseeded per sound
+LOUD = -10.0  # default short-term loudness target (dB, see synth.loudness); frequent sounds sit lower
+
+# ----------------------------------------------------------------------------- building blocks
 
 
-def n(seconds):
-    return int(seconds * RATE)
+def thump(f0, f1, dur, glide=0.04, decay=0.1, click=0.25):
+    """Pitched-down sine kick: the sub/body layer of impacts."""
+    f = seg([(0, f0), (glide, f1), (dur, f1 * 0.85)], dur, "exp")
+    body = mul(osc(f, dur), perc(dur, 0.0008, decay))
+    tick = mul(svf(noise(0.008, R), 2500, 0.7, "hp"), perc(0.008, 0.0002, 0.0015))
+    return norm(mix((body, 1.0), (tick, click)))
 
 
-def silence(seconds):
-    return [0.0] * n(seconds)
+def burst(dur, lo, hi, attack=0.0005, decay=0.03):
+    """Band-limited noise burst."""
+    return norm(mul(band(noise(dur, R), lo, hi), perc(dur, attack, decay)))
 
 
-def osc(freq_fn, seconds, shape="sine"):
-    out, phase = [], 0.0
-    for i in range(n(seconds)):
-        t = i / RATE
-        phase += 2 * math.pi * freq_fn(t) / RATE
-        if shape == "sine":
-            v = math.sin(phase)
-        elif shape == "saw":
-            v = 2 * ((phase / (2 * math.pi)) % 1) - 1
-        elif shape == "square":
-            v = 1.0 if math.sin(phase) >= 0 else -1.0
-        elif shape == "tri":
-            v = 2 * abs(2 * ((phase / (2 * math.pi)) % 1) - 1) - 1
-        out.append(v)
+def sweep_noise(dur, cutoffs, q=1.2, kind="exp"):
+    return norm(svf(noise(dur, R), seg(cutoffs, dur, kind), q, "bp"))
+
+
+def metal(base, dur, decay=0.05, ratios=(1.0, 1.59, 2.14, 2.65, 3.16, 3.98), spread=0.02):
+    parts = [(base * r * (1 + R.uniform(-spread, spread)), 1.0 / (1 + 0.6 * k), decay / (1 + 0.35 * k))
+             for k, r in enumerate(ratios)]
+    return norm(modal(parts, dur))
+
+
+def debris(dur, count, start=0.05, span=0.8, lo=1500, hi=5500, gain_decay=0.5):
+    """Scattered metal tinks and grit, thinning out over time."""
+    out = [0.0] * n(dur)
+    for _ in range(count):
+        t = start + span * R.random() ** 1.6
+        if t > dur - 0.03:
+            continue
+        f = R.uniform(lo, hi)
+        g = math.exp(-(t - start) / gain_decay) * R.uniform(0.3, 1.0)
+        ping = modal([(f, 1.0, R.uniform(0.006, 0.02)), (f * 1.47, 0.5, 0.008)], 0.12)
+        grit = mul(band(noise(0.03, R), 1200, 7000), perc(0.03, 0.0003, 0.004))
+        s = mix((ping, 0.6), (grit, 0.5))
+        i0 = n(t)
+        for i, v in enumerate(s):
+            if i0 + i < len(out):
+                out[i0 + i] += v * g
     return out
 
 
-def noise(seconds):
-    return [random.uniform(-1, 1) for _ in range(n(seconds))]
+def blast(dur, scale=1.0, sub=(95, 30), lp=(7000, 220)):
+    """Crack + sub boom + darkening noise body."""
+    crack = burst(0.03, 1500, 12000, 0.0003, 0.008)
+    boom = drive(thump(sub[0], sub[1], dur, glide=0.09, decay=0.22 * scale, click=0.1), 2.2)
+    body = norm(mul(svf(noise(dur, R), seg([(0, lp[0]), (0.5 * scale, lp[1])], dur, "exp"), 0.8),
+                    perc(dur, 0.002, 0.12 * scale)))
+    return mix((crack, 0.7), (boom, 1.0), (body, 0.9))
 
 
-def lowpass(x, cutoff):
-    a = 1 - math.exp(-2 * math.pi * cutoff / RATE)
-    y, out = 0.0, []
-    for v in x:
-        y += a * (v - y)
-        out.append(y)
-    return out
+def bell(freq, dur, decay=0.25, ratio=3.5, index=2.0, bright=0.2):
+    ix = mul(perc(dur, 0.0005, decay * 0.4), index)
+    tone = fm(freq, ratio, ix, dur)
+    shine = osc(freq * 2.0, dur)
+    return norm(mul(mix((tone, 1.0), (shine, bright)), perc(dur, 0.001, decay)))
 
 
-def highpass(x, cutoff):
-    low = lowpass(x, cutoff)
-    return [a - b for a, b in zip(x, low)]
+def stab(midis, dur, cutoffs, amp_pts, scoop=0.0, voices=5, detune=0.012):
+    """Detuned-saw synth brass chord with filter envelope."""
+    count = n(dur)
+    acc = [0.0] * count
+    for m in midis:
+        f = hz(m)
+        if scoop:
+            pitch = seg([(0, 2 ** (-scoop / 12)), (0.07, 1.0)], dur, "exp")
+            f = [f * p for p in pitch]
+        acc = [a + b for a, b in zip(acc, supersaw(f, dur, R, voices, detune))]
+    acc = svf(acc, seg(cutoffs, dur, "exp"), 1.1, "lp")
+    return norm(mul(acc, seg(amp_pts, dur)))
 
 
-def env(x, attack=0.005, decay=None, curve=4.0):
-    total = len(x) / RATE
-    decay = total - attack if decay is None else decay
-    out = []
-    for i, v in enumerate(x):
-        t = i / RATE
-        if t < attack:
-            g = t / attack
-        else:
-            g = math.exp(-curve * (t - attack) / max(decay, 1e-4))
-        out.append(v * g)
-    return out
+def finish(x, dur, loud=LOUD, sat=0.0, peak_db=-1.0, fade=0.012):
+    """Fit to length, DC-block, optional soft saturation, fades, then level-match: bring the
+    short-term loudness to `loud` dB, never letting the peak exceed `peak_db` dBFS."""
+    x = fit(x, dur)
+    x = svf(x, 22, 0.707, "hp")
+    if sat:
+        x = drive(norm(x), sat)
+    fi, fo = n(0.0008), n(fade)
+    for i in range(min(fi, len(x))):
+        x[i] *= i / fi
+    for i in range(min(fo, len(x))):
+        x[len(x) - 1 - i] *= 0.5 - 0.5 * math.cos(math.pi * i / fo)
+    x = norm(x, 10 ** (peak_db / 20))
+    return mul(x, min(1.0, 10 ** ((loud - loudness(x)) / 20)))
 
 
-def mix(*tracks, gains=None):
-    length = max(len(t) for t in tracks)
-    gains = gains or [1.0] * len(tracks)
-    out = [0.0] * length
-    for track, g in zip(tracks, gains):
-        for i, v in enumerate(track):
-            out[i] += v * g
-    return out
+# ----------------------------------------------------------------------------- sounds
+
+def s_deploy():
+    D = 0.6
+    land = 0.36
+    shimmer = [0.0] * n(D)
+    for k, (f0, f1) in enumerate([(330, 880), (495, 1320), (660, 1760), (990, 2640), (1320, 3520)]):
+        f = vibrato(seg([(0, f0), (land, f1), (D, f1)], D, "exp"), D, rate=11 + 3 * k, depth=0.006)
+        tone = mul(osc(f, D, "sine" if k % 2 == 0 else "tri", R.random()), 1.0 / (1 + 0.4 * k))
+        shimmer = [a + b for a, b in zip(shimmer, tone)]
+    trem = [0.65 + 0.35 * math.sin(TAU * 26 * i / RATE) for i in range(n(D))]
+    shimmer = mul(mul(norm(shimmer), trem), seg([(0, 0), (0.3, 1), (land, 0.8), (0.5, 0.12), (D, 0)], D))
+    beam = mul(sweep_noise(D, [(0, 900), (land, 7500), (D, 7500)], q=3.5),
+               seg([(0, 0), (0.32, 1), (land + 0.02, 0.2), (D, 0)], D))
+    sparkle = mul(svf(mul(noise(D, R), [1.0 if R.random() < 0.002 else 0.0 for _ in range(n(D))]), 6000, 0.7, "hp"),
+                  seg([(0, 0.2), (land, 1), (D, 0)], D))
+    hit = thump(150, 46, 0.24, glide=0.05, decay=0.07, click=0.3)
+    dust = burst(0.12, 200, 1800, 0.002, 0.03)
+    x = mix((shimmer, 0.55), (beam, 0.32), (norm(sparkle), 0.25), (hit, 1.0, land), (dust, 0.3, land))
+    return finish(reverb(x, wet=0.22, size=0.45, decay=0.78, tail=0.1), D, sat=1.3)
 
 
-def delay(x, seconds):
-    return silence(seconds) + x
+def s_cardLift():
+    D = 0.15
+    tick = mix((mul(osc(3400, 0.02), perc(0.02, 0.0003, 0.003)), 0.6),
+               (burst(0.01, 4000, 12000, 0.0002, 0.0015), 0.5))
+    swish = mul(sweep_noise(D, [(0, 1300), (D, 5200)], q=1.1), seg([(0, 0), (0.045, 1), (D, 0)], D))
+    return finish(mix((tick, 1.0), (swish, 0.55)), D, loud=-19)
 
 
-def pluck(freq, seconds, damping=0.996):
-    period = max(2, int(RATE / freq))
-    buf = [random.uniform(-1, 1) for _ in range(period)]
-    out = []
-    for i in range(n(seconds)):
-        v = buf[i % period]
-        nxt = buf[(i + 1) % period]
-        buf[i % period] = damping * 0.5 * (v + nxt)
-        out.append(v)
-    return out
+def s_cardDrop():
+    D = 0.2
+    body = thump(230, 85, D, glide=0.025, decay=0.035, click=0.2)
+    shell = metal(410, D, decay=0.025, ratios=(1.0, 2.12, 3.56), spread=0.0)
+    knock = burst(0.05, 150, 2500, 0.0004, 0.008)
+    lock = burst(0.02, 2500, 9000, 0.0002, 0.0025)
+    x = mix((body, 1.0), (shell, 0.3), (knock, 0.6), (lock, 0.35, 0.03))
+    return finish(reverb(x, wet=0.12, size=0.25, decay=0.7, tail=0.05), D, sat=1.4)
 
 
-def note(freq, seconds, shape="tri", curve=3.0, attack=0.004):
-    return env(osc(lambda t: freq, seconds, shape), attack=attack, curve=curve)
+def s_nope():
+    D = 0.25
+
+    def buzz(f, dur=0.085):
+        tone = mix((osc(f, dur, "saw"), 1.0), (osc(f * 1.012, dur, "square"), 0.6))
+        tone = svf(tone, 750, 1.6, "lp")
+        return norm(mul(drive(norm(tone), 1.8), adsr(dur, 0.003, 0.05, 0.7, 0.015)))
+
+    x = mix((buzz(150), 1.0), (buzz(120, 0.1), 0.95, 0.12))
+    return finish(reverb(x, wet=0.08, size=0.2, decay=0.6, tail=0.04), D, loud=-13)
 
 
-def glide(f0, f1, seconds):
-    return lambda t: f0 + (f1 - f0) * min(t / seconds, 1)
+def s_laser():
+    D = 0.15
+    f = seg([(0, 2900), (0.11, 380), (D, 330)], D, "exp")
+    core = mix((osc(f, D, "saw"), 0.6), (osc([v * 1.01 for v in f], D, "saw", 0.3), 0.6), (osc(f, D), 0.8))
+    core = svf(core, [min(9000, v * 3) for v in f], 1.4, "lp")
+    core = mul(norm(core), perc(D, 0.0008, 0.035))
+    tss = burst(0.03, 5000, 14000, 0.0002, 0.006)
+    kick = thump(220, 90, 0.04, glide=0.02, decay=0.012, click=0)
+    x = mix((core, 1.0), (tss, 0.3), (kick, 0.3))
+    return finish(echo(x, 0.045, fb=0.2, wet=0.18, lp=3000, tail=0.05), D, loud=-18)
 
 
-def write(name, x, peak=0.85):
-    top = max(1e-9, max(abs(v) for v in x))
-    fade = min(len(x), n(0.006))
-    data = bytearray()
-    for i, v in enumerate(x):
-        g = peak / top
-        if i >= len(x) - fade:
-            g *= (len(x) - i) / fade
-        data += struct.pack("<h", int(max(-1, min(1, v * g)) * 32767))
-    OUT.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(RATE)
-        w.writeframes(bytes(data))
+def s_cannon():
+    D = 0.35
+    boom = drive(thump(125, 40, D, glide=0.06, decay=0.1, click=0.15), 2.2)
+    body = norm(mul(svf(noise(D, R), seg([(0, 6000), (0.15, 450), (D, 300)], D, "exp"), 0.8), perc(D, 0.001, 0.045)))
+    crack = burst(0.02, 2500, 14000, 0.0002, 0.005)
+    clank = metal(300, D, decay=0.045)
+    x = mix((boom, 1.0), (body, 0.8), (crack, 0.55), (clank, 0.2))
+    return finish(reverb(x, wet=0.2, size=0.5, decay=0.8, tail=0.1), D, sat=1.6)
 
 
-def C(semitones_from_a4):
-    return 440 * 2 ** (semitones_from_a4 / 12)
+def s_flame():
+    D = 0.5
+    shape = seg([(0, 0), (0.035, 1), (0.3, 0.75), (D, 0)], D)
+    flutter = [0.75 + 0.25 * v for v in slow_random(D, 22, R)]
+    roar = norm(svf(noise(D, R), seg([(0, 600), (0.06, 1800), (D, 700)], D, "exp"), 0.9))
+    mid = norm(svf(noise(D, R), 800, 1.8, "bp"))
+    hiss = norm(svf(noise(D, R), 4500, 0.7, "hp"))
+    spikes = [R.uniform(-1, 1) if R.random() < 0.006 else 0.0 for _ in range(n(D))]
+    crackle = norm(svf(spikes, 1800, 0.7, "hp"))
+    whoomp = mix((thump(95, 45, 0.25, glide=0.05, decay=0.08, click=0), 1.0),
+                 (norm(mul(svf(noise(0.25, R), 280, 0.7), perc(0.25, 0.01, 0.06))), 0.8))
+    body = mul(mul(mix((roar, 1.0), (mid, 0.45), (hiss, 0.12)), flutter), shape)
+    x = mix((norm(body), 1.0), (mul(crackle, shape), 0.35), (norm(whoomp), 0.6))
+    return finish(reverb(x, wet=0.15, size=0.4, decay=0.75, tail=0.08), D, sat=1.5)
 
 
-sounds = {
-    # A raider gets picked up: little rising squeak with wobble.
-    "grab": env(osc(lambda t: 950 + 700 * t / 0.13 + 60 * math.sin(t * 2 * math.pi * 38), 0.13, "sine"), 0.004, curve=2.5),
-    # Throw release: short airy whoosh.
-    "whoosh": env(highpass(lowpass(noise(0.26), 2600), 500), attack=0.08, curve=5),
-    # Soft landing / body hits table.
-    "thud": mix(env(osc(glide(140, 55, 0.16), 0.16), 0.002, curve=6),
-                env(lowpass(noise(0.05), 1800), 0.001, curve=8), gains=[1, 0.4]),
-    # Hard impact that does damage.
-    "smash": mix(env(osc(glide(180, 60, 0.22), 0.22, "tri"), 0.001, curve=5),
-                 env(lowpass(noise(0.18), 3200), 0.001, curve=6), gains=[0.9, 0.7]),
-    # Stone Fist shockwave: deep boom plus rumble.
-    "slam": mix(env(osc(glide(90, 32, 0.7), 0.7), 0.003, curve=4),
-                env(lowpass(noise(0.7), 420), 0.002, curve=3.5),
-                env(highpass(noise(0.08), 1500), 0.001, curve=9), gains=[1, 0.8, 0.25]),
-    # Ward charge complete: bright rising shimmer.
-    "ward": mix(*[delay(env(osc(glide(f * 0.97, f, 0.3), 1.1, "sine"), 0.02, curve=3.2), i * 0.06)
-                  for i, f in enumerate([C(3), C(7), C(10), C(15), C(19)])]),
-    # Archer tower shot.
-    "arrow": mix(env(pluck(330, 0.28, 0.993), 0.001, curve=5),
-                 env(highpass(noise(0.12), 2500), attack=0.03, curve=6), gains=[1, 0.25]),
-    # Warden spear jab.
-    "stab": env(highpass(noise(0.09), 1800), 0.002, curve=7),
-    # A raider is defeated: cartoon pop.
-    "pop": mix(env(osc(glide(1300, 260, 0.09), 0.1, "sine"), 0.001, curve=5),
-               env(highpass(noise(0.03), 3000), 0.001, curve=10), gains=[1, 0.3]),
-    # Ember payout.
-    "coin": mix(note(C(14), 0.08, "square", 6), delay(note(C(19), 0.22, "square", 5), 0.06), gains=[0.4, 0.4]),
-    # Chain stinger (pitched up in code per chain level).
-    "chain": mix(note(C(12), 0.1, "tri", 5), delay(note(C(16), 0.1, "tri", 5), 0.05),
-                 delay(note(C(19), 0.1, "tri", 5), 0.1), delay(note(C(24), 0.3, "tri", 4), 0.15)),
-    # Raider hits the keep.
-    "keepHit": mix(env(osc(glide(230, 120, 0.12), 0.14, "square"), 0.001, curve=7),
-                   env(lowpass(noise(0.1), 2200), 0.001, curve=7), gains=[0.35, 0.8]),
-    # Defense placed: two wooden knocks.
-    "build": mix(env(lowpass(pluck(180, 0.12, 0.95), 2000), 0.001, curve=6),
-                 delay(env(lowpass(pluck(220, 0.12, 0.95), 2000), 0.001, curve=6), 0.09)),
-    # Palisade destroyed: splintering.
-    "crack": mix(env(highpass(noise(0.35), 700), 0.002, curve=4),
-                 env(osc(glide(160, 60, 0.3), 0.3, "tri"), 0.002, curve=5), gains=[0.8, 0.6]),
-    # Burrow spawn: dirt crumble.
-    "dig": env(lowpass(noise(0.22), 900), attack=0.03, curve=4),
-    # Kite raider arrives: sliding whistle.
-    "kite": env(osc(lambda t: 1400 - 500 * t / 0.5 + 40 * math.sin(t * 2 * math.pi * 6), 0.5, "sine"), attack=0.06, curve=2.5),
-    # Wave start: horn.
-    "horn": env(lowpass(mix(osc(lambda t: 147 + 2 * math.sin(t * 30), 1.3, "saw"),
-                            osc(lambda t: 220 + 2 * math.sin(t * 27), 1.3, "saw"), gains=[0.6, 0.4]), 1100),
-                attack=0.18, curve=2.2),
-    # Wave cleared.
-    "clear": mix(*[delay(note(f, 0.45, "tri", 3.5), i * 0.11) for i, f in enumerate([C(3), C(7), C(10), C(15)])]),
-    # Victory fanfare.
-    "victory": mix(*[delay(note(f, d, "saw" if i < 6 else "tri", 2.5), s) for i, (f, s, d) in enumerate([
-        (C(3), 0.0, 0.2), (C(3), 0.15, 0.2), (C(3), 0.3, 0.2), (C(7), 0.45, 0.35),
-        (C(5), 0.8, 0.2), (C(7), 0.95, 0.2), (C(10), 1.1, 1.0), (C(15), 1.1, 1.0)])]),
-    # Defeat.
-    "defeat": mix(*[delay(note(f, 0.6, "saw", 2.5), i * 0.35) for i, f in enumerate([C(-2), C(-5), C(-9), C(-14)])]),
-    # Warlord roar: growling saw with a rough, shaking amplitude, plus breath.
-    "roar": mix(env(lowpass([v * (0.6 + 0.4 * math.sin(i / RATE * 2 * math.pi * 23) * random.uniform(0.6, 1.0))
-                             for i, v in enumerate(osc(lambda t: 95 - 35 * t / 1.3 + 8 * math.sin(t * 2 * math.pi * 7), 1.3, "saw"))], 900),
-                    attack=0.12, curve=2.4),
-                env(lowpass(highpass(noise(1.3), 300), 1400), attack=0.2, curve=2.8),
-                env(osc(glide(62, 40, 1.3), 1.3), attack=0.1, curve=3), gains=[1, 0.35, 0.6]),
-    # UI tick for errors (can't place here).
-    "nope": mix(note(C(-12), 0.09, "square", 5), delay(note(C(-15), 0.14, "square", 5), 0.08), gains=[0.4, 0.4]),
+def s_zap():
+    D = 0.7
+    f = seg([(0, 2200), (0.5, 65), (D, 55)], D, "exp")
+    sweep = svf(mix((osc(f, D, "saw"), 1.0), (osc([v * 1.5 for v in f], D, "square"), 0.4)),
+                [min(12000, v * 5) for v in f], 2.0, "lp")
+    sweep = mul(norm(sweep), perc(D, 0.002, 0.22))
+    # Electric arcs: high noise chopped by a random gate, ring-modulated with a mains buzz.
+    gate, state, left = [], 0.0, 0
+    for _ in range(n(D)):
+        if left <= 0:
+            state = 1.0 if R.random() < 0.55 else 0.0
+            left = R.randint(int(0.002 * RATE), int(0.012 * RATE))
+        left -= 1
+        gate.append(state)
+    gate = svf(gate, 900, 0.7, "lp")
+    arcs = mul(svf(noise(D, R), 2600, 0.7, "hp"), gate)
+    hum = osc(95, D, "square")
+    arcs = mul(mix((arcs, 1.0), (mul(arcs, hum), 0.8)), perc(D, 0.001, 0.16))
+    sub = thump(90, 34, D, glide=0.08, decay=0.16, click=0.2)
+    x = mix((sweep, 0.9), (norm(arcs), 0.6), (sub, 0.9))
+    return finish(reverb(x, wet=0.22, size=0.55, decay=0.8, tail=0.15), D, sat=1.7)
+
+
+def s_orbitalCharge():
+    D = 0.7
+    base = seg([(0, 220), (0.66, 1900), (D, 1900)], D, "exp")
+    lfo_rate = seg([(0, 5), (D, 32)], D)
+    ph, f = 0.0, []
+    for i, v in enumerate(base):
+        ph += lfo_rate[i] / RATE
+        f.append(v * (1 + 0.012 * math.sin(TAU * ph)))
+    whine = mix((osc(f, D), 1.0), (osc([v * 1.006 for v in f], D, "sine", 0.4), 0.7),
+                (svf(osc([v * 0.5 for v in f], D, "saw"), 2500, 0.8), 0.35))
+    riser = sweep_noise(D, [(0, 500), (D, 9000)], q=3.0)
+    hum = osc(55, D)
+    amp = seg([(0, 0), (0.62, 1), (0.67, 1), (D, 0)], D)
+    x = mix((norm(whine), 1.0), (riser, 0.35), (hum, 0.3))
+    x = mul(x, [a ** 1.5 for a in amp])
+    return finish(reverb(x, wet=0.18, size=0.5, decay=0.75, tail=0.05), D)
+
+
+def s_orbitalBoom():
+    D = 1.2
+    main = blast(D, scale=1.6, sub=(90, 27), lp=(8000, 180))
+    rumble = norm(mul(svf(noise(D, R), 160, 0.8), perc(D, 0.03, 0.45)))
+    rumble = mul(rumble, [0.8 + 0.2 * v for v in slow_random(D, 9, R)])
+    bits = debris(D, 34, start=0.07, span=0.9)
+    sizzle = mul(norm(svf(noise(D, R), 5000, 0.7, "hp")), perc(D, 0.01, 0.12))
+    x = mix((main, 1.0), (rumble, 0.6), (norm(bits), 0.3), (sizzle, 0.12))
+    return finish(reverb(x, wet=0.28, size=0.85, decay=0.86, tail=0.3), D, sat=2.0)
+
+
+def s_explode():
+    D = 0.4
+    pop = mul(osc(seg([(0, 750), (0.06, 110), (D, 90)], D, "exp"), D), perc(D, 0.0008, 0.035))
+    sub = thump(115, 44, D, glide=0.05, decay=0.07, click=0.2)
+    grains = []
+    for i in range(n(D)):
+        if i % n(0.007) == 0:
+            g = R.uniform(0.2, 1.0) * math.exp(-i / RATE / 0.09)
+        grains.append(g)
+    crunch = mul(band(noise(D, R), 1400, 7000), svf(grains, 300, 0.7))
+    clank = metal(720, D, decay=0.06)
+    bits = debris(D, 8, start=0.04, span=0.25, gain_decay=0.12)
+    x = mix((norm(pop), 0.7), (sub, 0.9), (norm(crunch), 0.7), (clank, 0.35), (norm(bits), 0.25))
+    return finish(reverb(x, wet=0.15, size=0.35, decay=0.75, tail=0.08), D, sat=1.7)
+
+
+def s_bigExplode():
+    D = 1.8
+    a = blast(D, scale=1.5, sub=(85, 26), lp=(8000, 200))
+    b = blast(1.2, scale=1.0, sub=(110, 40), lp=(6000, 300))
+    c = blast(1.0, scale=0.8, sub=(120, 45), lp=(5000, 400))
+    rumble = norm(mul(svf(noise(D, R), 120, 0.9), seg([(0, 0), (0.08, 1), (0.6, 0.7), (D, 0)], D)))
+    rumble = mul(rumble, [0.75 + 0.25 * v for v in slow_random(D, 7, R)])
+    crunch = metal(520, 0.6, decay=0.09)
+    bits = debris(D, 60, start=0.06, span=1.3, gain_decay=0.6)
+    x = mix((a, 1.0), (b, 0.6, 0.15), (c, 0.45, 0.34), (rumble, 0.7), (crunch, 0.3, 0.02), (norm(bits), 0.3))
+    return finish(reverb(x, wet=0.3, size=0.9, decay=0.87, tail=0.4), D, sat=2.2, fade=0.05)
+
+
+def s_hit():
+    D = 0.1
+    ping = norm(modal([(2650, 1.0, 0.022), (3910, 0.7, 0.016), (5340, 0.45, 0.011), (1780, 0.4, 0.028)], D))
+    tick = burst(0.015, 3000, 12000, 0.0002, 0.003)
+    knock = thump(420, 180, 0.05, glide=0.015, decay=0.01, click=0)
+    x = mix((ping, 0.55), (tick, 0.8), (knock, 0.35))
+    return finish(reverb(x, wet=0.07, size=0.2, decay=0.6, tail=0.03), D, loud=-24)
+
+
+def s_punch():
+    D = 0.15
+    clank = metal(523, D, decay=0.05, ratios=(1.0, 1.6, 2.47, 3.57, 5.18))
+    body = thump(190, 70, D, glide=0.03, decay=0.035, click=0.3)
+    grit = burst(0.04, 800, 6000, 0.0004, 0.008)
+    x = mix((clank, 0.75), (body, 1.0), (grit, 0.55))
+    return finish(reverb(x, wet=0.1, size=0.3, decay=0.7, tail=0.04), D, sat=1.6)
+
+
+def s_flick():
+    D = 0.3
+    snap = mix((norm(mul(svf(noise(0.03, R), 2300, 1.3, "bp"), perc(0.03, 0.0002, 0.005))), 1.0),
+               (burst(0.01, 6000, 15000, 0.0001, 0.0015), 0.5),
+               (mul(osc(1700, 0.02), perc(0.02, 0.0003, 0.004)), 0.4))
+    swoosh = mul(sweep_noise(D, [(0, 700), (0.12, 3400), (D, 1000)], q=1.6),
+                 seg([(0, 0), (0.015, 0.1), (0.09, 1), (D, 0)], D))
+    air = mul(norm(svf(noise(D, R), 450, 0.7)), seg([(0, 0), (0.08, 1), (D, 0)], D))
+    return finish(mix((snap, 1.0), (swoosh, 0.55), (air, 0.25)), D, loud=-13, sat=1.5)
+
+
+def s_fall():
+    D = 0.9
+    f = vibrato(seg([(0, 1900), (0.85, 360), (D, 340)], D, "exp"), D, rate=7, depth=0.015, delay=0.05)
+    tone = mix((osc(f, D), 1.0), (osc([v * 2 for v in f], D), 0.1))
+    breath = norm(svf(noise(D, R), f, 9, "bp"))
+    x = mix((norm(tone), 1.0), (breath, 0.15))
+    x = svf(x, seg([(0, 9000), (D, 1600)], D, "exp"), 0.7)
+    x = mul(x, seg([(0, 0), (0.03, 1), (0.45, 0.6), (D, 0)], D))
+    return finish(echo(x, 0.11, fb=0.3, wet=0.25, lp=3000, tail=0.1), D, loud=-12, fade=0.05)
+
+
+def s_thud():
+    D = 0.2
+    body = thump(150, 52, D, glide=0.04, decay=0.055, click=0.15)
+    knock = norm(modal([(245, 1.0, 0.03), (410, 0.5, 0.018), (690, 0.25, 0.01)], D))
+    grit = burst(0.04, 120, 900, 0.0005, 0.012)
+    x = mix((body, 1.0), (knock, 0.4), (grit, 0.5))
+    return finish(reverb(x, wet=0.08, size=0.25, decay=0.65, tail=0.04), D, sat=1.4)
+
+
+def s_star():
+    D = 0.8
+    a = bell(hz(88), D, decay=0.3, ratio=3.5, index=1.8)       # E6
+    b = bell(hz(95), D, decay=0.4, ratio=3.5, index=1.6)       # B6
+    warm = mul(osc(hz(76), D), perc(D, 0.002, 0.15))           # E5 body
+    shine = mul(osc(seg([(0, 2000), (0.4, 4200)], D, "exp"), D), seg([(0, 0), (0.08, 1), (0.5, 0)], D))
+    glit = mul(svf(mul(noise(D, R), [1.0 if R.random() < 0.003 else 0.0 for _ in range(n(D))]), 7000, 0.7, "hp"),
+               perc(D, 0.05, 0.2))
+    x = mix((a, 0.8), (b, 0.9, 0.075), (warm, 0.3), (shine, 0.06), (norm(glit), 0.25))
+    return finish(reverb(x, wet=0.3, size=0.6, decay=0.82, tail=0.3), D, loud=-12, fade=0.06)
+
+
+def s_horn():
+    D = 1.2
+    chord = stab([45, 52, 57, 64], D, [(0, 350), (0.05, 4200), (0.35, 1700), (D, 650)],
+                 [(0, 0), (0.012, 1), (0.25, 0.75), (0.9, 0.4), (D, 0)], scoop=1.2, voices=7)
+    sub = mul(osc(hz(33), D), seg([(0, 0), (0.01, 1), (0.6, 0.6), (D, 0)], D))
+    hit = thump(110, 40, 0.5, glide=0.06, decay=0.14, click=0.2)
+    crash = mul(norm(svf(noise(D, R), 5000, 0.7, "hp")), perc(D, 0.002, 0.25))
+    x = mix((drive(chord, 1.4), 1.0), (sub, 0.45), (hit, 0.7), (crash, 0.12))
+    return finish(reverb(x, wet=0.28, size=0.8, decay=0.84, tail=0.4), D, sat=1.3, fade=0.08)
+
+
+def s_countdown():
+    D = 0.12
+    tone = mix((osc(880, D), 1.0), (osc(1760, D), 0.35), (osc(2640, D), 0.08))
+    x = mul(tone, perc(D, 0.002, 0.03))
+    return finish(reverb(x, wet=0.1, size=0.2, decay=0.6, tail=0.03), D, loud=-15)
+
+
+def s_overtime():
+    D = 1.2
+    alarm = [0.0] * n(D)
+    for k in range(4):
+        m = 81 if k % 2 == 0 else 76
+        dur = 0.15
+        tone = mix((osc(hz(m), dur, "saw"), 1.0), (osc(hz(m) * 1.007, dur, "square"), 0.5))
+        tone = mul(svf(tone, 3200, 1.2), adsr(dur, 0.004, 0.08, 0.7, 0.02))
+        i0 = n(k * 0.18)
+        g = 1.0 - 0.15 * k
+        for i, v in enumerate(tone):
+            alarm[i0 + i] += v * g
+    rf = seg([(0, 110), (1.12, 880), (D, 880)], D, "exp")
+    riser = svf(supersaw(rf, D, R, 5, 0.015), [v * 4 for v in rf], 1.3)
+    hiss = sweep_noise(D, [(0, 500), (D, 9000)], q=2.0)
+    ramp = seg([(0, 0), (1.12, 1), (D, 0)], D)
+    ramp = [v * v for v in ramp]
+    x = mix((norm(alarm), 0.8), (mul(norm(riser), ramp), 0.7), (mul(hiss, ramp), 0.35))
+    return finish(reverb(x, wet=0.2, size=0.5, decay=0.78, tail=0.1), D, sat=1.3, fade=0.04)
+
+
+def s_alarm():
+    D = 0.5
+
+    def chirp(dur=0.17):
+        f = seg([(0, 880), (0.09, 1480), (dur, 1480)], dur, "exp")
+        tone = mix((osc(f, dur, "saw"), 1.0), (osc(f, dur, "square", 0.25), 0.5), (osc([v / 2 for v in f], dur), 0.6))
+        return norm(mul(svf(tone, 3400, 1.0), adsr(dur, 0.004, 0.1, 0.8, 0.04)))
+
+    x = mix((chirp(), 1.0), (chirp(), 1.0, 0.22))
+    return finish(reverb(x, wet=0.18, size=0.4, decay=0.75, tail=0.1), D, sat=1.2, loud=-12, fade=0.03)
+
+
+def kit_kick(dur=0.4):
+    return drive(thump(170, 48, dur, glide=0.035, decay=0.13, click=0.3), 1.6)
+
+
+def kit_snare(dur=0.35):
+    body = mul(osc(seg([(0, 230), (0.03, 185)], dur, "exp"), dur), perc(dur, 0.0005, 0.05))
+    rattle = norm(mul(svf(noise(dur, R), 2400, 0.6, "bp"), perc(dur, 0.0005, 0.1)))
+    sizzle = norm(mul(svf(noise(dur, R), 6000, 0.7, "hp"), perc(dur, 0.0005, 0.06)))
+    return norm(mix((body, 0.7), (rattle, 0.9), (sizzle, 0.4)))
+
+
+def s_victory():
+    D = 3.0
+    hits = [  # (time, midis, length)
+        (0.00, [57, 61, 64, 69, 76], 0.13), (0.15, [57, 61, 64, 69, 76], 0.13), (0.30, [57, 61, 64, 69, 76], 0.13),
+        (0.45, [53, 57, 60, 65, 77], 0.36), (0.85, [55, 59, 62, 67, 79], 0.36), (1.25, [57, 61, 64, 69, 76, 81], 1.75),
+    ]
+    bass = {0.0: 33, 0.15: 33, 0.30: 33, 0.45: 29, 0.85: 31, 1.25: 33}
+    layers = []
+    for t, chord, length in hits:
+        rel = 0.06 if length < 0.5 else 1.2
+        pts = [(0, 0), (0.008, 1), (length * 0.6, 0.8), (length, 0.6 if length > 0.5 else 0.5), (length + rel, 0)]
+        dur = length + rel
+        cut = [(0, 500), (0.04, 5000), (dur * 0.5, 2000), (dur, 900)]
+        layers.append((stab(chord, dur, cut, pts, scoop=0.6 if length > 0.3 else 0.0, voices=5), 1.0, t))
+        b = mul(mix((osc(hz(bass[t]), dur), 1.0), (osc(hz(bass[t] + 12), dur, "saw"), 0.25)), seg(pts, dur))
+        layers.append((norm(b), 0.4, t))
+        layers.append((kit_kick(), 0.55 if t < 1.2 else 0.8, t))
+        if t < 1.2:
+            layers.append((kit_snare(), 0.3 + 0.1 * (t > 0.4), t))
+    crash = mul(norm(mix((svf(noise(D, R), 4500, 0.7, "hp"), 1.0), (osc(531, D, "square"), 0.05))), perc(D, 0.001, 0.6))
+    layers.append((crash, 0.18, 1.25))
+    for k, m in enumerate([81, 85, 88, 93, 97, 100]):
+        layers.append((bell(hz(m), 0.9, decay=0.25, ratio=2.0, index=1.0), 0.16, 1.32 + k * 0.075))
+    x = mix(*layers)
+    x = reverb(x, wet=0.25, size=0.85, decay=0.85, tail=0.6)
+    return finish(x, D, sat=1.3, fade=0.3)
+
+
+def s_defeat():
+    D = 2.5
+    steps = [(0.0, 76, [57, 60, 64], 33), (0.45, 74, [55, 59, 62], 31), (0.9, 72, [53, 57, 60], 29), (1.35, 71, [52, 56, 59], 28)]
+    layers = []
+    for k, (t, lead, chord, root) in enumerate(steps):
+        last = k == len(steps) - 1
+        dur = (D - t) if last else 0.55
+        droop = seg([(0, 1.0), (0.35, 1.0), (dur, 2 ** (-1.2 / 12))], dur, "exp") if last else [1.0] * n(dur)
+        amp = seg([(0, 0), (0.02, 1), (dur * 0.5, 0.7), (dur, 0)], dur)
+        lf = vibrato([hz(lead) * d for d in droop], dur, rate=4.5, depth=0.006, delay=0.12)
+        ld = mix((supersaw(lf, dur, R, 3, 0.006), 1.0), (osc(lf, dur, "square"), 0.3))
+        ld = mul(norm(svf(ld, seg([(0, 2600), (dur, 700)], dur, "exp"), 0.9)), amp)
+        pad = [0.0] * n(dur)
+        for m in chord:
+            pf = [hz(m) * d for d in droop]
+            pad = [a + b for a, b in zip(pad, supersaw(pf, dur, R, 4, 0.01))]
+        pad = mul(norm(svf(pad, 1100 if not last else seg([(0, 1100), (dur, 300)], dur, "exp"), 0.7)), amp)
+        sub = mul(osc([hz(root) * d for d in droop], dur), amp)
+        layers += [(ld, 0.6, t), (pad, 0.45, t), (sub, 0.4, t)]
+    x = mix(*layers)
+    return finish(reverb(x, wet=0.3, size=0.8, decay=0.85, tail=0.5), D, loud=-12, fade=0.2)
+
+
+def s_coin():
+    D = 0.2
+    a = bell(hz(83), 0.1, decay=0.03, ratio=2.0, index=1.2, bright=0.3)   # B5
+    b = bell(hz(88), 0.18, decay=0.07, ratio=2.0, index=1.2, bright=0.3)  # E6
+    x = mix((a, 0.7), (b, 1.0, 0.05))
+    return finish(reverb(x, wet=0.15, size=0.3, decay=0.7, tail=0.05), D, loud=-13, fade=0.03)
+
+
+def s_whoosh():
+    D = 0.3
+    air = mul(sweep_noise(D, [(0, 500), (0.15, 2600), (D, 800)], q=1.3), seg([(0, 0), (0.13, 1), (D, 0)], D))
+    low = mul(norm(svf(noise(D, R), 380, 0.7)), seg([(0, 0), (0.12, 1), (D, 0)], D))
+    return finish(mix((air, 1.0), (low, 0.35)), D, loud=-13)
+
+
+def s_click():
+    D = 0.06
+    x = mix((mul(osc(1900, D), perc(D, 0.0004, 0.006)), 1.0),
+            (burst(0.01, 3000, 12000, 0.0001, 0.0012), 0.6),
+            (mul(osc(620, D), perc(D, 0.0005, 0.007)), 0.45))
+    return finish(x, D, loud=-20, fade=0.01)
+
+
+def s_drill():
+    D = 0.6
+    env = seg([(0, 0), (0.04, 1), (0.48, 0.9), (D, 0)], D)
+    chatter = [0.55 + 0.45 * abs(math.sin(math.pi * 46 * i / RATE)) for i in range(n(D))]
+    f = [v + 14 * math.sin(TAU * 9 * i / RATE) for i, v in enumerate(seg([(0, 85), (0.08, 165), (D, 150)], D, "exp"))]
+    motor = svf(mix((osc(f, D, "saw"), 1.0), (osc([v * 2.01 for v in f], D, "square"), 0.3)), 1600, 1.2)
+    grind = mul(svf(noise(D, R), 2600, 0.9, "bp"), [c * c for c in chatter])
+    dirt = norm(svf(mul(noise(D, R), [0.3 + 0.7 * (R.random() < 0.02) for _ in range(n(D))]), 700, 0.7))
+    rumble = osc(55, D)
+    x = mix((mul(norm(motor), chatter), 0.8), (norm(grind), 0.55), (dirt, 0.35), (rumble, 0.25))
+    return finish(reverb(mul(x, env), wet=0.12, size=0.35, decay=0.7, tail=0.05), D, sat=1.8, fade=0.03)
+
+
+def s_build():
+    D = 0.5
+    layers = []
+    for k, m in enumerate([69, 72, 76, 81, 84, 88]):
+        dur = 0.14
+        tone = mix((osc(hz(m), dur, "square"), 0.5), (osc(hz(m), dur, "saw", 0.2), 0.5))
+        tone = svf(tone, seg([(0, 7000), (0.06, 1500)], dur, "exp"), 1.5)
+        layers.append((norm(mul(tone, perc(dur, 0.001, 0.035))), 0.3 + 0.04 * k, k * 0.042))
+    scan = mul(sweep_noise(0.32, [(0, 800), (0.3, 7000)], q=2.5), seg([(0, 0), (0.28, 1), (0.32, 0)], 0.32))
+    layers.append((scan, 0.3))
+    lock = 0.3
+    layers.append((thump(170, 60, 0.2, glide=0.03, decay=0.045, click=0.3), 0.9, lock))
+    layers.append((metal(1200, 0.15, decay=0.03), 0.3, lock))
+    layers.append((mul(osc(hz(93), 0.2), perc(0.2, 0.002, 0.06)), 0.15, lock))
+    x = mix(*layers)
+    return finish(reverb(x, wet=0.18, size=0.4, decay=0.75, tail=0.08), D, sat=1.3, fade=0.04)
+
+
+def s_roar():
+    D = 1.2
+    f0 = seg([(0, 58), (0.15, 80), (0.8, 70), (D, 48)], D, "exp")
+    jit = slow_random(D, 14, R)
+    f0 = [v * (1 + 0.03 * math.sin(TAU * 7 * i / RATE) + 0.025 * jit[i]) for i, v in enumerate(f0)]
+    src = mix((osc(f0, D, "saw"), 1.0), (osc([v * 1.012 for v in f0], D, "saw", 0.3), 0.8),
+              (osc([v * 0.5 for v in f0], D, "square"), 0.5))
+    src = drive(norm(src), 2.5)
+    vox = mix((svf(src, 520, 4, "bp"), 1.0), (svf(src, 1150, 5, "bp"), 0.7),
+              (svf(src, 2450, 6, "bp"), 0.35), (svf(src, 1600, 0.7), 0.4))
+    vox = mul(norm(vox), [0.7 + 0.3 * math.sin(TAU * 33 * i / RATE) for i in range(n(D))])
+    vox = drive(norm(vox), 2.0)
+    servo = mul(osc(vibrato(seg([(0, 1150), (D, 700)], D, "exp"), D, 9, 0.02), D), 1.0)
+    grind = mul(svf(noise(D, R), 3200, 2.0, "bp"), [0.5 + 0.5 * abs(math.sin(math.pi * 33 * i / RATE)) for i in range(n(D))])
+    sub = osc([v * 0.5 for v in f0], D)
+    env = seg([(0, 0), (0.07, 1), (0.8, 0.85), (D, 0)], D)
+    x = mix((vox, 1.0), (servo, 0.06), (norm(grind), 0.15), (sub, 0.45))
+    return finish(reverb(mul(x, env), wet=0.22, size=0.7, decay=0.82, tail=0.3), D, sat=1.4, fade=0.08)
+
+
+SOUNDS = {
+    "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
+    "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,
+    "orbitalBoom": s_orbitalBoom, "explode": s_explode, "bigExplode": s_bigExplode, "hit": s_hit,
+    "punch": s_punch, "flick": s_flick, "fall": s_fall, "thud": s_thud, "star": s_star, "horn": s_horn,
+    "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
+    "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
+    "build": s_build, "roar": s_roar,
 }
 
 if __name__ == "__main__":
-    for name, samples in sounds.items():
-        write(name, lowpass(samples, 9000) if name not in ("stab", "pop", "whoosh") else samples)
-        print(f"{name:8s} {len(samples) / RATE:5.2f}s")
+    args = sys.argv[1:]
+    if "--out" in args:
+        i = args.index("--out")
+        OUT = Path(args[i + 1])
+        del args[i:i + 2]
+    for name in args or SOUNDS:
+        R.seed(zlib.crc32(name.encode()))
+        x = SOUNDS[name]()
+        write_wav(OUT / f"{name}.wav", x)
+        print(f"{name:14s} {len(x) / RATE:5.2f}s  peak {db(max(abs(v) for v in x)):6.1f} dBFS")

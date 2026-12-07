@@ -1,117 +1,60 @@
 import SwiftUI
 
-/// The launcher window. It stays open next to the battle and carries setup help.
+/// The launcher window: the campaign map, your deck, and settings.
 struct ContentView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+    @State private var tab = Tab.campaign
+
+    enum Tab: String, CaseIterable, Identifiable {
+        case campaign = "Campaign", deck = "Deck", settings = "Settings"
+        var id: String { rawValue }
+        var symbol: String {
+            switch self {
+            case .campaign: return "map.fill"
+            case .deck: return "rectangle.stack.fill"
+            case .settings: return "gearshape.fill"
+            }
+        }
+    }
 
     var body: some View {
         let game = appModel.game
-        ScrollView {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Palmkeep")
-                    .font(.extraLargeTitle)
-                Text("Defend a tiny neon core on your real desk, using only your hands.")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-
-            switch appModel.immersiveState {
-            case .closed:
-                Button {
-                    Task { await enter() }
-                } label: {
-                    Label("Enter the table", systemImage: "hand.raised.fill")
-                        .padding(.horizontal, 8)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.extraLarge)
-
-            case .inTransition:
-                ProgressView("Opening…")
-
-            case .open:
-                if game.phase == .placing {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Touch the front-left corner of your desk with your index fingertip and hold, then the back-right corner: your desk becomes the battlefield. Or look at a glowing table and pinch.")
-                        Text(appModel.tracking.status)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Text("Tables found: \(appModel.tracking.tableCount)")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Button("No table? Place it in front of me") { game.placeInFront() }
+        VStack(alignment: .leading, spacing: 18) {
+            header(game)
+            HStack(spacing: 10) {
+                ForEach(Tab.allCases) { t in
+                    Button {
+                        tab = t
+                    } label: {
+                        Label(t.rawValue, systemImage: t.symbol)
+                            .font(Look.label(18))
+                            .padding(.horizontal, 8)
                     }
-                } else {
-                    HStack {
-                        Button("Move the board") { game.resetToPlacement() }
-                        Spacer()
-                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(tab == t ? Look.cyan : .gray.opacity(0.35))
                 }
-                Button("Leave", role: .destructive) {
-                    Task { await dismissImmersiveSpace() }
+                Spacer()
+                HStack(spacing: 6) {
+                    Image(systemName: "star.fill").foregroundStyle(Look.gold)
+                    Text("\(game.progress.totalStars)").monospacedDigit()
+                    Image(systemName: "gearshape.2.fill").foregroundStyle(Look.lime).padding(.leading, 10)
+                    Text("\(game.progress.scrap)").monospacedDigit()
                 }
+                .font(Look.display(22))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(game.progress.totalStars) stars, \(game.progress.scrap) scrap")
             }
-
-            if game.recordWave > 0 {
-                Label("Best: wave \(game.recordWave), chain x\(game.recordChain)", systemImage: "trophy.fill")
-                    .foregroundStyle(.yellow)
-            }
-            if game.bestStars.values.contains(where: { $0 > 0 }) {
-                Text(Difficulty.allCases.map { "\($0.title) " + String(repeating: "★", count: game.bestStars[$0] ?? 0)
-                    + String(repeating: "☆", count: 3 - (game.bestStars[$0] ?? 0)) }.joined(separator: "   "))
-                    .foregroundStyle(.yellow)
-                    .accessibilityLabel("Best stars: " + Difficulty.allCases.map { "\($0.title) \(game.bestStars[$0] ?? 0)" }.joined(separator: ", "))
-            }
-
-            FeatsSection(feats: game.feats)
-
-            Divider()
-
-            SettingsSection(game: game)
-
-            HandFeelSection(game: game)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Your hands").font(.headline)
-                ControlRow(symbol: "hand.pinch.fill", title: "Pinch, lift, fling",
-                           detail: "Grab a raider and throw it. Hard landings, off-board tosses, and bowling into others all count.")
-                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Fist Slam",
-                           detail: "Make a fist and slam the board. Everything nearby gets crushed or knocked flying.")
-                ControlRow(symbol: "scope", title: "Longbow",
-                           detail: "Pinch both hands together, pull one back, aim along the gold arc, let go. A longer draw shoots harder; arrows pierce what they kill.")
-                ControlRow(symbol: "circle.circle", title: "Gauntlet ring",
-                           detail: "A ring on the back of your left hand shows the Fist Slam and Ward charging. Touch it with your right index finger to switch between bare hands and javelins (pinch the air, throw).")
-                ControlRow(symbol: "arrow.triangle.2.circlepath", title: "Turn a raider",
-                           detail: "Cup a raider between your open palms and hold. It switches sides and fights for you for a while.")
-                ControlRow(symbol: "hand.thumbsup", title: "Thumbs up / down",
-                           detail: "On the end screen: thumbs up to play again, thumbs down to pick a new table.")
-                ControlRow(symbol: "triangle", title: "Ward",
-                           detail: "Thumbs together, index fingers together, held over the board until the circle fills. Banishes everything inside.")
-                ControlRow(symbol: "hand.point.up.fill", title: "Finger flick",
-                           detail: "Hold your middle finger against your thumb next to a raider and snap it out. It flies the way your finger moved; off the table is the end of it.")
-                ControlRow(symbol: "arrow.up.left.and.arrow.down.right", title: "Size the board",
-                           detail: "Pinch thumb, index and middle finger together on both hands: pull apart to grow the board, push together to shrink it, turn or move your hands to turn or slide it.")
-                ControlRow(symbol: "scope", title: "Command a tower",
-                           detail: "In a wave, touch a gunner on top of its tower, then point at raiders: it fires fast, hard shots wherever you point for 8 seconds.")
-                ControlRow(symbol: "hand.raised.fingers.spread.fill", title: "Neon claws",
-                           detail: "In a wave, make a fist: three blades slide out of your knuckles. Swipe across the table through raiders to slash them; keep slashing for a rampage.")
-                ControlRow(symbol: "line.diagonal", title: "Drag a wall",
-                           detail: "Carry a barrier from the stall, set it down on the desk and hold it still a moment, then drag: a wall of barriers runs to where you let go.")
-                ControlRow(symbol: "storefront", title: "Market stall",
-                           detail: "In the build phase, pinch a little defense on the stall beside the board, carry it over and let go to build it. Drop it on one of yours to rank it up.")
-                ControlRow(symbol: "hand.point.up.left.fill", title: "Touch two desk corners",
-                           detail: "When choosing where to play, hold a fingertip on your desk's front-left corner, then its back-right corner: the board fills the desk, flush with the top. Then pinch the ring on your core and lift to raise it.")
-                ControlRow(symbol: "eye", title: "Look + pinch",
-                           detail: "Look at a miniature on the stall and pinch to pick it, then look at the board and pinch to build. Drag the bar under the game panel to move it.")
+            ScrollView {
+                switch tab {
+                case .campaign: CampaignMap(game: game, play: { Task { await play() } })
+                case .deck: DeckView(game: game)
+                case .settings: SettingsView(game: game)
+                }
             }
         }
-        .padding(40)
-        }
+        .padding(30)
         .onAppear { appModel.launcherOpen = true }
         .onDisappear { appModel.launcherOpen = false }
         #if DEBUG
@@ -120,152 +63,265 @@ struct ContentView: View {
     }
 
     #if DEBUG
-    @MainActor
     private func enterForDemo() async {
-        guard Demo.enabled, appModel.immersiveState == .closed else { return }
-        await enter()
+        if Demo.enabled { await play() }
     }
     #endif
 
-    @MainActor
-    private func enter() async {
+    @ViewBuilder
+    private func header(_ game: GameController) -> some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("PALMKEEP")
+                    .font(Look.display(52))
+                    .tracking(8)
+                    .foregroundStyle(LinearGradient(colors: [Look.cyan, Look.magenta], startPoint: .leading, endPoint: .trailing))
+                Text("Tabletop robot war. Flick them off your desk.")
+                    .font(Look.label(18))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            switch appModel.immersiveState {
+            case .closed:
+                Button {
+                    Task { await play() }
+                } label: {
+                    Label("Play", systemImage: "play.fill").font(Look.display(26)).padding(.horizontal, 14)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Look.cyan)
+                .controlSize(.extraLarge)
+            case .inTransition:
+                ProgressView()
+            case .open:
+                if game.phase == .placing {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        Text("Look at your table and pinch, or touch it with a fingertip and hold.")
+                            .font(Look.label(16)).foregroundStyle(.secondary)
+                        Button("Put it in front of me", systemImage: "rectangle.portrait.and.arrow.forward") { game.placeInFront() }
+                    }
+                } else {
+                    Button("Leave", systemImage: "xmark", role: .destructive) {
+                        Task { await dismissImmersiveSpace() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func play() async {
+        guard appModel.immersiveState == .closed else { return }
         appModel.immersiveState = .inTransition
-        let result = await openImmersiveSpace(id: AppModel.arenaID)
-        if case .opened = result { return }
-        appModel.immersiveState = .closed
+        switch await openImmersiveSpace(id: AppModel.arenaID) {
+        case .opened: break
+        default: appModel.immersiveState = .closed
+        }
     }
 }
 
-private struct SettingsSection: View {
+// MARK: - Campaign
+
+struct CampaignMap: View {
+    let game: GameController
+    var play: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(Campaign.districts.indices, id: \.self) { d in
+                let gate = Campaign.districtGate[d]
+                let open = game.progress.totalStars >= gate
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(Campaign.districts[d].uppercased())
+                            .font(Look.display(24)).tracking(3)
+                            .foregroundStyle(open ? Look.cyan : .secondary)
+                        if !open {
+                            Label("\(gate) ★ to unlock", systemImage: "lock.fill")
+                                .font(Look.label(16)).foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack(spacing: 12) {
+                        ForEach(Campaign.levels.filter { $0.district == d }) { level in
+                            LevelTile(game: game, level: level, play: play)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct LevelTile: View {
+    let game: GameController
+    let level: Level
+    var play: () -> Void
+
+    var body: some View {
+        let open = game.progress.isOpen(level)
+        let stars = game.progress.stars[level.id] ?? 0
+        let selected = game.levelID == level.id
+        let accent = level.isBoss ? Look.red : Look.cyan
+        Button {
+            game.choose(level: level.id)
+            if game.board == nil { play() }
+        } label: {
+            VStack(spacing: 6) {
+                HStack {
+                    Text("\(level.id)").font(Look.display(30)).foregroundStyle(open ? .white : .secondary)
+                    Spacer()
+                    if level.isBoss { Image(systemName: "crown.fill").foregroundStyle(Look.red) }
+                    if !open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
+                }
+                Text(level.name)
+                    .font(Look.label(16))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .foregroundStyle(open ? .white : .secondary)
+                HStack(spacing: 2) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: i < stars ? "star.fill" : "star")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(i < stars ? Look.gold : .white.opacity(0.25))
+                    }
+                    Spacer()
+                    if let card = level.unlocks, stars == 0 {
+                        Image(systemName: card.symbol).font(.system(size: 14)).foregroundStyle(Look.rarity(card))
+                    }
+                }
+            }
+            .padding(12)
+            .frame(width: 150, height: 112)
+            .background(RoundedRectangle(cornerRadius: 18).fill(selected ? accent.opacity(0.28) : Look.ink.opacity(0.5)))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? accent : accent.opacity(open ? 0.35 : 0.1), lineWidth: selected ? 3 : 1.5))
+        }
+        .buttonStyle(.plain)
+        .disabled(!open)
+        .accessibilityLabel("Level \(level.id), \(level.name), \(stars) stars\(open ? "" : ", locked")")
+    }
+}
+
+// MARK: - Deck
+
+struct DeckView: View {
     let game: GameController
 
     var body: some View {
+        let deck = game.progress.activeDeck
         VStack(alignment: .leading, spacing: 12) {
-            Text("Difficulty").font(.headline)
-            HStack(spacing: 10) {
-                ForEach(Difficulty.allCases) { level in
-                    Button {
-                        game.difficulty = level
-                    } label: {
-                        Label(level.title, systemImage: game.difficulty == level ? "checkmark.circle.fill" : "circle")
-                    }
-                    .tint(game.difficulty == level ? Color.accentColor : Color.gray)
-                    .accessibilityLabel("\(level.title) difficulty\(game.difficulty == level ? ", selected" : "")")
+            Text("Your deck: \(deck.count) of 8. Tap a card to take it in or out (at least 5). Upgrades cost scrap.")
+                .font(Look.label(16)).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
+                ForEach(CardKind.allCases) { card in
+                    CardTile(game: game, card: card, inDeck: deck.contains(card))
                 }
             }
-            Text(game.difficulty.detail + (game.difficulty != game.runDifficulty && game.phase != .placing
-                                            ? " Applies from your next run." : ""))
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct CardTile: View {
+    let game: GameController
+    let card: CardKind
+    let inDeck: Bool
+
+    var body: some View {
+        let unlocked = game.progress.unlocked.contains(card)
+        let color = Look.rarity(card)
+        let level = game.progress.level(of: card)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: card.symbol).font(.system(size: 26, weight: .bold)).foregroundStyle(unlocked ? color : .secondary)
+                Spacer()
+                Text("\(card.cost)")
+                    .font(Look.display(20)).foregroundStyle(.white)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Look.magenta))
+            }
+            Text(card.title().uppercased()).font(Look.display(20)).foregroundStyle(unlocked ? .white : .secondary)
+            Text(unlocked ? card.blurb : lockedText).font(Look.label(14)).foregroundStyle(.secondary).lineLimit(2)
+            if unlocked {
+                HStack {
+                    Text("LV \(level)").font(Look.label(15)).foregroundStyle(Look.gold)
+                    Spacer()
+                    if let cost = game.upgradeCost(card) {
+                        Button {
+                            game.upgrade(card)
+                        } label: {
+                            Label("\(cost)", systemImage: "arrow.up.circle.fill").font(Look.label(15))
+                        }
+                        .disabled(game.progress.scrap < cost)
+                    } else {
+                        Text("MAX").font(Look.label(15)).foregroundStyle(Look.gold)
+                    }
+                }
+                Button {
+                    game.toggleDeck(card)
+                } label: {
+                    Label(inDeck ? "In deck" : "Add", systemImage: inDeck ? "checkmark.circle.fill" : "plus.circle")
+                        .font(Look.label(15))
+                        .frame(maxWidth: .infinity)
+                }
+                .tint(inDeck ? Look.cyan : .gray)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Look.ink.opacity(0.55)))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(inDeck ? color : color.opacity(0.2), lineWidth: inDeck ? 2.5 : 1))
+    }
+
+    private var lockedText: String {
+        if let level = Campaign.levels.first(where: { $0.unlocks == card }) { return "Beat level \(level.id) to unlock." }
+        return "Locked."
+    }
+}
+
+// MARK: - Settings
+
+struct SettingsView: View {
+    let game: GameController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
+            Toggle("Glowing hand outline", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
             VStack(alignment: .leading, spacing: 4) {
-                Text("Board size \(Int((game.boardSize * 100).rounded()))%").font(.callout)
-                Slider(value: Binding(get: { Double(game.boardSize) },
-                                      set: { game.boardSize = Float($0); game.applyBoardSize() }),
+                Text("Board size: \(Int((game.boardSize * 100).rounded()))%").font(Look.label(17))
+                Slider(value: Binding(get: { Double(game.boardSize) }, set: { game.setBoardSize(Float($0)) }),
                        in: Double(Tuning.boardScaleRange.lowerBound)...Double(Tuning.boardScaleRange.upperBound))
-                Text("Or pinch thumb, index and middle finger together on both hands and pull them apart.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("In the game, drag the board's glowing corners to resize and turn it, or the bar on your edge to move it.")
+                    .font(Look.label(14)).foregroundStyle(.secondary)
             }
-            Toggle("Glowing hand outlines", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
-            if game.recordWave > 0 || !game.feats.isEmpty || game.bestStars.values.contains(where: { $0 > 0 }) {
-                Button("Reset records and feats", role: .destructive) { game.resetRecords() }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Flick sensitivity").font(Look.label(17))
+                Slider(value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }), in: 0.5...1.5)
             }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("HOW TO PLAY").font(Look.display(18)).tracking(2)
+                HowTo(symbol: "hand.draw.fill", title: "Drag a card", detail: "Pinch a card (or look at it and pinch) and drop it on your half.")
+                HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table = gone, +1 energy.")
+                HowTo(symbol: "star.fill", title: "Win", detail: "Each turret you take is a star. Their core is all three.")
+            }
+            Divider()
+            Button("Reset progress", role: .destructive) { game.resetProgress() }
         }
+        .font(Look.label(17))
     }
 }
 
-private struct FeatsSection: View {
-    let feats: Set<Feat>
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Feats \(feats.count) of \(Feat.allCases.count)").font(.headline)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], alignment: .leading, spacing: 10) {
-                ForEach(Feat.allCases) { feat in
-                    let earned = feats.contains(feat)
-                    Image(systemName: feat.symbol)
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .foregroundStyle(earned ? Color.yellow : Color.white.opacity(0.3))
-                        .background(Color.white.opacity(earned ? 0.16 : 0.06), in: Circle())
-                        .help("\(feat.title): \(feat.detail)")
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(feat.title), \(earned ? "earned" : "not yet earned"). \(feat.detail)")
-                }
-            }
-        }
-    }
-}
-
-/// Gesture thresholds and panel height, adjustable with the headset on: changes apply at once.
-private struct HandFeelSection: View {
-    let game: GameController
-
-    var body: some View {
-        DisclosureGroup("Hand feel") {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Grabs slipping, throws too weak, slams not landing? Adjust these while you play. Changes apply at once. To move the game panel, drag the bar under it.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                FeelSlider(title: "Pinch", low: "Firm", high: "Light",
-                           value: binding(\.pinchClose), range: HandFeel.ranges.pinchClose)
-                FeelSlider(title: "Grab reach", low: "Close", high: "Far",
-                           value: binding(\.reach), range: HandFeel.ranges.reach)
-                FeelSlider(title: "Throw power", low: "Gentle", high: "Strong",
-                           value: binding(\.throwPower), range: HandFeel.ranges.throwPower)
-                FeelSlider(title: "Fist Slam", low: "Gentle slam", high: "Hard slam",
-                           value: binding(\.slamSpeed), range: HandFeel.ranges.slamSpeed)
-                FeelSlider(title: "Panel height", low: "Lower", high: "Higher",
-                           value: binding(\.hudFloor), range: HandFeel.ranges.hudFloor)
-                if game.feel != HandFeel() {
-                    Button("Reset hand feel") { game.feel = HandFeel() }
-                }
-            }
-            .padding(.top, 8)
-        }
-        .font(.headline)
-    }
-
-    private func binding(_ key: WritableKeyPath<HandFeel, Float>) -> Binding<Float> {
-        Binding(get: { game.feel[keyPath: key] }, set: { game.feel[keyPath: key] = $0 })
-    }
-}
-
-private struct FeelSlider: View {
-    let title: String
-    let low: String
-    let high: String
-    let value: Binding<Float>
-    let range: ClosedRange<Float>
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.body.weight(.semibold))
-            HStack(spacing: 10) {
-                Text(low).font(.caption).foregroundStyle(.secondary)
-                Slider(value: value, in: range)
-                    .accessibilityLabel(title)
-                Text(high).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct ControlRow: View {
+struct HowTo: View {
     let symbol: String
     let title: String
     let detail: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol)
-                .font(.title2)
-                .frame(width: 36)
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Look.cyan).frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold))
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(title).font(Look.label(17))
+                Text(detail).font(Look.label(14)).foregroundStyle(.secondary)
             }
         }
     }

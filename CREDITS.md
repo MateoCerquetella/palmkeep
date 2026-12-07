@@ -12,6 +12,14 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
 - Spike Platform (the spike trap)
 - Sci-fi props: Scifi Container (the core), Scifi Pod (the gun tower), Barrier Single (walls),
   Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
+- [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
+  soldier below)
+- [Character Soldier](https://poly.pizza/m/PpLF4rt4ah) (the rifle soldier and the mech's pilot)
+- [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
+- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured, and the crate, energy
+  cell and terminal props)
+- [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
+  (board props)
 
 The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**
 ([kaylousberg.com](https://kaylousberg.com)), also CC0.

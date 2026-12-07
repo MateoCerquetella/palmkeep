@@ -1,341 +1,561 @@
 import SwiftUI
 
-/// Floats behind the board. Shows status, the shop and the phase controls.
-struct HUDView: View {
-    let game: GameController
-    /// Brings back the launcher window (difficulty, sound, move the board, leave).
-    var openMenu: () -> Void = {}
+// The in-world UI: every piece is a small SwiftUI view in a RealityView attachment, so text is
+// real, crisp type. Few words, big numbers, the game's colours. (1 m is about 1360 points.)
+
+enum Look {
+    static let cyan = Color(red: 0.20, green: 0.90, blue: 1.00)
+    static let red = Color(red: 1.00, green: 0.30, blue: 0.38)
+    static let gold = Color(red: 1.00, green: 0.82, blue: 0.32)
+    static let magenta = Color(red: 1.00, green: 0.34, blue: 0.86)
+    static let lime = Color(red: 0.60, green: 1.00, blue: 0.45)
+    static let ink = Color(red: 0.04, green: 0.05, blue: 0.09)
+
+    static func tone(_ t: Popup.Tone) -> Color {
+        switch t {
+        case .white: return .white
+        case .cyan: return cyan
+        case .red: return red
+        case .gold: return gold
+        case .magenta: return magenta
+        case .lime: return lime
+        }
+    }
+
+    static func rarity(_ card: CardKind) -> Color {
+        switch card.rarity {
+        case .common: return cyan
+        case .rare: return lime
+        case .epic: return magenta
+        case .legendary: return gold
+        }
+    }
+
+    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
+    static func label(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
+}
+
+/// Dark glass with a neon edge: the frame every panel shares.
+struct NeonPanel: ViewModifier {
+    var accent: Color = Look.cyan
+    var radius: CGFloat = 28
+
+    func body(content: Content) -> some View {
+        content
+            .background(Look.ink.opacity(0.78), in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(accent.opacity(0.7), lineWidth: 2))
+            .shadow(color: accent.opacity(0.35), radius: 18)
+    }
+}
+
+extension View {
+    func neonPanel(_ accent: Color = Look.cyan, radius: CGFloat = 28) -> some View {
+        modifier(NeonPanel(accent: accent, radius: radius))
+    }
+
+    /// A dark outline and a coloured glow, so a word reads over any room.
+    func outlined(_ glow: Color) -> some View {
+        self
+            .shadow(color: .black.opacity(0.9), radius: 0, x: 2, y: 2)
+            .shadow(color: .black.opacity(0.9), radius: 0, x: -1, y: -1)
+            .shadow(color: glow.opacity(0.8), radius: 10)
+    }
+}
+
+// MARK: - Floating labels
+
+struct PopupView: View {
+    let popup: Popup
+    @State private var shown = false
+    @State private var gone = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
-            powers
-            Divider()
-            phaseContent
-            if let toast = game.toast {
-                Text(toast)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.yellow)
-                    .transition(.opacity)
-            }
-            if let feat = game.latestFeat {
-                HStack(spacing: 10) {
-                    Image(systemName: feat.symbol)
-                        .font(.title3)
-                        .foregroundStyle(.yellow)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Feat earned: \(feat.title)").font(.callout.weight(.bold))
-                        Text(feat.detail).font(.caption).foregroundStyle(.secondary)
-                    }
+        let color = Look.tone(popup.tone)
+        content(color)
+            .scaleEffect(shown ? 1 : (popup.style == .banner ? 1.8 : 1.5))
+            .opacity(gone ? 0 : (shown ? 1 : 0))
+            .onAppear {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.55)) { shown = true }
+                if popup.style != .hint {
+                    let fade = max(0.1, Double(popup.life) - 0.35)
+                    withAnimation(.easeIn(duration: 0.3).delay(fade)) { gone = true }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Color.yellow.opacity(0.18), in: Capsule())
-                .transition(.opacity)
-                .accessibilityElement(children: .combine)
             }
-        }
-        .padding(24)
-        .frame(width: 560)
-        .glassBackgroundEffect()
-        .animation(.easeInOut(duration: 0.2), value: game.toast)
-        .animation(.easeInOut(duration: 0.3), value: game.latestFeat)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Label("\(game.embers)", systemImage: "bolt.fill")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.orange)
-                Spacer()
-                Text(game.waveTitle)
-                    .font(.title3.weight(.semibold))
-                Button {
-                    openMenu()
-                } label: {
-                    Image(systemName: "line.3.horizontal")
-                }
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Menu: difficulty, sound, move the board or leave")
-            }
-            ProgressView(value: Double(game.keepHP), total: Double(game.keepMaxHP)) {
-                Text("Core \(Int(game.keepHP.rounded())) / \(Int(game.keepMaxHP))")
-                    .font(.callout)
-            }
-            .tint(game.keepHP / game.keepMaxHP > 0.35 ? Color.green : Color.red)
-        }
-    }
-
-    private var powers: some View {
-        HStack(spacing: 18) {
-            PowerGauge(title: "Fist Slam", symbol: "hand.raised.fingers.spread.fill", charge: game.slamCharge)
-            PowerGauge(title: "Ward", symbol: "triangle", charge: game.wardCharge)
-            if !game.tracking.handTrackingAvailable {
-                Text("No hand tracking: look at a raider and pinch to flick it. Pinch on the board to slam, or to ward while the slam recharges.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+            .allowsHitTesting(false)
     }
 
     @ViewBuilder
-    private var phaseContent: some View {
-        switch game.phase {
-        case .placing:
-            Text("Pick a table to start.")
-
-        case .tutorial:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Training \(game.tutorialStep + 1) of 3")
-                    .font(.headline)
-                Text(game.tutorialText)
-                    .font(.title3)
-                HStack {
-                    Button("Skip training") { game.skipTutorial() }
-                    Spacer()
-                    pauseButton
+    private func content(_ color: Color) -> some View {
+        switch popup.style {
+        case .damage:
+            Text(popup.text)
+                .font(Look.display(34))
+                .monospacedDigit()
+                .foregroundStyle(color)
+                .outlined(color)
+        case .callout:
+            VStack(spacing: 0) {
+                Text(popup.text).font(Look.display(44)).foregroundStyle(color).outlined(color)
+                if let detail = popup.detail {
+                    Text(detail).font(Look.display(30)).foregroundStyle(.white).outlined(color)
                 }
             }
-
-        case .building:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Build phase. Grab a defense from the market stall and drop it on the board. Drop it on one of yours to rank it up.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                WavePreview(entries: game.nextWavePreview, twist: game.nextWaveTwist)
-                if game.tracking.handTrackingAvailable {
-                    if let item = game.selectedItem {
-                        ShopRow(item: item, price: game.price(of: item), owned: game.owned(item), selected: true,
-                                affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
-                            game.selectedItem = nil
-                        }
-                    }
-                } else {
-                    // Without hand tracking the list is easier than looking at each miniature.
-                    ForEach(ShopItem.allCases) { item in
-                        ShopRow(item: item,
-                                price: game.price(of: item),
-                                owned: game.owned(item),
-                                selected: game.selectedItem == item,
-                                affordable: game.embers >= game.price(of: item) && !game.isSoldOut(item)) {
-                            game.selectedItem = game.selectedItem == item ? nil : item
-                        }
-                    }
-                }
-                HStack {
-                    Button {
-                        game.mendKeep()
-                    } label: {
-                        Label("Repair core (\(Tuning.mendCost))", systemImage: "hammer.fill")
-                    }
-                    .disabled(game.embers < Tuning.mendCost || game.keepHP >= game.keepMaxHP)
-                    Spacer()
-                    Button {
-                        game.startWave()
-                    } label: {
-                        Label("Start wave \(game.wave + 1)", systemImage: "flag.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
+        case .banner:
+            VStack(spacing: 2) {
+                Text(popup.text)
+                    .font(Look.display(110))
+                    .tracking(4)
+                    .foregroundStyle(LinearGradient(colors: [.white, color], startPoint: .top, endPoint: .bottom))
+                    .outlined(color)
+                if let detail = popup.detail {
+                    Text(detail).font(Look.display(40)).tracking(3).foregroundStyle(color).outlined(color)
                 }
             }
-
-        case .wave:
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(game.paused ? "Paused" : "\(game.enemiesLeft) raiders left")
-                        .font(.title3.weight(.semibold))
-                    Spacer()
-                    pauseButton
-                }
-                if let boss = game.bossHealth {
-                    ProgressView(value: boss) {
-                        Label("The Overlord", systemImage: "crown.fill")
-                            .font(.callout.weight(.semibold))
-                    }
-                    .tint(Color.purple)
-                    Text("Too mighty to lift. Crush it, shoot it, bowl raiders into it, or Ward it.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Fling them, crush them, ward them away.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+            .fixedSize()
+        case .hint:
+            VStack(spacing: 6) {
+                Text(popup.text).font(Look.display(46)).tracking(2).foregroundStyle(color)
+                if let detail = popup.detail {
+                    Text(detail).font(Look.label(26)).foregroundStyle(.white.opacity(0.9))
                 }
             }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 16)
+            .neonPanel(color, radius: 30)
+            .fixedSize()
+        }
+    }
+}
 
-        case .victory:
-            VStack(alignment: .leading, spacing: 12) {
-                EndPanel(title: "The core holds!", stars: game.runStars,
-                         detail: "\(game.totalKills) raiders routed. Best chain: x\(game.bestChain).",
-                         button: "Play again", thumbs: game.thumbsProgress) { game.restart() }
+// MARK: - Scoreboard (floats over their base)
+
+struct Scoreboard: View {
+    let game: GameController
+    var openMenu: () -> Void = {}
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 22) {
+                StarRow(count: game.playerStars, color: Look.cyan)
+                VStack(spacing: -4) {
+                    Text(clock)
+                        .font(Look.display(64))
+                        .monospacedDigit()
+                        .foregroundStyle(game.overtime ? Look.magenta : .white)
+                    Text(game.overtime ? "OVERTIME · 2× ⚡" : game.level.name.uppercased())
+                        .font(Look.label(18))
+                        .tracking(2)
+                        .foregroundStyle(game.overtime ? Look.magenta : .white.opacity(0.6))
+                }
+                .frame(minWidth: 190)
+                StarRow(count: game.enemyStars, color: Look.red)
                 Button {
-                    game.continueEndless()
+                    if game.paused { game.resume() } else { game.pause() }
                 } label: {
-                    Label("Keep going: endless waves", systemImage: "infinity")
+                    Image(systemName: game.paused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 26, weight: .bold))
+                }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(game.paused ? "Resume" : "Pause")
+            }
+            if let boss = game.bossHealth {
+                HStack(spacing: 10) {
+                    Image(systemName: "crown.fill").foregroundStyle(Look.red)
+                    Text(game.level.name.uppercased()).font(Look.label(18)).tracking(2).foregroundStyle(Look.red)
+                    Meter(value: boss, color: Look.red).frame(width: 260, height: 12)
                 }
             }
-
-        case .defeat:
-            EndPanel(title: "The core has fallen",
-                     detail: "You held out until \(game.endless ? "endless " : "")wave \(game.wave). Best chain: x\(game.bestChain). Record: wave \(game.recordWave).",
-                     button: "Try again", thumbs: game.thumbsProgress) { game.restart() }
         }
+        .padding(.horizontal, 26)
+        .padding(.vertical, 14)
+        .neonPanel(game.overtime ? Look.magenta : Look.cyan)
+        .fixedSize()
+    }
+
+    private var clock: String {
+        let s = game.secondsLeft
+        return "\(s / 60):" + String(format: "%02d", s % 60)
     }
 }
 
-extension HUDView {
-    private var pauseButton: some View {
-        Button {
-            if game.paused { game.resume() } else { game.pause() }
-        } label: {
-            Label(game.paused ? "Resume" : "Pause", systemImage: game.paused ? "play.fill" : "pause.fill")
-        }
-        .accessibilityLabel(game.paused ? "Resume the game" : "Pause the game")
-    }
-}
-
-private struct PowerGauge: View {
-    let title: String
-    let symbol: String
-    let charge: Float
+struct StarRow: View {
+    let count: Int
+    let color: Color
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(charge >= 1 ? Color.cyan : Color.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption.weight(.semibold))
-                ProgressView(value: Double(charge))
-                    .frame(width: 90)
-                    .tint(charge >= 1 ? Color.cyan : Color.gray)
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: i < count ? "star.fill" : "star")
+                    .font(.system(size: 30, weight: .black))
+                    .foregroundStyle(i < count ? color : color.opacity(0.3))
+                    .shadow(color: i < count ? color : .clear, radius: 8)
+            }
+        }
+        .accessibilityLabel("\(count) stars")
+    }
+}
+
+struct Meter: View {
+    let value: Double
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.black.opacity(0.6))
+                Capsule()
+                    .fill(LinearGradient(colors: [color.opacity(0.75), color], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(0, geo.size.width * value))
+                    .shadow(color: color.opacity(0.8), radius: 6)
             }
         }
     }
 }
 
-private struct ShopRow: View {
-    let item: ShopItem
-    let price: Int
-    let owned: Int
-    let selected: Bool
-    let affordable: Bool
-    let action: () -> Void
+// MARK: - Tray (under your cards)
+
+struct TrayBar: View {
+    let game: GameController
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: item.symbol)
-                    .font(.title2)
-                    .frame(width: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(item.title)  \(owned)/\(Tuning.maxPerDefense)").font(.body.weight(.semibold))
-                    Text(item.blurb).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 18) {
+            HStack(spacing: 6) {
+                Image(systemName: "bolt.fill").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
+                Text("\(Int(game.energyShown))")
+                    .font(Look.display(48))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .frame(width: 60)
+            }
+            EnergyBar(energy: game.energyShown)
+                .frame(width: 330, height: 26)
+            FlickGauge(charges: game.flickCharges, refill: game.flickRefill)
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 12)
+        .neonPanel(Look.magenta, radius: 26)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Energy \(Int(game.energyShown)) of 10. Flicks \(game.flickCharges)")
+    }
+}
+
+struct EnergyBar: View {
+    let energy: Double
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<10, id: \.self) { i in
+                let fill = min(max(energy - Double(i), 0), 1)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.1))
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(LinearGradient(colors: [Look.magenta, Color(red: 1, green: 0.55, blue: 0.95)], startPoint: .bottom, endPoint: .top))
+                            .frame(width: geo.size.width * fill)
+                            .opacity(fill >= 1 ? 1 : 0.55)
+                            .shadow(color: fill >= 1 ? Look.magenta : .clear, radius: 5)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Three gold dots: flicks ready. The next one refills around the last dot.
+struct FlickGauge: View {
+    let charges: Int
+    let refill: Double
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "hand.point.up.left.fill")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(charges > 0 ? Look.gold : .white.opacity(0.35))
+            ForEach(0..<Tuning.flickCharges, id: \.self) { i in
+                ZStack {
+                    Circle().fill(i < charges ? Look.gold : .white.opacity(0.12))
+                    if i == charges && refill > 0 {
+                        Circle().trim(from: 0, to: refill).stroke(Look.gold, lineWidth: 3).rotationEffect(.degrees(-90))
+                    }
+                }
+                .frame(width: 18, height: 18)
+                .shadow(color: i < charges ? Look.gold : .clear, radius: 5)
+            }
+        }
+    }
+}
+
+/// Lies on a card's face: the cost in a gem at the top, the name along the bottom.
+struct CardLabel: View {
+    let game: GameController
+    let slot: Int
+
+    var body: some View {
+        if let card = game.hand[slot] {
+            let affordable = game.energyShown >= Double(card.cost) - 0.001
+            VStack {
+                HStack {
+                    Text("\(card.cost)")
+                        .font(Look.display(26))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(affordable ? Look.magenta : .gray))
+                        .shadow(color: affordable ? Look.magenta : .clear, radius: 6)
+                    Spacer()
+                    if game.progress.level(of: card) > 1 {
+                        Text("L\(game.progress.level(of: card))")
+                            .font(Look.label(15))
+                            .foregroundStyle(Look.gold)
+                    }
                 }
                 Spacer()
-                Label("\(price)", systemImage: "bolt.fill")
-                    .foregroundStyle(affordable ? Color.orange : Color.secondary)
+                Text(card.title().uppercased())
+                    .font(Look.label(15))
+                    .tracking(1)
+                    .foregroundStyle(Look.rarity(card))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 10)
-            .background(selected ? Color.cyan.opacity(0.25) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-        .disabled(!affordable && !selected)
-    }
-}
-
-private struct EndPanel: View {
-    let title: String
-    /// Victory: 1 to 3 stars, by how much of the keep is left. Nil on defeat.
-    var stars: Int? = nil
-    let detail: String
-    let button: String
-    /// Thumbs up (positive) or down (negative) held so far, -1...1.
-    var thumbs: Double = 0
-    let action: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.title.weight(.bold))
-            if let stars {
-                HStack(spacing: 6) {
-                    star(1, of: stars)
-                    star(2, of: stars)
-                    star(3, of: stars)
-                    Text(stars == 3 ? "A near-perfect defense"
-                         : stars == 2 ? "Finish with 85% of the core intact for the third star"
-                         : "Finish with half the core intact for a second star")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(stars) of 3 stars")
-            }
-            Text(detail).foregroundStyle(.secondary)
-            Button(button, action: action)
-                .buttonStyle(.borderedProminent)
-            Label("Thumbs up to play again, thumbs down for a new table", systemImage: "hand.thumbsup")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if thumbs != 0 {
-                ProgressView(value: abs(thumbs)) {
-                    Text(thumbs > 0 ? "Playing again…" : "Back to the table…").font(.caption)
-                }
-                .tint(thumbs > 0 ? .green : .orange)
-            }
+            .padding(6)
+            .frame(width: 72, height: 94)
+            .allowsHitTesting(false)
         }
     }
 }
 
-extension EndPanel {
-    private func star(_ k: Int, of stars: Int) -> some View {
-        Image(systemName: k <= stars ? "star.fill" : "star")
-            .font(.title)
-            .foregroundStyle(k <= stars ? Color.yellow : Color.white.opacity(0.35))
+// MARK: - Structure health
+
+struct StructureBar: View {
+    let game: GameController
+    let index: Int
+
+    var body: some View {
+        let value = game.structureHealth[index]
+        let color = index < 3 ? Look.cyan : Look.red
+        Group {
+            if value > 0 {
+                Meter(value: value, color: color)
+                    .frame(width: index % 3 == 1 ? 120 : 84, height: 12)
+                    .overlay(Capsule().stroke(.black.opacity(0.7), lineWidth: 1.5))
+            } else {
+                Image(systemName: "xmark.octagon.fill")
+                    .font(.system(size: 22, weight: .black))
+                    .foregroundStyle(color.opacity(0.7))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
-/// "Coming next": one chip per raider type with its count, tagged NEW on its first wave.
-private struct WavePreview: View {
-    let entries: [GameController.WavePreviewEntry]
-    let twist: WaveTwist?
+// MARK: - The middle panel: brief, results, pause
+
+struct CenterPanel: View {
+    let game: GameController
+    var openMenu: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Coming next")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            if let twist {
-                HStack(spacing: 6) {
-                    Image(systemName: twist.symbol)
-                    Text(twist.title).font(.callout.weight(.bold))
-                    Text(twist.detail).font(.caption).foregroundStyle(.secondary)
-                }
-                .foregroundStyle(.orange)
-                .accessibilityElement(children: .combine)
+        Group {
+            if game.phase == .results, let result = game.result {
+                ResultsView(game: game, result: result, openMenu: openMenu)
+            } else if game.paused {
+                PauseView(game: game, openMenu: openMenu)
+            } else if game.phase == .ready {
+                BriefView(game: game, openMenu: openMenu)
             }
-            HStack(spacing: 8) {
-                ForEach(entries) { entry in
-                    HStack(spacing: 4) {
-                        Image(systemName: entry.kind.symbol)
-                        Text(entry.kind.isBoss ? entry.kind.title(plural: entry.count > 1) : "\(entry.count)")
-                            .monospacedDigit()
-                        if entry.isNew {
-                            Text("NEW")
-                                .font(.caption2.weight(.black))
-                                .foregroundStyle(.yellow)
-                        }
+        }
+        .fixedSize()
+    }
+}
+
+struct BriefView: View {
+    let game: GameController
+    var openMenu: () -> Void
+
+    var body: some View {
+        let level = game.level
+        VStack(spacing: 14) {
+            Text("\(level.districtName.uppercased()) · LEVEL \(level.id)")
+                .font(Look.label(20)).tracking(3).foregroundStyle(level.isBoss ? Look.red : Look.cyan)
+            Text(level.name.uppercased())
+                .font(Look.display(64))
+                .foregroundStyle(.white)
+            Text(level.brief)
+                .font(Look.label(24))
+                .foregroundStyle(.white.opacity(0.75))
+            HStack(spacing: 10) {
+                Text("THEY BRING").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.5))
+                ForEach(level.enemyDeck) { card in
+                    Image(systemName: card.symbol)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Look.red)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Look.red.opacity(0.15)))
+                        .accessibilityLabel(card.title(for: .enemy))
+                }
+            }
+            StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold)
+            Button {
+                game.startBattle()
+            } label: {
+                Text("FIGHT")
+                    .font(Look.display(44))
+                    .tracking(6)
+                    .padding(.horizontal, 60)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(level.isBoss ? Look.red : Look.cyan)
+            BoardControls(game: game)
+            Button("All levels", systemImage: "map.fill") { openMenu() }
+                .font(Look.label(20))
+        }
+        .padding(34)
+        .frame(width: 640)
+        .neonPanel(level.isBoss ? Look.red : Look.cyan, radius: 40)
+    }
+}
+
+/// The board's size and turn, as buttons (the corner handles do the same by hand).
+struct BoardControls: View {
+    let game: GameController
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right").foregroundStyle(.white.opacity(0.6))
+            Text("Drag the corners, or").font(Look.label(18)).foregroundStyle(.white.opacity(0.6))
+            Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Smaller board")
+            Text("\(Int((game.boardSize * 100).rounded()))%")
+                .font(Look.label(20)).monospacedDigit().foregroundStyle(.white).frame(width: 64)
+            Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Bigger board")
+            Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Turn the board")
+        }
+    }
+}
+
+struct ResultsView: View {
+    let game: GameController
+    let result: BattleResult
+    var openMenu: () -> Void
+    @State private var shownStars = 0
+
+    var body: some View {
+        let accent = result.won ? Look.gold : Look.red
+        VStack(spacing: 16) {
+            Text(result.won ? "VICTORY" : "DEFEAT")
+                .font(Look.display(92))
+                .tracking(6)
+                .foregroundStyle(LinearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
+                .outlined(accent)
+            HStack(spacing: 14) {
+                ForEach(0..<3, id: \.self) { i in
+                    Image(systemName: i < shownStars ? "star.fill" : "star")
+                        .font(.system(size: 64, weight: .black))
+                        .foregroundStyle(i < shownStars ? Look.gold : .white.opacity(0.2))
+                        .shadow(color: i < shownStars ? Look.gold : .clear, radius: 14)
+                        .scaleEffect(i < shownStars ? 1 : 0.8)
+                }
+            }
+            HStack(spacing: 28) {
+                Stat(symbol: "gearshape.2.fill", value: "+\(result.scrap)", label: "SCRAP", color: Look.lime)
+                Stat(symbol: "hand.point.up.left.fill", value: "\(result.flicks)", label: "FLICKS", color: Look.gold)
+                Stat(symbol: "arrow.down.forward.circle.fill", value: "\(result.ringOuts)", label: "RING OUTS", color: Look.magenta)
+            }
+            if let card = result.unlocked {
+                HStack(spacing: 12) {
+                    Image(systemName: card.symbol).font(.system(size: 30, weight: .bold)).foregroundStyle(Look.rarity(card))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("NEW CARD").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.6))
+                        Text(card.title().uppercased()).font(Look.display(32)).foregroundStyle(Look.rarity(card))
                     }
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(.white.opacity(entry.isNew ? 0.18 : 0.08), in: Capsule())
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(entry.count) \(entry.kind.title(plural: entry.count != 1))\(entry.isNew ? ", new" : "")")
+                }
+                .padding(.horizontal, 22).padding(.vertical, 10)
+                .neonPanel(Look.rarity(card), radius: 22)
+            }
+            HStack(spacing: 14) {
+                if result.won && game.levelID < Campaign.levels.count {
+                    Button {
+                        game.playNext()
+                    } label: {
+                        Label("Next", systemImage: "chevron.right.2").font(Look.display(30)).padding(.horizontal, 16)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Look.cyan)
+                }
+                Button {
+                    game.retry()
+                } label: {
+                    Label("Retry", systemImage: "arrow.counterclockwise").font(Look.display(26))
+                }
+                Button {
+                    openMenu()
+                } label: {
+                    Label("Levels", systemImage: "map.fill").font(Look.display(26))
                 }
             }
         }
+        .padding(36)
+        .frame(width: 640)
+        .neonPanel(accent, radius: 40)
+        .task { await revealStars() }
+    }
+
+    /// The stars land one by one, each with a chime.
+    private func revealStars() async {
+        for i in 0..<result.stars {
+            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { shownStars = i + 1 }
+            game.play(.star)
+        }
+    }
+}
+
+struct Stat: View {
+    let symbol: String
+    let value: String
+    let label: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(color)
+            Text(value).font(Look.display(34)).monospacedDigit().foregroundStyle(.white)
+            Text(label).font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.55))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct PauseView: View {
+    let game: GameController
+    var openMenu: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text("PAUSED").font(Look.display(64)).tracking(6).foregroundStyle(.white)
+            Button {
+                game.resume()
+            } label: {
+                Label("Resume", systemImage: "play.fill").font(Look.display(32)).padding(.horizontal, 30)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Look.cyan)
+            BoardControls(game: game)
+            HStack(spacing: 14) {
+                Button("Restart", systemImage: "arrow.counterclockwise") { game.retry() }
+                Button("Move board", systemImage: "hand.point.up.left") { game.resetToPlacement() }
+                Button("Levels", systemImage: "map.fill") { openMenu() }
+            }
+            .font(Look.label(22))
+        }
+        .padding(36)
+        .frame(width: 620)
+        .neonPanel(Look.cyan, radius: 40)
     }
 }

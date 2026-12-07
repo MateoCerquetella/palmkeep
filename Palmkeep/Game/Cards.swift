@@ -1,0 +1,205 @@
+import Foundation
+import UIKit
+
+/// What a unit card puts on the board, at card level 1.
+struct UnitStats {
+    var hp: Float
+    var damage: Float
+    /// Seconds between attacks.
+    var interval: Float
+    /// Attack reach from body edge to body edge (meters, board space).
+    var range: Float
+    /// How far it notices enemies.
+    var sight: Float
+    var speed: Float
+    var count: Int = 1
+    var flying = false
+    var targetsAir = false
+    var buildingsOnly = false
+    /// Splash radius around the target (0 = single target).
+    var splash: Float = 0
+    /// Can't be flicked off the board, only staggered.
+    var heavy = false
+    /// Model scale relative to the base 5 cm figure.
+    var scale: Float = 1
+    /// Body radius, for spacing and hits.
+    var radius: Float = 0.011
+    var ranged: Bool { range > 0.03 }
+}
+
+enum CardKind: String, CaseIterable, Identifiable, Codable {
+    case troopers, scrappers, hazmat, drones, crusher, mech, titan, turret, orbital, emp
+
+    var id: String { rawValue }
+
+    enum Role { case unit, building, spell }
+
+    var role: Role {
+        switch self {
+        case .turret: return .building
+        case .orbital, .emp: return .spell
+        default: return .unit
+        }
+    }
+
+    var cost: Int {
+        switch self {
+        case .scrappers: return 2
+        case .troopers, .drones, .emp: return 3
+        case .hazmat, .turret, .orbital: return 4
+        case .crusher: return 5
+        case .mech: return 6
+        case .titan: return 8
+        }
+    }
+
+    enum Rarity { case common, rare, epic, legendary }
+
+    var rarity: Rarity {
+        switch self {
+        case .troopers, .scrappers, .drones: return .common
+        case .hazmat, .turret, .emp: return .rare
+        case .crusher, .orbital, .mech: return .epic
+        case .titan: return .legendary
+        }
+    }
+
+    var rarityColor: UIColor {
+        switch rarity {
+        case .common: return Palette.cyan
+        case .rare: return Palette.lime
+        case .epic: return Palette.magenta
+        case .legendary: return Palette.gold
+        }
+    }
+
+    func title(for team: Team = .player) -> String {
+        switch (self, team) {
+        case (.troopers, .player): return "Troopers"
+        case (.troopers, .enemy): return "Gunbots"
+        case (.scrappers, _): return "Scrappers"
+        case (.hazmat, _): return "Hazmat"
+        case (.drones, _): return "Drones"
+        case (.crusher, _): return "Crusher"
+        case (.mech, _): return "Mech"
+        case (.titan, .player): return "Titan"
+        case (.titan, .enemy): return "Overlord"
+        case (.turret, _): return "Turret"
+        case (.orbital, _): return "Orbital"
+        case (.emp, _): return "EMP"
+        }
+    }
+
+    /// One short line for the deck screen.
+    var blurb: String {
+        switch self {
+        case .troopers: return "Three riflemen. Hit ground and air."
+        case .scrappers: return "Four fast, cheap brawlers."
+        case .hazmat: return "Flamer. Melts swarms."
+        case .drones: return "Two flying gunners. Only ranged hits them."
+        case .crusher: return "Tank. Goes straight for buildings."
+        case .mech: return "Walking cannon with splash."
+        case .titan: return "Legendary. A fortress on legs."
+        case .turret: return "Gun turret for your half. 35 s."
+        case .orbital: return "Beam from orbit. Big area damage."
+        case .emp: return "Stuns everything in range."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .troopers: return "person.3.fill"
+        case .scrappers: return "ant.fill"
+        case .hazmat: return "flame.fill"
+        case .drones: return "airplane"
+        case .crusher: return "shield.lefthalf.filled"
+        case .mech: return "figure.stand"
+        case .titan: return "crown.fill"
+        case .turret: return "scope"
+        case .orbital: return "sun.max.fill"
+        case .emp: return "bolt.circle.fill"
+        }
+    }
+
+    /// The model each side fields. The Palm Guard has troopers and hacked bots; the Rogue AI
+    /// fields its robots.
+    @MainActor func artName(for team: Team) -> String {
+        switch (self, team) {
+        case (.troopers, .player): return Art.has("Soldier") ? "Soldier" : "Warden"
+        case (.troopers, .enemy): return "Digger"
+        case (.scrappers, _): return "Gnawling"
+        case (.hazmat, _): return "Archer"
+        case (.drones, _): return "KiteRaider"
+        case (.crusher, _): return "Brute"
+        case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
+        case (.titan, _): return "Warlord"
+        case (.turret, _): return Art.has("Turret") ? "Turret" : "ArcherTower"
+        case (.orbital, _), (.emp, _): return ""
+        }
+    }
+
+    /// Whether this side's model is one of the robots (tinted to show whose side it's on).
+    @MainActor func isRobot(for team: Team) -> Bool {
+        switch self {
+        case .troopers: return team == .enemy
+        case .hazmat: return false
+        case .mech: return !Art.has("Mech")
+        default: return true
+        }
+    }
+
+    var stats: UnitStats {
+        switch self {
+        case .troopers:
+            return UnitStats(hp: 90, damage: 14, interval: 0.85, range: 0.075, sight: 0.11, speed: 0.034,
+                             count: 3, targetsAir: true, radius: 0.009)
+        case .scrappers:
+            return UnitStats(hp: 56, damage: 12, interval: 0.6, range: 0.008, sight: 0.09, speed: 0.055,
+                             count: 4, scale: 0.85, radius: 0.009)
+        case .hazmat:
+            return UnitStats(hp: 210, damage: 14, interval: 0.45, range: 0.035, sight: 0.1, speed: 0.032,
+                             splash: 0.03, scale: 1.05, radius: 0.011)
+        case .drones:
+            return UnitStats(hp: 95, damage: 12, interval: 0.9, range: 0.06, sight: 0.11, speed: 0.042,
+                             count: 2, flying: true, targetsAir: true, radius: 0.01)
+        case .crusher:
+            return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.008, sight: 0.12, speed: 0.024,
+                             buildingsOnly: true, heavy: true, scale: 1.5, radius: 0.017)
+        case .mech:
+            return UnitStats(hp: 620, damage: 48, interval: 1.3, range: 0.07, sight: 0.11, speed: 0.026,
+                             splash: 0.03, heavy: true, scale: 1.3, radius: 0.015)
+        case .titan:
+            return UnitStats(hp: 2100, damage: 95, interval: 1.6, range: 0.014, sight: 0.11, speed: 0.019,
+                             splash: 0.035, heavy: true, scale: 2.1, radius: 0.024)
+        case .turret:
+            return UnitStats(hp: 520, damage: 20, interval: 0.6, range: 0.11, sight: 0.11, speed: 0,
+                             targetsAir: true, heavy: true, scale: 1, radius: 0.016)
+        case .orbital, .emp:
+            return UnitStats(hp: 1, damage: 0, interval: 1, range: 0, sight: 0, speed: 0)
+        }
+    }
+
+    /// Spells: radius, damage, and stun seconds.
+    var spell: (radius: Float, damage: Float, stun: Float) {
+        switch self {
+        case .orbital: return (0.055, 260, 0)
+        case .emp: return (0.065, 45, 2.6)
+        default: return (0, 0, 0)
+        }
+    }
+
+    static let turretLifetime: Float = 35
+    /// Structures take this share of spell damage.
+    static let spellStructureShare: Float = 0.4
+}
+
+/// A side's base buildings.
+struct StructureStats {
+    var hp: Float
+    var damage: Float
+    var interval: Float
+    var range: Float
+
+    static let turret = StructureStats(hp: 1050, damage: 22, interval: 0.8, range: 0.115)
+    static let core = StructureStats(hp: 1900, damage: 30, interval: 0.9, range: 0.11)
+}

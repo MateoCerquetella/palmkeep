@@ -1,0 +1,210 @@
+import Foundation
+import RealityKit
+import simd
+
+/// Anything on the board that fights: units, the turrets you deploy, and both bases' buildings.
+@MainActor
+final class Combatant {
+    enum Role: Equatable {
+        case unit
+        /// A turret built from a card; it runs down over its lifetime.
+        case building
+        /// One of the two side turrets of a base (lane 0 or 2).
+        case tower(lane: Int)
+        case core
+    }
+
+    enum State: Equatable {
+        case spawning
+        case moving
+        case attacking
+        case stunned
+        /// Flicked: flying in an arc under the game's own gravity.
+        case airborne
+        /// Off the edge, falling into your room.
+        case falling
+        case dead
+    }
+
+    private static var nextID = 1
+
+    let id: Int
+    let team: Team
+    let role: Role
+    let card: CardKind?
+    var stats: UnitStats
+    var hp: Float
+    var maxHP: Float
+    var state: State = .spawning
+    /// Which lane it walks (units) or guards (towers).
+    var lane: Int
+    /// Holds the model; its origin is at the feet. A child of the board.
+    let entity: Entity
+    /// Child that carries the meshes, so it can squash and lunge without moving `entity`.
+    let visual: Entity
+    var puppet: Puppet?
+    /// Turret heads that swivel to aim.
+    var head: Entity?
+    var healthBar: (holder: Entity, fill: Entity)?
+    var shadow: Entity?
+
+    weak var target: Combatant?
+    var cooldown: Float = 0
+    var stateTime: Float = 0
+    var stun: Float = 0
+    var velocity = SIMD3<Float>.zero
+    var spin = SIMD3<Float>.zero
+    var age: Float = 0
+    /// Buildings only: seconds left before it powers down.
+    var lifetime: Float?
+    var hitFlash: Float = 0
+    var lunge: Float = 0
+    var bowled: Set<Int> = []
+    /// Set for the boss Overlord.
+    var isBoss = false
+    /// Flicked by the player's finger (feats, tutorial).
+    var flicked = false
+    var walkPhase = Float.random(in: 0...6)
+
+    init(team: Team, role: Role, card: CardKind?, stats: UnitStats, lane: Int, entity: Entity, visual: Entity) {
+        id = Combatant.nextID
+        Combatant.nextID += 1
+        self.team = team
+        self.role = role
+        self.card = card
+        self.stats = stats
+        self.hp = stats.hp
+        self.maxHP = stats.hp
+        self.lane = lane
+        self.entity = entity
+        self.visual = visual
+    }
+
+    var isAlive: Bool { state != .dead && state != .falling }
+    var isStructure: Bool { role != .unit }
+    var isBaseBuilding: Bool {
+        switch role {
+        case .tower, .core: return true
+        default: return false
+        }
+    }
+    var isFlying: Bool { stats.flying }
+    /// Can't be targeted: in the air after a flick, or falling off the table.
+    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning }
+    var position: SIMD3<Float> {
+        get { entity.position }
+        set { entity.position = newValue }
+    }
+    var flat: SIMD2<Float> { SIMD2<Float>(entity.position.x, entity.position.z) }
+    /// Where shots aim: the middle of the body (or the top of a building).
+    var aimPoint: SIMD3<Float> {
+        let height: Float
+        switch role {
+        case .core: height = 0.06
+        case .tower: height = 0.07
+        case .building: height = 0.05
+        case .unit: height = (stats.flying ? 0.05 : 0.022) * stats.scale
+        }
+        return entity.position + SIMD3<Float>(0, height, 0)
+    }
+    var muzzle: SIMD3<Float> {
+        switch role {
+        case .core: return entity.position + SIMD3<Float>(0, 0.1, 0)
+        case .tower: return entity.position + SIMD3<Float>(0, 0.085, 0)
+        case .building: return entity.position + SIMD3<Float>(0, 0.06, 0)
+        case .unit: return aimPoint + SIMD3<Float>(0, 0.004, 0)
+        }
+    }
+
+    func distance(to other: Combatant) -> Float {
+        max(0, simd_distance(flat, other.flat) - stats.radius - other.stats.radius)
+    }
+
+    func canTarget(_ other: Combatant) -> Bool {
+        guard other.team != team, other.isTargetable else { return false }
+        if other.isFlying && !stats.targetsAir { return false }
+        if stats.buildingsOnly && !other.isStructure { return false }
+        return true
+    }
+
+    // MARK: - Look
+
+    func tickVisual(dt: Float) {
+        hitFlash = max(0, hitFlash - dt)
+        lunge = max(0, lunge - dt)
+        let base = stats.scale
+        var s = base * (1 + hitFlash * 0.9)
+        if state == .spawning { s *= min(1, 0.2 + stateTime * 2.6) }
+        visual.scale = SIMD3<Float>(repeating: s)
+        if role == .unit {
+            visual.position.z = 0.006 * base * (lunge / 0.18)
+            if isFlying && state != .airborne && state != .falling {
+                visual.position.y = 0.012 + sin(age * 3 + walkPhase) * 0.003
+            }
+        }
+        if state == .airborne || state == .falling {
+            visual.orientation = simd_quatf(angle: simd_length(spin) * age, axis: simd_length(spin) > 0 ? simd_normalize(spin) : SIMD3<Float>(1, 0, 0))
+        } else if role == .unit {
+            visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+        }
+        animate(dt: dt)
+    }
+
+    private func animate(dt: Float) {
+        guard let puppet else { return }
+        puppet.tick(dt: dt)
+        switch state {
+        case .spawning, .stunned:
+            puppet.loop(.idle)
+        case .moving:
+            puppet.loop(isFlying ? .fly : .walk, speed: min(max(stats.speed / 0.03, 0.7), 2.2))
+        case .attacking:
+            let length = puppet.length(of: .attack)
+            puppet.loop(.attack, speed: max(0.8, length / max(stats.interval, 0.1)))
+        case .airborne, .falling:
+            puppet.loop(.fly, speed: 1.6, cutIn: true)
+        case .dead:
+            break
+        }
+    }
+
+    func setHealthBar(visible: Bool) {
+        guard let bar = healthBar else { return }
+        let share = max(0, min(1, hp / maxHP))
+        bar.holder.isEnabled = visible && share < 0.999 && isAlive
+        bar.fill.scale = SIMD3<Float>(max(share, 0.001), 1, 1)
+    }
+}
+
+/// A shot in flight. Damage lands when it arrives.
+@MainActor
+final class Projectile {
+    enum Kind { case bolt, shell, beam }
+    let kind: Kind
+    let team: Team
+    let entity: Entity
+    var from: SIMD3<Float>
+    var to: SIMD3<Float>
+    weak var target: Combatant?
+    let damage: Float
+    let splash: Float
+    let targetsAir: Bool
+    var age: Float = 0
+    let duration: Float
+    let source: CardKind?
+
+    init(kind: Kind, team: Team, entity: Entity, from: SIMD3<Float>, to: SIMD3<Float>, target: Combatant?,
+         damage: Float, splash: Float, targetsAir: Bool, speed: Float, source: CardKind?) {
+        self.kind = kind
+        self.team = team
+        self.entity = entity
+        self.from = from
+        self.to = to
+        self.target = target
+        self.damage = damage
+        self.splash = splash
+        self.targetsAir = targetsAir
+        self.duration = max(0.04, simd_distance(from, to) / speed)
+        self.source = source
+    }
+}

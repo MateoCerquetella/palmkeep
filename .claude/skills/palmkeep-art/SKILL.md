@@ -23,7 +23,8 @@ acceptable for effects (puffs, rings, text) and tiny props with no artist-made m
    per character. Heights: raiders 0.048 m, allies 0.05 m (the game scales brutes and bosses).
 3. Run:
    `KAYKIT=<folder> ~/Developer/tools/blender/blender -b --factory-startup -noaudio --python tools/assets/import_kaykit.py -- /tmp/kk-out`
-   (ONLY=Name,Name for a subset; a full run rewrites `Palmkeep/Game/ArtClips.swift`).
+   (ONLY=Name,Name for a subset, which updates just those rows of `Palmkeep/Game/ArtClips.swift`; a
+   full run rewrites it).
 4. Look at it before shipping: re-import the USDZ in Blender and render frames across the
    timeline (a contact sheet of idle, walk, attack, death). Check the weapon sits in the hand,
    the feet touch the ground at y = 0, it faces RealityKit +Z, and the clips don't pop.

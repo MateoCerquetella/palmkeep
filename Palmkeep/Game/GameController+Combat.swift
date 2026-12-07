@@ -1,0 +1,486 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+extension GameController {
+    // MARK: - Spawning
+
+    /// Puts a card's units (or turret) on the board around `p`. Returns what it made.
+    @discardableResult
+    func spawn(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float = 1, count: Int? = nil) -> [Combatant] {
+        guard let board else { return [] }
+        var stats = card.stats
+        let boost = Tuning.levelBoost(cardLevel) * toughness
+        stats.hp *= boost
+        stats.damage *= boost
+        let lane = Layout.nearestLane(p.x)
+        if card.role == .building {
+            let made = Models.turret(team)
+            let c = Combatant(team: team, role: .building, card: card, stats: stats, lane: lane, entity: made.root, visual: made.root)
+            c.head = made.head
+            c.lifetime = CardKind.turretLifetime
+            c.position = SIMD3<Float>(p.x, 0, p.z)
+            c.head?.orientation = yawRotation(team == .player ? .pi : 0)
+            let bar = Models.healthBar(width: 0.03, team: team)
+            bar.holder.position = SIMD3<Float>(0, 0.06, 0)
+            made.root.addChild(bar.holder)
+            c.healthBar = bar
+            board.addChild(made.root)
+            combatants.append(c)
+            effects.beamIn(at: c.position, color: team.color, radius: 0.022, height: 0.1)
+            play(.build, at: c.position)
+            return [c]
+        }
+        var made: [Combatant] = []
+        let n = count ?? stats.count
+        for k in 0..<n {
+            let offset: SIMD3<Float>
+            if n == 1 {
+                offset = .zero
+            } else {
+                let a = Float(k) / Float(n) * 2 * .pi + 0.4
+                offset = SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n))
+            }
+            let model = Models.unit(card, team: team)
+            let c = Combatant(team: team, role: .unit, card: card, stats: stats, lane: lane, entity: model.root, visual: model.visual)
+            c.puppet = model.puppet
+            var spot = p + offset
+            spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
+            spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
+            c.position = SIMD3<Float>(spot.x, 0, spot.z)
+            c.entity.orientation = yawRotation(team == .player ? .pi : 0)
+            model.root.addChild(Models.teamRing(team, radius: stats.radius * 1.15))
+            if team == .enemy {
+                // Look at a robot and pinch to flick it (no hand tracking needed).
+                let h: Float = (stats.flying ? 0.07 : 0.05) * stats.scale
+                Models.interactive(model.root, size: SIMD3<Float>(stats.radius * 2.6, h, stats.radius * 2.6),
+                                   center: SIMD3<Float>(0, h / 2, 0))
+            }
+            let bar = Models.healthBar(width: min(0.035, 0.014 + stats.radius * 0.9), team: team)
+            bar.holder.position = SIMD3<Float>(0, (stats.flying ? 0.07 : 0.056) * stats.scale + 0.004, 0)
+            bar.holder.isEnabled = false
+            model.root.addChild(bar.holder)
+            c.healthBar = bar
+            c.visual.scale = SIMD3<Float>(repeating: 0.01)
+            board.addChild(model.root)
+            combatants.append(c)
+            made.append(c)
+        }
+        effects.beamIn(at: SIMD3<Float>(p.x, 0, p.z), color: team.color, radius: 0.012 + 0.004 * Float(n) + stats.radius,
+                       height: 0.1 * max(1, stats.scale * 0.8))
+        play(.deploy, at: p)
+        return made
+    }
+
+    // MARK: - The fight
+
+    func updateCombatants(dt: Float) {
+        for c in combatants where c.isAlive || c.state == .falling {
+            c.age += dt
+            c.stateTime += dt
+            c.cooldown -= dt
+            switch c.state {
+            case .spawning:
+                if c.stateTime > 0.55 { setState(c, c.isStructure ? .attacking : .moving) }
+            case .stunned:
+                c.stun -= dt
+                if Int(c.age * 10) % 4 == 0 { effects.stunSparks(at: c.aimPoint + SIMD3<Float>(0, 0.02 * c.stats.scale, 0)) }
+                if c.stun <= 0 { setState(c, c.isStructure ? .attacking : .moving) }
+            case .airborne, .falling:
+                updateAirborne(c, dt: dt)
+            case .moving, .attacking:
+                if c.isStructure { thinkStructure(c, dt: dt) } else { thinkUnit(c, dt: dt) }
+            case .dead:
+                break
+            }
+            if let life = c.lifetime, c.isAlive {
+                c.lifetime = life - dt
+                c.hp -= c.maxHP / CardKind.turretLifetime * dt
+                if c.hp <= 0 { kill(c, by: nil) }
+            }
+            c.tickVisual(dt: dt)
+            c.setHealthBar(visible: true)
+        }
+        separate(dt: dt)
+        combatants.removeAll { c in
+            if c.state == .dead && c.role == .unit { return true }
+            return false
+        }
+    }
+
+    func setState(_ c: Combatant, _ state: Combatant.State) {
+        guard c.state != state else { return }
+        c.state = state
+        c.stateTime = 0
+    }
+
+    /// Units first look for a fight in sight, then march on the next building in their lane.
+    private func thinkUnit(_ c: Combatant, dt: Float) {
+        if c.target == nil || !(c.target!.isTargetable) || c.stateTime.truncatingRemainder(dividingBy: 0.3) < dt {
+            retarget(c)
+        }
+        if let t = c.target {
+            let d = c.distance(to: t)
+            if d <= c.stats.range {
+                face(c, toward: t.position)
+                setState(c, .attacking)
+                if c.cooldown <= 0 {
+                    c.cooldown = c.stats.interval
+                    attack(c, t)
+                }
+                return
+            }
+            setState(c, .moving)
+            walk(c, toward: t.position, dt: dt)
+            return
+        }
+        setState(c, .moving)
+        walk(c, toward: objective(for: c), dt: dt)
+    }
+
+    private func retarget(_ c: Combatant) {
+        var best: Combatant?
+        var bestD = Float.infinity
+        let keep = c.target.flatMap { $0.isTargetable && c.canTarget($0) ? $0 : nil }
+        for other in combatants where c.canTarget(other) {
+            let d = c.distance(to: other)
+            // Buildings-only units always know where the buildings are.
+            guard d <= c.stats.sight || (c.stats.buildingsOnly && other.isStructure) else { continue }
+            // Units are preferred over buildings at the same distance: they're the threat.
+            let score = d + (other.isStructure && !c.stats.buildingsOnly ? 0.02 : 0)
+            if score < bestD { bestD = score; best = other }
+        }
+        if let keep, c.distance(to: keep) <= c.stats.range * 1.05 {
+            c.target = keep
+            return
+        }
+        c.target = best
+    }
+
+    /// Where a unit with nothing in sight walks: the enemy turret in its lane, then their core.
+    func objective(for c: Combatant) -> SIMD3<Float> {
+        // The nearest of their turrets standing; the core once both are down. Units down the
+        // middle pick a side (by formation slot) rather than all piling one way.
+        let foe = c.team.opponent
+        let standing = [0, 2].filter { lane in
+            combatants.contains { $0.team == foe && $0.role == .tower(lane: lane) && $0.isAlive }
+        }
+        guard !standing.isEmpty else { return Layout.coreSpot(foe) }
+        let preferred = c.lane == 1 ? (c.position.x < 0 || c.position.x == 0 && c.id % 2 == 0 ? 0 : 2) : c.lane
+        if standing.contains(preferred) { return Layout.turretSpot(foe, lane: preferred) }
+        // Their turret on this side is down: on to whichever is closer, the core or the other turret.
+        let other = Layout.turretSpot(foe, lane: standing[0])
+        let core = Layout.coreSpot(foe)
+        return simd_distance(c.position, core) <= simd_distance(c.position, other) ? core : other
+    }
+
+    private func walk(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
+        var dir = (dest - c.position).flat
+        let length = simd_length(dir)
+        guard length > 1e-4 else { return }
+        dir /= length
+        var p = c.position + dir * min(length, c.stats.speed * dt)
+        p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
+        p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
+        c.position = SIMD3<Float>(p.x, 0, p.z)
+        face(c, toward: dest, rate: 8 * dt)
+    }
+
+    func face(_ c: Combatant, toward p: SIMD3<Float>, rate: Float = 1) {
+        let d = (p - c.position).flat
+        guard simd_length(d) > 1e-4 else { return }
+        let goal = facing(d)
+        c.entity.orientation = rate >= 1 ? goal : simd_slerp(c.entity.orientation, goal, min(rate, 1))
+    }
+
+    private func thinkStructure(_ c: Combatant, dt: Float) {
+        if c.target == nil || !(c.target!.isTargetable) || c.distance(to: c.target!) > c.stats.range || c.stateTime.truncatingRemainder(dividingBy: 0.35) < dt {
+            var best: Combatant?
+            var bestD = Float.infinity
+            for other in combatants where c.canTarget(other) {
+                let d = c.distance(to: other)
+                if d <= c.stats.range && d < bestD { bestD = d; best = other }
+            }
+            c.target = best
+        }
+        // The core's beam pulses; heads swivel to aim.
+        if c.role == .core, let beam = c.head {
+            let pulse = 1 + sin(Float(clock) * 3 + Float(c.team.rawValue)) * 0.08
+            beam.scale = SIMD3<Float>(pulse, 1, pulse)
+        }
+        guard let t = c.target else {
+            c.puppet?.loop(.idle)
+            return
+        }
+        if let head = c.head, c.role != .core {
+            let local = t.position - c.position
+            let goal = facing(local)
+            head.orientation = simd_slerp(head.orientation, goal, min(1, 10 * dt))
+        }
+        c.puppet?.loop(.attack, speed: 1.2)
+        if c.cooldown <= 0 {
+            c.cooldown = c.stats.interval
+            attack(c, t)
+        }
+    }
+
+    /// Pushes friends apart so squads spread out instead of stacking.
+    private func separate(dt: Float) {
+        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying }
+        for i in units.indices {
+            for j in units.indices where j > i {
+                let a = units[i], b = units[j]
+                var d = b.flat - a.flat
+                let gap = a.stats.radius + b.stats.radius
+                let length = simd_length(d)
+                guard length < gap else { continue }
+                if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }
+                let push = simd_normalize(d) * (gap - length) * 0.5
+                // Heavier units shove lighter ones.
+                let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8 : 1
+                a.position -= SIMD3<Float>(push.x, 0, push.y) * wa
+                b.position += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
+            }
+            // Don't walk through buildings.
+            for s in combatants where s.isStructure && s.isAlive {
+                let a = units[i]
+                let d = a.flat - s.flat
+                let gap = a.stats.radius + s.stats.radius
+                let length = simd_length(d)
+                if length < gap && length > 1e-5 {
+                    let out = d / length * (gap - length)
+                    a.position += SIMD3<Float>(out.x, 0, out.y)
+                }
+            }
+        }
+        // Nothing gets shoved off the table; only a flick does that.
+        for u in units {
+            var p = u.position
+            p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
+            p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
+            if p != u.position { u.position = p }
+        }
+    }
+
+    // MARK: - Attacks
+
+    private func attack(_ c: Combatant, _ t: Combatant) {
+        let color = c.team.color
+        let card = c.card
+        if c.role == .unit && !c.stats.ranged {
+            // Melee: a lunge and a clank.
+            c.lunge = 0.18
+            c.puppet?.once(.attack, speed: 1.6)
+            damage(t, c.stats.damage, from: c)
+            if c.stats.splash > 0 { splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.6, team: c.team, except: t, airToo: false) }
+            effects.impact(at: t.aimPoint, color: color)
+            play(.punch, at: t.position)
+            return
+        }
+        if card == .hazmat {
+            effects.flame(from: c.muzzle, to: t.aimPoint)
+            damage(t, c.stats.damage, from: c)
+            splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.8, team: c.team, except: t, airToo: false)
+            play(.flame, at: c.position)
+            return
+        }
+        let heavy = c.role == .core || card == .mech || card == .titan
+        let kind: Projectile.Kind = heavy ? .shell : .bolt
+        let entity = heavy ? Models.shell(color) : Models.bolt(color)
+        let from = c.muzzle
+        let to = t.aimPoint
+        entity.position = from
+        entity.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: simd_normalize(to - from + SIMD3<Float>(0, 1e-4, 0)))
+        board?.addChild(entity)
+        let shot = Projectile(kind: kind, team: c.team, entity: entity, from: from, to: to, target: t,
+                              damage: c.stats.damage, splash: heavy ? max(c.stats.splash, 0.025) : 0,
+                              targetsAir: c.stats.targetsAir, speed: heavy ? 0.55 : 1.1, source: card)
+        projectiles.append(shot)
+        effects.muzzle(at: from, color: color)
+        play(heavy ? .cannon : .laser, at: from)
+    }
+
+    func updateProjectiles(dt: Float) {
+        var i = projectiles.count - 1
+        while i >= 0 {
+            let shot = projectiles[i]
+            shot.age += dt
+            if let t = shot.target, t.isTargetable { shot.to = t.aimPoint }
+            let k = min(shot.age / shot.duration, 1)
+            var p = lerp(shot.from, shot.to, k)
+            if shot.kind == .shell { p.y += sin(k * .pi) * min(0.05, simd_distance(shot.from, shot.to) * 0.3) }
+            let previous = shot.entity.position
+            shot.entity.position = p
+            if simd_distance(previous, p) > 1e-5 {
+                shot.entity.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: simd_normalize(p - previous))
+                if shot.kind == .shell { effects.trail(at: previous, color: shot.team.color) }
+            }
+            if k >= 1 {
+                land(shot)
+                shot.entity.removeFromParent()
+                projectiles.remove(at: i)
+            }
+            i -= 1
+        }
+    }
+
+    private func land(_ shot: Projectile) {
+        let color = shot.team.color
+        if shot.splash > 0 {
+            effects.explosion(at: shot.to, size: shot.splash * 0.35, color: color)
+            splash(at: shot.to.flat, radius: shot.splash, damage: shot.damage, team: shot.team, except: nil, airToo: shot.targetsAir)
+            play(.explode, at: shot.to)
+        } else if let t = shot.target, t.isTargetable {
+            damage(t, shot.damage, from: nil, team: shot.team)
+            effects.impact(at: shot.to, color: color)
+            play(.hit, at: shot.to)
+        }
+    }
+
+    /// Damages every enemy of `team` within `radius` of `p` (on the table plane).
+    func splash(at p: SIMD3<Float>, radius: Float, damage amount: Float, team: Team, except: Combatant?, airToo: Bool,
+                structureShare: Float = 1) {
+        for other in combatants where other.team != team && other.isTargetable && other !== except {
+            if other.isFlying && !airToo { continue }
+            let d = simd_distance(SIMD2(p.x, p.z), other.flat) - other.stats.radius
+            guard d <= radius else { continue }
+            damage(other, amount * (other.isStructure ? structureShare : 1), from: nil, team: team)
+        }
+    }
+
+    // MARK: - Damage and death
+
+    func damage(_ t: Combatant, _ amount: Float, from source: Combatant?, team: Team? = nil, label: Bool = false) {
+        guard t.isAlive, amount > 0 else { return }
+        t.hp -= amount
+        t.hitFlash = t.isStructure ? 0.06 : 0.12
+        if !t.isStructure, t.puppet != nil, amount >= t.maxHP * 0.25, t.state != .airborne { t.puppet?.once(.hit, speed: 1.4) }
+        if label || amount >= 60 {
+            popup("\(Int(amount.rounded()))", at: t.aimPoint + SIMD3<Float>(0, 0.02, 0), style: .damage,
+                  tone: t.team == .enemy ? .gold : .red)
+        }
+        if t.team == .player && t.role == .core && clock - lastAlarm > 6 {
+            lastAlarm = clock
+            play(.alarm, at: t.position)
+        }
+        if t.hp <= 0 { kill(t, by: source) }
+    }
+
+    func kill(_ c: Combatant, by source: Combatant?) {
+        guard c.isAlive || c.state == .falling else { return }
+        let wasFalling = c.state == .falling
+        setState(c, .dead)
+        c.target = nil
+        c.healthBar?.holder.isEnabled = false
+        switch c.role {
+        case .unit:
+            if wasFalling {
+                c.entity.removeFromParent()
+                return
+            }
+            let p = c.position
+            let isRobot = c.card?.isRobot(for: c.team) ?? true
+            if isRobot {
+                effects.explosion(at: c.aimPoint, size: 0.008 * c.stats.scale, color: c.team.color)
+                effects.debris(at: c.aimPoint, color: c.team.color, count: c.stats.heavy ? 10 : 6, size: 0.004 * c.stats.scale)
+                play(c.stats.heavy ? .bigExplode : .explode, at: p)
+                c.entity.removeFromParent()
+            } else {
+                c.puppet?.once(.die, blend: 0.05)
+                effects.puff(at: c.aimPoint, color: Palette.smoke, count: 4, size: 0.003)
+                play(.explode, at: p)
+                c.entity.children.filter { $0.name == "teamRing" }.forEach { $0.removeFromParent() }
+                c.entity.removeFromParent()
+                effects.corpse(c.entity, at: p, orientation: c.entity.orientation, scale: c.entity.scale)
+            }
+            if c.isBoss {
+                popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 2)
+                slowMo = (0.8, 0.25)
+            }
+        case .building:
+            effects.explosion(at: c.aimPoint, size: 0.014, color: c.team.color)
+            effects.debris(at: c.aimPoint, color: c.team.color, count: 6)
+            play(.explode, at: c.position)
+            c.entity.removeFromParent()
+            combatants.removeAll { $0 === c }
+        case .tower, .core:
+            let big: Float = c.role == .core ? 0.045 : 0.03
+            effects.explosion(at: c.position + SIMD3<Float>(0, 0.04, 0), size: big, color: Palette.orange)
+            effects.explosion(at: c.position + SIMD3<Float>(0.015, 0.07, 0.01), size: big * 0.6, color: c.team.color)
+            effects.debris(at: c.position + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 14, size: 0.007)
+            for _ in 0..<5 { effects.smoke(at: c.position + SIMD3<Float>(Float.random(in: -0.02...0.02), 0.03, Float.random(in: -0.02...0.02))) }
+            play(.bigExplode, at: c.position)
+            c.visual.isEnabled = false
+            c.entity.isEnabled = false
+            let wreck = Models.wreck(scale: c.role == .core ? 0.5 : 0.32)
+            wreck.position = c.position
+            board?.addChild(wreck)
+            structureDestroyed(c)
+        }
+    }
+
+    // MARK: - Spells
+
+    func cast(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int) {
+        let spell = card.spell
+        switch card {
+        case .orbital:
+            effects.orbitalWarning(at: p, radius: spell.radius, delay: 0.75)
+            pendingSpells.append((card, team, p, 0.75, cardLevel))
+            play(.orbitalCharge, at: p)
+        case .emp:
+            pendingSpells.append((card, team, p, 0, cardLevel))
+        default:
+            break
+        }
+    }
+
+    func updateSpells(dt: Float) {
+        var i = pendingSpells.count - 1
+        while i >= 0 {
+            pendingSpells[i].delay -= dt
+            if pendingSpells[i].delay <= 0 {
+                let s = pendingSpells.remove(at: i)
+                resolve(s.card, team: s.team, at: s.at, cardLevel: s.level)
+            }
+            i -= 1
+        }
+    }
+
+    private func resolve(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int) {
+        let spell = card.spell
+        let boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : 1)
+        switch card {
+        case .orbital:
+            effects.orbitalHit(at: p, radius: spell.radius)
+            play(.orbitalBoom, at: p)
+            for other in combatants where other.team != team && other.isTargetable {
+                let d = simd_distance(SIMD2(p.x, p.z), other.flat) - other.stats.radius
+                guard d <= spell.radius else { continue }
+                // Knocked back from the blast.
+                if other.role == .unit && !other.stats.heavy {
+                    var away = (other.position - p).flat
+                    if simd_length(away) < 1e-4 { away = SIMD3<Float>(0, 0, 1) }
+                    other.position += simd_normalize(away) * 0.012
+                }
+                damage(other, spell.damage * boost * (other.isStructure ? CardKind.spellStructureShare : 1),
+                       from: nil, team: team, label: true)
+            }
+            slowMo = (0.25, 0.4)
+        case .emp:
+            effects.empBurst(at: p, radius: spell.radius)
+            play(.zap, at: p)
+            for other in combatants where other.team != team && other.isTargetable {
+                let d = simd_distance(SIMD2(p.x, p.z), other.flat) - other.stats.radius
+                guard d <= spell.radius else { continue }
+                other.stun = max(other.stun, spell.stun)
+                setState(other, .stunned)
+                other.target = nil
+                damage(other, spell.damage * boost * (other.isStructure ? CardKind.spellStructureShare : 1), from: nil, team: team)
+            }
+        default:
+            break
+        }
+    }
+}

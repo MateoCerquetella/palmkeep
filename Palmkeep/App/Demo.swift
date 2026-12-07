@@ -3,17 +3,16 @@ import Foundation
 import RealityKit
 import simd
 
-/// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator):
-/// launch with `-demo` and the app enters the table, places the board, builds a few defenses
-/// and starts wave 1 on its own. `-demo build` stops in the build phase. `-demo showcase` stages
-/// App Store screenshots: it freezes the game at each moment and prints `PALMKEEP_SHOT <name>`,
-/// which the CI job waits for before it captures the simulator screen.
+/// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator).
+/// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
+/// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
+/// waits for before it captures the screen.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     private static var stage: String {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "wave" }
+        guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
         return args[i + 1]
     }
     private static var started = false
@@ -23,141 +22,122 @@ enum Demo {
         started = true
         GameController.persistsProgress = false
         print("Palmkeep demo: start (\(stage))")
-        // The simulator has no head pose: put the board at table height, in clear view.
-        GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -0.95)
+        GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.05, -0.95)
         try? await Task.sleep(for: .seconds(3))
-        // The models must be in before the board goes down, or it's built from the fallbacks.
         await Art.preload()
-        // Every character's clips, checked on the real renderer (CI greps "clips N/10").
         for name in ArtClips.table.keys.sorted() {
             if let model = Art.instance(name) { _ = Puppet(model, name: name) } else { print("Palmkeep: \(name) missing") }
         }
         print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
+        // Everything unlocked, the tutorial done: show the whole game.
+        var p = game.progress
+        p.unlocked = CardKind.allCases
+        p.deck = [.troopers, .hazmat, .crusher, .drones, .orbital, .emp, .turret, .titan]
+        p.tutorialDone = true
+        p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
+        p.scrap = 640
+        game.progress = p
+        game.levelID = 8
         game.placeInFront()
-        // The simulator camera can't look down at a table: lift the board to just below eye level
-        // and push it back a little so the whole diorama is in frame.
-        if let board = game.board {
-            if stage == "showcase" {
-                // Closer, and tipped toward the camera as if seen from above a real table.
-                board.position.y += 0.3
-                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.2), to: board.parent)
-                board.orientation = simd_quatf(angle: 0.32, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-                game.hud?.orientation = simd_quatf(angle: -0.32, axis: SIMD3<Float>(1, 0, 0))  // HUD stays upright
-            } else {
-                board.position.y += 0.38
-                board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.25), to: board.parent)
-            }
-        }
-        game.skipTutorial()
-        game.embers += 800
-        let build: [(ShopItem, SIMD3<Float>)] = [
-            (.archerTower, [-0.11, 0, -0.07]), (.archerTower, [0.11, 0, -0.07]),
-            (.warden, [-0.08, 0, 0.13]), (.warden, [0.08, 0, 0.13]), (.palisade, [0, 0, -0.16]),
-            (.bramble, [-0.154, 0, -0.118]), (.bramble, [0.154, 0, -0.118]),
-        ]
-        for (item, spot) in build {
-            game.selectedItem = item
-            game.placeSelectedItem(at: spot)
-        }
-        game.selectedItem = nil
-        game.placeSelectedItem(at: [-0.11, 0, -0.07])  // rank up the first tower: shows the pennant
-        print("Palmkeep demo: built \(game.towers.count) towers, \(game.wardens.count) wardens, \(game.walls.count) walls; phase \(game.phase)")
-        guard stage != "build" else { return }
+        guard let board = game.board else { return }
+        // The simulator camera can't look down at a table: tip the board toward it.
+        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.05), to: board.parent)
+        board.orientation = simd_quatf(angle: 0.55, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
+        board.scale = SIMD3<Float>(repeating: 0.9)
         if stage == "showcase" {
             await showcase(game)
             return
         }
-        try? await Task.sleep(for: .seconds(8))
-        game.startWave()
-        print("Palmkeep demo: wave \(game.wave) started")
-        for _ in 0..<12 {
+        try? await Task.sleep(for: .seconds(6))
+        game.startBattle()
+        let pilot = Task { @MainActor in await autopilot(game) }
+        for _ in 0..<14 {
             try? await Task.sleep(for: .seconds(5))
-            print("Palmkeep demo: phase \(game.phase), raiders \(game.enemies.count), keep \(Int(game.keepHP)), embers \(game.embers)")
+            let units = game.combatants.filter { $0.role == .unit && $0.isAlive }
+            print("Palmkeep demo: phase \(game.phase), t \(game.secondsLeft), units \(units.count), stars \(game.playerStars)-\(game.enemyStars), energy \(Int(game.energyShown)), popups \(game.popups.count)")
+        }
+        pilot.cancel()
+    }
+
+    /// Plays your cards and flicks robots, like a decent player would.
+    private static func autopilot(_ game: GameController) async {
+        var lane = 0
+        while !Task.isCancelled && game.phase == .battle {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard game.countdown == nil else { continue }
+            if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && $0.position.z > 0.05 && !$0.stats.heavy }),
+               game.flickCharges > 0 {
+                game.tapFlick(robot)
+                continue
+            }
+            for i in 0..<4 {
+                guard let card = game.hand[i], game.energyShown >= Double(card.cost) else { continue }
+                var spot = SIMD3<Float>(Layout.lanes[lane], 0, 0.2)
+                if card.role == .spell {
+                    let foes = game.combatants.filter { $0.team == .enemy && $0.isTargetable }
+                    guard let target = foes.min(by: { $0.position.z > $1.position.z }) else { continue }
+                    spot = target.position.flat
+                }
+                game.debugDeploy(slot: i, at: spot)
+                lane = (lane + 1) % 3
+                break
+            }
         }
     }
 
-    /// Freezes the scene, signals the CI job to capture it, and carries on.
     private static func shot(_ name: String, _ game: GameController, hold: Double = 4) async {
-        game.photo(freeze: true)
+        game.photoFreeze = true
         print("PALMKEEP_SHOT \(name)")
         try? await Task.sleep(for: .seconds(hold))
-        game.photo(freeze: false)
-    }
-
-    /// The board point with the most raiders around it.
-    private static func crowd(_ game: GameController) -> SIMD3<Float>? {
-        let points = game.enemies.values.filter { $0.isAlive && $0.state != .burrowing && !$0.kind.isBoss }
-            .map { $0.entity.position }
-        return points.max { a, b in
-            points.filter { simd_distance($0, a) < 0.1 }.count < points.filter { simd_distance($0, b) < 0.1 }.count
-        }.map { SIMD3<Float>($0.x, 0, $0.z) }
+        game.photoFreeze = false
     }
 
     private static func showcase(_ game: GameController) async {
-        // The last campaign wave: the preview warns of the Warlord.
-        game.wave = Arena.totalWaves - 1
-        try? await Task.sleep(for: .seconds(4))
-        let embers = game.embers
-        game.embers = 400
-        game.demoCarry(.archerTower, over: SIMD3<Float>(0.2, 0, 0.02))
-        try? await Task.sleep(for: .seconds(1.5))
-        await shot("9-market", game)
-        game.market.demoHold = false
-        game.dropCarry(place: false)
-        game.embers = embers
-        game.selectedItem = nil
-        try? await Task.sleep(for: .seconds(1))
-        await shot("1-build", game)
-        game.startWave()
-        // Nobody is defending in the simulator: keep the keep standing for the shots.
-        let guardKeep = Task { @MainActor in
-            while !Task.isCancelled {
-                game.keepHP = max(game.keepHP, game.keepMaxHP * 0.85)
-                try? await Task.sleep(for: .seconds(0.5))
-            }
-        }
-        defer { guardKeep.cancel() }
-        try? await Task.sleep(for: .seconds(16))
+        try? await Task.sleep(for: .seconds(3))
+        await shot("1-brief", game)
+        game.startBattle()
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(22))
         await shot("2-battle", game)
-        if let p = crowd(game) {
-            game.slam(at: p)
-            try? await Task.sleep(for: .seconds(0.25))
-            await shot("3-stone-fist", game)
+        // A robot mid-flick.
+        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
+            game.flickCharges = 3
+            game.tapFlick(robot)
+            try? await Task.sleep(for: .seconds(0.35))
+            await shot("3-flick", game)
         }
-        try? await Task.sleep(for: .seconds(6))
-        if let p = crowd(game) {
-            game.fireWard(at: p, radius: 0.12)
-            try? await Task.sleep(for: .seconds(0.2))
-            await shot("4-ward", game)
+        try? await Task.sleep(for: .seconds(8))
+        if let target = game.combatants.filter({ $0.team == .enemy && $0.isTargetable && $0.role == .unit }).first {
+            game.cast(.orbital, team: .player, at: target.position.flat, cardLevel: 2)
+            try? await Task.sleep(for: .seconds(0.85))
+            await shot("4-orbital", game)
         }
-        // The longbow at full draw, aimed into the thick of them, then loosed.
-        try? await Task.sleep(for: .seconds(2))
-        if let p = crowd(game) {
-            let from = SIMD3<Float>(p.x * 0.4 + 0.08, 0.13, Arena.halfDepth + 0.05)
-            let target = p + SIMD3<Float>(0, 0.02, 0)
-            game.demoDraw(from: from, at: target, loose: false)
-            try? await Task.sleep(for: .seconds(0.3))
-            await shot("7-longbow", game)
-            game.demoDraw(from: from, at: target, loose: true)
+        // Take a turret for the banner.
+        if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
+            game.damage(tower, tower.hp + 1, from: nil, team: .player)
+            try? await Task.sleep(for: .seconds(0.4))
+            await shot("5-turret-down", game)
         }
-        // A raider turned to your side, marching on its old horde.
-        if let mark = game.enemies.values.filter({ game.canTurn($0) })
-            .min(by: { simd_length($0.entity.position.flat) < simd_length($1.entity.position.flat) }) {
-            game.turn(mark)
-            try? await Task.sleep(for: .seconds(1.5))
-            await shot("8-turned", game)
+        for _ in 0..<30 where !game.bossSpawned { try? await Task.sleep(for: .seconds(1)) }
+        try? await Task.sleep(for: .seconds(5))
+        await shot("6-boss", game)
+        pilot.cancel()
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
+            game.damage(core, core.hp + 1, from: nil, team: .player)
         }
-        // Wait for the Warlord to stride in, then catch it rallying near the keep.
-        for _ in 0..<40 where !game.enemies.values.contains(where: { $0.kind.isBoss && simd_length($0.entity.position.flat) < 0.2 }) {
-            try? await Task.sleep(for: .seconds(1))
-        }
-        await shot("5-warlord", game)
-        // Rout the rest and take the victory.
-        game.spawnQueue.removeAll()
-        for enemy in Array(game.enemies.values) { game.kill(enemy, reason: "ROUTED") }
-        try? await Task.sleep(for: .seconds(1.2))
-        await shot("6-victory", game)
+        try? await Task.sleep(for: .seconds(4.5))
+        await shot("7-victory", game)
         print("PALMKEEP_SHOT done")
+    }
+}
+
+extension GameController {
+    /// Demo autopilot: plays a hand card as if dropped at `p`.
+    func debugDeploy(slot i: Int, at p: SIMD3<Float>) {
+        guard let slot = cards[i] else { return }
+        slot.carried = SIMD3<Float>(p.x, 0.04, p.z)
+        activeSlot = i
+        dropCard(i)
     }
 }
 #endif

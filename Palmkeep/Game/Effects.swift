@@ -3,8 +3,8 @@ import RealityKit
 import UIKit
 import simd
 
-/// Short-lived particles, rings and floating text. Everything lives under `root`,
-/// which sits on the board, so positions are board-local.
+/// Short-lived particles, flashes, beams and debris. Everything lives under `root`, which sits on
+/// the board, so positions are board-local.
 @MainActor
 final class Effects {
     let root: Entity
@@ -20,23 +20,23 @@ final class Effects {
         let fade: Bool
         /// Fraction of the life spent fully opaque before fading out.
         var hold: Float = 0
+        var spin: Float = 0
+        /// Bounces once on the table instead of falling through it.
+        var floor = false
     }
 
     private var live: [Live] = []
-    static let textShadow = UIColor(red: 0.13, green: 0.08, blue: 0.06, alpha: 1)
-    /// Recent floating texts (start point and age), so a burst of kill labels stacks into a
-    /// readable column instead of printing on top of each other.
-    private var recentTexts: [(origin: SIMD3<Float>, age: Float)] = []
-    private var textMeshes: [String: MeshResource] = [:]
+    /// Keeps the scene light when a lot happens at once.
+    var budget = 260
 
     init() {
         root = Entity()
         root.name = "effects"
     }
 
+    var count: Int { live.count }
+
     func update(dt: Float) {
-        for k in recentTexts.indices { recentTexts[k].age += dt }
-        recentTexts.removeAll { $0.age > 0.45 }
         var i = live.count - 1
         while i >= 0 {
             live[i].age += dt
@@ -46,12 +46,20 @@ final class Effects {
                 live.remove(at: i)
             } else {
                 live[i].velocity.y -= item.gravity * dt
-                item.entity.position += live[i].velocity * dt
+                var p = item.entity.position + live[i].velocity * dt
+                if item.floor && p.y < 0.001 {
+                    p.y = 0.001
+                    live[i].velocity = SIMD3<Float>(live[i].velocity.x * 0.4, -live[i].velocity.y * 0.25, live[i].velocity.z * 0.4)
+                }
+                item.entity.position = p
                 let k = item.age / item.life
                 item.entity.scale = lerp(item.scaleFrom, item.scaleTo, k)
+                if item.spin != 0 {
+                    item.entity.orientation = simd_quatf(angle: item.spin * item.age, axis: simd_normalize(SIMD3<Float>(1, 0.6, 0.3)))
+                }
                 if item.fade {
                     let opacity = k <= item.hold ? 1 : 1 - (k - item.hold) / (1 - item.hold)
-                    item.entity.components.set(OpacityComponent(opacity: opacity))
+                    item.entity.components.set(OpacityComponent(opacity: max(0, opacity)))
                 }
             }
             i -= 1
@@ -61,143 +69,194 @@ final class Effects {
     func clear() {
         live.forEach { $0.entity.removeFromParent() }
         live.removeAll()
-        recentTexts.removeAll()
     }
 
-    private func spawn(_ entity: Entity, at position: SIMD3<Float>, life: Float,
-                       velocity: SIMD3<Float> = .zero, gravity: Float = 0,
-                       scaleFrom: SIMD3<Float> = .one, scaleTo: SIMD3<Float> = .one, fade: Bool = true, hold: Float = 0) {
+    @discardableResult
+    func spawn(_ entity: Entity, at position: SIMD3<Float>, life: Float,
+               velocity: SIMD3<Float> = .zero, gravity: Float = 0,
+               scaleFrom: SIMD3<Float> = .one, scaleTo: SIMD3<Float> = .one, fade: Bool = true, hold: Float = 0,
+               spin: Float = 0, floor: Bool = false) -> Entity {
+        guard live.count < budget else { return entity }
         entity.position = position
         entity.scale = scaleFrom
         root.addChild(entity)
         live.append(Live(entity: entity, life: life, velocity: velocity, gravity: gravity,
-                         scaleFrom: scaleFrom, scaleTo: scaleTo, fade: fade, hold: hold))
+                         scaleFrom: scaleFrom, scaleTo: scaleTo, fade: fade, hold: hold, spin: spin, floor: floor))
+        return entity
     }
 
     // MARK: - Library
 
-    /// A fallen raider's body: plays out its death where it fell, then sinks into the board.
+    /// A fallen unit's body: plays out its death where it fell, then sinks away.
     func corpse(_ body: Entity, at position: SIMD3<Float>, orientation: simd_quatf, scale: SIMD3<Float>) {
         body.orientation = orientation
         body.components.remove(CollisionComponent.self)
-        spawn(body, at: position, life: 2.2, velocity: SIMD3<Float>(0, -0.006, 0),
-              scaleFrom: scale, scaleTo: scale * 0.85, fade: true, hold: 0.55)
+        spawn(body, at: position, life: 1.6, velocity: SIMD3<Float>(0, -0.01, 0),
+              scaleFrom: scale, scaleTo: scale * 0.8, fade: true, hold: 0.6)
     }
 
-    func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.0035) {
+    /// Glowing bits that burst out and fall.
+    func sparks(at p: SIMD3<Float>, color: UIColor, count: Int = 6, speed: Float = 0.16, size: Float = 0.0016) {
         for _ in 0..<count {
-            let bit = ModelEntity(mesh: Models.sphere(size), materials: [Models.glow(color)])
-            let v = SIMD3<Float>(Float.random(in: -0.12...0.12),
-                                 Float.random(in: 0.05...0.2),
-                                 Float.random(in: -0.12...0.12))
-            spawn(bit, at: p, life: 0.45, velocity: v, gravity: 0.5,
+            let bit = ModelEntity(mesh: Models.box(size, size, size * 3), materials: [Models.glow(color)])
+            let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
+            bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
+            spawn(bit, at: p, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
                   scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.2))
         }
     }
 
-    func sparks(at p: SIMD3<Float>) {
-        puff(at: p, color: Models.gold, count: 4, size: 0.002)
-    }
-
-    /// Rising label. Kill labels are quick (1.1 s, fading all the way); titles pass `life` and
-    /// `hold` so they stay readable for a couple of seconds before fading.
-    @discardableResult
-    func floatText(_ text: String, at p: SIMD3<Float>, color: UIColor = .white, size: Float = 0.01,
-                   life: Float = 1.1, hold: Float = 0, rise: Float = 0.035) -> Entity {
-        let key = "\(text)|\(size)"
-        let mesh: MeshResource
-        if let cached = textMeshes[key] {
-            mesh = cached
-        } else {
-            mesh = MeshResource.generateText(text,
-                                             extrusionDepth: size * 0.2,
-                                             font: .systemFont(ofSize: CGFloat(size), weight: .black),
-                                             containerFrame: .zero,
-                                             alignment: .center,
-                                             lineBreakMode: .byClipping)
-            if textMeshes.count > 160 { textMeshes.removeAll() }
-            textMeshes[key] = mesh
+    func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 6, size: Float = 0.004, speed: Float = 0.08, life: Float = 0.6) {
+        for _ in 0..<count {
+            let bit = ModelEntity(mesh: Models.sphere(size), materials: [Models.glow(color, opacity: 0.55)])
+            let v = SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.3...1), Float.random(in: -1...1)) * speed
+            spawn(bit, at: p, life: life * Float.random(in: 0.7...1.2), velocity: v, gravity: -0.02,
+                  scaleFrom: SIMD3<Float>(repeating: 0.6), scaleTo: SIMD3<Float>(repeating: 2.2))
         }
-        let model = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
-        let center = mesh.bounds.center
-        model.position = SIMD3<Float>(-center.x, -center.y, 0)
-        // A dark copy just behind and below: keeps the label readable over bright stone, red
-        // roofs, grass or whatever the room behind it looks like.
-        let shadow = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: Effects.textShadow)])
-        shadow.position = SIMD3<Float>(-center.x + size * 0.07, -center.y - size * 0.09, -size * 0.25)
-        let holder = Entity()
-        holder.addChild(shadow)
-        holder.addChild(model)
-        holder.components.set(BillboardComponent())
-        // Start above any label that began nearby a moment ago (they rise 0.035 m/s).
-        var start = p
-        for t in recentTexts where simd_distance(SIMD2(t.origin.x, t.origin.z), SIMD2(p.x, p.z)) < 0.05 {
-            start.y = max(start.y, t.origin.y + t.age * 0.035 + max(size, 0.01) * 1.4)
+    }
+
+    /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on the table.
+    func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004) {
+        let metal = Models.metal(Palette.smoke, roughness: 0.4)
+        let panel = Models.metal(color, roughness: 0.4)
+        for i in 0..<count {
+            let s = size * Float.random(in: 0.6...1.3)
+            let chunk = ModelEntity(mesh: Models.box(s, s * 0.6, s * 1.2), materials: [i % 3 == 0 ? panel : metal])
+            let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
+            spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2, fade: true, hold: 0.6,
+                  spin: Float.random(in: 8...18), floor: true)
         }
-        recentTexts.append((start, 0))
-        spawn(holder, at: start, life: life, velocity: SIMD3<Float>(0, rise, 0),
-              scaleFrom: SIMD3<Float>(repeating: 1.3), scaleTo: .one, hold: hold)
-        return holder
     }
 
-    private var currentTitle: Entity?
-
-    /// Takes a label away early (a newer one says the same thing better).
-    func remove(_ entity: Entity) {
-        guard let index = live.firstIndex(where: { $0.entity === entity }) else { return }
-        live.remove(at: index)
-        let p = entity.position
-        recentTexts.removeAll { simd_distance(SIMD2($0.origin.x, $0.origin.z), SIMD2(p.x, p.z)) < 0.001 && $0.origin.y <= p.y + 0.001 }
-        entity.removeFromParent()
+    /// A ball of fire with a flash, smoke and sparks. `size` is the fireball's radius.
+    func explosion(at p: SIMD3<Float>, size: Float, color: UIColor = Palette.orange) {
+        let flash = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(.white, opacity: 0.9)])
+        spawn(flash, at: p, life: 0.12, scaleFrom: SIMD3<Float>(repeating: size * 0.4), scaleTo: SIMD3<Float>(repeating: size * 1.1))
+        let fire = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(color, opacity: 0.8)])
+        spawn(fire, at: p, life: 0.38, velocity: SIMD3<Float>(0, size * 0.8, 0),
+              scaleFrom: SIMD3<Float>(repeating: size * 0.5), scaleTo: SIMD3<Float>(repeating: size * 1.5))
+        let core = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(Palette.gold, opacity: 0.9)])
+        spawn(core, at: p, life: 0.25, scaleFrom: SIMD3<Float>(repeating: size * 0.3), scaleTo: SIMD3<Float>(repeating: size * 0.9))
+        puff(at: p, color: Palette.smoke, count: 5, size: size * 0.35, speed: size * 2.2, life: 1.1)
+        sparks(at: p, color: Palette.gold, count: 8, speed: size * 9)
+        shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: size * 2.4, color: color)
     }
 
-    /// A big title. Only one at a time: a new title (say, "WAVE 3" right after "WAVE CLEARED")
-    /// replaces the old one instead of printing over it.
-    func title(_ text: String, at p: SIMD3<Float>, color: UIColor) {
-        if let old = currentTitle {
-            old.removeFromParent()
-            live.removeAll { $0.entity === old }
-            recentTexts.removeAll { $0.origin.y >= p.y }  // so the new title is not stacked above the old one
+    /// A flat ring that races outward along the table.
+    func shockwave(at p: SIMD3<Float>, radius: Float, color: UIColor, life: Float = 0.35) {
+        let ring = Models.ring(color, fill: 0.15)
+        spawn(ring, at: p + SIMD3<Float>(0, 0.001, 0), life: life,
+              scaleFrom: SIMD3<Float>(radius * 0.1, 1, radius * 0.1), scaleTo: SIMD3<Float>(radius, 1, radius))
+    }
+
+    func muzzle(at p: SIMD3<Float>, color: UIColor) {
+        let flash = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(color, opacity: 0.85)])
+        spawn(flash, at: p, life: 0.07, scaleFrom: SIMD3<Float>(repeating: 0.004), scaleTo: SIMD3<Float>(repeating: 0.0015))
+    }
+
+    /// Small impact: sparks in the shooter's colour.
+    func impact(at p: SIMD3<Float>, color: UIColor) {
+        sparks(at: p, color: color, count: 3, speed: 0.1, size: 0.0012)
+        let flash = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(.white, opacity: 0.8)])
+        spawn(flash, at: p, life: 0.06, scaleFrom: SIMD3<Float>(repeating: 0.0035), scaleTo: SIMD3<Float>(repeating: 0.001))
+    }
+
+    func flame(from a: SIMD3<Float>, to b: SIMD3<Float>) {
+        for k in 0..<4 {
+            let t = Float(k) / 4
+            let bit = ModelEntity(mesh: Models.sphere(0.004), materials: [Models.glow(k % 2 == 0 ? Palette.orange : Palette.gold, opacity: 0.75)])
+            let start = lerp(a, b, t * 0.5)
+            spawn(bit, at: start, life: 0.3, velocity: (b - start) / 0.3 + SIMD3<Float>(0, 0.02, 0),
+                  scaleFrom: SIMD3<Float>(repeating: 0.5), scaleTo: SIMD3<Float>(repeating: 2.2))
         }
-        currentTitle = floatText(text, at: p, color: color, size: 0.026, life: 2.8, hold: 0.65, rise: 0.008)
     }
 
-    /// A patch of churned earth left behind a tunnelling digger; fades over a few seconds.
-    func furrow(at p: SIMD3<Float>, along direction: SIMD3<Float>) {
-        let patch = ModelEntity(mesh: Models.cylinder(0.0008, 1),
-                                materials: [Models.glow(UIColor(red: 0.27, green: 0.17, blue: 0.10, alpha: 1), opacity: 0.85)])
-        let holder = Entity()
-        holder.addChild(patch)
-        holder.orientation = simd_quatf(angle: atan2(direction.x, direction.z), axis: SIMD3<Float>(0, 1, 0))
-        let size = SIMD3<Float>(0.007, 1, 0.011)
-        spawn(holder, at: p + SIMD3<Float>(0, 0.0014, 0), life: 3.5, scaleFrom: size, scaleTo: size * SIMD3<Float>(0.8, 1, 0.8))
+    /// The teleport-in column for a deploy.
+    func beamIn(at p: SIMD3<Float>, color: UIColor, radius: Float = 0.014, height: Float = 0.12) {
+        let column = Models.beam(color, opacity: 0.45)
+        spawn(column, at: p, life: 0.45, scaleFrom: SIMD3<Float>(radius, height, radius), scaleTo: SIMD3<Float>(radius * 0.1, height * 1.2, radius * 0.1))
+        shockwave(at: p, radius: radius * 2.2, color: color, life: 0.4)
+        sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)
     }
 
-    /// A slow grey wisp that swells and fades as it drifts up (smouldering ruins).
+    /// The orbital strike: a warning ring, then (call `orbitalHit`) the beam.
+    func orbitalWarning(at p: SIMD3<Float>, radius: Float, delay: Float) {
+        let ring = Models.ring(Palette.orange, fill: 0.18)
+        spawn(ring, at: p, life: delay, scaleFrom: SIMD3<Float>(radius * 1.3, 1, radius * 1.3), scaleTo: SIMD3<Float>(radius, 1, radius),
+              fade: false)
+        let pin = Models.beam(Palette.orange, opacity: 0.25)
+        spawn(pin, at: p, life: delay, scaleFrom: SIMD3<Float>(0.002, 0.6, 0.002), scaleTo: SIMD3<Float>(0.006, 0.6, 0.006), fade: false)
+    }
+
+    func orbitalHit(at p: SIMD3<Float>, radius: Float) {
+        let column = Models.beam(Palette.gold, opacity: 0.7)
+        spawn(column, at: p, life: 0.5, scaleFrom: SIMD3<Float>(radius * 0.9, 0.8, radius * 0.9), scaleTo: SIMD3<Float>(radius * 0.05, 0.8, radius * 0.05),
+              hold: 0.2)
+        explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45)
+        scorch(at: p, radius: radius * 0.8)
+    }
+
+    func empBurst(at p: SIMD3<Float>, radius: Float) {
+        let dome = ModelEntity(mesh: Models.sphere(1), materials: [Models.glow(Palette.cyan, opacity: 0.35)])
+        spawn(dome, at: p, life: 0.45, scaleFrom: SIMD3<Float>(repeating: radius * 0.2), scaleTo: SIMD3<Float>(radius, radius * 0.6, radius))
+        shockwave(at: p, radius: radius * 1.1, color: Palette.cyan, life: 0.5)
+        sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: .white, count: 10, speed: 0.25, size: 0.0012)
+    }
+
+    /// Stunned: a few sparks orbiting the head.
+    func stunSparks(at p: SIMD3<Float>) {
+        sparks(at: p, color: Palette.cyan, count: 2, speed: 0.04, size: 0.001)
+    }
+
+    /// A dark burn mark that fades over a few seconds.
+    func scorch(at p: SIMD3<Float>, radius: Float) {
+        let mark = ModelEntity(mesh: Models.cylinder(0.0004, 1), materials: [Models.glow(.black, opacity: 0.55)])
+        spawn(mark, at: SIMD3<Float>(p.x, 0.0011, p.z), life: 5, scaleFrom: SIMD3<Float>(radius, 1, radius),
+              scaleTo: SIMD3<Float>(radius * 1.1, 1, radius * 1.1), hold: 0.6)
+    }
+
     func smoke(at p: SIMD3<Float>) {
-        let wisp = ModelEntity(mesh: Models.sphere(0.006), materials: [Models.glow(UIColor(red: 0.42, green: 0.41, blue: 0.40, alpha: 1), opacity: 0.45)])
-        let drift = SIMD3<Float>(Float.random(in: -0.006...0.006), Float.random(in: 0.018...0.03), Float.random(in: -0.006...0.006))
-        spawn(wisp, at: p, life: 2.4, velocity: drift, scaleFrom: SIMD3<Float>(repeating: 0.6), scaleTo: SIMD3<Float>(repeating: 2.6))
+        let wisp = ModelEntity(mesh: Models.sphere(0.006), materials: [Models.glow(Palette.smoke, opacity: 0.45)])
+        let drift = SIMD3<Float>(Float.random(in: -0.006...0.006), Float.random(in: 0.02...0.035), Float.random(in: -0.006...0.006))
+        spawn(wisp, at: p, life: 2.2, velocity: drift, scaleFrom: SIMD3<Float>(repeating: 0.6), scaleTo: SIMD3<Float>(repeating: 2.6))
     }
 
-    func shockwave(at p: SIMD3<Float>, radius: Float) {
-        let ring = Models.wardDisc(opacity: 0.55)
-        ring.model?.materials = [Models.glow(Models.gold, opacity: 0.55)]
-        spawn(ring, at: p + SIMD3<Float>(0, 0.002, 0), life: 0.35,
-              scaleFrom: SIMD3<Float>(0.01, 1, 0.01), scaleTo: SIMD3<Float>(radius, 1, radius))
-        puff(at: p + SIMD3<Float>(0, 0.004, 0), color: Models.stone, count: 10, size: 0.003)
+    /// A streak left behind a flicked robot.
+    func trail(at p: SIMD3<Float>, color: UIColor) {
+        let bit = ModelEntity(mesh: Models.sphere(0.003), materials: [Models.glow(color, opacity: 0.6)])
+        spawn(bit, at: p, life: 0.3, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.2))
     }
 
-    func wardBurst(at p: SIMD3<Float>, radius: Float) {
-        let column = ModelEntity(mesh: Models.cylinder(1, 1), materials: [Models.glow(Models.wardBlue, opacity: 0.4)])
-        spawn(column, at: p + SIMD3<Float>(0, 0.06, 0), life: 0.6,
-              scaleFrom: SIMD3<Float>(radius, 0.01, radius), scaleTo: SIMD3<Float>(radius * 0.6, 0.12, radius * 0.6))
-        puff(at: p + SIMD3<Float>(0, 0.01, 0), color: Models.wardBlue, count: 12, size: 0.003)
+    /// A shot's trail while it flies.
+    func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor) {
+        let length = simd_distance(a, b)
+        guard length > 1e-4 else { return }
+        let line = ModelEntity(mesh: Models.box(0.0008, 0.0008, 1), materials: [Models.glow(color, opacity: 0.5)])
+        line.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
+        spawn(line, at: (a + b) / 2, life: 0.08, scaleFrom: SIMD3<Float>(1, 1, length), scaleTo: SIMD3<Float>(0.3, 0.3, length))
     }
 
-    func rock(from p: SIMD3<Float>, to target: SIMD3<Float>) {
-        let stone = ModelEntity(mesh: Models.sphere(0.003), materials: [Models.matte(Models.darkStone)])
-        let duration: Float = 0.35
-        spawn(stone, at: p, life: duration, velocity: (target - p) / duration, fade: false)
+    /// Energy orbs flowing from a point toward another (reward feedback).
+    func orbs(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, count: Int = 5) {
+        for k in 0..<count {
+            let orb = ModelEntity(mesh: Models.sphere(0.003), materials: [Models.glow(color)])
+            let life: Float = 0.55 + Float(k) * 0.05
+            let jitter = SIMD3<Float>(Float.random(in: -0.02...0.02), Float.random(in: 0.02...0.05), Float.random(in: -0.02...0.02))
+            spawn(orb, at: a + jitter, life: life, velocity: (b - a - jitter) / life, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.4),
+                  hold: 0.7)
+        }
     }
+}
+
+/// Rotation turning unit vector `a` onto unit vector `b`.
+func rotation(from a: SIMD3<Float>, to b: SIMD3<Float>) -> simd_quatf {
+    let d = simd_dot(a, b)
+    if d > 0.9999 { return simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)) }
+    if d < -0.9999 {
+        var axis = simd_cross(SIMD3<Float>(1, 0, 0), a)
+        if simd_length(axis) < 1e-4 { axis = simd_cross(SIMD3<Float>(0, 1, 0), a) }
+        return simd_quatf(angle: .pi, axis: simd_normalize(axis))
+    }
+    let axis = simd_normalize(simd_cross(a, b))
+    return simd_quatf(angle: acos(min(max(d, -1), 1)), axis: axis)
 }

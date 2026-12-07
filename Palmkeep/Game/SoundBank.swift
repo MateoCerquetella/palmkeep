@@ -3,23 +3,26 @@ import RealityKit
 
 /// Every effect lives in Resources/Sounds as `<rawValue>.wav` (made by tools/make_sounds.py).
 enum Sound: String, CaseIterable {
-    case grab, whoosh, thud, smash, slam, ward, arrow, stab, pop, coin, chain
-    case keepHit, build, crack, dig, kite, horn, clear, victory, defeat, nope, roar
+    case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
+    case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
+    case victory, defeat, coin, whoosh, click, drill, build, roar
 
     /// Per-sound loudness trim, in decibels.
     var gain: Double {
         switch self {
-        case .horn, .victory, .defeat, .clear, .roar: return -4
-        case .stab, .arrow, .dig, .coin: return -9
-        case .grab, .whoosh, .kite: return -6
-        default: return -3
+        case .laser, .hit: return -14
+        case .punch, .flame, .cannon: return -9
+        case .countdown, .click, .coin, .cardLift: return -8
+        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom: return -3
+        default: return -5
         }
     }
 
-    /// Minimum seconds between two plays of the same sound, so big chains don't turn into noise.
+    /// Minimum seconds between two plays of the same sound, so a big fight doesn't turn into noise.
     var spacing: Double {
         switch self {
-        case .pop, .coin, .thud, .stab, .arrow, .keepHit, .dig: return 0.06
+        case .laser, .hit: return 0.05
+        case .punch, .explode, .flame, .cannon: return 0.07
         default: return 0.02
         }
     }
@@ -42,10 +45,11 @@ final class SoundBank {
     // MARK: Music
 
     enum Music: String {
-        case calm = "music_calm"
+        case menu = "music_menu"
         case battle = "music_battle"
+        case overtime = "music_overtime"
 
-        var gain: Double { self == .battle ? -14 : -16 }
+        var gain: Double { self == .menu ? -16 : -13 }
     }
 
     private var musicResources: [Music: AudioFileResource] = [:]
