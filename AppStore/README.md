@@ -29,11 +29,14 @@ THREE STARS: each turret is a star, the core is all three. Two minutes, then ove
 
 - A 12-level campaign over three districts, with three bosses
 - Flick combos and supply crates to fight over (or flick a robot into)
+- Grid events mid-fight: EMP bursts, gravity glitches, laser sweeps
+- Bomb-carrying robots to flick back into their own lines
 - A bonus goal on every level: ring-outs, strikes, flawless defence, speed runs
 - Ten cards with five levels each, and a deck builder
 - Four AI personalities: rushers, turtlers, swarmers and the balanced ones
 - Resize, move and turn the board with its corner handles to fit any table
-- Spatial sound, an original score, and hand-made animated models
+- Spatial sound, a synthwave soundtrack, and hand-made animated models
+- Cyberpunk gloves over your own hands that show your flick charges
 - No hand tracking? Look and pinch works too
 
 Built for Apple Vision Pro. Uses hand tracking and table detection; nothing ever leaves your device.
@@ -64,7 +67,7 @@ tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,tower
 
 ## Screenshots and preview
 
-CI stages twelve 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, gloves, orbital, supply drop, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
+CI stages thirteen 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, gloves, orbital, supply drop, laser sweep, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
 
 On device: **Settings › Developer › Capture**. In Xcode: **Debug › Capture visionOS Screenshot**.
 

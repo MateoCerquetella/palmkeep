@@ -153,6 +153,10 @@ enum Demo {
         if game.supply == nil { game.nextSupply = game.battleTime }
         try? await Task.sleep(for: .seconds(1.1))
         if game.supply != nil { await shot("4b-supply", game) }
+        // A grid event: the laser wall halfway across the board.
+        game.startEvent(.laser)
+        try? await Task.sleep(for: .seconds(Double(Tuning.laserWarning + Tuning.laserSweep * 0.45)))
+        await shot("4c-laser", game)
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)
