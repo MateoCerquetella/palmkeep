@@ -52,6 +52,10 @@ RAIDER_CLIPS = {
 ROBOT = {"idle": "Idle", "walk": "Walk", "attack": "Attack", "held": "Jump", "fly": "Jump", "hit": "Jump",
          "die": "Death", "rise": "Jump", "taunt": "Shoot", "cheer": "Jump"}
 
+# Clip map for the Quaternius modular characters (the punks).
+PUNK = {"idle": "Idle_Gun", "walk": "Run_Shoot", "attack": "Idle_Gun_Shoot", "held": "HitRecieve_2", "fly": "Roll",
+        "hit": "HitRecieve", "die": "Death", "rise": "Interact", "taunt": "Punch_Right", "cheer": "Wave"}
+
 CHARACTERS = {
     # name: (pack, file, keep meshes (None = all), weapons [(asset path, bone)], height m, clip overrides
     #        [, prep(armature): fix-up run on the imported model before it is joined])
@@ -64,15 +68,12 @@ CHARACTERS = {
                         cheer="Idle")),
     "Warlord": (QUAT, "RobotLargeGun", None, [], 0.05, dict(ROBOT, taunt="Shoot")),
     # Allies
-    "Warden": (QUAT, "Swat", None, [], 0.05,
-               {"idle": "Idle", "walk": "Run", "attack": "Kick_Right", "held": "Idle_Neutral", "fly": "Roll",
-                "hit": "HitRecieve", "die": "Death", "rise": "Interact", "taunt": "Punch_Right", "cheer": "Wave"}),
     "Archer": (QUAT, "Hazmat", ["Character_Hazmat", "Character_Hazmat_Head", "SMG"], [], 0.048,
                {"idle": "Idle", "walk": "Walk", "attack": "Idle_Shoot", "held": "Jump_Idle", "fly": "Jump_Idle",
                 "hit": "HitReact", "die": "Death", "rise": "Jump_Land", "taunt": "No", "cheer": "Yes"}),
-    "Soldier": (QUAT, "Soldier", ["Body", "Head", "ShoulderPad.L", "ShoulderPad.R", "AK"], [], 0.05,
-                {"idle": "Idle", "walk": "Run_Gun", "attack": "Idle_Shoot", "held": "Jump_Idle", "fly": "Jump_Idle",
-                 "hit": "HitReact", "die": "Death", "rise": "Jump_Land", "taunt": "No", "cheer": "Yes"}),
+    # Street punks (Quaternius modular characters) with Quaternius sci-fi guns: the riflemen and the gunners.
+    "Soldier": (QUAT, "Punk", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiSmg", 0.85, (-0.03, 0.0))),
+    "Warden": (QUAT, "PunkPink", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiPistol", 0.5, (-0.05, -0.05))),
     # The Quaternius mech (Ultimate Space Kit) with the Toon Shooter soldier seated in place of its frog pilot.
     "Mech": (QUAT, "MechFrog", None, [], 0.06,
              {"idle": "Idle", "walk": "Walk", "attack": "Shoot_Big", "held": "Jump_NoHeight", "fly": "Jump",
@@ -296,6 +297,52 @@ def seat_pilot(arm, pilot, pose="Idle_Shoot"):
     for a in set(bpy.data.actions) - acts:
         bpy.data.actions.remove(a)
     bpy.context.scene.frame_set(0)
+
+
+def hold_gun(arm, path, length, grip, pose="Idle_Gun_Pointing", hand="Wrist.R"):
+    """Put a gun in a Quaternius modular character's right hand (the rigs carry gun clips but no gun).
+    In the aiming pose the gun's grip (gun units, (x, z): its barrel runs along +X, up is +Z) sits in
+    the palm with the barrel pointing where the character faces; it then rides the wrist bone."""
+    acts = set(bpy.data.actions)
+    parts = import_gltf(f"{QUAT}/{path}.glb")
+    meshes = [p for p in parts if p.type == "MESH"]
+    lo, hi = world_bounds(meshes)
+    k = length / (hi.x - lo.x)
+    for a in set(bpy.data.actions) - acts:
+        bpy.data.actions.remove(a)
+    # The palm and the facing in the aiming pose.
+    ad = arm.animation_data or arm.animation_data_create()
+    ad.action = next(a for a in bpy.data.actions if a.name.split("|")[-1] == pose)
+    if ad.action.slots:
+        ad.action_slot = ad.action.slots[0]
+    bpy.context.scene.frame_set(int(ad.action.frame_range[0]))
+    bpy.context.view_layer.update()
+    pb = arm.pose.bones
+    palm = (pb[hand].head + pb["Middle1.R"].head + pb["Index1.R"].head) / 3
+    posed = arm.matrix_world @ pb[hand].matrix
+    palm = arm.matrix_world @ palm
+    # Gun space -> world: barrel (+X) to the character's front (Blender -Y), up stays up, grip at the palm.
+    face = Matrix(((0, 1, 0), (-1, 0, 0), (0, 0, 1))).to_4x4()  # +X -> -Y, +Z -> +Z
+    gun = Matrix.Translation(palm) @ face @ Matrix.Scale(k, 4) @ Matrix.Translation((-grip[0], 0, -grip[1]))
+    # Back to the rest pose, carrying the gun along with the wrist.
+    ad.action = None
+    for b in pb:
+        b.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    rest = arm.matrix_world @ pb[hand].matrix
+    for p in parts:
+        if p.parent is None:
+            p.matrix_world = rest @ posed.inverted() @ gun @ p.matrix_world
+    bpy.context.view_layer.update()
+    for m in meshes:
+        mw = m.matrix_world.copy()
+        m.parent = arm
+        m.parent_type = "BONE"
+        m.parent_bone = hand
+        m.matrix_world = mw
+    for p in parts:
+        if p.type != "MESH":
+            bpy.data.objects.remove(p, do_unlink=True)
 
 
 def build_character(name, spec):

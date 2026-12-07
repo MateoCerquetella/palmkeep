@@ -8,13 +8,16 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
 
 - Cyberpunk Game Kit robots: Robot Enemy, Robot Enemy Legs Gun, Robot Enemy Large, Robot Enemy
   Large Gun, Robot Enemy Flying Gun (the raiders), Turret Teleporter (their spawn pads)
-- Toon Shooter characters: SWAT (the warden) and Character Hazmat (the tower gunner)
+- Street punks: [Punk](https://poly.pizza/m/BTALZymknF) (the riflemen) and
+  [Punk](https://poly.pizza/m/djXoqejw6w) (the tower gunners), holding a
+  [Scifi Smg](https://poly.pizza/m/NHYaHnTNIM) and a [Scifi Pistol](https://poly.pizza/m/U0Q1BrKL1y)
+- Toon Shooter: Character Hazmat (the flamer)
 - Spike Platform (the spike trap)
 - Sci-fi props: Scifi Container (the core), Scifi Pod (the gun tower), Barrier Single (walls),
   Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
 - [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
   soldier below)
-- [Character Soldier](https://poly.pizza/m/PpLF4rt4ah) (the rifle soldier and the mech's pilot)
+- [Character Soldier](https://poly.pizza/m/PpLF4rt4ah) (the mech's pilot)
 - [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
 - [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured; the board's floor
   panels and corner pylons; the crate, energy cell, terminal, container, pod, laser and shelf props)

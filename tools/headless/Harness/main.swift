@@ -898,7 +898,7 @@ func artChecks() {
         check(FileManager.default.fileExists(atPath: soundDir.appendingPathComponent("\(sound.rawValue).wav").path), "\(sound.rawValue).wav exists")
     }
     for track in [SoundBank.Music.menu, .battle, .overtime] {
-        check(FileManager.default.fileExists(atPath: soundDir.appendingPathComponent("\(track.rawValue).wav").path), "\(track.rawValue).wav exists")
+        check(FileManager.default.fileExists(atPath: soundDir.appendingPathComponent("\(track.rawValue).m4a").path), "\(track.rawValue).m4a exists")
     }
 }
 
