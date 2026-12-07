@@ -11,27 +11,17 @@ enum FakeArt {
     static var rest: [String: [String: (rotation: simd_quatf, position: SIMD3<Float>)]] = [:]
 
     static func install() {
-        let raider: [(String, String?, SIMD3<Float>, SIMD3<Float>)] = [
-            ("Body", nil, SIMD3(0, 0, 0.007), .zero),
-            ("Head", "Body", SIMD3(0, 0, 0.0195), .zero),
-            ("Ear_L", "Head", SIMD3(-0.0062, 0.0006, 0.0145), SIMD3(-0.14, -0.9, 0.17)),
-            ("Ear_R", "Head", SIMD3(0.0062, 0.0006, 0.0145), SIMD3(-0.14, 0.9, -0.17)),
-            ("Arm_L", "Body", SIMD3(-0.0098, -0.001, 0.0145), SIMD3(-0.26, 0.2, 0)),
-            ("Arm_R", "Body", SIMD3(0.0098, -0.001, 0.0145), SIMD3(-0.26, -0.2, 0)),
-            ("Leg_L", nil, SIMD3(-0.0048, 0, 0.0072), .zero),
-            ("Leg_R", nil, SIMD3(0.0048, 0, 0.0072), .zero),
-        ]
         // The characters are skinned (tools/assets/import_kaykit.py): one mesh, one animation
         // timeline carrying every clip, which the game trims per ArtClips.
-        for name in ["Gnawling", "Brute", "Warlord", "Digger", "KiteRaider", "Warden", "Archer"] {
+        for name in ArtClips.table.keys.sorted() {
             let file = model(name, joints: [])
             let end = ArtClips.table[name]?.values.map(\.end).max() ?? 1
             file.availableAnimations = [AnimationResource(definition: HeadlessClip(name: "timeline", duration: end))]
             Art.install(file, as: name)
         }
-        Art.install(model("Keep", joints: []), as: "Keep")
-        Art.install(model("ArcherTower", joints: []), as: "ArcherTower")
-        for name in ["Board", "Ruins", "Palisade", "Bramble", "Arrow", "Bow", "Market", "Shadow"] {
+        // The turret's gun swivels on its own joint.
+        Art.install(model("Turret", joints: [("TurretHead", nil, SIMD3(0, 0, 0.02), .zero)]), as: "Turret")
+        for name in ["Keep", "ArcherTower", "Ruins", "Shadow", "EnemyCore"] + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }
     }

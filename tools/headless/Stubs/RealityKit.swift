@@ -29,6 +29,7 @@ public struct simd_float4x4 {
 public struct simd_quatf: Equatable {
     public var vector: SIMD4<Float> // ix, iy, iz, r
     public init(ix: Float, iy: Float, iz: Float, r: Float) { vector = [ix, iy, iz, r] }
+    public init(vector: SIMD4<Float>) { self.vector = vector }
     public init(angle: Float, axis: SIMD3<Float>) {
         let len = (axis * axis).sum().squareRoot()
         let n = len > 0 ? axis / len : SIMD3<Float>(0, 1, 0)
@@ -53,6 +54,15 @@ public struct simd_quatf: Equatable {
     SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
 }
 
+public func simd_slerp(_ a: simd_quatf, _ b: simd_quatf, _ t: Float) -> simd_quatf {
+    var bv = b.vector
+    var d = (a.vector * bv).sum()
+    if d < 0 { bv = -bv; d = -d }
+    var v = a.vector + (bv - a.vector) * t
+    let l = (v * v).sum().squareRoot()
+    if l > 1e-6 { v /= l }
+    return simd_quatf(vector: v)
+}
 public func simd_dot(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float { (a * b).sum() }
 public func simd_dot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { (a * b).sum() }
 public func simd_length_squared(_ v: SIMD2<Float>) -> Float { (v * v).sum() }
@@ -62,6 +72,7 @@ public func simd_length(_ v: SIMD3<Float>) -> Float { simd_length_squared(v).squ
 public func simd_distance(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float { simd_length(a - b) }
 public func simd_distance(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float { simd_length(a - b) }
 public func simd_normalize(_ v: SIMD3<Float>) -> SIMD3<Float> { v / simd_length(v) }
+public func simd_normalize(_ v: SIMD2<Float>) -> SIMD2<Float> { v / simd_length(v) }
 public func simd_cross(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> SIMD3<Float> { SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
 
 // MARK: - QuartzCore
@@ -137,6 +148,17 @@ public struct PhysicallyBasedMaterial: Material {
         public init(floatLiteral value: Float) { scale = value }
     }
     public enum Blending { case opaque; case transparent(opacity: Opacity) }
+    public struct BaseColor { public var tint: UIColor; public init(tint: UIColor = .white) { self.tint = tint } }
+    public struct EmissiveColor { public var color: UIColor; public init(color: UIColor = .black) { self.color = color } }
+    public struct Roughness: ExpressibleByFloatLiteral { public var scale: Float; public init(floatLiteral v: Float) { scale = v } }
+    public struct Metallic: ExpressibleByFloatLiteral { public var scale: Float; public init(floatLiteral v: Float) { scale = v } }
+    public var baseColor = BaseColor()
+    public var emissiveColor = EmissiveColor()
+    public var emissiveIntensity: Float = 1
+    public var roughness = Roughness(floatLiteral: 1)
+    public var metallic = Metallic(floatLiteral: 0)
+    public var blending: Blending = .opaque
+    public init() {}
 }
 
 public struct UnlitMaterial: Material {

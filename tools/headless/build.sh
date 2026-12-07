@@ -9,7 +9,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODE="${1:-run}"
-docker run --rm -e FRAMES="${FRAMES:-0}" -e BALANCE_ONLY="${BALANCE_ONLY:-0}" -e RUNS="${RUNS:-6}" -e TUNE="${TUNE:-}" -e NO_ART="${NO_ART:-0}" -e BOSS_LOG="${BOSS_LOG:-0}" -e DIFFICULTY="${DIFFICULTY:-normal}" -e SHOTS="${SHOTS:-0}" -e ECON_LOG="${ECON_LOG:-0}" -v "$ROOT":/src -w /src swift:6.1-noble bash -euo pipefail -c '
+docker run --rm -e BALANCE_ONLY="${BALANCE_ONLY:-0}" -e RUNS="${RUNS:-6}" -e NO_ART="${NO_ART:-0}" -e SHOTS="${SHOTS:-0}" -e BATTLE_LOG="${BATTLE_LOG:-0}" -v "$ROOT":/src -w /src swift:6.1-noble bash -euo pipefail -c '
 OUT=/tmp/headless; mkdir -p $OUT/mods; cd /src
 S=tools/headless/Stubs
 FLAGS="-swift-version 5 -O -D DEBUG"

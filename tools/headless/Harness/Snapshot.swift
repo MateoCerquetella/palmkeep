@@ -15,6 +15,28 @@ enum Snapshot {
     /// ahead and 0.5 m below the head, facing it.
     static let eye = SIMD3<Float>(0, 0.5, 0.6)
 
+    private static var pending: [(name: String, at: Double)] = []
+
+    /// Takes a shot `after` seconds from now (on a later `tick`).
+    static func queue(_ name: String, _ w: World, after: Double) {
+        guard enabled, !pending.contains(where: { $0.name == name }) else { return }
+        pending.append((name, w.time + after))
+    }
+
+    static func tick(_ w: World) {
+        guard enabled else { return }
+        for p in pending where w.time >= p.at { take(p.name, w) }
+        pending.removeAll { w.time >= $0.at }
+    }
+
+    /// The design-review set: brief, a skilled battle with a flick, and the results.
+    static func staged() {
+        let w = World()
+        w.setUp(level: 8)
+        take("01-brief", w)
+        _ = play(level: 8, style: .skilled, shots: true)
+    }
+
     static func take(_ name: String, _ w: World, note: String = "") {
         guard enabled, let board = w.game.board else { return }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -33,32 +55,24 @@ enum Snapshot {
             ]
             hands.append(pts.mapValues { arr(board.convert(position: $0, from: nil)) })
         }
-        var hud: [String: Any] = [:]
-        if let h = game.hud, h.parent === board, h.isEnabled {
-            hud["position"] = arr(h.position)
-            hud["floor"] = game.feel.hudFloor  // the panel's lower edge, in board space
+        let popups: [[String: Any]] = game.popups.map { p in
+            ["text": p.text, "style": "\(p.style)", "tone": "\(p.tone)",
+             "position": arr(game.popupAnchors[p.id]?.entity.position ?? .zero)]
         }
         let state: [String: Any] = [
-            "phase": "\(game.phase)", "embers": game.embers, "wave": game.wave, "waveTitle": game.waveTitle,
-            "keepHP": game.keepHP, "keepMaxHP": game.keepMaxHP, "slamCharge": game.slamCharge,
-            "wardCharge": game.wardCharge, "toast": game.toast ?? "", "enemiesLeft": game.enemiesLeft,
-            "tutorialStep": game.tutorialStep, "tutorialText": game.tutorialText,
-            "bossHealth": game.bossHealth ?? -1, "paused": game.paused,
-            "selected": game.selectedItem.map { "\($0)" } ?? "", "bestChain": game.bestChain,
-            "totalKills": game.totalKills, "recordWave": game.recordWave, "endless": game.endless,
-            "difficulty": game.runDifficulty.title,
-            "feat": game.latestFeat.map { ["title": $0.title, "detail": $0.detail] } ?? [:],
-            "shop": ShopItem.allCases.map { ["name": $0.title, "price": game.price(of: $0), "owned": game.owned($0),
-                                              "soldOut": game.isSoldOut($0)] as [String: Any] },
-            // The bot plays with simulated hands, so show the HUD a hand-tracking player sees.
-            "handTracking": true,
-            "preview": game.nextWavePreview.map { ["title": $0.kind.title(plural: $0.count != 1), "count": $0.count,
-                                                   "boss": $0.kind.isBoss, "isNew": $0.isNew] as [String: Any] },
+            "phase": "\(game.phase)", "level": game.levelID, "levelName": game.level.name,
+            "energy": game.energy, "hand": game.hand.map { $0?.rawValue ?? "" }, "next": game.nextCard?.rawValue ?? "",
+            "secondsLeft": game.secondsLeft, "overtime": game.overtime, "countdown": game.countdown ?? -1,
+            "playerStars": game.playerStars, "enemyStars": game.enemyStars,
+            "structureHealth": game.structureHealth, "flickCharges": game.flickCharges,
+            "bossHealth": game.bossHealth ?? -1, "paused": game.paused, "toast": game.toast ?? "",
+            "tutorialStep": game.tutorialStep ?? -1, "popups": popups,
+            "result": game.result.map { ["won": $0.won, "stars": $0.stars, "scrap": $0.scrap] as [String: Any] } ?? [:],
         ]
         let doc: [String: Any] = [
             "name": name, "note": note, "time": w.time,
             "camera": ["eye": arr(eye), "target": arr(SIMD3<Float>(0, 0.05, -0.1))],
-            "assets": assets, "prims": prims, "hands": hands, "hud": hud, "state": state,
+            "assets": assets, "prims": prims, "hands": hands, "state": state,
         ]
         if let data = try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: dir.appendingPathComponent("\(name).json"))

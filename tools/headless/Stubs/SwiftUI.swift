@@ -1,7 +1,7 @@
-import Foundation
+@_exported import Foundation
 // Type-checking stand-in for the slice of SwiftUI (and RealityView) Palmkeep's UI uses.
-// Nothing here renders; it exists so `build.sh --typecheck-ui` can catch type errors
-// between the UI files and the game code on Linux.
+// Nothing here renders; it exists so `build.sh --typecheck-only` can catch type errors
+// between the UI files and the game code on Linux. Modifiers erase to AnyView.
 @_exported import RealityKit
 @_exported import Observation
 
@@ -30,11 +30,14 @@ public struct AnyView: View {
 }
 public struct EmptyView: View { public init() {}; public typealias Body = Never }
 
+// MARK: - Styles and shapes
+
 public protocol ShapeStyle {}
-public protocol Shape: ShapeStyle {}
 public struct Color: ShapeStyle, View {
     public typealias Body = Never
-    public static let green = Color(), red = Color(), cyan = Color(), gray = Color(), orange = Color()
+    public init(red: Double, green: Double, blue: Double, opacity: Double = 1) {}
+    init() {}
+    public static let green = Color(), red = Color(), cyan = Color(), gray = Color(), orange = Color(), black = Color()
     public static let yellow = Color(), clear = Color(), secondary = Color(), accentColor = Color(), purple = Color()
     public static let white = Color()
     public func opacity(_ o: Double) -> Color { self }
@@ -43,39 +46,67 @@ public struct HierarchicalShapeStyle: ShapeStyle { public static let secondary =
 extension ShapeStyle where Self == Color {
     public static var orange: Color { .orange }
     public static var yellow: Color { .yellow }
-    public static var white: Color { .white }
+    public static var white: Color { Color.white }
+    public static var black: Color { Color.black }
+    public static var gray: Color { Color.gray }
+    public static var clear: Color { Color.clear }
 }
 extension ShapeStyle where Self == HierarchicalShapeStyle {
     public static var secondary: HierarchicalShapeStyle { HierarchicalShapeStyle() }
 }
-public struct RoundedRectangle: Shape { public init(cornerRadius: CGFloat) {} }
-public struct Capsule: Shape { public init() {} }
-public struct Circle: Shape { public init() {} }
+public struct UnitPoint {
+    public static let top = UnitPoint(), bottom = UnitPoint(), leading = UnitPoint(), trailing = UnitPoint(), center = UnitPoint()
+}
+public struct LinearGradient: ShapeStyle, View {
+    public typealias Body = Never
+    public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {}
+}
+public struct Angle {
+    public static func degrees(_ d: Double) -> Angle { Angle() }
+}
+
+public protocol Shape: ShapeStyle, View {}
+extension Shape {
+    public func fill<S: ShapeStyle>(_ s: S) -> AnyView { AnyView(EmptyView()) }
+    public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> AnyView { AnyView(EmptyView()) }
+    public func trim(from: CGFloat = 0, to: CGFloat = 1) -> TrimmedShape { TrimmedShape() }
+}
+public struct TrimmedShape: Shape { public typealias Body = Never }
+public struct RoundedRectangle: Shape { public typealias Body = Never; public init(cornerRadius: CGFloat) {} }
+public struct Capsule: Shape { public typealias Body = Never; public init() {} }
+public struct Circle: Shape { public typealias Body = Never; public init() {} }
+
 public struct GridItem {
     public enum Size { case fixed(CGFloat), flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity), adaptive(minimum: CGFloat, maximum: CGFloat = .infinity) }
     public init(_ size: Size = .flexible(), spacing: CGFloat? = nil) {}
 }
-public struct LazyVGrid: View {
-    public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil,
-                @ViewBuilder content: () -> AnyView) {}
-    public typealias Body = Never
-}
 
 public struct Font {
-    public enum Weight { case bold, semibold, regular, black }
+    public enum Weight { case bold, semibold, regular, black, heavy }
+    public enum Design { case `default`, rounded, monospaced }
     public static let extraLargeTitle = Font(), title = Font(), title2 = Font(), title3 = Font()
     public static let headline = Font(), body = Font(), callout = Font(), caption = Font(), caption2 = Font(), footnote = Font(), subheadline = Font()
+    public static func system(size: CGFloat, weight: Weight = .regular, design: Design = .default) -> Font { Font() }
     public func weight(_ w: Weight) -> Font { self }
 }
 
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom }
+public struct Alignment {
+    public static let leading = Alignment(), center = Alignment(), trailing = Alignment(), top = Alignment(), bottom = Alignment()
+}
 public enum Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2), top = Set(rawValue: 4), bottom = Set(rawValue: 8) } }
+    public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2), top = Set(rawValue: 4), bottom = Set(rawValue: 8), leading = Set(rawValue: 16), trailing = Set(rawValue: 32) } }
 public enum ControlSize { case small, regular, large, extraLarge }
 public enum ButtonRole { case destructive, cancel }
 public struct AnyTransition { public static let opacity = AnyTransition() }
-public struct Animation { public static func easeInOut(duration: Double) -> Animation { Animation() } }
+public struct Animation {
+    public static func easeInOut(duration: Double) -> Animation { Animation() }
+    public static func easeIn(duration: Double) -> Animation { Animation() }
+    public static func spring(response: Double = 0.5, dampingFraction: Double = 0.8) -> Animation { Animation() }
+    public func delay(_ d: Double) -> Animation { self }
+}
+@MainActor public func withAnimation<R>(_ a: Animation? = nil, _ body: () throws -> R) rethrows -> R { try body() }
 public enum Visibility { case automatic, visible, hidden }
 
 public protocol PrimitiveButtonStyle {}
@@ -91,6 +122,7 @@ public struct Text: View {
     public typealias Body = Never
     public func font(_ f: Font?) -> Text { self }
     public func monospacedDigit() -> Text { self }
+    public func tracking(_ t: CGFloat) -> Text { self }
 }
 public enum AccessibilityChildBehavior { case ignore, contain, combine }
 public struct Label: View {
@@ -108,13 +140,32 @@ public struct HStack: View {
     public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
-public struct ForEach<Data: RandomAccessCollection>: View where Data.Element: Identifiable {
-    public init(_ data: Data, @ViewBuilder content: @escaping (Data.Element) -> AnyView) {}
+public struct ZStack: View {
+    public init(alignment: Alignment = .center, @ViewBuilder content: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct Group: View {
+    public init(@ViewBuilder content: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct CGSizeStub { public var width: CGFloat = 0; public var height: CGFloat = 0 }
+public struct GeometryProxy { public var size = CGSizeStub() }
+public struct GeometryReader: View {
+    public init(@ViewBuilder content: @escaping (GeometryProxy) -> AnyView) {}
+    public typealias Body = Never
+}
+public struct ForEach<Data: RandomAccessCollection>: View {
+    public init(_ data: Data, @ViewBuilder content: @escaping (Data.Element) -> AnyView) where Data.Element: Identifiable {}
+    public init<ID: Hashable>(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder content: @escaping (Data.Element) -> AnyView) {}
+    /// RealityView attachments: `ForEach(items) { Attachment(id:) { ... } }`.
+    public init(_ data: Data, content: @escaping (Data.Element) -> Attachment) where Data.Element: Identifiable {}
     public typealias Body = Never
 }
 public struct Button: View {
     public init(_ title: String, action: @escaping () -> Void) {}
     public init(_ title: String, role: ButtonRole?, action: @escaping () -> Void) {}
+    public init(_ title: String, systemImage: String, action: @escaping () -> Void) {}
+    public init(_ title: String, systemImage: String, role: ButtonRole?, action: @escaping () -> Void) {}
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> AnyView) {}
     public typealias Body = Never
 }
@@ -122,8 +173,9 @@ public struct ScrollView: View {
     public init(@ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
-public struct DisclosureGroup: View {
-    public init(_ title: String, @ViewBuilder content: () -> AnyView) {}
+public struct LazyVGrid: View {
+    public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil,
+                @ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
 public struct Slider: View {
@@ -135,21 +187,32 @@ public struct Toggle: View {
     public typealias Body = Never
 }
 public struct ProgressView: View {
+    public init() {}
     public init(_ title: String) {}
     public init(value: Double, total: Double = 1) {}
-    public init(value: Double, total: Double = 1, @ViewBuilder label: () -> AnyView) {}
     public typealias Body = Never
 }
 
-// MARK: - Modifiers (all erase to AnyView)
+// MARK: - View modifiers
+
+public struct _ViewModifierContent: View { public typealias Body = Never }
+@MainActor @preconcurrency public protocol ViewModifier {
+    associatedtype Body: View
+    typealias Content = _ViewModifierContent
+    @ViewBuilder func body(content: Content) -> Body
+}
 
 extension View {
+    public func modifier<M: ViewModifier>(_ m: M) -> AnyView { AnyView(self) }
     public func font(_ f: Font?) -> AnyView { AnyView(self) }
     public func foregroundStyle<S: ShapeStyle>(_ s: S) -> AnyView { AnyView(self) }
     public func padding() -> AnyView { AnyView(self) }
     public func padding(_ length: CGFloat) -> AnyView { AnyView(self) }
     public func padding(_ edges: Edge.Set, _ length: CGFloat? = nil) -> AnyView { AnyView(self) }
-    public func frame(width: CGFloat? = nil, height: CGFloat? = nil) -> AnyView { AnyView(self) }
+    public func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> AnyView { AnyView(self) }
+    public func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat? = nil,
+                      alignment: Alignment = .center) -> AnyView { AnyView(self) }
+    public func fixedSize() -> AnyView { AnyView(self) }
     public func buttonStyle<S: PrimitiveButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
     public func tint(_ c: Color?) -> AnyView { AnyView(self) }
     public func environment<T: AnyObject & Observable>(_ object: T?) -> AnyView { AnyView(self) }
@@ -159,6 +222,17 @@ extension View {
     public func gesture<G: Gesture>(_ g: G) -> AnyView { AnyView(self) }
     public func simultaneousGesture<G: Gesture>(_ g: G) -> AnyView { AnyView(self) }
     public func background<S: ShapeStyle, Sh: Shape>(_ s: S, in shape: Sh) -> AnyView { AnyView(self) }
+    public func background<V: View>(_ v: V) -> AnyView { AnyView(self) }
+    public func overlay<V: View>(_ v: V) -> AnyView { AnyView(self) }
+    public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
+    public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
+    public func opacity(_ o: Double) -> AnyView { AnyView(self) }
+    public func rotationEffect(_ a: Angle) -> AnyView { AnyView(self) }
+    public func allowsHitTesting(_ on: Bool) -> AnyView { AnyView(self) }
+    public func lineLimit(_ n: Int?) -> AnyView { AnyView(self) }
+    public func minimumScaleFactor(_ f: CGFloat) -> AnyView { AnyView(self) }
+    public func tracking(_ t: CGFloat) -> AnyView { AnyView(self) }
+    public func monospacedDigit() -> AnyView { AnyView(self) }
     public func animation<V: Equatable>(_ a: Animation?, value: V) -> AnyView { AnyView(self) }
     public func controlSize(_ s: ControlSize) -> AnyView { AnyView(self) }
     public func task(_ action: @escaping @Sendable () async -> Void) -> AnyView { AnyView(self) }
@@ -175,8 +249,13 @@ extension View {
 // MARK: - State and environment
 
 @propertyWrapper public struct State<Value> {
-    public init(wrappedValue: Value) { self.wrappedValue = wrappedValue }
-    public var wrappedValue: Value
+    private let box: Box
+    final class Box { var value: Value; init(_ v: Value) { value = v } }
+    public init(wrappedValue: Value) { box = Box(wrappedValue) }
+    public var wrappedValue: Value {
+        get { box.value }
+        nonmutating set { box.value = newValue }
+    }
 }
 
 public struct Binding<Value> {
@@ -277,13 +356,15 @@ public struct RealityViewContent {
     public func subscribe<E>(to event: E.Type, _ handler: @escaping (E) -> Void) -> EventSubscription { EventSubscription() }
 }
 public struct RealityViewAttachments {
-    @MainActor public func entity(for id: String) -> ViewAttachmentEntity? { nil }
+    @MainActor public func entity(for id: some Hashable) -> ViewAttachmentEntity? { nil }
 }
 public struct Attachment {
-    public init<V: View>(id: String, @ViewBuilder content: () -> V) {}
+    public init<V: View>(id: some Hashable, @ViewBuilder content: () -> V) {}
 }
 @resultBuilder public enum AttachmentContentBuilder {
-    public static func buildBlock(_ parts: Attachment...) -> [Attachment] { parts }
+    public static func buildExpression(_ a: Attachment) -> [Attachment] { [a] }
+    public static func buildExpression<D>(_ f: ForEach<D>) -> [Attachment] { [] }
+    public static func buildBlock(_ parts: [Attachment]...) -> [Attachment] { parts.flatMap { $0 } }
 }
 public struct RealityView: View {
     public init(make: @escaping @MainActor (inout RealityViewContent, RealityViewAttachments) async -> Void,

@@ -10,6 +10,10 @@ public final class UIColor: @unchecked Sendable {
     public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     public static let black = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
     public static let yellow = UIColor(red: 1, green: 1, blue: 0, alpha: 1)
+    @discardableResult
+    public func getRed(_ r: inout CGFloat, green g: inout CGFloat, blue b: inout CGFloat, alpha a: inout CGFloat) -> Bool {
+        r = CGFloat(rgba.x); g = CGFloat(rgba.y); b = CGFloat(rgba.z); a = CGFloat(rgba.w); return true
+    }
 }
 
 public final class UIFont {
