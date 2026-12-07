@@ -81,6 +81,8 @@ private struct NeonButtonBody: View {
         label
             .font(Look.label(20))
             .textCase(.uppercase)
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
             .foregroundStyle(prominent ? Look.ink : tint)
@@ -128,7 +130,7 @@ struct NeonPanel: ViewModifier {
     func body(content: Content) -> some View {
         let shape = Chamfer(cut: radius * 0.7)
         content
-            .background(Look.ink.opacity(0.86), in: shape)
+            .background(Look.ink.opacity(0.93), in: shape)
             .overlay(shape.stroke(accent.opacity(0.75), lineWidth: 1.5))
             // A bright tab along the top edge, just past the cut corner: the panel's "label".
             .overlay(ZStack(alignment: .topLeading) {
@@ -564,25 +566,28 @@ struct BoardControls: View {
     let game: GameController
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "arrow.up.left.and.arrow.down.right").foregroundStyle(.white.opacity(0.6))
-            Text("Drag the corners, or").font(Look.label(18)).foregroundStyle(.white.opacity(0.6))
-            Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
-                .buttonStyle(.neonIcon())
-                .accessibilityLabel("Smaller board")
-            Text("\(Int((game.boardSize * 100).rounded()))%")
-                .font(Look.label(20)).monospacedDigit().foregroundStyle(.white).frame(width: 64)
-            Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
-                .buttonStyle(.neonIcon())
-                .accessibilityLabel("Bigger board")
-            Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
-                .buttonStyle(.neonIcon())
-                .accessibilityLabel("Turn the board")
-            Button { game.fitToTable() } label: {
-                Label("Fit table", systemImage: "rectangle.dashed").font(Look.label(18))
+        VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
+                    .buttonStyle(.neonIcon())
+                    .accessibilityLabel("Smaller board")
+                Text("\(Int((game.boardSize * 100).rounded()))%")
+                    .font(Look.label(20)).monospacedDigit().foregroundStyle(.white).frame(width: 64)
+                Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
+                    .buttonStyle(.neonIcon())
+                    .accessibilityLabel("Bigger board")
+                Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
+                    .buttonStyle(.neonIcon())
+                    .accessibilityLabel("Turn the board")
+                Button { game.fitToTable() } label: {
+                    Label("Fit table", systemImage: "rectangle.dashed").font(Look.label(18))
+                }
+                .buttonStyle(.neon(Look.cyan, prominent: false))
+                .accessibilityLabel("Fit the board to the table")
             }
-            .buttonStyle(.neon(Look.cyan, prominent: false))
-            .accessibilityLabel("Fit the board to the table")
+            Label("or drag the board's glowing corners", systemImage: "arrow.up.left.and.arrow.down.right")
+                .font(Look.body(16))
+                .foregroundStyle(.white.opacity(0.55))
         }
     }
 }
