@@ -9,7 +9,8 @@ struct PalmkeepApp: App {
             ContentView()
                 .environment(appModel)
         }
-        .defaultSize(width: 560, height: 700)
+        .defaultSize(width: 880, height: 780)
+        .windowResizability(.contentMinSize)
 
         ImmersiveSpace(id: AppModel.arenaID) {
             ArenaView()

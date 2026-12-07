@@ -320,6 +320,13 @@ extension Scene {
     public func defaultSize(width: CGFloat, height: CGFloat) -> AnyScene { AnyScene() }
     public func immersionStyle(selection: Binding<any ImmersionStyle>, in styles: any ImmersionStyle...) -> AnyScene { AnyScene() }
     public func upperLimbVisibility(_ v: Visibility) -> AnyScene { AnyScene() }
+    public func windowResizability(_ r: WindowResizability) -> AnyScene { AnyScene() }
+}
+
+public struct WindowResizability: Sendable {
+    public static let automatic = WindowResizability()
+    public static let contentSize = WindowResizability()
+    public static let contentMinSize = WindowResizability()
 }
 
 // MARK: - Gestures

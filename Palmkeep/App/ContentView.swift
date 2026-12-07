@@ -30,6 +30,8 @@ struct ContentView: View {
                     } label: {
                         Label(t.rawValue, systemImage: t.symbol)
                             .font(Look.label(18))
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 8)
                     }
                     .buttonStyle(.borderedProminent)
@@ -43,6 +45,7 @@ struct ContentView: View {
                     Text("\(game.progress.scrap)").monospacedDigit()
                 }
                 .font(Look.display(22))
+                .fixedSize()
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(game.progress.totalStars) stars, \(game.progress.scrap) scrap")
             }
@@ -55,6 +58,8 @@ struct ContentView: View {
             }
         }
         .padding(30)
+        // Four level tiles side by side, never wrapped words.
+        .frame(minWidth: 780, minHeight: 680)
         .onAppear { appModel.launcherOpen = true }
         .onDisappear { appModel.launcherOpen = false }
         #if DEBUG
@@ -73,6 +78,9 @@ struct ContentView: View {
             tab = .deck
             try? await Task.sleep(for: .seconds(1))
             await Demo.shot("0-deck", appModel.game)
+            tab = .settings
+            try? await Task.sleep(for: .seconds(1))
+            await Demo.shot("0-settings", appModel.game)
             tab = .campaign
         }
         await play()
@@ -86,9 +94,12 @@ struct ContentView: View {
                 Text("PALMKEEP")
                     .font(Look.display(52))
                     .tracking(8)
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(LinearGradient(colors: [Look.cyan, Look.magenta], startPoint: .leading, endPoint: .trailing))
                 Text("Tabletop robot war. Flick them off your desk.")
                     .font(Look.label(18))
+                    .lineLimit(1)
                     .foregroundStyle(.secondary)
             }
             Spacer()
