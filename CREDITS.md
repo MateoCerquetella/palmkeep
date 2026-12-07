@@ -29,3 +29,17 @@ The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay
 
 The neon longbow, the arrow and the kite are Palmkeep's own (`tools/assets/build_assets.py` and
 `Models.swift`).
+
+## Music
+
+All three loops are [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from
+[OpenGameArt](https://opengameart.org):
+
+- Menu: [Electric City, part 1](https://opengameart.org/content/electric-city) by **Tsorthan Grove**
+- Battle: [Electric City, part 2](https://opengameart.org/content/electric-city) by **Tsorthan Grove**
+- Overtime: [Cyber Runner](https://opengameart.org/content/cyber-runner-music) by **Luis Zuno
+  (ansimuz)**
+
+`tools/fetch_music.sh` downloads them and encodes them for the app. Thank you, Tsorthan and Luis.
+
+Sound effects are Palmkeep's own (`tools/make_sounds.py`).

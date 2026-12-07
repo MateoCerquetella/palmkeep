@@ -103,7 +103,7 @@ All gameplay runs in **board-local space**: +Z points at the player and y = 0 is
 
 ## Art, sound and music
 
-The characters and buildings are hand-made CC0 models: Quaternius and KayKit, converted for RealityKit by `tools/assets/import_kaykit.py`. See [CREDITS.md](CREDITS.md) and the project skill `.claude/skills/palmkeep-art`. Units are tinted per team at load time: cyan for yours, red for theirs. Sound effects come from `tools/make_sounds.py` and music from `tools/make_music.py`. Both are original and generated with the Python standard library.
+The characters and buildings are hand-made CC0 models: Quaternius and KayKit, converted for RealityKit by `tools/assets/import_kaykit.py`. See [CREDITS.md](CREDITS.md) and the project skill `.claude/skills/palmkeep-art`. Units are tinted per team at load time: cyan for yours, red for theirs. Sound effects come from `tools/make_sounds.py` (original, made with the Python standard library). The music is CC0 synthwave from OpenGameArt (Electric City by Tsorthan Grove, Cyber Runner by ansimuz), fetched and encoded by `tools/fetch_music.sh`.
 
 ## Tests
 

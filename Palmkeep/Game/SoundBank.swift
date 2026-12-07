@@ -64,7 +64,7 @@ final class SoundBank {
         if let current = musicPlayer, current.track == track, current.entity.parent === parent { return }
         stopMusic()
         if musicResources[track] == nil {
-            musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).wav",
+            musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).m4a",
                                                                 configuration: .init(shouldLoop: true))
         }
         guard let resource = musicResources[track] else { return }

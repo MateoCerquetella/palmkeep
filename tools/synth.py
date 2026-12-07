@@ -1,4 +1,4 @@
-"""Small DSP toolkit shared by make_sounds.py and make_music.py.
+"""Small DSP toolkit used by make_sounds.py.
 
 Pure Python standard library, so both generators stay re-runnable anywhere with no dependencies.
 Signals are plain lists of floats at RATE. Oscillators are band-limited (PolyBLEP) so nothing
