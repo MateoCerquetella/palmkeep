@@ -97,7 +97,7 @@ final class Effects {
 
     /// Glowing bits that burst out and fall.
     func sparks(at p: SIMD3<Float>, color: UIColor, count: Int = 6, speed: Float = 0.16, size: Float = 0.0016) {
-        for _ in 0..<count {
+        for _ in 0..<count where live.count < budget {
             let bit = ModelEntity(mesh: Models.box(size, size, size * 3), materials: [Models.glow(color)])
             let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
             bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
@@ -107,7 +107,7 @@ final class Effects {
     }
 
     func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 6, size: Float = 0.004, speed: Float = 0.08, life: Float = 0.6) {
-        for _ in 0..<count {
+        for _ in 0..<count where live.count < budget {
             let bit = ModelEntity(mesh: Models.sphere(size), materials: [Models.glow(color, opacity: 0.55)])
             let v = SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.3...1), Float.random(in: -1...1)) * speed
             spawn(bit, at: p, life: life * Float.random(in: 0.7...1.2), velocity: v, gravity: -0.02,
@@ -119,7 +119,7 @@ final class Effects {
     func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004) {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(color, roughness: 0.4)
-        for i in 0..<count {
+        for i in 0..<count where live.count < budget {
             // Three sizes, not a random one: each distinct size is a new mesh to build.
             let s = size * [0.7, 1, 1.3][i % 3]
             let chunk = ModelEntity(mesh: Models.box(s, s * 0.6, s * 1.2), materials: [i % 3 == 0 ? panel : metal])

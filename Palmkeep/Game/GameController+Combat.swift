@@ -91,7 +91,10 @@ extension GameController {
                 if c.stateTime > 0.55 { setState(c, c.isStructure ? .attacking : .moving) }
             case .stunned:
                 c.stun -= dt
-                if Int(c.age * 10) % 4 == 0 { effects.stunSparks(at: c.aimPoint + SIMD3<Float>(0, 0.02 * c.stats.scale, 0)) }
+                // A little burst five times a second (once per tick of a 0.2 s beat, not every frame of it).
+                if Int(c.age * 5) != Int((c.age - dt) * 5) {
+                    effects.stunSparks(at: c.aimPoint + SIMD3<Float>(0, 0.02 * c.stats.scale, 0))
+                }
                 if c.stun <= 0 { setState(c, c.isStructure ? .attacking : .moving) }
             case .airborne, .falling:
                 updateAirborne(c, dt: dt)
