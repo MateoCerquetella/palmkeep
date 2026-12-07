@@ -47,6 +47,10 @@ There are 12 levels in three districts: Neon Docks, Chrome Heights and The Core.
 
 ![The launcher: campaign map](docs/launcher.jpg)
 
+### Feats
+
+Thirteen lifetime goals, in the launcher's Feats tab, count across the campaign and the Gauntlet: ring-outs (1, 50, 250), strikes, bomb tosses, hacks, elite bounties, a 4-chain, supply drops, 25 wins, Gauntlet runs of 5 and 10 rounds, and three stars everywhere. Each pays scrap once, and the results panel says when one lands.
+
 Level 1 teaches by showing. A ghost fingertip drags a card onto the board, then two robots walk in to be flicked.
 
 ### Gauntlet

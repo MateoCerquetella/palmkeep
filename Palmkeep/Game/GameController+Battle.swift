@@ -425,7 +425,7 @@ extension GameController {
 
     private func showResults() {
         endTimer = nil
-        guard let outcome = pendingResult else { return }
+        guard var outcome = pendingResult else { return }
         pendingResult = nil
         do {
             var p = progress
@@ -444,6 +444,14 @@ extension GameController {
             }
             p.scrap += outcome.scrap
             if level.tutorial { p.tutorialDone = true }
+            let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
+                                            (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
+                                            (.wins, outcome.won ? 1 : 0)]
+            for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
+            p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
+            outcome.feats = p.claimFeats()
+            // Paid into the save by claimFeats; shown in the results' scrap too.
+            outcome.scrap += outcome.feats.reduce(0) { $0 + $1.reward }
             progress = p
             if GameController.persistsProgress { p.save() }
         }

@@ -47,6 +47,8 @@ struct BattleResult: Equatable {
     var gauntletOpened = false
     /// Gauntlet elites flicked off the table.
     var elites = 0
+    /// Feats this battle completed (their scrap is already paid).
+    var feats: [Feat] = []
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by

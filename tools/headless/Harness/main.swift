@@ -1134,6 +1134,8 @@ func gauntletChecks() {
           "an elite has \(Tuning.eliteHealth)× health and a gold mark")
     w.idle(0.7)
     elite.stats.speed = 0
+    g.breakShield(elite)
+    elite.bomb = false
     g.energy = 0
     g.launch(elite, along: SIMD3(1, 0, 0), power: 2)
     w.idle(2)
@@ -1159,6 +1161,35 @@ func gauntletChecks() {
     w4.game.finish(won: true)
     w4.idle(3)
     check(w4.game.result?.gauntletOpened == false, "a repeat win doesn't")
+}
+
+@MainActor
+func featChecks() {
+    print("Feats")
+    var p = Progress()
+    check(p.claimFeats().isEmpty, "a fresh save has no feats")
+    p.counters[Lifetime.ringOuts.rawValue] = 49
+    let scrap = p.scrap
+    let first = p.claimFeats()
+    check(first == [.firstOut] && p.scrap == scrap + Feat.firstOut.reward, "the first ring-out pays its feat once")
+    check(p.claimFeats().isEmpty, "and only once")
+    check(abs(p.progress(of: .sweeper) - 0.98) < 1e-6, "progress shows how close the next one is")
+    let data = try! JSONEncoder().encode(p)
+    let back = try! JSONDecoder().decode(Progress.self, from: data)
+    check(back.feats == [.firstOut] && back.counters == p.counters, "feats and counters survive a save")
+
+    // A battle adds its numbers to the lifetime counters.
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    w.fight()
+    g.stats.ringOuts = 3
+    g.stats.strikes = 1
+    g.finish(won: true)
+    w.idle(3)
+    check(g.progress.lifetime(.ringOuts) == 3 && g.progress.lifetime(.strikes) == 1 && g.progress.lifetime(.wins) == 1,
+          "a battle adds its ring-outs, strikes and the win")
+    check(g.result?.feats.contains(.firstOut) == true && g.progress.feats.contains(.firstOut), "and the results show the feat it earned")
 }
 
 @MainActor
@@ -1454,6 +1485,7 @@ func main() {
         bombChecks()
         hackChecks()
         gauntletChecks()
+        featChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

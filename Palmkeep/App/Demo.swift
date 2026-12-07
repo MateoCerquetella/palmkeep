@@ -71,6 +71,9 @@ enum Demo {
         p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
         p.scrap = 640
         p.gauntletBest = 9
+        p.counters = ["ringOuts": 64, "strikes": 7, "bombTosses": 5, "hacks": 3, "elites": 4, "supplies": 6, "wins": 11, "bestCombo": 4]
+        _ = p.claimFeats()
+        p.scrap = 640
         p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2]
         game.progress = p
     }

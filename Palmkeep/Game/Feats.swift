@@ -1,0 +1,122 @@
+import Foundation
+
+/// Lifetime goals across every battle, campaign and Gauntlet alike. Each pays scrap once.
+enum Feat: String, CaseIterable, Identifiable, Codable {
+    case firstOut, sweeper, gravity, bowler, returnToSender, netrunner, bountyHunter, chain
+    case scavenger, veteran, runner, legend, fullMarks
+
+    var id: String { rawValue }
+
+    /// The lifetime counter it reads, and the mark to hit.
+    var goal: (stat: Lifetime, target: Int) {
+        switch self {
+        case .firstOut: return (.ringOuts, 1)
+        case .sweeper: return (.ringOuts, 50)
+        case .gravity: return (.ringOuts, 250)
+        case .bowler: return (.strikes, 10)
+        case .returnToSender: return (.bombTosses, 5)
+        case .netrunner: return (.hacks, 10)
+        case .bountyHunter: return (.elites, 10)
+        case .chain: return (.bestCombo, 4)
+        case .scavenger: return (.supplies, 10)
+        case .veteran: return (.wins, 25)
+        case .runner: return (.gauntletBest, 5)
+        case .legend: return (.gauntletBest, 10)
+        case .fullMarks: return (.stars, 36)
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .firstOut: return "OFF THE EDGE"
+        case .sweeper: return "TABLE SWEEPER"
+        case .gravity: return "GRAVITY'S FRIEND"
+        case .bowler: return "BOWLER"
+        case .returnToSender: return "RETURN TO SENDER"
+        case .netrunner: return "NETRUNNER"
+        case .bountyHunter: return "BOUNTY HUNTER"
+        case .chain: return "CHAIN REACTION"
+        case .scavenger: return "SCAVENGER"
+        case .veteran: return "VETERAN"
+        case .runner: return "GAUNTLET RUNNER"
+        case .legend: return "GAUNTLET LEGEND"
+        case .fullMarks: return "FULL MARKS"
+        }
+    }
+
+    var text: String {
+        let n = goal.target
+        switch self {
+        case .firstOut: return "Flick a robot off the table."
+        case .sweeper, .gravity: return "Flick \(n) robots off the table."
+        case .bowler: return "Bowl \(n) strikes."
+        case .returnToSender: return "Toss \(n) bomb carriers back at their own side."
+        case .netrunner: return "Hack \(n) of their robots."
+        case .bountyHunter: return "Flick \(n) Gauntlet elites off the table."
+        case .chain: return "Ring out \(n) in a row."
+        case .scavenger: return "Grab \(n) supply drops."
+        case .veteran: return "Win \(n) battles."
+        case .runner, .legend: return "Clear \(n) Gauntlet rounds in one run."
+        case .fullMarks: return "Three stars on every campaign level."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .firstOut: return "arrow.down.forward.circle.fill"
+        case .sweeper: return "wind"
+        case .gravity: return "globe.americas.fill"
+        case .bowler: return "burst.fill"
+        case .returnToSender: return "arrow.uturn.backward.circle.fill"
+        case .netrunner: return "antenna.radiowaves.left.and.right"
+        case .bountyHunter: return "crown.fill"
+        case .chain: return "flame.fill"
+        case .scavenger: return "shippingbox.fill"
+        case .veteran: return "medal.fill"
+        case .runner: return "infinity"
+        case .legend: return "trophy.fill"
+        case .fullMarks: return "star.circle.fill"
+        }
+    }
+
+    /// Scrap it pays, once.
+    var reward: Int {
+        switch self {
+        case .firstOut: return 20
+        case .sweeper, .bowler, .returnToSender, .scavenger, .chain: return 80
+        case .netrunner, .bountyHunter, .runner, .veteran: return 120
+        case .gravity, .legend, .fullMarks: return 250
+        }
+    }
+}
+
+/// The lifetime numbers feats read.
+enum Lifetime: String, Codable {
+    /// Added up battle by battle.
+    case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins
+    /// Bests and totals read straight off the save.
+    case bestCombo, gauntletBest, stars
+}
+
+extension Progress {
+    func lifetime(_ stat: Lifetime) -> Int {
+        switch stat {
+        case .gauntletBest: return gauntletBest
+        case .stars: return totalStars
+        default: return counters[stat.rawValue] ?? 0
+        }
+    }
+
+    /// How far along `feat` is, 0...1.
+    func progress(of feat: Feat) -> Double {
+        min(1, Double(lifetime(feat.goal.stat)) / Double(feat.goal.target))
+    }
+
+    /// Feats met but not yet paid: marks them earned and returns them.
+    mutating func claimFeats() -> [Feat] {
+        let new = Feat.allCases.filter { !feats.contains($0) && lifetime($0.goal.stat) >= $0.goal.target }
+        feats += new
+        scrap += new.reduce(0) { $0 + $1.reward }
+        return new
+    }
+}

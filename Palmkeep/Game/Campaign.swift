@@ -154,6 +154,9 @@ struct Progress: Codable, Equatable {
     /// The Daily Run's day and the most rounds cleared on it.
     var dailyDay = ""
     var dailyBest = 0
+    /// Lifetime counters (`Lifetime` raw values) and the feats already paid.
+    var counters: [String: Int] = [:]
+    var feats: [Feat] = []
 
     init() {}
 
@@ -170,6 +173,9 @@ struct Progress: Codable, Equatable {
         gauntletBest = try c.decodeIfPresent(Int.self, forKey: .gauntletBest) ?? 0
         dailyDay = try c.decodeIfPresent(String.self, forKey: .dailyDay) ?? ""
         dailyBest = try c.decodeIfPresent(Int.self, forKey: .dailyBest) ?? 0
+        counters = try c.decodeIfPresent([String: Int].self, forKey: .counters) ?? [:]
+        // A feat added later still decodes the rest.
+        feats = (try? c.decodeIfPresent([String].self, forKey: .feats))?.compactMap(Feat.init(rawValue:)) ?? []
     }
 
     static let key = "palmkeep.progress.v2"

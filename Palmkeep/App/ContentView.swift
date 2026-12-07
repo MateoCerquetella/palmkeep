@@ -8,12 +8,13 @@ struct ContentView: View {
     @State private var tab = Tab.campaign
 
     enum Tab: String, CaseIterable, Identifiable {
-        case campaign = "Campaign", deck = "Deck", settings = "Settings"
+        case campaign = "Campaign", deck = "Deck", feats = "Feats", settings = "Settings"
         var id: String { rawValue }
         var symbol: String {
             switch self {
             case .campaign: return "map.fill"
             case .deck: return "rectangle.stack.fill"
+            case .feats: return "trophy.fill"
             case .settings: return "gearshape.fill"
             }
         }
@@ -51,6 +52,7 @@ struct ContentView: View {
                 switch tab {
                 case .campaign: CampaignMap(game: game, play: { Task { await play() } })
                 case .deck: DeckView(game: game)
+                case .feats: FeatsView(game: game)
                 case .settings: SettingsView(game: game)
                 }
             }
@@ -77,6 +79,9 @@ struct ContentView: View {
             tab = .deck
             try? await Task.sleep(for: .seconds(1))
             await Demo.shot("0-deck", appModel.game)
+            tab = .feats
+            try? await Task.sleep(for: .seconds(1))
+            await Demo.shot("0-feats", appModel.game)
             tab = .settings
             try? await Task.sleep(for: .seconds(1))
             await Demo.shot("0-settings", appModel.game)
@@ -411,5 +416,56 @@ struct HowTo: View {
                 Text(detail).font(Look.body(15)).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - Feats
+
+struct FeatsView: View {
+    let game: GameController
+
+    var body: some View {
+        let done = Feat.allCases.filter { game.progress.feats.contains($0) }.count
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(done) of \(Feat.allCases.count) feats. Each pays scrap once, campaign or Gauntlet.")
+                .font(Look.label(16)).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                ForEach(Feat.allCases) { feat in
+                    FeatTile(feat: feat, progress: game.progress)
+                }
+            }
+        }
+    }
+}
+
+struct FeatTile: View {
+    let feat: Feat
+    let progress: Progress
+
+    var body: some View {
+        let done = progress.feats.contains(feat)
+        let k = progress.progress(of: feat)
+        let accent = done ? Look.gold : Look.cyan
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: feat.symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(done ? Look.gold : .white.opacity(0.7))
+                Spacer()
+                Text(done ? "DONE" : "+\(feat.reward)").font(Look.label(14)).tracking(1.5).foregroundStyle(done ? Look.gold : Look.lime)
+            }
+            Text(feat.title).font(Look.display(18)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+            Text(feat.text).font(Look.body(14)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.white.opacity(0.1))
+                Rectangle().fill(accent).frame(width: 190 * k)
+            }
+            .frame(width: 190, height: 4)
+            Text("\(min(progress.lifetime(feat.goal.stat), feat.goal.target)) / \(feat.goal.target)")
+                .font(Look.label(12)).monospacedDigit().foregroundStyle(.white.opacity(0.5))
+        }
+        .padding(12)
+        .frame(minWidth: 220, maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+        .background(Chamfer(cut: 14).fill(done ? Look.gold.opacity(0.12) : Look.ink.opacity(0.6)))
+        .overlay(Chamfer(cut: 14).stroke(accent.opacity(done ? 0.8 : 0.3), lineWidth: 1.2))
+        .accessibilityElement(children: .combine)
     }
 }

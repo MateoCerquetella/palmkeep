@@ -752,6 +752,25 @@ struct ResultsView: View {
                 .lineLimit(1)
                 .foregroundStyle(result.challengeMet ? Look.gold : .white.opacity(0.45))
             }
+            if !result.feats.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(result.feats.prefix(2)) { f in
+                        HStack(spacing: 8) {
+                            Image(systemName: f.symbol).foregroundStyle(Look.gold)
+                            Text("FEAT · " + f.title).foregroundStyle(.white)
+                            Text("+\(f.reward)").foregroundStyle(Look.lime)
+                        }
+                        .font(Look.label(17))
+                        .lineLimit(1)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(Chamfer(cut: 7).fill(Look.gold.opacity(0.14)))
+                        .overlay(Chamfer(cut: 7).stroke(Look.gold.opacity(0.6), lineWidth: 1.2))
+                    }
+                    if result.feats.count > 2 {
+                        Text("+\(result.feats.count - 2) MORE").font(Look.label(15)).foregroundStyle(Look.gold)
+                    }
+                }
+            }
             if result.gauntletOpened {
                 HStack(spacing: 12) {
                     Image(systemName: "infinity").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
