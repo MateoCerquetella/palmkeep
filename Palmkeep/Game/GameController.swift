@@ -122,7 +122,7 @@ final class GameController {
     @ObservationIgnored var tableHighlights: [UUID: Entity] = [:]
     @ObservationIgnored var subscriptions: [EventSubscription] = []
     @ObservationIgnored var touch = TableTouch()
-    @ObservationIgnored var glow = HandGlow()
+    @ObservationIgnored var gloves = [Glove(), Glove()]
     @ObservationIgnored var handleDrag: HandleDrag?
     @ObservationIgnored var tutorialProps: [Entity] = []
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
@@ -244,7 +244,7 @@ final class GameController {
             sounds.music(musicForPhase, in: root)
         }
         Profile.measure("popups") { tickPopups(dt: realDT) }
-        Profile.measure("handGlow") { updateHandGlow() }
+        Profile.measure("gloves") { updateGloves() }
         if phase == .placing {
             syncTableHighlights()
             updateTouchPlacement(dt: realDT)

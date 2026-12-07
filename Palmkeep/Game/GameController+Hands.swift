@@ -4,12 +4,6 @@ import UIKit
 import simd
 
 @MainActor
-final class HandGlow {
-    var root: Entity?
-    var bones: [[ModelEntity]] = [[], []]
-    var tips: [[ModelEntity]] = [[], []]
-    var looks: [String] = ["", ""]
-}
 
 extension GameController {
     // MARK: - Finger flick
@@ -271,79 +265,6 @@ extension GameController {
         if hit > 0 {
             popup("SHOCK ×\(hit)", at: p + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta)
         }
-    }
-
-    // MARK: - Hand outline
-
-    /// Thin glowing lines along each finger: gold, brighter while a flick is loaded.
-    func updateHandGlow() {
-        let poses: [HandPose?] = [tracking.leftHand, tracking.rightHand]
-        if glow.root == nil || glow.root?.parent !== root {
-            let holder = Entity()
-            holder.name = "handGlow"
-            root.addChild(holder)
-            glow.root = holder
-            glow.bones = [[], []]
-            glow.tips = [[], []]
-        }
-        // Asking ARKit for the head pose is a round trip: only when there's a hand to draw.
-        let anyHand = handGlowOn && poses.contains { !($0?.outline.isEmpty ?? true) }
-        let eye = anyHand ? tracking.devicePose()?.translation : nil
-        for i in 0..<2 {
-            guard handGlowOn, let pose = poses[i], !pose.outline.isEmpty else {
-                for part in glow.bones[i] + glow.tips[i] where part.isEnabled { part.isEnabled = false }
-                continue
-            }
-            let loaded = hands[i].flickLoaded
-            let look = "\(loaded)|\(flickCharges > 0)"
-            let color = flickCharges > 0 ? (loaded ? Palette.gold : Palette.cyan) : Palette.smoke
-            let material = Models.glow(color, opacity: loaded ? 0.95 : 0.45)
-            let lift: (SIMD3<Float>) -> SIMD3<Float> = { p in
-                guard let eye else { return p }
-                let to = eye - p
-                let d = simd_length(to)
-                return d > 1e-4 ? p + to / d * 0.011 : p
-            }
-            var b = 0
-            var t = 0
-            for (c, chain) in pose.outline.enumerated() {
-                let points = chain.map(lift)
-                for k in 1..<points.count {
-                    let bone = glowPart(&glow.bones[i], b, Models.cylinder(1, 0.0016))
-                    let a = points[k - 1]
-                    let e = points[k]
-                    let length = simd_distance(a, e)
-                    bone.isEnabled = length > 1e-4
-                    if length > 1e-4 {
-                        bone.position = (a + e) / 2
-                        bone.orientation = rotation(from: SIMD3<Float>(0, 1, 0), to: (e - a) / length)
-                        bone.scale = SIMD3<Float>(1, length, 1)
-                    }
-                    b += 1
-                }
-                if c < 5, let last = points.last {
-                    let dot = glowPart(&glow.tips[i], t, Models.sphere(0.0032))
-                    dot.isEnabled = true
-                    dot.position = last
-                    t += 1
-                }
-            }
-            for k in b..<glow.bones[i].count { glow.bones[i][k].isEnabled = false }
-            for k in t..<glow.tips[i].count { glow.tips[i][k].isEnabled = false }
-            if look != glow.looks[i] {
-                glow.looks[i] = look
-                for part in glow.bones[i] + glow.tips[i] { part.model?.materials = [material] }
-            }
-        }
-    }
-
-    private func glowPart(_ parts: inout [ModelEntity], _ index: Int, _ mesh: MeshResource) -> ModelEntity {
-        if index < parts.count { return parts[index] }
-        let part = ModelEntity(mesh: mesh, materials: [Models.glow(Palette.cyan, opacity: 0.45)])
-        glow.root?.addChild(part)
-        parts.append(part)
-        glow.looks = ["", ""]
-        return part
     }
 
     // MARK: - Taps

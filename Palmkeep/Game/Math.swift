@@ -65,3 +65,25 @@ struct MotionSampler {
         return (last.p - base.p) / dt
     }
 }
+
+/// The rotation that turns the x, y and z axes onto `x`, `y` and `z` (an orthonormal basis).
+func basisRotation(x: SIMD3<Float>, y: SIMD3<Float>, z: SIMD3<Float>) -> simd_quatf {
+    // Matrix entries m[row][column], with the basis vectors as columns.
+    let m00 = x.x, m10 = x.y, m20 = x.z
+    let m01 = y.x, m11 = y.y, m21 = y.z
+    let m02 = z.x, m12 = z.y, m22 = z.z
+    let trace = m00 + m11 + m22
+    if trace > 0 {
+        let s = (trace + 1).squareRoot() * 2
+        return simd_quatf(ix: (m21 - m12) / s, iy: (m02 - m20) / s, iz: (m10 - m01) / s, r: 0.25 * s)
+    } else if m00 > m11 && m00 > m22 {
+        let s = (1 + m00 - m11 - m22).squareRoot() * 2
+        return simd_quatf(ix: 0.25 * s, iy: (m01 + m10) / s, iz: (m02 + m20) / s, r: (m21 - m12) / s)
+    } else if m11 > m22 {
+        let s = (1 + m11 - m00 - m22).squareRoot() * 2
+        return simd_quatf(ix: (m01 + m10) / s, iy: 0.25 * s, iz: (m12 + m21) / s, r: (m02 - m20) / s)
+    } else {
+        let s = (1 + m22 - m00 - m11).squareRoot() * 2
+        return simd_quatf(ix: (m02 + m20) / s, iy: (m12 + m21) / s, iz: 0.25 * s, r: (m10 - m01) / s)
+    }
+}

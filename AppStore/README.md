@@ -64,7 +64,7 @@ tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,tower
 
 ## Screenshots and preview
 
-CI stages eleven 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, orbital, supply drop, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
+CI stages twelve 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, gloves, orbital, supply drop, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
 
 On device: **Settings › Developer › Capture**. In Xcode: **Debug › Capture visionOS Screenshot**.
 

@@ -32,6 +32,22 @@ extension HandPose {
         ringTip = ringKnuckle + SIMD3(0, -0.05, -0.01)
         littleTip = littleKnuckle + SIMD3(0, -0.045, -0.01)
     }
+
+    /// The same hand with the joint chains a real one has (for the gloves).
+    func withOutline() -> HandPose {
+        var pose = self
+        func mid(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+        let thumbBase = mid(wrist, thumbTip, 0.3)
+        pose.outline = [
+            [wrist, thumbBase, mid(thumbBase, thumbTip, 0.4), mid(thumbBase, thumbTip, 0.75), thumbTip],
+            [wrist, indexKnuckle, mid(indexKnuckle, indexTip, 0.4), mid(indexKnuckle, indexTip, 0.72), indexTip],
+            [middleKnuckle, mid(middleKnuckle, middleTip, 0.4), mid(middleKnuckle, middleTip, 0.72), middleTip],
+            [ringKnuckle, mid(ringKnuckle, ringTip, 0.4), mid(ringKnuckle, ringTip, 0.72), ringTip],
+            [wrist, littleKnuckle, mid(littleKnuckle, littleTip, 0.4), mid(littleKnuckle, littleTip, 0.72), littleTip],
+            [indexKnuckle, middleKnuckle, ringKnuckle, littleKnuckle],
+        ]
+        return pose
+    }
 }
 
 // MARK: - World
@@ -819,6 +835,45 @@ func flickTuningChecks() {
 }
 
 @MainActor
+func gloveChecks() {
+    print("Cyberpunk gloves")
+    // The basis rotation used to lay the back plate on the hand.
+    let x = simd_normalize(SIMD3<Float>(1, 0.3, -0.2))
+    var y = SIMD3<Float>(0, 1, 0.4)
+    y = simd_normalize(y - x * simd_dot(y, x))
+    let z = simd_cross(x, y)
+    let q = basisRotation(x: x, y: y, z: z)
+    check(simd_distance(q.act(SIMD3(1, 0, 0)), x) < 1e-4 && simd_distance(q.act(SIMD3(0, 1, 0)), y) < 1e-4 && simd_distance(q.act(SIMD3(0, 0, 1)), z) < 1e-4,
+          "the back plate's rotation lines up with the hand")
+
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.handGlowOn = true
+    w.fight()
+    let at = w.world(SIMD3(0, 0.05, 0.3))
+    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
+    let glove = g.gloves[1]
+    check(glove.root?.isEnabled == true && glove.plates.filter(\.isEnabled).count == 16, "a tracked hand wears a glove: 16 finger plates (\(glove.plates.count))")
+    check(glove.tips.count == 5 && glove.back != nil && glove.cuff != nil, "with lit fingertips, a back plate and a wrist cuff")
+    check(glove.pips.count == Tuning.flickCharges && glove.pipLook == "\(g.flickCharges)/\(Tuning.flickCharges)", "the back of the hand shows the flick charges")
+    check(glove.look == "idle", "idle fingertips glow cyan")
+    for _ in 0..<5 { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
+    check(glove.look == "loaded", "loading a flick lights them gold")
+    for _ in 0..<Int(Tuning.flickChargeTime * 90 + 5) { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
+    check(glove.look == "charged", "holding it charges them magenta")
+    g.flickCharges = 1
+    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
+    check(glove.pipLook == "1/\(Tuning.flickCharges)", "a spent charge goes dark on the glove")
+    w.step()
+    check(glove.root?.isEnabled == false, "the glove goes when the hand does")
+    g.handGlowOn = false
+    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
+    check(glove.root?.isEnabled == false, "and gloves can be turned off in Settings")
+    g.handGlowOn = true
+}
+
+@MainActor
 func artChecks() {
     print("Art")
     let w = World()
@@ -1022,6 +1077,7 @@ func main() {
         challengeChecks()
         dropChecks()
         flickTuningChecks()
+        gloveChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

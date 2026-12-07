@@ -133,6 +133,16 @@ enum Demo {
             try? await Task.sleep(for: .seconds(0.35))
             await shot("3-flick", game)
         }
+        // The gloves: the simulator has no hands, so lend it one, loaded and charged, over your half.
+        if let board = game.board {
+            let at = board.convert(position: SIMD3<Float>(0.1, 0.09, 0.22), to: nil)
+            game.tracking.injectHands(left: nil, right: HandPose(demoAt: at, loaded: true))
+            game.hands[1].flickLoaded = true
+            game.hands[1].loadedTime = Tuning.flickChargeTime + 0.1
+            try? await Task.sleep(for: .seconds(0.3))
+            await shot("3b-gloves", game)
+            game.tracking.injectHands(left: nil, right: nil)
+        }
         try? await Task.sleep(for: .seconds(8))
         if let target = game.combatants.filter({ $0.team == .enemy && $0.isTargetable && $0.role == .unit }).first {
             game.cast(.orbital, team: .player, at: target.position.flat, cardLevel: 2)
@@ -171,4 +181,30 @@ extension GameController {
         dropCard(i)
     }
 }
+extension HandPose {
+    /// A hand for the simulator's screenshots: palm down, fingers away from you, fingertips around `p`.
+    init(demoAt p: SIMD3<Float>, loaded: Bool) {
+        wrist = p + SIMD3<Float>(0, 0.05, 0.12)
+        indexKnuckle = p + SIMD3<Float>(-0.02, 0.03, 0.07)
+        middleKnuckle = p + SIMD3<Float>(0, 0.03, 0.07)
+        ringKnuckle = p + SIMD3<Float>(0.015, 0.03, 0.07)
+        littleKnuckle = p + SIMD3<Float>(0.03, 0.03, 0.065)
+        thumbTip = p + SIMD3<Float>(-0.03, 0.005, 0.02)
+        indexTip = p + SIMD3<Float>(-0.03, 0.01, -0.03)
+        middleTip = loaded ? thumbTip + SIMD3<Float>(0.006, 0, -0.008) : p + SIMD3<Float>(0, 0, -0.035)
+        ringTip = ringKnuckle + SIMD3<Float>(0, -0.04, -0.03)
+        littleTip = littleKnuckle + SIMD3<Float>(0, -0.035, -0.025)
+        func mid(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+        let thumbBase = mid(wrist, thumbTip, 0.3)
+        outline = [
+            [wrist, thumbBase, mid(thumbBase, thumbTip, 0.4), mid(thumbBase, thumbTip, 0.75), thumbTip],
+            [wrist, indexKnuckle, mid(indexKnuckle, indexTip, 0.4), mid(indexKnuckle, indexTip, 0.72), indexTip],
+            [middleKnuckle, mid(middleKnuckle, middleTip, 0.45) + SIMD3<Float>(0, 0.012, 0), mid(middleKnuckle, middleTip, 0.75) + SIMD3<Float>(0, 0.008, 0), middleTip],
+            [ringKnuckle, mid(ringKnuckle, ringTip, 0.4), mid(ringKnuckle, ringTip, 0.72), ringTip],
+            [wrist, littleKnuckle, mid(littleKnuckle, littleTip, 0.4), mid(littleKnuckle, littleTip, 0.72), littleTip],
+            [indexKnuckle, middleKnuckle, ringKnuckle, littleKnuckle],
+        ]
+    }
+}
+
 #endif

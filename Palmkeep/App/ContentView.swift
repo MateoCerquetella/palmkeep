@@ -310,7 +310,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             Toggle("Sound effects", isOn: Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 }))
             Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
-            Toggle("Glowing hand outline", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
+            Toggle("Cyberpunk gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Board size: \(Int((game.boardSize * 100).rounded()))%").font(Look.label(17))
                 Slider(value: Binding(get: { Double(game.boardSize) }, set: { game.setBoardSize(Float($0)) }),
