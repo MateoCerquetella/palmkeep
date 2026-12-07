@@ -37,6 +37,7 @@ struct BattleResult: Equatable {
     var newBest: Bool
     var flicks: Int
     var ringOuts: Int
+    var bestCombo = 0
     var challengeMet = false
     /// Met for the first time: pays Challenge.reward.
     var challengeNew = false
@@ -144,7 +145,12 @@ final class GameController {
     /// Slow motion after a big moment: remaining real seconds and the time scale.
     @ObservationIgnored var slowMo: (left: Float, scale: Float) = (0, 1)
     @ObservationIgnored var flickTimer: Float = 0
-    @ObservationIgnored var stats = (flicks: 0, ringOuts: 0, deployed: 0, strikes: 0)
+    @ObservationIgnored var stats = (flicks: 0, ringOuts: 0, deployed: 0, strikes: 0, bestCombo: 0, supplies: 0, crateBombs: 0)
+    /// Ring-outs in a row (GameController+Drops), and the time left to add another.
+    @ObservationIgnored var combo = 0
+    @ObservationIgnored var comboTimer: Float = 0
+    @ObservationIgnored var supply: SupplyDrop?
+    @ObservationIgnored var nextSupply = Tuning.firstSupply
     /// The bonus goal's live line on the scoreboard, and whether it's met (true), lost (false) or open (nil).
     var challengeLine = ""
     var challengeState: Bool?

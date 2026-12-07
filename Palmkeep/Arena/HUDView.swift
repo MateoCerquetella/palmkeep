@@ -508,6 +508,9 @@ struct ResultsView: View {
                 Stat(symbol: "gearshape.2.fill", value: "+\(result.scrap)", label: "SCRAP", color: Look.lime)
                 Stat(symbol: "hand.point.up.left.fill", value: "\(result.flicks)", label: "FLICKS", color: Look.gold)
                 Stat(symbol: "arrow.down.forward.circle.fill", value: "\(result.ringOuts)", label: "RING OUTS", color: Look.magenta)
+                if result.bestCombo >= 2 {
+                    Stat(symbol: "flame.fill", value: "×\(result.bestCombo)", label: "BEST COMBO", color: Look.cyan)
+                }
             }
             if result.won {
                 let goal = game.level.challenge

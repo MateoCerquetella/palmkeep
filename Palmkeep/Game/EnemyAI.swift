@@ -70,7 +70,15 @@ final class EnemyAI {
             threatTime = 0
         }
 
-        // 3. Push when it has saved up (or would waste energy).
+        // 3. A supply crate on the table: send the cheapest runner for it (turtlers stay home).
+        if let crate = game.supply, crate.landed, !crate.contested, profile.style != .turtler,
+           let card = hand.filter({ $0.role == .unit && energy >= Float($0.cost) }).min(by: { $0.cost < $1.cost }) {
+            crate.contested = true
+            play(card, at: SIMD3<Float>(Layout.lanes[crate.lane], 0, -0.2), game)
+            return
+        }
+
+        // 4. Push when it has saved up (or would waste energy).
         let wasting = energy >= Tuning.maxEnergy - 0.3
         guard (energy >= profile.pushAt && pushCooldown <= 0) || wasting else { return }
         guard let card = pushCard() else { return }

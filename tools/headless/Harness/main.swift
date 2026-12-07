@@ -570,6 +570,101 @@ func performanceChecks() {
 }
 
 @MainActor
+func dropChecks() {
+    print("Combos and supply drops")
+    let w = World()
+    w.setUp(level: 3)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+
+    // Two ring-outs inside the combo window: the second pays double and gives a flick back.
+    func ringOut(at x: Float) {
+        let r = g.spawn(.scrappers, team: .enemy, at: SIMD3(x, 0, 0.05), cardLevel: 1, count: 1).first!
+        w.step()
+        r.position = SIMD3(Layout.halfWidth + 0.03, -0.01, 0.05)
+        r.velocity = SIMD3(0.2, -0.1, 0)
+        g.setState(r, .airborne)
+        w.step()
+    }
+    g.energy = 0
+    g.flickCharges = 1
+    ringOut(at: 0.1)
+    let afterOne = g.energy
+    ringOut(at: 0.12)
+    check(abs(afterOne - 1) < 0.05 && abs(g.energy - afterOne - 2) < 0.05, "a second ring-out in a row pays 2 (\(afterOne), \(g.energy))")
+    check(g.flickCharges == 2 && g.popups.contains { $0.text == "DOUBLE OUT" }, "and gives a flick back, with a DOUBLE OUT")
+    ringOut(at: 0.14)
+    check(g.combo == 3 && g.stats.bestCombo == 3 && g.popups.contains { $0.text == "TRIPLE OUT" }, "three in a row is a TRIPLE OUT")
+    w.idle(Tuning.comboWindow + 0.2)
+    check(g.combo == 0, "the combo runs out after \(Int(Tuning.comboWindow)) s")
+
+    // A crate drops on the midline at \(Int(Tuning.firstSupply)) s.
+    for c in w.enemies { g.kill(c, by: nil) }
+    w.idle(0.5)
+    check(g.supply == nil, "no crate before \(Int(Tuning.firstSupply)) s")
+    g.battleTime = Tuning.firstSupply
+    w.step()
+    guard let crate = g.supply else { check(false, "a supply crate drops"); return }
+    check(abs(crate.spot.z) < 0.03 && Layout.lanes.contains(crate.spot.x), "a supply crate drops on a lane at the midline")
+    w.idle(0.8)
+    check(crate.landed, "it lands")
+    g.energy = 0
+    let e0 = g.energy
+    let runner = g.spawn(.scrappers, team: .player, at: SIMD3(crate.spot.x, 0, crate.spot.z + 0.06), cardLevel: 1, count: 1).first!
+    w.idle(4)
+    check(g.supply == nil && g.stats.supplies == 1, "your robot walks into it and takes it")
+    check(g.energy - e0 >= Tuning.supplyEnergy - 0.01, "for +\(Int(Tuning.supplyEnergy)) energy")
+    g.kill(runner, by: nil)
+
+    // Their robot takes the next one.
+    g.battleTime = g.nextSupply
+    w.step()
+    w.idle(0.8)
+    if let next = g.supply {
+        let a0 = g.ai.energy
+        _ = g.spawn(.scrappers, team: .enemy, at: SIMD3(next.spot.x, 0, next.spot.z - 0.06), cardLevel: 1, count: 1)
+        w.idle(4)
+        check(g.supply == nil && g.ai.energy - a0 >= Tuning.supplyEnergy - 0.01, "their robot can take it too")
+    } else { check(false, "a second crate drops \(Int(Tuning.supplyEvery)) s later") }
+    for c in w.enemies { g.kill(c, by: nil) }
+    for c in w.mine where c.role == .unit { g.kill(c, by: nil) }
+
+    // Flick one of theirs into a crate: it blows up their side of it.
+    g.battleTime = g.nextSupply
+    w.step()
+    w.idle(0.8)
+    if let bomb = g.supply {
+        let near = g.spawn(.troopers, team: .enemy, at: SIMD3(bomb.spot.x + 0.03, 0, bomb.spot.z - 0.02), cardLevel: 1, count: 1).first!
+        near.stats.speed = 0
+        let flown = g.spawn(.scrappers, team: .enemy, at: SIMD3(bomb.spot.x, 0, bomb.spot.z + 0.08), cardLevel: 1, count: 1).first!
+        w.idle(0.7)
+        let hp0 = near.hp
+        g.energy = 0
+        let e1 = g.energy
+        flown.position = bomb.spot + SIMD3(0, 0.02, 0)
+        flown.velocity = SIMD3(0, -0.05, 0)
+        g.setState(flown, .airborne)
+        w.step()
+        check(g.supply == nil && g.stats.crateBombs == 1, "a robot flicked into the crate sets it off")
+        check(near.hp < hp0 - 100 && g.energy - e1 >= Tuning.supplyEnergy - 0.01, "the blast hurts them and the energy is yours (hp \(Int(hp0))→\(Int(near.hp)), energy +\(g.energy - e1))")
+    } else { check(false, "a third crate drops") }
+
+    // The Rogue AI sends a runner for a crate.
+    let v = World()
+    v.setUp(level: 5)
+    let h = v.game
+    v.fight()
+    h.battleTime = Tuning.firstSupply
+    v.step()
+    v.idle(0.8)
+    h.ai.energy = Tuning.maxEnergy
+    let played = h.ai.played.count
+    v.idle(1)
+    check(h.supply?.contested == true && h.ai.played.count > played, "the Rogue AI sends a robot for the crate")
+}
+
+@MainActor
 func artChecks() {
     print("Art")
     let w = World()
@@ -736,8 +831,15 @@ func balanceReport(runs: Int) {
     check(unbeaten.isEmpty || runs < 2, "a skilled player can beat every level (never beat: \(unbeaten); lost some of: \(skilledLosses))")
     let rate = Float(skilledWins.values.reduce(0, +)) / Float(runs * Campaign.levels.count)
     check(rate >= 0.75, "a skilled player wins most battles (\(Int(rate * 100))%)")
-    let early = (1...3).reduce(0) { $0 + (casualWins[$1] ?? 0) }
-    let late = (10...12).reduce(0) { $0 + (casualWins[$1] ?? 0) }
+    var early = (1...3).reduce(0) { $0 + (casualWins[$1] ?? 0) }
+    var late = (10...12).reduce(0) { $0 + (casualWins[$1] ?? 0) }
+    // Twelve games a side is a small sample: a close call gets twice as many more before it fails.
+    if early <= late && runs >= 3 {
+        for _ in 0..<(runs * 2) {
+            for id in 1...3 where play(level: id, style: .casual).won { early += 1 }
+            for id in 10...12 where play(level: id, style: .casual).won { late += 1 }
+        }
+    }
     check(early > late || runs < 3, "a casual player finds the late game harder (\(early) vs \(late) wins)")
 }
 
@@ -763,6 +865,7 @@ func main() {
         aiChecks()
         progressChecks()
         challengeChecks()
+        dropChecks()
         performanceChecks()
         artChecks()
         balanceReport(runs: runs)

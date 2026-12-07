@@ -139,6 +139,10 @@ enum Demo {
             try? await Task.sleep(for: .seconds(0.85))
             await shot("4-orbital", game)
         }
+        // A supply crate landing on the midline.
+        if game.supply == nil { game.nextSupply = game.battleTime }
+        try? await Task.sleep(for: .seconds(1.3))
+        if game.supply != nil { await shot("4b-supply", game) }
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)

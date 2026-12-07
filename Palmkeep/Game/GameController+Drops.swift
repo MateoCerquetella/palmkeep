@@ -1,0 +1,157 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+/// A supply crate dropped on the midline: the first robot to reach it claims it for its side,
+/// and flicking one of theirs into it sets it off.
+@MainActor
+final class SupplyDrop {
+    let entity: Entity
+    /// Board-local spot on the table.
+    let spot: SIMD3<Float>
+    let lane: Int
+    var ground: SIMD2<Float> { SIMD2<Float>(spot.x, spot.z) }
+    var age: Float = 0
+    var landed = false
+    /// The Rogue AI has sent someone for it.
+    var contested = false
+
+    init(entity: Entity, spot: SIMD3<Float>, lane: Int) {
+        self.entity = entity
+        self.spot = spot
+        self.lane = lane
+    }
+}
+
+extension GameController {
+    // MARK: - Flick combos
+
+    /// Counts a ring-out toward the combo; returns its step (1 for a lone one).
+    func registerRingOut() -> Int {
+        combo = comboTimer > 0 ? combo + 1 : 1
+        comboTimer = Tuning.comboWindow
+        stats.bestCombo = max(stats.bestCombo, combo)
+        return combo
+    }
+
+    func tickCombo(dt: Float) {
+        guard comboTimer > 0 else { return }
+        comboTimer -= dt
+        if comboTimer <= 0 { combo = 0 }
+    }
+
+    static func comboName(_ step: Int) -> String {
+        switch step {
+        case 1: return "RING OUT"
+        case 2: return "DOUBLE OUT"
+        case 3: return "TRIPLE OUT"
+        default: return "RAMPAGE ×\(step)"
+        }
+    }
+
+    // MARK: - Supply drops
+
+    func tickSupply(dt: Float) {
+        guard tutorialStep == nil, let board else { return }
+        if supply == nil {
+            if battleTime >= nextSupply { dropSupply(on: board) }
+            return
+        }
+        guard let crate = supply else { return }
+        crate.age += dt
+        if !crate.landed {
+            // It falls in over the first 0.6 s.
+            let k = min(1, crate.age / 0.6)
+            crate.entity.position = crate.spot + SIMD3<Float>(0, 0.25 * (1 - k * k), 0)
+            if k >= 1 {
+                crate.landed = true
+                effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: 0.05, color: Palette.gold)
+                effects.puff(at: crate.spot, color: Palette.smoke, count: 6, size: 0.004, speed: 0.06)
+                play(.thud, at: crate.spot)
+            }
+            return
+        }
+        crate.entity.orientation = simd_quatf(angle: sin(crate.age * 2) * 0.08, axis: SIMD3<Float>(0, 1, 0))
+        if crate.age >= Tuning.supplyLife {
+            effects.puff(at: crate.spot, color: Palette.smoke, count: 8, size: 0.005, speed: 0.05)
+            removeSupply()
+            return
+        }
+        // The first robot to walk into it takes it.
+        let reach: Float = 0.026
+        if let taker = combatants.first(where: {
+            $0.role == .unit && $0.isAlive && !$0.isFlying && ($0.state == .moving || $0.state == .attacking)
+                && simd_distance($0.flat, crate.ground) < reach + $0.stats.radius
+        }) {
+            claimSupply(for: taker.team)
+        }
+    }
+
+    private func dropSupply(on board: Entity) {
+        nextSupply = battleTime + Tuning.supplyEvery
+        let lane = Int.random(in: 0...2)
+        let spot = SIMD3<Float>(Layout.lanes[lane], 0, Float.random(in: -0.025...0.025))
+        let entity: Entity
+        if let art = Art.instance("PropCrate") {
+            Art.tint(art, to: Palette.gold)
+            art.scale = SIMD3<Float>(repeating: 0.9)
+            entity = Entity()
+            entity.addChild(art)
+        } else {
+            entity = Entity()
+            Models.add(entity, Models.box(0.022, 0.018, 0.022, corner: 0.002), Models.glow(Palette.gold), at: SIMD3<Float>(0, 0.009, 0))
+        }
+        entity.name = "supply"
+        entity.position = spot + SIMD3<Float>(0, 0.25, 0)
+        board.addChild(entity)
+        supply = SupplyDrop(entity: entity, spot: spot, lane: lane)
+        effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
+        popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
+              detail: "+\(Int(Tuning.supplyEnergy)) ⚡ · first robot there takes it")
+        play(.whoosh, at: spot)
+    }
+
+    func claimSupply(for team: Team) {
+        guard let crate = supply else { return }
+        let top = crate.spot + SIMD3<Float>(0, 0.03, 0)
+        if team == .player {
+            energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
+            energyShown = Double(energy)
+            stats.supplies += 1
+            popup("SUPPLY", at: top, style: .callout, tone: .cyan, detail: "+\(Int(Tuning.supplyEnergy)) ⚡")
+            effects.orbs(from: top, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.cyan, count: 6)
+            play(.coin, at: crate.spot)
+        } else {
+            ai.energy = min(Tuning.maxEnergy, ai.energy + Tuning.supplyEnergy)
+            popup("THEY GOT THE SUPPLY", at: top, style: .callout, tone: .red, detail: "+\(Int(Tuning.supplyEnergy)) ⚡ for them")
+            play(.nope, at: crate.spot)
+        }
+        effects.sparks(at: top, color: team == .player ? Palette.cyan : Palette.red, count: 8)
+        removeSupply()
+    }
+
+    /// A flicked robot crashing into the crate sets it off: a blast through their side, and the energy is yours.
+    func checkCrateHit(_ c: Combatant) {
+        guard let crate = supply, crate.landed, c.position.y < 0.05,
+              simd_distance(c.flat, crate.ground) < c.stats.radius + 0.018 else { return }
+        let at = crate.spot + SIMD3<Float>(0, 0.012, 0)
+        effects.explosion(at: at, size: 0.05, color: Palette.gold)
+        effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: Tuning.supplyBlastRadius, color: Palette.gold)
+        play(.bigExplode, at: crate.spot)
+        for other in combatants where other.team == c.team && other.isTargetable
+            && simd_distance(other.flat, crate.ground) < Tuning.supplyBlastRadius + other.stats.radius {
+            damage(other, other.isStructure ? Tuning.supplyBlast * 0.4 : Tuning.supplyBlast, from: nil, team: .player, label: true)
+        }
+        stats.crateBombs += 1
+        energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
+        energyShown = Double(energy)
+        popup("CRATE BOMB!", at: at + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.supplyEnergy)) ⚡")
+        removeSupply()
+    }
+
+    func removeSupply() {
+        supply?.entity.removeFromParent()
+        supply = nil
+    }
+}

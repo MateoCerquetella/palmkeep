@@ -81,6 +81,16 @@ enum Tuning {
     static let overtimeLength: Float = 60
     static let countdown: Float = 3
 
+    /// Seconds after a ring-out in which the next one builds the combo.
+    static let comboWindow: Float = 4
+    static let firstSupply: Float = 25
+    static let supplyEvery: Float = 30
+    /// An unclaimed crate is gone after this long.
+    static let supplyLife: Float = 18
+    static let supplyEnergy: Float = 3
+    static let supplyBlast: Float = 220
+    static let supplyBlastRadius: Float = 0.07
+
     static let flickCharges = 3
     static let flickRecharge: Float = 4
     static let flickDamage: Float = 45

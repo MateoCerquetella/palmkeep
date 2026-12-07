@@ -28,6 +28,7 @@ CALL IN STRIKES: an orbital beam that flattens a push, an EMP that freezes it.
 THREE STARS: each turret is a star, the core is all three. Two minutes, then overtime at double energy.
 
 - A 12-level campaign over three districts, with three bosses
+- Flick combos and supply crates to fight over (or flick a robot into)
 - A bonus goal on every level: ring-outs, strikes, flawless defence, speed runs
 - Ten cards with five levels each, and a deck builder
 - Four AI personalities: rushers, turtlers, swarmers and the balanced ones
@@ -63,7 +64,7 @@ tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,tower
 
 ## Screenshots and preview
 
-CI stages ten 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, orbital, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
+CI stages eleven 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck and settings tabs, then brief, battle, flick, orbital, supply drop, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
 
 On device: **Settings › Developer › Capture**. In Xcode: **Debug › Capture visionOS Screenshot**.
 

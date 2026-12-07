@@ -17,6 +17,7 @@ extension GameController {
     /// Hold your middle finger against your thumb next to a robot and snap it out: the robot goes
     /// flying the way your finger moved. Off the table is the end of it.
     func updateFlicks(dt: Float) {
+        tickCombo(dt: dt)
         if flickCharges < Tuning.flickCharges {
             flickTimer += dt
             if flickTimer >= Tuning.flickRecharge {
@@ -158,6 +159,7 @@ extension GameController {
                 popup("STRIKE!", at: other.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold)
             }
         }
+        checkCrateHit(c)
         guard c.position.y <= 0 else { return }
         if Layout.inBounds(c.position) {
             // A hard landing.
@@ -178,8 +180,17 @@ extension GameController {
             stats.ringOuts += 1
             let edge = SIMD3<Float>(min(max(c.position.x, -Layout.halfWidth), Layout.halfWidth), 0.04,
                                     min(max(c.position.z, -Layout.halfDepth), Layout.halfDepth))
-            popup("RING OUT", at: edge, style: .callout, tone: .gold, detail: "+1 ⚡")
-            energy = min(Tuning.maxEnergy, energy + 1)
+            // Ring-outs in quick succession pay more, and from the second on give a flick back.
+            let step = registerRingOut()
+            let reward = Float(min(step, 3))
+            var detail = "+\(Int(reward)) ⚡"
+            if step >= 2 && flickCharges < Tuning.flickCharges {
+                flickCharges += 1
+                detail += " · +1 FLICK"
+            }
+            popup(GameController.comboName(step), at: edge, style: .callout, tone: step >= 3 ? .magenta : .gold, detail: detail)
+            if step >= 3 { play(.star, at: .zero) }
+            energy = min(Tuning.maxEnergy, energy + reward)
             energyShown = Double(energy)
             effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.magenta, count: 4)
             play(.fall, at: c.position)

@@ -24,7 +24,11 @@ extension GameController {
         flickCharges = Tuning.flickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0)
+        stats = (0, 0, 0, 0, 0, 0, 0)
+        combo = 0
+        comboTimer = 0
+        removeSupply()
+        nextSupply = Tuning.firstSupply
         updateChallenge()
         bossSpawned = false
         bossHealth = nil
@@ -178,6 +182,7 @@ extension GameController {
         }
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
+        tickSupply(dt: dt)
         tickTutorial(dt: dt)
         Profile.measure("flicks") { updateFlicks(dt: dt) }
         Profile.measure("combat") { updateCombat(dt: dt) }
@@ -329,6 +334,7 @@ extension GameController {
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts)
         outcome.scrap = won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars
+        outcome.bestCombo = stats.bestCombo
         updateChallenge()
         if won && challengeMet(won: true) {
             outcome.challengeMet = true
