@@ -421,6 +421,10 @@ struct HandRuntime {
     var middle = MotionSampler()
     var index = MotionSampler()
     var flickLoaded = false
+    /// How long the middle finger has been held on the thumb (charging).
+    var loadedTime: Float = 0
+    /// The charge (0...1) of the flick just released.
+    var releasedCharge: Float = 0
     var flickWindow: Float?
     var isPinching = false
 }

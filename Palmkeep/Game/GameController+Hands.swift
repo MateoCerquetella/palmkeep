@@ -33,6 +33,7 @@ extension GameController {
         for i in 0..<2 {
             guard let pose = poses[i] else {
                 hands[i].flickLoaded = false
+                hands[i].loadedTime = 0
                 hands[i].flickWindow = nil
                 continue
             }
@@ -44,12 +45,16 @@ extension GameController {
     private func updateFlick(hand i: Int, pose: HandPose, dt: Float) {
         let held = pose.middleThumb < 0.022 && pose.pinchDistance > 0.03
         if held {
+            if !hands[i].flickLoaded { hands[i].loadedTime = 0 }
             hands[i].flickLoaded = true
+            hands[i].loadedTime += dt
             hands[i].flickWindow = nil
             return
         }
         if hands[i].flickLoaded && pose.middleThumb > 0.03 {
             hands[i].flickLoaded = false
+            hands[i].releasedCharge = min(hands[i].loadedTime / Tuning.flickChargeTime, 1)
+            hands[i].loadedTime = 0
             hands[i].flickWindow = 0
         }
         guard var window = hands[i].flickWindow else { return }
@@ -58,12 +63,18 @@ extension GameController {
         let velocity = hands[i].middle.velocity(over: 0.05)
         guard simd_length(velocity) > Tuning.flickSpeed / max(flickSensitivity, 0.3) else { return }
         hands[i].flickWindow = nil
-        fingerFlick(at: pose.middleTip, velocity: velocity)
+        fingerFlick(at: pose.middleTip, velocity: velocity, charge: hands[i].releasedCharge)
     }
 
-    /// Flicks every enemy robot near `tip` along `velocity` (both in scene space).
+    /// How hard a flick throws: a lazy flick nudges, a sharp snap launches, a charged one more so.
+    static func flickPower(speed: Float, charged: Bool) -> Float {
+        min(max((speed - 0.5) * 1.4, 0.6), 2.4) * (charged ? 1.35 : 1)
+    }
+
+    /// Flicks the enemy robot nearest `tip` along `velocity` (both in scene space). One robot a
+    /// flick: to take out more, bowl it into the others.
     @discardableResult
-    func fingerFlick(at tip: SIMD3<Float>, velocity: SIMD3<Float>) -> Int {
+    func fingerFlick(at tip: SIMD3<Float>, velocity: SIMD3<Float>, charge: Float = 0) -> Int {
         guard let board, phase == .battle, countdown == nil, endTimer == nil else { return 0 }
         let p = local(tip)
         let scale = max(boardScale, 0.01)
@@ -86,11 +97,14 @@ extension GameController {
         }
         flickCharges -= 1
         stats.flicks += 1
-        for c in victims.prefix(4) { launch(c, along: dir, power: min(max(speed, 1), 3)) }
-        effects.sparks(at: p, color: Palette.gold, count: 6, speed: 0.2)
-        effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: 0.03, color: Palette.gold, life: 0.25)
+        let charged = charge >= 1
+        let victim = victims.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }!
+        launch(victim, along: dir, power: GameController.flickPower(speed: speed, charged: charged), charged: charged)
+        effects.sparks(at: p, color: charged ? Palette.magenta : Palette.gold, count: charged ? 12 : 6, speed: 0.2)
+        effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: charged ? 0.05 : 0.03, color: charged ? Palette.magenta : Palette.gold, life: 0.25)
         play(.flick, at: p)
-        return victims.count
+        if charged { play(.zap, at: p) }
+        return 1
     }
 
     /// Without hand tracking: look at a robot and pinch to flick it away from you.
@@ -106,14 +120,25 @@ extension GameController {
         // Away from you, toward the nearest long edge: the best odds of a ring-out.
         let side: Float = c.position.x >= 0 ? 1 : -1
         let dir = simd_normalize(SIMD3<Float>(side * 0.9, 0, -0.45))
-        launch(c, along: dir, power: 2.2)
+        launch(c, along: dir, power: 1.9)
         effects.sparks(at: c.aimPoint, color: Palette.gold, count: 6, speed: 0.2)
         play(.flick, at: c.position)
     }
 
-    /// Sends a robot flying. Heavy ones only stagger.
-    func launch(_ c: Combatant, along dir: SIMD3<Float>, power: Float) {
+    /// Sends a robot flying. Heavy ones only stagger; a shield takes the hit unless the flick is
+    /// charged; bigger robots fly less far.
+    func launch(_ c: Combatant, along dir: SIMD3<Float>, power: Float, charged: Bool = false) {
         c.flicked = true
+        if c.shield {
+            breakShield(c)
+            if !charged {
+                c.position += dir * 0.01
+                c.stun = 0.5
+                setState(c, .stunned)
+                popup("SHIELD DOWN", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .cyan, detail: "flick again", life: 1)
+                return
+            }
+        }
         if c.stats.heavy {
             c.position += dir * 0.015
             c.stun = 0.6
@@ -122,7 +147,11 @@ extension GameController {
             popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
             return
         }
-        c.velocity = dir * (0.32 * power) + SIMD3<Float>(0, 0.42 + 0.08 * power, 0)
+        // Weight: a scrapper sails, a trooper flies, a hazmat trooper barely clears the table.
+        let weight = (min(max((c.card?.stats.hp ?? 90) / 90, 0.6), 2.2)).squareRoot()
+        let throwPower = power / weight
+        c.velocity = dir * (0.32 * throwPower) + SIMD3<Float>(0, 0.42 + 0.08 * throwPower, 0)
+        c.chargedFlight = charged
         c.spin = SIMD3<Float>(Float.random(in: -1...1), 0.3, Float.random(in: -1...1)) * 14
         c.position.y = max(c.position.y, 0.004)
         c.target = nil
@@ -161,6 +190,10 @@ extension GameController {
         }
         checkCrateHit(c)
         guard c.position.y <= 0 else { return }
+        if c.chargedFlight {
+            c.chargedFlight = false
+            if Layout.inBounds(c.position) { chargedShock(at: c.position, from: c) }
+        }
         if Layout.inBounds(c.position) {
             // A hard landing.
             c.position.y = 0
@@ -184,7 +217,7 @@ extension GameController {
             let step = registerRingOut()
             let reward = Float(min(step, 3))
             var detail = "+\(Int(reward)) ⚡"
-            if step >= 2 && flickCharges < Tuning.flickCharges {
+            if step >= 3 && flickCharges < Tuning.flickCharges {
                 flickCharges += 1
                 detail += " · +1 FLICK"
             }
@@ -194,6 +227,49 @@ extension GameController {
             energyShown = Double(energy)
             effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.magenta, count: 4)
             play(.fall, at: c.position)
+        }
+    }
+
+    // MARK: - Shields and charged flicks
+
+    /// Gives a robot an energy shield: a bubble that takes the first flick.
+    func addShield(_ c: Combatant) {
+        c.shield = true
+        let bubble = Entity()
+        bubble.name = "shield"
+        let r = c.stats.radius * 1.5 + 0.004
+        Models.add(bubble, Models.sphere(1), Models.glow(Palette.cyan, opacity: 0.16), at: SIMD3<Float>(0, r * 0.8, 0),
+                   scale: SIMD3<Float>(repeating: r))
+        Models.add(bubble, Models.cylinder(0.0008, 1), Models.glow(Palette.cyan, opacity: 0.7), at: SIMD3<Float>(0, 0.002, 0),
+                   scale: SIMD3<Float>(r, 1, r))
+        c.entity.addChild(bubble)
+        c.shieldBubble = bubble
+    }
+
+    func breakShield(_ c: Combatant) {
+        guard c.shield else { return }
+        c.shield = false
+        c.shieldBubble?.removeFromParent()
+        c.shieldBubble = nil
+        effects.sparks(at: c.aimPoint, color: Palette.cyan, count: 10, speed: 0.14)
+        effects.shockwave(at: c.position + SIMD3<Float>(0, 0.002, 0), radius: c.stats.radius * 2.5, color: Palette.cyan, life: 0.3)
+        play(.zap, at: c.position)
+    }
+
+    /// A charged flick's landing: everything of theirs close by is stunned.
+    func chargedShock(at p: SIMD3<Float>, from flown: Combatant) {
+        effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: Tuning.chargedStunRadius, color: Palette.magenta, life: 0.4)
+        effects.sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: Palette.magenta, count: 10, speed: 0.12)
+        play(.zap, at: p)
+        var hit = 0
+        for other in combatants where other !== flown && other.team == flown.team && other.role == .unit && other.isTargetable
+            && simd_distance(other.flat, SIMD2<Float>(p.x, p.z)) < Tuning.chargedStunRadius + other.stats.radius {
+            other.stun = 0.9
+            setState(other, .stunned)
+            hit += 1
+        }
+        if hit > 0 {
+            popup("SHOCK ×\(hit)", at: p + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta)
         }
     }
 

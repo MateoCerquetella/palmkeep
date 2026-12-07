@@ -64,6 +64,11 @@ final class Combatant {
     var isBoss = false
     /// Flicked by the player's finger (feats, tutorial).
     var flicked = false
+    /// An energy shield that takes the first flick (later districts' robots).
+    var shield = false
+    var shieldBubble: Entity?
+    /// In the air from a charged flick: stuns robots where it lands.
+    var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)
 
     init(team: Team, role: Role, card: CardKind?, stats: UnitStats, lane: Int, entity: Entity, visual: Entity) {

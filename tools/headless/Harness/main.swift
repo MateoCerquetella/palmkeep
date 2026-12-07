@@ -375,6 +375,7 @@ func flickChecks() {
     check(crusher.state == .stunned && crusher.isAlive, "a Crusher just staggers")
     // Charges run out and refill.
     g.flickCharges = 0
+    g.flickTimer = 0
     let scrap = g.spawn(.scrappers, team: .enemy, at: SIMD3(-0.1, 0, -0.1), cardLevel: 1, count: 1).first!
     scrap.stats.speed = 0
     w.idle(0.7)
@@ -593,9 +594,10 @@ func dropChecks() {
     let afterOne = g.energy
     ringOut(at: 0.12)
     check(abs(afterOne - 1) < 0.05 && abs(g.energy - afterOne - 2) < 0.05, "a second ring-out in a row pays 2 (\(afterOne), \(g.energy))")
-    check(g.flickCharges == 2 && g.popups.contains { $0.text == "DOUBLE OUT" }, "and gives a flick back, with a DOUBLE OUT")
+    check(g.flickCharges == 1 && g.popups.contains { $0.text == "DOUBLE OUT" }, "a DOUBLE OUT pays energy, not a flick")
     ringOut(at: 0.14)
     check(g.combo == 3 && g.stats.bestCombo == 3 && g.popups.contains { $0.text == "TRIPLE OUT" }, "three in a row is a TRIPLE OUT")
+    check(g.flickCharges == 2, "and gives a flick back")
     w.idle(Tuning.comboWindow + 0.2)
     check(g.combo == 0, "the combo runs out after \(Int(Tuning.comboWindow)) s")
 
@@ -732,6 +734,88 @@ func tableFitChecks() {
     g.resetToPlacement()
     g.placeInFront()
     check(abs(Layout.halfWidth - Layout.defaultHalfWidth) < 0.001, "placing in the air goes back to the standard board")
+}
+
+@MainActor
+func flickTuningChecks() {
+    print("Flick: weight, charge and shields")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    check(Tuning.flickCharges == 2 && Tuning.flickRecharge >= 6, "two flicks, six seconds to recharge")
+    check(GameController.flickPower(speed: 0.8, charged: false) < GameController.flickPower(speed: 2.5, charged: false),
+          "a sharper snap throws harder")
+    check(GameController.flickPower(speed: 2.5, charged: true) > GameController.flickPower(speed: 2.5, charged: false), "a charged one harder still")
+
+    // One robot a flick, the nearest.
+    let pair = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, 0.1), cardLevel: 1, count: 2)
+    w.idle(0.7)
+    pair.forEach { $0.stats.speed = 0 }
+    g.flickCharges = 2
+    let tip = w.world(pair[0].aimPoint + SIMD3(-0.01, 0, 0))
+    g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(1, 0, 0), to: nil) * 2)
+    w.step()
+    check(pair[0].state == .airborne && pair[1].state != .airborne || pair.filter { $0.state == .airborne }.count == 1,
+          "a flick launches one robot, not the crowd")
+    for c in w.enemies { g.kill(c, by: nil) }
+    w.idle(0.3)
+
+    // Heavier robots fly less far.
+    let light = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, 0.1), cardLevel: 1, count: 1).first!
+    let heavy = g.spawn(.hazmat, team: .enemy, at: SIMD3(0.1, 0, 0.1), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    g.launch(light, along: SIMD3(1, 0, 0), power: 1)
+    g.launch(heavy, along: SIMD3(1, 0, 0), power: 1)
+    check(simd_length(light.velocity.flat) > simd_length(heavy.velocity.flat) * 1.2, "a heavier robot flies less far")
+    w.idle(1.5)
+    for c in w.enemies { g.kill(c, by: nil) }
+
+    // A shield takes the first flick; a charged flick goes straight through and stuns where it lands.
+    let shielded = g.spawn(.troopers, team: .enemy, at: SIMD3(-0.08, 0, 0.12), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    shielded.stats.speed = 0
+    g.addShield(shielded)
+    g.launch(shielded, along: SIMD3(-1, 0, 0), power: 2)
+    check(!shielded.shield && shielded.state == .stunned && shielded.shieldBubble == nil, "a shield takes the first flick")
+    w.idle(0.8)
+    g.addShield(shielded)
+    // Beside where it lands, off its flight path (so it shocks them rather than bowling them over).
+    let bystanders = [g.spawn(.scrappers, team: .enemy, at: SIMD3(0.0, 0, 0.155), cardLevel: 1, count: 1).first!,
+                      g.spawn(.scrappers, team: .enemy, at: SIMD3(0.0, 0, 0.085), cardLevel: 1, count: 1).first!]
+    w.idle(0.7)
+    bystanders.forEach { $0.stats.speed = 0 }
+    g.launch(shielded, along: SIMD3(1, 0, 0), power: 0.7, charged: true)
+    check(shielded.state == .airborne && !shielded.shield, "a charged flick breaks the shield and launches")
+    var shocked = false
+    for _ in 0..<120 where !shocked {
+        w.step()
+        shocked = bystanders.contains { $0.state == .stunned }
+    }
+    check(shocked, "and stuns the robots where it lands (landed x \(shielded.position.x), bystanders \(bystanders.map { "\($0.position.x),\($0.state)" }))")
+
+    // Holding the loaded pose charges the flick.
+    for c in w.enemies { g.kill(c, by: nil) }
+    w.idle(0.3)
+    let target = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.1, 0, 0.1), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    target.stats.speed = 0
+    g.flickCharges = 2
+    let near = w.world(target.aimPoint + SIMD3(-0.02, 0, 0))
+    for _ in 0..<Int(Tuning.flickChargeTime * 90 + 10) { w.step(right: HandPose(flickAt: near, loaded: true)) }
+    check(g.hands[1].loadedTime >= Tuning.flickChargeTime, "holding the snap charges it")
+    for k in 1...6 {
+        w.step(right: HandPose(flickAt: near + w.board.convert(direction: SIMD3(1, 0, 0), to: nil) * (0.012 * Float(k)), loaded: false))
+    }
+    check(target.chargedFlight || target.state == .falling || !target.isAlive, "and the flick goes out charged")
+
+    // Shields come with the later districts.
+    let v = World()
+    v.setUp(level: 2)
+    check(v.game.shieldChance == 0, "no shields in the first district")
+    v.setUp(level: 10)
+    check(v.game.shieldChance > 0.3, "plenty in the last")
 }
 
 @MainActor
@@ -937,6 +1021,7 @@ func main() {
         progressChecks()
         challengeChecks()
         dropChecks()
+        flickTuningChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

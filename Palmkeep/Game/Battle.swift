@@ -129,8 +129,11 @@ enum Tuning {
     static let supplyBlast: Float = 220
     static let supplyBlastRadius: Float = 0.07
 
-    static let flickCharges = 3
-    static let flickRecharge: Float = 4
+    static let flickCharges = 2
+    static let flickRecharge: Float = 6
+    /// Holding the loaded pose this long charges a flick: harder, through shields, stunning where it lands.
+    static let flickChargeTime: Float = 0.7
+    static let chargedStunRadius: Float = 0.05
     static let flickDamage: Float = 45
     /// How close to the fingertip a robot must be to get flicked (board space, meters).
     static let flickReach: Float = 0.05

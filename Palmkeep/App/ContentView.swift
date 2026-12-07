@@ -327,6 +327,7 @@ struct SettingsView: View {
                 Text("HOW TO PLAY").font(Look.display(18)).tracking(2)
                 HowTo(symbol: "hand.draw.fill", title: "Drag a card", detail: "Pinch a card (or look at it and pinch) and drop it on your half.")
                 HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table = gone, +1 energy.")
+                HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
                 HowTo(symbol: "star.fill", title: "Win", detail: "Each turret you take is a star. Their core is all three.")
             }
             Divider()

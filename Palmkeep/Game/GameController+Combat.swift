@@ -14,6 +14,9 @@ extension GameController {
         }
     }
 
+    /// Share of their light robots that arrive shielded: none in the first district.
+    var shieldChance: Float { [0, 0.3, 0.45][min(level.district, 2)] }
+
     private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?) -> [Combatant] {
         guard let board else { return [] }
         var stats = card.stats
@@ -69,6 +72,9 @@ extension GameController {
             model.root.addChild(bar.holder)
             c.healthBar = bar
             c.visual.scale = SIMD3<Float>(repeating: 0.01)
+            if team == .enemy && !stats.heavy && tutorialStep == nil && Float.random(in: 0..<1) < shieldChance {
+                addShield(c)
+            }
             board.addChild(model.root)
             combatants.append(c)
             made.append(c)

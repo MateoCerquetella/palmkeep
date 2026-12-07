@@ -1,6 +1,6 @@
 # Palmkeep
 
-A tabletop robot war for Apple Vision Pro, in a neon cyberpunk style. A battlefield lands on your real desk. Drag cards onto your half and your troops march down three lanes at the Rogue AI's turrets and core while its robots march at yours. Robots that reach your side get flicked off the table with your middle finger.
+A tabletop robot war for Apple Vision Pro, in a neon cyberpunk style. Your real table becomes the battlefield, a hologram fitted edge to edge. Drag cards onto your half and your troops march down three lanes at the Rogue AI's turrets and core while its robots march at yours. Robots that reach your side get flicked off the table with your middle finger.
 
 ![A battle on the table, in the Apple Vision Pro simulator](docs/battle.jpg)
 
@@ -15,9 +15,9 @@ A battle takes 2 to 3 minutes.
 3. **Fight.** Two turrets and a core a side. Energy fills at 1 every 2.2 s, up to 10.
    - **Drag a card** from the tray in front of you onto your half (the cyan zone). Troops beam in and march on the nearest enemy turret, then the core.
    - **Take a turret** and that lane's half of their side opens up for your deploys.
-   - **Flick.** Rest your middle finger on your thumb next to an enemy robot, then snap it out. The robot flies the way your finger went: off the edge is a RING OUT (+1 energy), into its friends is a bowling strike, and a landing on the board still hurts. You have 3 charges, each recharging in 4 s. Heavy robots only stagger. Without hand tracking, look at a robot and pinch.
+   - **Flick.** Rest your middle finger on your thumb next to an enemy robot, then snap it out. The nearest robot flies the way your finger went, as far as your snap is sharp and the robot is light: off the edge is a RING OUT (+1 energy), into its friends is a bowling strike, and a landing on the board still hurts. **Hold** the pose for 0.7 s first to charge it: a charged flick throws harder, breaks shields and stuns the robots where it lands. You have 2 charges, each recharging in 6 s. Heavy robots only stagger. From Chrome Heights on, some of their robots carry an energy shield that takes the first flick. Without hand tracking, look at a robot and pinch.
 4. **Stars.** One per turret, three for the core. Destroying the core wins at once. At 2:00, more stars wins. A tie goes to 1:00 of overtime with double energy, then to whoever has more base health left.
-5. **Combos and supply drops.** Ring-outs within 4 s of each other chain: the second pays 2 energy, the third 3, and each gives a flick back. Every 30 s from 0:25 a supply crate drops on the midline: the first robot to reach it takes +3 energy for its side (the Rogue AI sends runners), and flicking one of theirs into it blows it up on top of them.
+5. **Combos and supply drops.** Ring-outs within 4 s of each other chain: the second pays 2 energy, the third 3, and from the third on each gives a flick back. Every 30 s from 0:25 a supply crate drops on the midline: the first robot to reach it takes +3 energy for its side (the Rogue AI sends runners), and flicking one of theirs into it blows it up on top of them.
 6. **Bonus goal.** Every level has one on top of winning: flick N robots off the table, bowl a strike, don't lose a turret, win before overtime, or win on a few cards. It shows live on the scoreboard and pays 120 scrap the first time; the level tile gets a gold seal.
 
 ### Cards
