@@ -1056,6 +1056,7 @@ func gauntletChecks() {
     g.prepareLevel(g.levelID)
     g.ai.enabled = false
     w.fight()
+    check(g.popups.contains { $0.text == "PROTOCOL · GRID STORM" }, "FIGHT! announces the round's protocol")
     w.idle(Tuning.stormFirst + 0.5)
     check(g.activeEvent != nil, "Grid Storm: the first event lands at \(Int(Tuning.stormFirst)) s")
     let first = g.activeEvent?.kind
