@@ -158,6 +158,7 @@ struct Scoreboard: View {
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(game.paused ? "Resume" : "Pause")
             }
+            ChallengeChip(symbol: game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
             if let boss = game.bossHealth {
                 HStack(spacing: 10) {
                     Image(systemName: "crown.fill").foregroundStyle(Look.red)
@@ -372,6 +373,30 @@ struct CenterPanel: View {
     }
 }
 
+/// The level's bonus goal as a pill: gold once met, struck through once it can't be.
+struct ChallengeChip: View {
+    let symbol: String
+    let text: String
+    let state: Bool?
+
+    var body: some View {
+        let color = state == true ? Look.gold : state == false ? Color.white.opacity(0.35) : Look.lime
+        HStack(spacing: 8) {
+            Image(systemName: state == true ? "checkmark.seal.fill" : state == false ? "xmark.circle" : symbol)
+            Text("BONUS · " + text).strikethrough(state == false)
+        }
+        .font(Look.label(16))
+        .tracking(1.5)
+        .lineLimit(1)
+        .foregroundStyle(color)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(color.opacity(0.14)))
+        .overlay(Capsule().stroke(color.opacity(0.5), lineWidth: 1))
+        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: state)
+    }
+}
+
 struct BriefView: View {
     let game: GameController
     var openMenu: () -> Void
@@ -387,6 +412,19 @@ struct BriefView: View {
             Text(level.brief)
                 .font(Look.label(24))
                 .foregroundStyle(.white.opacity(0.75))
+            let done = game.progress.challenges.contains(level.id)
+            HStack(spacing: 10) {
+                Image(systemName: done ? "checkmark.seal.fill" : level.challenge.symbol)
+                Text("BONUS").tracking(2).foregroundStyle(.white.opacity(0.5))
+                Text(level.challenge.text)
+                Text(done ? "DONE" : "+\(Challenge.reward) SCRAP")
+                    .font(Look.label(14)).tracking(1.5)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill((done ? Look.gold : Look.lime).opacity(0.18)))
+            }
+            .font(Look.label(20))
+            .lineLimit(1)
+            .foregroundStyle(done ? Look.gold : Look.lime)
             HStack(spacing: 10) {
                 Text("THEY BRING").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.5))
                 ForEach(level.enemyDeck) { card in
@@ -470,6 +508,17 @@ struct ResultsView: View {
                 Stat(symbol: "gearshape.2.fill", value: "+\(result.scrap)", label: "SCRAP", color: Look.lime)
                 Stat(symbol: "hand.point.up.left.fill", value: "\(result.flicks)", label: "FLICKS", color: Look.gold)
                 Stat(symbol: "arrow.down.forward.circle.fill", value: "\(result.ringOuts)", label: "RING OUTS", color: Look.magenta)
+            }
+            if result.won {
+                let goal = game.level.challenge
+                HStack(spacing: 10) {
+                    Image(systemName: result.challengeMet ? "checkmark.seal.fill" : "xmark.circle")
+                    Text("BONUS · " + goal.text)
+                    if result.challengeNew { Text("+\(Challenge.reward)").foregroundStyle(Look.lime) }
+                }
+                .font(Look.label(20))
+                .lineLimit(1)
+                .foregroundStyle(result.challengeMet ? Look.gold : .white.opacity(0.45))
             }
             if let card = result.unlocked {
                 HStack(spacing: 12) {

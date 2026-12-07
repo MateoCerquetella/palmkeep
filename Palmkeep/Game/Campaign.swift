@@ -30,12 +30,65 @@ struct Level: Identifiable {
 
     var isBoss: Bool { bossAt != nil }
     var districtName: String { Campaign.districts[district] }
+    var challenge: Challenge { Campaign.challenge(for: id) }
+}
+
+/// A level's bonus goal, on top of winning. Worth scrap the first time you meet it.
+enum Challenge: Equatable {
+    case ringOuts(Int)
+    case strikes(Int)
+    /// Win without losing a turret.
+    case flawless
+    /// Win with this many seconds or less on the battle clock.
+    case fast(Int)
+    /// Win playing at most this many cards.
+    case thrifty(Int)
+
+    static let reward = 120
+
+    var text: String {
+        switch self {
+        case .ringOuts(let n): return "Flick \(n) robots off the table"
+        case .strikes(let n): return n == 1 ? "Bowl a strike" : "Bowl \(n) strikes"
+        case .flawless: return "Don't lose a turret"
+        case .fast(let s): return "Win inside \(s / 60):" + String(format: "%02d", s % 60)
+        case .thrifty(let n): return "Win playing \(n) cards or fewer"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .ringOuts: return "arrow.down.forward.circle.fill"
+        case .strikes: return "burst.fill"
+        case .flawless: return "shield.fill"
+        case .fast: return "stopwatch.fill"
+        case .thrifty: return "rectangle.stack.fill"
+        }
+    }
 }
 
 enum Campaign {
     static let districts = ["Neon Docks", "Chrome Heights", "The Core"]
     /// Stars needed to enter each district.
     static let districtGate = [0, 7, 18]
+
+    /// Each level's bonus goal: a reason to flick more, defend cleaner or win faster.
+    static func challenge(for id: Int) -> Challenge {
+        switch id {
+        case 1: return .ringOuts(2)
+        case 2: return .ringOuts(4)
+        case 3: return .flawless
+        case 4: return .strikes(1)
+        case 5: return .fast(110)
+        case 6: return .flawless
+        case 7: return .ringOuts(6)
+        case 8: return .strikes(2)
+        case 9: return .thrifty(14)
+        case 10: return .fast(120)
+        case 11: return .ringOuts(8)
+        default: return .flawless
+        }
+    }
 
     static let starterDeck: [CardKind] = [.troopers, .scrappers, .hazmat, .turret, .orbital]
 
@@ -94,6 +147,22 @@ struct Progress: Codable, Equatable {
     /// Up to 8 cards; empty means "everything unlocked".
     var deck: [CardKind] = []
     var tutorialDone = false
+    /// Levels whose bonus goal you've met.
+    var challenges: [Int] = []
+
+    init() {}
+
+    /// Older saves lack newer fields: anything missing starts fresh instead of losing the save.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        stars = try c.decodeIfPresent([Int: Int].self, forKey: .stars) ?? [:]
+        scrap = try c.decodeIfPresent(Int.self, forKey: .scrap) ?? 0
+        cardLevels = try c.decodeIfPresent([CardKind: Int].self, forKey: .cardLevels) ?? [:]
+        unlocked = try c.decodeIfPresent([CardKind].self, forKey: .unlocked) ?? Campaign.starterDeck
+        deck = try c.decodeIfPresent([CardKind].self, forKey: .deck) ?? []
+        tutorialDone = try c.decodeIfPresent(Bool.self, forKey: .tutorialDone) ?? false
+        challenges = try c.decodeIfPresent([Int].self, forKey: .challenges) ?? []
+    }
 
     static let key = "palmkeep.progress.v2"
 

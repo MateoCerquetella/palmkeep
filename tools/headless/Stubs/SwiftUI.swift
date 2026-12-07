@@ -123,6 +123,7 @@ public struct Text: View {
     public func font(_ f: Font?) -> Text { self }
     public func monospacedDigit() -> Text { self }
     public func tracking(_ t: CGFloat) -> Text { self }
+    public func strikethrough(_ on: Bool = true) -> Text { self }
 }
 public enum AccessibilityChildBehavior { case ignore, contain, combine }
 public struct Label: View {

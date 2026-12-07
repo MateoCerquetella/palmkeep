@@ -191,6 +191,9 @@ struct LevelTile: View {
                 HStack {
                     Text("\(level.id)").font(Look.display(30)).foregroundStyle(open ? .white : .secondary)
                     Spacer()
+                    if game.progress.challenges.contains(level.id) {
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Look.gold)
+                    }
                     if level.isBoss { Image(systemName: "crown.fill").foregroundStyle(Look.red) }
                     if !open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
                 }
@@ -219,7 +222,7 @@ struct LevelTile: View {
         }
         .buttonStyle(.plain)
         .disabled(!open)
-        .accessibilityLabel("Level \(level.id), \(level.name), \(stars) stars\(open ? "" : ", locked")")
+        .accessibilityLabel("Level \(level.id), \(level.name), \(stars) stars\(game.progress.challenges.contains(level.id) ? ", bonus done" : "")\(open ? "" : ", locked")")
     }
 }
 

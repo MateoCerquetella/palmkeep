@@ -24,7 +24,8 @@ extension GameController {
         flickCharges = Tuning.flickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0)
+        stats = (0, 0, 0, 0)
+        updateChallenge()
         bossSpawned = false
         bossHealth = nil
         structureHealth = Array(repeating: 1, count: 6)
@@ -123,6 +124,7 @@ extension GameController {
 
     func tickBattle(dt: Float, realDT: Float) {
         layoutPanels()
+        updateChallenge()
         if let left = countdown {
             countdownTimer -= realDT
             let shown = Int(countdownTimer.rounded(.up))
@@ -206,6 +208,49 @@ extension GameController {
         play(.roar, at: spot)
     }
 
+    /// Whether the level's bonus goal is met, as of now (`won`: the battle is being won).
+    func challengeMet(won: Bool) -> Bool {
+        switch level.challenge {
+        case .ringOuts(let n): return stats.ringOuts >= n
+        case .strikes(let n): return stats.strikes >= n
+        case .flawless: return won && enemyStars == 0
+        case .fast(let s): return won && battleTime <= Float(s)
+        case .thrifty(let n): return won && stats.deployed <= n
+        }
+    }
+
+    /// Keeps the scoreboard's bonus line current; a goal met mid-battle gets a callout.
+    func updateChallenge() {
+        let line: String
+        let state: Bool?
+        switch level.challenge {
+        case .ringOuts(let n):
+            line = "RING OUTS \(min(n, stats.ringOuts))/\(n)"
+            state = stats.ringOuts >= n ? true : nil
+        case .strikes(let n):
+            line = "STRIKES \(min(n, stats.strikes))/\(n)"
+            state = stats.strikes >= n ? true : nil
+        case .flawless:
+            line = "NO TURRET LOST"
+            state = enemyStars > 0 ? false : nil
+        case .fast(let s):
+            let left = max(0, s - Int(battleTime))
+            line = "WIN INSIDE \(left / 60):" + String(format: "%02d", left % 60)
+            state = battleTime > Float(s) ? false : nil
+        case .thrifty(let n):
+            line = "CARDS \(stats.deployed)/\(n)"
+            state = stats.deployed > n ? false : nil
+        }
+        if line != challengeLine { challengeLine = line }
+        if state != challengeState {
+            if state == true && phase == .battle {
+                popup("BONUS DONE", at: SIMD3<Float>(0, 0.09, -0.05), style: .callout, tone: .gold, detail: level.challenge.text)
+                play(.star, at: .zero)
+            }
+            challengeState = state
+        }
+    }
+
     func syncStructureHealth() {
         var values = structureHealth
         for c in combatants where c.isBaseBuilding {
@@ -285,6 +330,14 @@ extension GameController {
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts)
         outcome.scrap = won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars
+        updateChallenge()
+        if won && challengeMet(won: true) {
+            outcome.challengeMet = true
+            if !progress.challenges.contains(levelID) {
+                outcome.challengeNew = true
+                outcome.scrap += Challenge.reward
+            }
+        }
         if won {
             let previous = progress.stars[levelID] ?? 0
             if previous == 0, let card = level.unlocks, !progress.unlocked.contains(card) {
@@ -305,6 +358,7 @@ extension GameController {
             if outcome.won {
                 p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
                 if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }
+                if outcome.challengeNew, !p.challenges.contains(levelID) { p.challenges.append(levelID) }
             }
             p.scrap += outcome.scrap
             if level.tutorial { p.tutorialDone = true }

@@ -154,6 +154,7 @@ extension GameController {
                 launch(other, along: simd_normalize(c.velocity.flat + SIMD3<Float>(0, 0, 1e-4)), power: 0.9)
             }
             if c.bowled.count == 2 {
+                stats.strikes += 1
                 popup("STRIKE!", at: other.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold)
             }
         }

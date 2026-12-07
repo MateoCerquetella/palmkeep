@@ -28,6 +28,7 @@ CALL IN STRIKES: an orbital beam that flattens a push, an EMP that freezes it.
 THREE STARS: each turret is a star, the core is all three. Two minutes, then overtime at double energy.
 
 - A 12-level campaign over three districts, with three bosses
+- A bonus goal on every level: ring-outs, strikes, flawless defence, speed runs
 - Ten cards with five levels each, and a deck builder
 - Four AI personalities: rushers, turtlers, swarmers and the balanced ones
 - Resize, move and turn the board with its corner handles to fit any table

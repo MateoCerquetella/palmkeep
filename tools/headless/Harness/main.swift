@@ -476,6 +476,62 @@ func progressChecks() {
 }
 
 @MainActor
+func challengeChecks() {
+    print("Bonus goals")
+    for level in Campaign.levels {
+        check(!level.challenge.text.isEmpty, "level \(level.id) has a bonus goal: \(level.challenge.text)")
+    }
+    // Level 2: flick 4 off the table. Met mid-battle, it says so and pays once.
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    w.fight()
+    check(g.challengeLine == "RING OUTS 0/4" && g.challengeState == nil, "the scoreboard tracks the goal")
+    g.stats.ringOuts = 4
+    w.step()
+    check(g.challengeState == true && g.popups.contains { $0.text == "BONUS DONE" }, "meeting it gets a callout")
+    let scrap0 = g.progress.scrap
+    if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
+    w.idle(3)
+    let first = g.result
+    check(first?.challengeMet == true && first?.challengeNew == true, "won with the bonus met")
+    check(g.progress.challenges.contains(2), "the bonus is kept")
+    check(g.progress.scrap - scrap0 == (first?.scrap ?? 0) && (first?.scrap ?? 0) >= 60 + 90 + Challenge.reward,
+          "it pays \(Challenge.reward) scrap on top")
+    g.retry()
+    w.fight()
+    check(g.stats.ringOuts == 0 && g.challengeState == nil, "a retry starts the count over")
+    g.stats.ringOuts = 5
+    if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
+    w.idle(3)
+    check(g.result?.challengeMet == true && g.result?.challengeNew == false, "meeting it again pays nothing more")
+
+    // Level 3: lose a turret and the flawless goal is gone, even with a win.
+    let v = World()
+    v.setUp(level: 3)
+    let h = v.game
+    v.fight()
+    if let mine = v.base(.player, .tower(lane: 0)) { h.damage(mine, mine.hp + 1, from: nil, team: .enemy) }
+    v.step()
+    check(h.challengeState == false, "losing a turret fails the flawless goal")
+    if let core = v.base(.enemy, .core) { h.damage(core, core.hp + 1, from: nil, team: .player) }
+    v.idle(3)
+    check(h.result?.won == true && h.result?.challengeMet == false && !h.progress.challenges.contains(3),
+          "the win counts, the bonus doesn't")
+
+    // Saves from before bonus goals still load.
+    var saved = Progress()
+    saved.stars = [1: 3]
+    saved.scrap = 42
+    saved.challenges = [1]
+    var json = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(saved))) as? [String: Any] ?? [:]
+    json["challenges"] = nil
+    let old = (try? JSONSerialization.data(withJSONObject: json)) ?? Data()
+    let loaded = try? JSONDecoder().decode(Progress.self, from: old)
+    check(loaded?.scrap == 42 && loaded?.challenges == [] && loaded?.stars[1] == 3, "an old save loads")
+}
+
+@MainActor
 func artChecks() {
     print("Art")
     let w = World()
@@ -510,7 +566,7 @@ enum Style: String, CaseIterable { case idle, casual, skilled }
 
 /// Plays a full battle. Returns whether the bot won and the stars.
 @MainActor
-func play(level: Int, style: Style, shots: Bool = false) -> (won: Bool, stars: Int, seconds: Int) {
+func play(level: Int, style: Style, shots: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
     let w = World()
     w.setUp(level: level)
     let g = w.game
@@ -589,9 +645,10 @@ func play(level: Int, style: Style, shots: Bool = false) -> (won: Bool, stars: I
     if ProcessInfo.processInfo.environment["BATTLE_LOG"] == "1" {
         let bases = g.combatants.filter(\.isBaseBuilding).map { "\($0.team == .player ? "P" : "E")\($0.role):\(Int(max(0, $0.hp)))" }
         print("    L\(level) \(style): won=\(g.result?.won ?? false) t=\(Int(g.battleTime)) bases=[\(bases.joined(separator: " "))] " +
-              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts)")
+              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) " +
+              "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false)")
     }
-    return (g.result?.won ?? false, g.result?.stars ?? 0, Int(g.battleTime))
+    return (g.result?.won ?? false, g.result?.stars ?? 0, Int(g.battleTime), g.result?.challengeMet ?? false)
 }
 
 @MainActor
@@ -599,7 +656,8 @@ func balanceReport(runs: Int) {
     print("Balance (\(runs) runs per cell): wins, average stars")
     var line = "level".padding(toLength: 22, withPad: " ", startingAt: 0)
     for s in Style.allCases { line += s.rawValue.padding(toLength: 16, withPad: " ", startingAt: 0) }
-    print(line)
+    print(line + "bonus (skilled)")
+    var bonusLevels = 0
     var skilledLosses: [Int] = []
     var skilledWins: [Int: Int] = [:]
     var idleWins = 0
@@ -610,9 +668,11 @@ func balanceReport(runs: Int) {
             var wins = 0
             var stars = 0
             var time = 0
+            var bonus = 0
             for _ in 0..<runs {
                 let r = play(level: level.id, style: style)
                 if r.won { wins += 1 }
+                if r.bonus { bonus += 1 }
                 stars += r.stars
                 time += r.seconds
             }
@@ -621,10 +681,15 @@ func balanceReport(runs: Int) {
             if style == .skilled { skilledWins[level.id] = wins }
             if style == .idle { idleWins += wins }
             if style == .casual { casualWins[level.id] = wins }
+            if style == .skilled {
+                row += "\(bonus)/\(runs) " + level.challenge.text
+                if bonus > 0 { bonusLevels += 1 }
+            }
         }
         print(row)
     }
     check(idleWins == 0, "doing nothing never wins")
+    check(bonusLevels >= Campaign.levels.count / 3 || runs < 2, "bonus goals are within reach (a skilled bot met \(bonusLevels) of \(Campaign.levels.count))")
     check(skilledWins.values.allSatisfy { $0 > 0 } || runs < 2, "a skilled player can beat every level (lost some of: \(skilledLosses))")
     let rate = Float(skilledWins.values.reduce(0, +)) / Float(runs * Campaign.levels.count)
     check(rate >= 0.75, "a skilled player wins most battles (\(Int(rate * 100))%)")
@@ -654,6 +719,7 @@ func main() {
         tutorialChecks()
         aiChecks()
         progressChecks()
+        challengeChecks()
         artChecks()
         balanceReport(runs: runs)
     }
