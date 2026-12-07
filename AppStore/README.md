@@ -5,44 +5,39 @@ Everything App Store Connect asks for, drafted. Fill in the parts marked **(you)
 ## Listing
 
 **Name:** Palmkeep
-**Subtitle (30 max):** Defend your table with your hands
-**Category:** Games › Action (secondary: Games › Strategy)
+**Subtitle (30 max):** Robot war on your real table
+**Category:** Games › Strategy (secondary: Games › Action)
 **Age rating:** 9+. Answer: infrequent/mild cartoon or fantasy violence, and "None" for everything else.
 **Price:** (you)
 
 **Promotional text (170 max):**
-The Warlord is marching on your kitchen table. Pinch, fling, smash and ward off tiny raiders with your bare hands, in your own room.
+A neon robot war lands on your desk. Drag cards to deploy troops, take their turrets, and flick their robots off the table with one finger.
 
 **Description:**
 
-Your table is the battlefield.
+Your desk is the battlefield.
 
-Palmkeep turns any real table into a tiny storybook kingdom. An army of skeletons claws its way out of burrows, diggers tunnel under your walls, kite riders glide in from your actual walls, and they're all after your keep. Your weapons are your own two hands.
+Palmkeep drops a glowing cyberpunk battlefield onto any real table. Two turrets and a core a side, three lanes, and a Rogue AI that wants your core.
 
-PINCH AND FLING: grab a raider between thumb and finger and hurl it off the board. Hard landings hurt. Bowling it into its friends hurts more.
+DRAG TO DEPLOY: pull a card from the tray in front of you and drop it on your half. Troopers, scrappers, flamethrowers, drones, crushers, mechs and a legendary titan beam in and march.
 
-STONE FIST: make a fist and slam the table. The shockwave crushes everything nearby and sends the survivors flying.
+FLICK THEM OFF: rest your middle finger on your thumb next to an enemy robot and snap. It flies. Off the edge pays energy; into its friends knocks them down like pins.
 
-LONGBOW: pinch both hands together, pull one back and aim along the glowing arc. Let go and the arrow skewers everything in its path, kites included.
+CALL IN STRIKES: an orbital beam that flattens a push, an EMP that freezes it.
 
-TURN THEM: cup a raider between your palms and hold. It switches sides and fights its own horde. A ring on the back of your hand shows your powers charging and swaps bare hands for javelins.
+THREE STARS: each turret is a star, the core is all three. Two minutes, then overtime at double energy.
 
-WARD: touch your thumbs and index fingers into a triangle over the board and hold. Everything inside the glowing circle is banished.
-
-BUILD BETWEEN WAVES: palisades to block lanes, archer towers that turn and shoot, warden knights with swords, and bramble patches that snag raiders (throw one in for extra pain). Pinch a defense to rank it up. Mend the keep when it gets rough.
-
-FACE THE WARLORD: too mighty to lift, it roars and rallies its horde as it marches. Crush it, shoot it, or burn it down with Wards.
-
-- Five campaign waves, then endless mode for high scores
-- Kill chains: DOUBLE, TRIPLE, MAYHEM, ROUT
-- Three difficulties, from Squire to Warlord
-- Spatial sound, an original score, and a hand-made diorama world with animated characters (models by Kay Lousberg, CC0)
-- Plays on any table. No table? Place the board in front of you.
+- A 12-level campaign over three districts, with three bosses
+- Ten cards with five levels each, and a deck builder
+- Four AI personalities: rushers, turtlers, swarmers and the balanced ones
+- Resize, move and turn the board with its corner handles to fit any table
+- Spatial sound, an original score, and hand-made animated models
+- No hand tracking? Look and pinch works too
 
 Built for Apple Vision Pro. Uses hand tracking and table detection; nothing ever leaves your device.
 
 **Keywords (100 max):**
-tabletop,tower defense,mixed reality,hands,castle,strategy,fling,spatial,arcade,keep,raiders,siege
+tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,towers,battle,arcade
 
 **Support URL:** (you): a simple page or a GitHub repo issues page
 **Marketing URL:** (you, optional)
@@ -60,37 +55,26 @@ tabletop,tower defense,mixed reality,hands,castle,strategy,fling,spatial,arcade,
 ## App Review notes (paste into "Notes")
 
 > Palmkeep is a mixed-reality game. Please run it in a room with a table.
-> 1. Tap "Enter the table" and allow Hand Tracking and World Sensing.
-> 2. Look at a table until it glows and pinch to place the board (or tap "No table? Place it in front of me").
-> 3. Training shows the three gestures: pinch-and-fling a raider, slam a fist on the board, and make a thumb/index triangle to cast a Ward. "Skip training" is available.
-> 4. Choose "Squire" difficulty in the launcher window for a quick run through all five waves.
-> The game also works without hand-tracking permission: look at a raider and pinch to flick it; look at the board and pinch to slam.
+> 1. Tap Play and allow Hand Tracking and World Sensing.
+> 2. Touch the table with a fingertip and hold, or look at it until it glows and pinch (or tap "Put it in front of me").
+> 3. Tap FIGHT. Level 1 shows what to do: drag a card from the tray onto the cyan zone, then flick the two robots that walk in (middle finger on thumb, snap it out).
+> The game also works without hand-tracking permission: look at a robot and pinch to flick it; look at a card and pinch, then at the board and pinch, to deploy.
 
 ## Screenshots and preview
 
-**Ready to upload:** `AppStore/screenshots/` holds six 3840 × 2160 captures from the Apple Vision Pro simulator: build phase, battle, Stone Fist, Ward, Warlord and victory. CI stages them on every push with `-demo showcase` (a DEBUG autopilot that freezes each moment). Fresh copies are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. The simulator has no hands, so none of them show a hand mid-fling. Captures from the device are better for that one.
+CI stages seven 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: brief, battle, flick, orbital, turret down, boss and victory. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`; copy the best into `AppStore/screenshots/`. The simulator has no hands, so a capture from the device is better for the flick.
 
-
-visionOS screenshots are 3840 × 2160 and must be captured on the device or in the simulator. More shots worth taking on the device:
-1. A wave in full swing: raiders on the paths, a tower firing, your hand mid-fling.
-2. The Stone Fist shockwave hitting a crowd.
-3. The Ward circle filling between your hands.
-4. The Warlord at the keep, with its health bar, rallying gnawlings.
-5. The build phase with the shop panel and the board on a real table.
-
-On device: **Settings › Developer › Capture** or Reality Composer Pro's capture. In Xcode: **Debug › Capture visionOS Screenshot**.
-
-`docs/hero.png` is a rendered key art image for a website or press kit. It is not an App Store screenshot.
+On device: **Settings › Developer › Capture**. In Xcode: **Debug › Capture visionOS Screenshot**.
 
 ## Submission checklist
 
 - [ ] Signing: team set, bundle ID registered (`dev.palmkeep.app`, or your own)
 - [ ] `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml` (currently 1.0.0 / 1)
 - [ ] Played start to finish on a Vision Pro in at least two rooms (lighting, table sizes)
-- [ ] Gesture thresholds tuned on device (see README › Tuning knobs)
+- [ ] Flick threshold tuned on device (`Tuning.flickSpeed`, plus the Flick sensitivity slider)
 - [ ] Hand tracking and world sensing denial paths tried: the game must stay playable
-- [ ] Pause works: take the headset off mid-wave, put it back on, resume
-- [ ] Instruments: steady frame rate with a full wave 5 plus the Warlord on screen
+- [ ] Pause works: take the headset off mid-battle, put it back on, resume
+- [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen
 - [ ] Icon looks right in the Home View (three parallax layers)
 - [ ] Screenshots captured (above), optional app preview video
 - [ ] Privacy answers entered (Data Not Collected)
