@@ -43,6 +43,9 @@ enum Demo {
         game.placeInFront()
         guard let board = game.board else { return }
         // The simulator camera can't look down at a table: tip the board toward it.
+        // The simulator has a head pose, so the board landed 0.55 m below eye level and close:
+        // lift it and push it out so the camera, which looks level, sees all of it.
+        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
         board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
         board.scale = SIMD3<Float>(repeating: 0.9)
         if stage == "showcase" {
@@ -86,10 +89,18 @@ enum Demo {
         }
     }
 
-    private static func shot(_ name: String, _ game: GameController, hold: Double = 14) async {
+    /// Freezes the moment until CI says it has the screenshot: a 4K simulator capture takes up to
+    /// a minute, so CI drops `Documents/ack-<name>` into the app's container when it's done.
+    private static func shot(_ name: String, _ game: GameController, timeout: Double = 150) async {
         game.photoFreeze = true
         print("PALMKEEP_SHOT \(name)")
-        try? await Task.sleep(for: .seconds(hold))
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let ack = docs.appendingPathComponent("ack-\(name)")
+        let start = Date()
+        while !FileManager.default.fileExists(atPath: ack.path), Date().timeIntervalSince(start) < timeout {
+            try? await Task.sleep(for: .seconds(0.5))
+        }
+        try? FileManager.default.removeItem(at: ack)
         game.photoFreeze = false
     }
 
