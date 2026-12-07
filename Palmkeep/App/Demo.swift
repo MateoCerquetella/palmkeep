@@ -111,7 +111,11 @@ enum Demo {
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(22))
         await shot("2-battle", game)
-        // A robot mid-flick.
+        // A robot mid-flick (send one in if none is on the board right now).
+        if !game.combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
+            _ = game.spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, 0.02), cardLevel: 1, count: 2)
+            try? await Task.sleep(for: .seconds(1))
+        }
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
             game.flickCharges = 3
             game.tapFlick(robot)

@@ -2,6 +2,8 @@
 
 A tabletop robot war for Apple Vision Pro, in a neon cyberpunk style. A battlefield lands on your real desk. Drag cards onto your half and your troops march down three lanes at the Rogue AI's turrets and core while its robots march at yours. Robots that reach your side get flicked off the table with your middle finger.
 
+![A battle on the table, in the Apple Vision Pro simulator](docs/battle.jpg)
+
 Why it changed, and the full design: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How it plays
