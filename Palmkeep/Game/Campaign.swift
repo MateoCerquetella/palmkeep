@@ -151,6 +151,9 @@ struct Progress: Codable, Equatable {
     var challenges: [Int] = []
     /// The most Gauntlet rounds cleared in one run.
     var gauntletBest = 0
+    /// The Daily Run's day and the most rounds cleared on it.
+    var dailyDay = ""
+    var dailyBest = 0
 
     init() {}
 
@@ -165,6 +168,8 @@ struct Progress: Codable, Equatable {
         tutorialDone = try c.decodeIfPresent(Bool.self, forKey: .tutorialDone) ?? false
         challenges = try c.decodeIfPresent([Int].self, forKey: .challenges) ?? []
         gauntletBest = try c.decodeIfPresent(Int.self, forKey: .gauntletBest) ?? 0
+        dailyDay = try c.decodeIfPresent(String.self, forKey: .dailyDay) ?? ""
+        dailyBest = try c.decodeIfPresent(Int.self, forKey: .dailyBest) ?? 0
     }
 
     static let key = "palmkeep.progress.v2"
@@ -197,6 +202,9 @@ struct Progress: Codable, Equatable {
     }
 
     var gauntletOpen: Bool { (stars[Gauntlet.unlockLevel] ?? 0) > 0 }
+
+    /// The most rounds cleared on `day`'s Daily Run.
+    func dailyBest(on day: String) -> Int { dailyDay == day ? dailyBest : 0 }
 
     /// The first level you haven't beaten, or the last one.
     var nextLevel: Int {

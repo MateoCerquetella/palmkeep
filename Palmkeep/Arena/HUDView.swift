@@ -333,7 +333,7 @@ struct TrayBar: View {
             }
             EnergyBar(energy: game.energyShown)
                 .frame(width: 330, height: 26)
-            FlickGauge(charges: game.flickCharges, refill: game.flickRefill)
+            FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill)
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
@@ -369,6 +369,7 @@ struct EnergyBar: View {
 /// Three gold dots: flicks ready. The next one refills around the last dot.
 struct FlickGauge: View {
     let charges: Int
+    var total = Tuning.flickCharges
     let refill: Double
 
     var body: some View {
@@ -376,7 +377,7 @@ struct FlickGauge: View {
             Image(systemName: "hand.point.up.left.fill")
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(charges > 0 ? Look.gold : .white.opacity(0.35))
-            ForEach(0..<game.maxFlickCharges, id: \.self) { i in
+            ForEach(0..<total, id: \.self) { i in
                 ZStack {
                     Circle().fill(i < charges ? Look.gold : .white.opacity(0.12))
                     if i == charges && refill > 0 {
@@ -508,7 +509,7 @@ struct BriefView: View {
         let level = game.level
         let run = game.gauntlet
         VStack(spacing: 14) {
-            Text(run.map { "GAUNTLET · ROUND \($0.round)" + (level.isBoss ? " · BOSS" : "") }
+            Text(run.map { ($0.daily != nil ? "DAILY RUN" : "GAUNTLET") + " · ROUND \($0.round)" + (level.isBoss ? " · BOSS" : "") }
                  ?? "\(level.districtName.uppercased()) · LEVEL \(level.id)")
                 .font(Look.label(20)).tracking(3).foregroundStyle(level.isBoss ? Look.red : Look.cyan)
             Text(level.name.uppercased())
@@ -537,7 +538,7 @@ struct BriefView: View {
             if run == nil {
                 StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold)
             } else {
-                Text("BEST RUN · \(game.progress.gauntletBest) ROUNDS")
+                Text(run!.daily.map { "TODAY'S BEST · \(game.progress.dailyBest(on: $0)) ROUNDS" } ?? "BEST RUN · \(game.progress.gauntletBest) ROUNDS")
                     .font(Look.label(18)).tracking(2).foregroundStyle(Look.gold)
             }
             Button {
@@ -765,9 +766,9 @@ struct ResultsView: View {
             HStack(spacing: 14) {
                 if round != nil && !result.won {
                     Button {
-                        game.startGauntlet()
+                        game.startGauntlet(daily: game.gauntlet?.daily != nil)
                     } label: {
-                        Label("New run", systemImage: "arrow.counterclockwise")
+                        Label(game.gauntlet?.daily != nil ? "Try again" : "New run", systemImage: "arrow.counterclockwise")
                             .font(Look.display(30)).padding(.horizontal, 16)
                     }
                     .buttonStyle(.neon(Look.cyan))

@@ -142,10 +142,11 @@ extension GameController {
 
     func retry() { prepareLevel(levelID) }
 
-    /// A fresh Gauntlet run from round one.
-    func startGauntlet() {
+    /// A fresh Gauntlet run from round one: a random one, or today's shared Daily Run.
+    func startGauntlet(daily: Bool = false) {
         guard progress.gauntletOpen else { return }
-        gauntlet = GauntletRun()
+        let day = Gauntlet.today()
+        gauntlet = daily ? GauntletRun(seed: Gauntlet.seed(for: day), daily: day) : GauntletRun()
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
 
@@ -187,6 +188,7 @@ extension GameController {
                 if let twist = gauntlet?.twist {
                     popup("PROTOCOL · " + twist.title, at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
                           tone: twist.helps ? .lime : .magenta, detail: twist.text.uppercased(), life: 2.6)
+                    play(twist.helps ? .whoosh : .alarm, at: .zero)
                 }
             }
             for c in combatants { c.tickVisual(dt: dt) }
@@ -424,7 +426,12 @@ extension GameController {
         do {
             var p = progress
             if let round = outcome.gauntletRound {
-                p.gauntletBest = max(p.gauntletBest, Gauntlet.cleared(round, won: outcome.won))
+                let cleared = Gauntlet.cleared(round, won: outcome.won)
+                p.gauntletBest = max(p.gauntletBest, cleared)
+                if let day = gauntlet?.daily {
+                    p.dailyBest = max(p.dailyBest(on: day), cleared)
+                    p.dailyDay = day
+                }
             } else if outcome.won {
                 p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
                 if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }

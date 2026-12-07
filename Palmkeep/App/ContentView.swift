@@ -169,7 +169,8 @@ struct CampaignMap: View {
     }
 }
 
-/// The endless mode: opens once the first boss is down.
+/// The endless mode: opens once the first boss is down. A random run, or today's Daily Run
+/// (the same rounds for everyone today).
 struct GauntletTile: View {
     let game: GameController
     var play: () -> Void
@@ -178,42 +179,48 @@ struct GauntletTile: View {
         let open = game.progress.gauntletOpen
         let active = game.gauntlet != nil
         let accent = Look.magenta
-        Button {
-            game.startGauntlet()
-            if game.board == nil { play() }
-        } label: {
-            HStack(spacing: 18) {
-                Image(systemName: open ? "infinity" : "lock.fill")
-                    .font(.system(size: 40, weight: .black))
-                    .foregroundStyle(open ? accent : .secondary)
-                    .frame(width: 64)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("GAUNTLET // ENDLESS").font(Look.display(26)).tracking(3)
-                        .foregroundStyle(open ? .white : .secondary)
-                    Text(open ? "Round after round, each tougher, each with a new protocol. One loss ends the run."
-                              : "Beat level \(Gauntlet.unlockLevel) to open it.")
-                        .font(Look.body(16)).foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(2)
-                }
-                Spacer()
+        let today = game.progress.dailyBest(on: Gauntlet.today())
+        HStack(spacing: 18) {
+            Image(systemName: open ? "infinity" : "lock.fill")
+                .font(.system(size: 40, weight: .black))
+                .foregroundStyle(open ? accent : .secondary)
+                .frame(width: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("GAUNTLET // ENDLESS").font(Look.display(26)).tracking(3)
+                    .foregroundStyle(open ? .white : .secondary)
+                Text(open ? "Tougher every round, a new protocol each time, an augment after every win. One loss ends it."
+                          : "Beat level \(Gauntlet.unlockLevel) to open it.")
+                    .font(Look.body(16)).foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(2)
                 if open {
-                    VStack(spacing: 0) {
-                        Text("\(game.progress.gauntletBest)").font(Look.display(40)).monospacedDigit().foregroundStyle(Look.gold)
-                        Text("BEST").font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.55))
-                    }
+                    Text("BEST \(game.progress.gauntletBest) · TODAY \(today)")
+                        .font(Look.label(15)).tracking(2).foregroundStyle(Look.gold)
                 }
             }
-            .padding(16)
-            .frame(maxWidth: 660)
-            .background(Chamfer(cut: 18).fill(active ? accent.opacity(0.22) : Look.ink.opacity(0.6)))
-            .overlay(Chamfer(cut: 18).stroke(accent.opacity(open ? (active ? 1 : 0.5) : 0.12), lineWidth: active ? 2.5 : 1.4))
-            .shadow(color: active ? accent.opacity(0.5) : .clear, radius: 12)
-            .contentShape(.hoverEffect, Chamfer(cut: 18))
-            .hoverEffect()
+            Spacer()
+            if open {
+                VStack(spacing: 8) {
+                    Button("Run", systemImage: "play.fill") {
+                        game.startGauntlet()
+                        if game.board == nil { play() }
+                    }
+                    .buttonStyle(.neon(accent))
+                    Button("Daily", systemImage: "calendar") {
+                        game.startGauntlet(daily: true)
+                        if game.board == nil { play() }
+                    }
+                    .buttonStyle(.neon(Look.gold, prominent: false))
+                }
+                .font(Look.label(18))
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(!open)
-        .accessibilityLabel("Gauntlet, endless mode, best \(game.progress.gauntletBest) rounds\(open ? "" : ", locked")")
+        .padding(16)
+        .frame(maxWidth: 760)
+        .background(Chamfer(cut: 18).fill(active ? accent.opacity(0.22) : Look.ink.opacity(0.6)))
+        .overlay(Chamfer(cut: 18).stroke(accent.opacity(open ? (active ? 1 : 0.5) : 0.12), lineWidth: active ? 2.5 : 1.4))
+        .shadow(color: active ? accent.opacity(0.5) : .clear, radius: 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Gauntlet, endless mode, best \(game.progress.gauntletBest) rounds, today \(today)\(open ? "" : ", locked")")
     }
 }
 

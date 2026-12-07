@@ -92,14 +92,17 @@ enum Augment: String, CaseIterable, Identifiable {
 /// An endless run: battle after battle, each one tougher, until you lose one.
 struct GauntletRun {
     let seed: UInt64
+    /// Today's shared run (`Gauntlet.today`), or nil for a random one.
+    let daily: String?
     private(set) var round = 1
     private(set) var level: Level
     private(set) var twist: GauntletProtocol?
     /// Drafted so far, in order (repeats stack).
     var augments: [Augment] = []
 
-    init(seed: UInt64 = .random(in: 1...UInt64.max)) {
+    init(seed: UInt64 = .random(in: 1...UInt64.max), daily: String? = nil) {
         self.seed = seed
+        self.daily = daily
         (level, twist) = Gauntlet.round(1, seed: seed, after: nil)
     }
 
@@ -127,6 +130,19 @@ enum Gauntlet {
     /// Gauntlet levels use ids from here up, clear of the campaign's.
     static let idBase = 1000
     static let bossEvery = 4
+
+    /// Today's date, as the Daily Run's key ("2026-12-07").
+    static func today(_ date: Date = Date()) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// The Daily Run's seed: everyone gets the same rounds on the same day.
+    static func seed(for day: String) -> UInt64 {
+        var h: UInt64 = 0xCBF2_9CE4_8422_2325
+        for b in day.utf8 { h = (h ^ UInt64(b)) &* 0x100_0000_01B3 }
+        return h
+    }
 
     /// Rounds a run has cleared once round `n` ends.
     static func cleared(_ n: Int, won: Bool) -> Int { won ? n : n - 1 }
