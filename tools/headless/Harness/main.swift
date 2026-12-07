@@ -899,6 +899,49 @@ func eventChecks() {
 }
 
 @MainActor
+func bombChecks() {
+    print("Bomb carriers")
+    let w = World()
+    w.setUp(level: 2)
+    check(w.game.bombChance == 0, "no bombs in the first district")
+    w.setUp(level: 6)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    check(g.bombChance > 0, "the second district brings them")
+    // Hold the turrets so only the bomb touches them.
+    for c in g.combatants where c.isStructure { c.stun = 100; g.setState(c, .stunned) }
+
+    // Walked into your turret: it blows up on it.
+    let tower = g.combatants.first { $0.team == .player && $0.role == .tower(lane: 0) }!
+    let towerHP = tower.hp
+    let runner = g.spawn(.scrappers, team: .enemy, at: SIMD3(tower.position.x, 0, tower.position.z - 0.06), cardLevel: 1, count: 1).first!
+    g.addBomb(runner)
+    w.idle(4)
+    check(!runner.isAlive && towerHP - tower.hp >= Tuning.bombStructure - 1, "a carrier that reaches your turret blows up on it (\(towerHP - tower.hp))")
+    check(g.stats.bombTosses == 0, "that's not a toss")
+
+    // Flicked: it lands among its own side and blows up there.
+    let friends = [g.spawn(.crusher, team: .enemy, at: SIMD3(0.04, 0, -0.1), cardLevel: 1, count: 1).first!,
+                   g.spawn(.crusher, team: .enemy, at: SIMD3(0.12, 0, -0.1), cardLevel: 1, count: 1).first!]
+    let far = g.spawn(.crusher, team: .enemy, at: SIMD3(-0.15, 0, -0.1), cardLevel: 1, count: 1).first!
+    let carrier = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.08, 0, -0.2), cardLevel: 1, count: 1).first!
+    g.addBomb(carrier)
+    w.idle(0.7)
+    for c in friends + [far] { c.stun = 100; g.setState(c, .stunned) }
+    let before = friends.map(\.hp) + [far.hp]
+    carrier.position = SIMD3(0.08, 0.02, -0.1)
+    carrier.velocity = SIMD3(0, -0.3, 0)
+    g.setState(carrier, .airborne)
+    for _ in 0..<12 { w.step() }
+    let lost = zip(friends.map(\.hp) + [far.hp], before).map { $1 - $0 }
+    check(!carrier.isAlive && lost[0] >= Tuning.bombBlast - 1 && lost[1] >= Tuning.bombBlast - 1,
+          "a flicked carrier blows up its own side where it lands (\(lost))")
+    check(lost[2] < 1, "only what's in range")
+    check(g.stats.bombTosses == 1 && g.popups.contains { $0.text == "BOMB TOSS" }, "and that's a BOMB TOSS")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1149,6 +1192,7 @@ func main() {
         flickTuningChecks()
         gloveChecks()
         eventChecks()
+        bombChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

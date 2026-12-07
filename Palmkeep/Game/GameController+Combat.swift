@@ -72,8 +72,13 @@ extension GameController {
             model.root.addChild(bar.holder)
             c.healthBar = bar
             c.visual.scale = SIMD3<Float>(repeating: 0.01)
-            if team == .enemy && !stats.heavy && tutorialStep == nil && Float.random(in: 0..<1) < shieldChance {
-                addShield(c)
+            if team == .enemy && !stats.heavy && tutorialStep == nil {
+                let roll = Float.random(in: 0..<1)
+                if roll < shieldChance {
+                    addShield(c)
+                } else if !stats.flying && roll < shieldChance + bombChance {
+                    addBomb(c)
+                }
             }
             board.addChild(model.root)
             combatants.append(c)
@@ -106,6 +111,7 @@ extension GameController {
                 updateAirborne(c, dt: dt)
             case .moving, .attacking:
                 if c.isStructure { thinkStructure(c, dt: dt) } else { thinkUnit(c, dt: dt) }
+                if c.bomb { tickBomb(c) }
             case .dead:
                 break
             }

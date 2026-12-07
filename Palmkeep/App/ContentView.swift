@@ -329,6 +329,7 @@ struct SettingsView: View {
                 HowTo(symbol: "hand.draw.fill", title: "Drag a card", detail: "Pinch a card (or look at it and pinch) and drop it on your half.")
                 HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table = gone, +1 energy.")
                 HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
+                HowTo(symbol: "burst.fill", title: "Bombs", detail: "A robot with a blinking red light carries a bomb. Flick it into its friends before it reaches your turret.")
                 HowTo(symbol: "star.fill", title: "Win", detail: "Each turret you take is a star. Their core is all three.")
             }
             Divider()

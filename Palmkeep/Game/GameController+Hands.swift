@@ -189,6 +189,10 @@ extension GameController {
             c.chargedFlight = false
             if Layout.inBounds(c.position) { chargedShock(at: c.position, from: c) }
         }
+        if c.bomb && Layout.inBounds(c.position) {
+            detonate(c, flicked: true)
+            return
+        }
         if Layout.inBounds(c.position) {
             // A hard landing.
             c.position.y = 0

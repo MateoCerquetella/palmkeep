@@ -24,7 +24,7 @@ extension GameController {
         flickCharges = Tuning.flickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0, 0, 0, 0)
+        stats = (0, 0, 0, 0, 0, 0, 0, 0)
         combo = 0
         comboTimer = 0
         removeSupply()

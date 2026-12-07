@@ -67,6 +67,9 @@ final class Combatant {
     /// An energy shield that takes the first flick (later districts' robots).
     var shield = false
     var shieldBubble: Entity?
+    /// Carries a bomb (GameController+Bombs): goes off on a turret it reaches, or where it's flicked to.
+    var bomb = false
+    var bombLight: Entity?
     /// In the air from a charged flick: stuns robots where it lands.
     var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)
