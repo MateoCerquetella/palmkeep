@@ -10,6 +10,7 @@ import simd
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
+    static var isShowcase: Bool { enabled && stage == "showcase" }
     private static var stage: String {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
@@ -31,14 +32,7 @@ enum Demo {
             if let model = Art.instance(name) { _ = Puppet(model, name: name) } else { print("Palmkeep: \(name) missing") }
         }
         print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
-        // Everything unlocked, the tutorial done: show the whole game.
-        var p = game.progress
-        p.unlocked = CardKind.allCases
-        p.deck = [.troopers, .hazmat, .crusher, .drones, .orbital, .emp, .turret, .titan]
-        p.tutorialDone = true
-        p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
-        p.scrap = 640
-        game.progress = p
+        fillProgress(game)
         game.levelID = 8
         game.placeInFront()
         guard let board = game.board else { return }
@@ -61,6 +55,19 @@ enum Demo {
             print("Palmkeep demo: phase \(game.phase), t \(game.secondsLeft), units \(units.count), stars \(game.playerStars)-\(game.enemyStars), energy \(Int(game.energyShown)), popups \(game.popups.count)")
         }
         pilot.cancel()
+    }
+
+    /// Everything unlocked, the tutorial done, a campaign under way: show the whole game.
+    static func fillProgress(_ game: GameController) {
+        GameController.persistsProgress = false
+        var p = game.progress
+        p.unlocked = CardKind.allCases
+        p.deck = [.troopers, .hazmat, .crusher, .drones, .orbital, .emp, .turret, .titan]
+        p.tutorialDone = true
+        p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
+        p.scrap = 640
+        p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2]
+        game.progress = p
     }
 
     /// Plays your cards and flicks robots, like a decent player would.
@@ -91,7 +98,7 @@ enum Demo {
 
     /// Freezes the moment until CI says it has the screenshot: a 4K simulator capture takes up to
     /// a minute, so CI drops `Documents/ack-<name>` into the app's container when it's done.
-    private static func shot(_ name: String, _ game: GameController, timeout: Double = 150) async {
+    static func shot(_ name: String, _ game: GameController, timeout: Double = 150) async {
         game.photoFreeze = true
         print("PALMKEEP_SHOT \(name)")
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

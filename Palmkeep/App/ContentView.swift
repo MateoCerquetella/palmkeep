@@ -64,7 +64,18 @@ struct ContentView: View {
 
     #if DEBUG
     private func enterForDemo() async {
-        if Demo.enabled { await play() }
+        guard Demo.enabled else { return }
+        if Demo.isShowcase {
+            // The launcher's own App Store shot: the campaign map, then the deck.
+            Demo.fillProgress(appModel.game)
+            try? await Task.sleep(for: .seconds(4))
+            await Demo.shot("0-launcher", appModel.game)
+            tab = .deck
+            try? await Task.sleep(for: .seconds(1))
+            await Demo.shot("0-deck", appModel.game)
+            tab = .campaign
+        }
+        await play()
     }
     #endif
 
