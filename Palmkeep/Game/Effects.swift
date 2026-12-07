@@ -120,7 +120,8 @@ final class Effects {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(color, roughness: 0.4)
         for i in 0..<count {
-            let s = size * Float.random(in: 0.6...1.3)
+            // Three sizes, not a random one: each distinct size is a new mesh to build.
+            let s = size * [0.7, 1, 1.3][i % 3]
             let chunk = ModelEntity(mesh: Models.box(s, s * 0.6, s * 1.2), materials: [i % 3 == 0 ? panel : metal])
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
             spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2, fade: true, hold: 0.6,

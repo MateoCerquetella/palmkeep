@@ -199,11 +199,12 @@ extension GameController {
             glow.bones = [[], []]
             glow.tips = [[], []]
         }
-        let eye = tracking.devicePose()?.translation
+        // Asking ARKit for the head pose is a round trip: only when there's a hand to draw.
+        let anyHand = handGlowOn && poses.contains { !($0?.outline.isEmpty ?? true) }
+        let eye = anyHand ? tracking.devicePose()?.translation : nil
         for i in 0..<2 {
             guard handGlowOn, let pose = poses[i], !pose.outline.isEmpty else {
-                glow.bones[i].forEach { $0.isEnabled = false }
-                glow.tips[i].forEach { $0.isEnabled = false }
+                for part in glow.bones[i] + glow.tips[i] where part.isEnabled { part.isEnabled = false }
                 continue
             }
             let loaded = hands[i].flickLoaded

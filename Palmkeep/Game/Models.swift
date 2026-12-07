@@ -13,19 +13,36 @@ enum Models {
         SimpleMaterial(color: color, roughness: .float(roughness), isMetallic: false)
     }
 
+    // Materials are shared too: effects make thousands of particles, and a fresh material for
+    // each one is a fresh asset for RealityKit to compile.
+    private static var metalCache: [String: PhysicallyBasedMaterial] = [:]
+    private static var glowCache: [String: UnlitMaterial] = [:]
+
+    private static func key(_ color: UIColor, _ extra: Float...) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return ([r, g, b, a].map { String(format: "%.3f", Double($0)) } + extra.map { String(format: "%.3f", $0) }).joined(separator: ",")
+    }
+
     static func metal(_ color: UIColor, roughness: Float = 0.35, metallic: Float = 0.7) -> PhysicallyBasedMaterial {
+        let k = key(color, roughness, metallic)
+        if let m = metalCache[k] { return m }
         var m = PhysicallyBasedMaterial()
         m.baseColor = .init(tint: color)
         m.roughness = .init(floatLiteral: roughness)
         m.metallic = .init(floatLiteral: metallic)
+        metalCache[k] = m
         return m
     }
 
     static func glow(_ color: UIColor, opacity: Float = 1) -> UnlitMaterial {
+        let k = key(color, opacity)
+        if let m = glowCache[k] { return m }
         var material = UnlitMaterial(color: color)
         if opacity < 1 {
             material.blending = .transparent(opacity: .init(scale: opacity))
         }
+        glowCache[k] = material
         return material
     }
 
@@ -58,8 +75,14 @@ enum Models {
     }
 
     /// Makes an entity hittable by gaze, pinch and fingertip.
+    /// Collision shapes are shared: each new one is an asset RealityKit stalls its engine queue to load.
+    private static var shapeCache: [String: ShapeResource] = [:]
+
     static func interactive(_ entity: Entity, size: SIMD3<Float>, center: SIMD3<Float> = .zero, hover: Bool = true) {
-        entity.components.set(CollisionComponent(shapes: [ShapeResource.generateBox(size: size).offsetBy(translation: center)]))
+        let key = "\(size.x),\(size.y),\(size.z)@\(center.x),\(center.y),\(center.z)"
+        let shape = shapeCache[key] ?? ShapeResource.generateBox(size: size).offsetBy(translation: center)
+        shapeCache[key] = shape
+        entity.components.set(CollisionComponent(shapes: [shape]))
         entity.components.set(InputTargetComponent())
         if hover { entity.components.set(HoverEffectComponent()) }
     }

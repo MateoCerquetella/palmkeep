@@ -82,6 +82,9 @@ jobs:
                   print(img, fr.get("symbol", "?"), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
           PY
             done
+            # No crash report usually means the simulator lost a system service, not an app crash.
+            echo "--- last app log lines"; grep -iE "died|terminat|jetsam|interrupted|memory" shots/app.log | tail -10 || true
+            tail -5 shots/app.log | cut -c1-300
             exit 1
           fi
           ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i palmkeep && exit 1 || true
