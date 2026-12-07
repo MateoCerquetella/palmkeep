@@ -63,7 +63,27 @@ jobs:
           done
           echo "--- console"; cat shots/console.log | tail -40
           echo "--- skinned characters"; grep -E "clips [0-9]+/|has no animation|unavailable" shots/console.log || echo "no clip log lines"
-          if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; else echo "APP NOT RUNNING"; exit 1; fi
+          if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; else
+            echo "APP NOT RUNNING"
+            # Print the crash report (the simulator writes them to the host's DiagnosticReports).
+            for f in $(ls -t ~/Library/Logs/DiagnosticReports/Palmkeep* 2>/dev/null | head -1); do
+              cp "$f" shots/ || true
+              python3 - "$f" <<'PY' || head -150 "$f"
+          import json, sys
+          text = open(sys.argv[1]).read()
+          head, _, body = text.partition("\n")
+          r = json.loads(body)
+          print("exception:", r.get("exception"), "termination:", r.get("termination", {}).get("indicator"))
+          images = r.get("usedImages", [])
+          for t in r.get("threads", []):
+              if not t.get("triggered"): continue
+              for fr in t.get("frames", [])[:40]:
+                  img = images[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex") is not None else "?"
+                  print(img, fr.get("symbol", "?"), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+            done
+            exit 1
+          fi
           ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i palmkeep && exit 1 || true
       - name: Stage App Store screenshots in the simulator (3840 x 2160)
         run: |
