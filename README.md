@@ -49,6 +49,21 @@ There are 12 levels in three districts: Neon Docks, Chrome Heights and The Core.
 
 Level 1 teaches by showing. A ghost fingertip drags a card onto the board, then two robots walk in to be flicked.
 
+### Gauntlet
+
+Beat level 4 and the endless **Gauntlet** opens under the campaign map. Each round is a battle against a random enemy deck and AI, a bit tougher than the last, with a boss every fourth round. From round two every round runs one **protocol**, never the same twice running:
+
+| Protocol | What it does |
+| --- | --- |
+| Overcharge | Three flicks, recharging twice as fast |
+| Zero-G | Flicks are free and hit harder all round |
+| Bomb Rain | Half their robots carry bombs |
+| Black Ice | Most of their robots spawn shielded |
+| Grid Storm | A grid event every ten seconds or so |
+| Overclock | Energy flows 60% faster, for both sides |
+
+One loss ends the run. The launcher keeps your best round count. A run's rounds come from a seed, so restarting a round deals the same one again.
+
 ## Run it
 
 ### No Apple silicon Mac? TestFlight

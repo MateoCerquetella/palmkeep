@@ -149,6 +149,8 @@ struct Progress: Codable, Equatable {
     var tutorialDone = false
     /// Levels whose bonus goal you've met.
     var challenges: [Int] = []
+    /// The most Gauntlet rounds cleared in one run.
+    var gauntletBest = 0
 
     init() {}
 
@@ -162,6 +164,7 @@ struct Progress: Codable, Equatable {
         deck = try c.decodeIfPresent([CardKind].self, forKey: .deck) ?? []
         tutorialDone = try c.decodeIfPresent(Bool.self, forKey: .tutorialDone) ?? false
         challenges = try c.decodeIfPresent([Int].self, forKey: .challenges) ?? []
+        gauntletBest = try c.decodeIfPresent(Int.self, forKey: .gauntletBest) ?? 0
     }
 
     static let key = "palmkeep.progress.v2"
@@ -192,6 +195,8 @@ struct Progress: Codable, Equatable {
         guard totalStars >= Campaign.districtGate[level.district] else { return false }
         return (stars[level.id - 1] ?? 0) > 0
     }
+
+    var gauntletOpen: Bool { (stars[Gauntlet.unlockLevel] ?? 0) > 0 }
 
     /// The first level you haven't beaten, or the last one.
     var nextLevel: Int {

@@ -12,13 +12,13 @@ extension GameController {
     /// flying the way your finger moved. Off the table is the end of it.
     func updateFlicks(dt: Float) {
         tickCombo(dt: dt)
-        if flickCharges < Tuning.flickCharges {
+        if flickCharges < maxFlickCharges {
             flickTimer += dt
-            if flickTimer >= Tuning.flickRecharge {
+            if flickTimer >= flickRechargeTime {
                 flickTimer = 0
                 flickCharges += 1
             }
-            let refill = Double(flickTimer / Tuning.flickRecharge)
+            let refill = Double(flickTimer / flickRechargeTime)
             if abs(refill - flickRefill) > 0.05 { flickRefill = refill }
         } else if flickRefill != 0 {
             flickRefill = 0
@@ -216,7 +216,7 @@ extension GameController {
             let step = registerRingOut()
             let reward = Float(min(step, 3))
             var detail = "+\(Int(reward)) ⚡"
-            if step >= 3 && flickCharges < Tuning.flickCharges {
+            if step >= 3 && flickCharges < maxFlickCharges {
                 flickCharges += 1
                 detail += " · +1 FLICK"
             }

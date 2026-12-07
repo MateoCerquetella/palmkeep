@@ -164,7 +164,56 @@ struct CampaignMap: View {
                     }
                 }
             }
+            GauntletTile(game: game, play: play)
         }
+    }
+}
+
+/// The endless mode: opens once the first boss is down.
+struct GauntletTile: View {
+    let game: GameController
+    var play: () -> Void
+
+    var body: some View {
+        let open = game.progress.gauntletOpen
+        let active = game.gauntlet != nil
+        let accent = Look.magenta
+        Button {
+            game.startGauntlet()
+            if game.board == nil { play() }
+        } label: {
+            HStack(spacing: 18) {
+                Image(systemName: open ? "infinity" : "lock.fill")
+                    .font(.system(size: 40, weight: .black))
+                    .foregroundStyle(open ? accent : .secondary)
+                    .frame(width: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("GAUNTLET // ENDLESS").font(Look.display(26)).tracking(3)
+                        .foregroundStyle(open ? .white : .secondary)
+                    Text(open ? "Round after round, each tougher, each with a new protocol. One loss ends the run."
+                              : "Beat level \(Gauntlet.unlockLevel) to open it.")
+                        .font(Look.body(16)).foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(2)
+                }
+                Spacer()
+                if open {
+                    VStack(spacing: 0) {
+                        Text("\(game.progress.gauntletBest)").font(Look.display(40)).monospacedDigit().foregroundStyle(Look.gold)
+                        Text("BEST").font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.55))
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 660)
+            .background(Chamfer(cut: 18).fill(active ? accent.opacity(0.22) : Look.ink.opacity(0.6)))
+            .overlay(Chamfer(cut: 18).stroke(accent.opacity(open ? (active ? 1 : 0.5) : 0.12), lineWidth: active ? 2.5 : 1.4))
+            .shadow(color: active ? accent.opacity(0.5) : .clear, radius: 12)
+            .contentShape(.hoverEffect, Chamfer(cut: 18))
+            .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .disabled(!open)
+        .accessibilityLabel("Gauntlet, endless mode, best \(game.progress.gauntletBest) rounds\(open ? "" : ", locked")")
     }
 }
 
@@ -176,7 +225,7 @@ struct LevelTile: View {
     var body: some View {
         let open = game.progress.isOpen(level)
         let stars = game.progress.stars[level.id] ?? 0
-        let selected = game.levelID == level.id
+        let selected = game.gauntlet == nil && game.levelID == level.id
         let accent = level.isBoss ? Look.red : Look.cyan
         Button {
             game.choose(level: level.id)

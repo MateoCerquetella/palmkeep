@@ -15,7 +15,7 @@ extension Tuning {
 /// where it lands, among its own side.
 extension GameController {
     /// Share of their light ground robots that carry a bomb (the ones without a shield).
-    var bombChance: Float { [0, 0.18, 0.25][min(level.district, 2)] }
+    var bombChance: Float { gauntlet?.twist == .bombRain ? 0.5 : [0, 0.18, 0.25][min(level.district, 2)] }
 
     func addBomb(_ c: Combatant) {
         c.bomb = true

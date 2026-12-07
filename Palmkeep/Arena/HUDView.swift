@@ -251,7 +251,7 @@ struct Scoreboard: View {
                 .buttonStyle(.neonIcon())
                 .accessibilityLabel(game.paused ? "Resume" : "Pause")
             }
-            ChallengeChip(symbol: game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
+            ChallengeChip(symbol: game.gauntlet?.symbol ?? game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
             if let line = game.eventLine {
                 Text("⚠ " + line)
                     .font(Look.display(20))
@@ -376,7 +376,7 @@ struct FlickGauge: View {
             Image(systemName: "hand.point.up.left.fill")
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(charges > 0 ? Look.gold : .white.opacity(0.35))
-            ForEach(0..<Tuning.flickCharges, id: \.self) { i in
+            ForEach(0..<game.maxFlickCharges, id: \.self) { i in
                 ZStack {
                     Circle().fill(i < charges ? Look.gold : .white.opacity(0.12))
                     if i == charges && refill > 0 {
@@ -506,8 +506,10 @@ struct BriefView: View {
 
     var body: some View {
         let level = game.level
+        let run = game.gauntlet
         VStack(spacing: 14) {
-            Text("\(level.districtName.uppercased()) · LEVEL \(level.id)")
+            Text(run.map { "GAUNTLET · ROUND \($0.round)" + (level.isBoss ? " · BOSS" : "") }
+                 ?? "\(level.districtName.uppercased()) · LEVEL \(level.id)")
                 .font(Look.label(20)).tracking(3).foregroundStyle(level.isBoss ? Look.red : Look.cyan)
             Text(level.name.uppercased())
                 .font(Look.display(64))
@@ -515,19 +517,11 @@ struct BriefView: View {
             Text(level.brief)
                 .font(Look.label(24))
                 .foregroundStyle(.white.opacity(0.75))
-            let done = game.progress.challenges.contains(level.id)
-            HStack(spacing: 10) {
-                Image(systemName: done ? "checkmark.seal.fill" : level.challenge.symbol)
-                Text("BONUS").tracking(2).foregroundStyle(.white.opacity(0.5))
-                Text(level.challenge.text)
-                Text(done ? "DONE" : "+\(Challenge.reward) SCRAP")
-                    .font(Look.label(14)).tracking(1.5)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Chamfer(cut: 5).fill((done ? Look.gold : Look.lime).opacity(0.18)))
+            if let run {
+                TwistChip(twist: run.twist)
+            } else {
+                BonusLine(game: game, level: level)
             }
-            .font(Look.label(20))
-            .lineLimit(1)
-            .foregroundStyle(done ? Look.gold : Look.lime)
             HStack(spacing: 10) {
                 Text("THEY BRING").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.5))
                 ForEach(level.enemyDeck) { card in
@@ -539,7 +533,12 @@ struct BriefView: View {
                         .accessibilityLabel(card.title(for: .enemy))
                 }
             }
-            StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold)
+            if run == nil {
+                StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold)
+            } else {
+                Text("BEST RUN · \(game.progress.gauntletBest) ROUNDS")
+                    .font(Look.label(18)).tracking(2).foregroundStyle(Look.gold)
+            }
             Button {
                 game.startBattle()
             } label: {
@@ -558,6 +557,48 @@ struct BriefView: View {
         .padding(34)
         .frame(width: 640)
         .neonPanel(level.isBoss ? Look.red : Look.cyan, radius: 40)
+    }
+}
+
+/// The campaign level's bonus goal, on the brief.
+struct BonusLine: View {
+    let game: GameController
+    let level: Level
+
+    var body: some View {
+        let done = game.progress.challenges.contains(level.id)
+        HStack(spacing: 10) {
+            Image(systemName: done ? "checkmark.seal.fill" : level.challenge.symbol)
+            Text("BONUS").tracking(2).foregroundStyle(.white.opacity(0.5))
+            Text(level.challenge.text)
+            Text(done ? "DONE" : "+\(Challenge.reward) SCRAP")
+                .font(Look.label(14)).tracking(1.5)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Chamfer(cut: 5).fill((done ? Look.gold : Look.lime).opacity(0.18)))
+        }
+        .font(Look.label(20))
+        .lineLimit(1)
+        .foregroundStyle(done ? Look.gold : Look.lime)
+    }
+}
+
+/// A Gauntlet round's rule twist: lime when it helps you, magenta when it doesn't.
+struct TwistChip: View {
+    let twist: GauntletProtocol?
+
+    var body: some View {
+        let color = twist.map { $0.helps ? Look.lime : Look.magenta } ?? Look.cyan
+        HStack(spacing: 10) {
+            Image(systemName: twist?.symbol ?? "flag.checkered")
+            Text("PROTOCOL").tracking(2).foregroundStyle(.white.opacity(0.5))
+            Text(twist?.title ?? "NONE").tracking(2)
+        }
+        .font(Look.display(22))
+        .lineLimit(1)
+        .foregroundStyle(color)
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .background(Chamfer(cut: 7).fill(color.opacity(0.14)))
+        .overlay(Chamfer(cut: 7).stroke(color.opacity(0.6), lineWidth: 1.2))
     }
 }
 
@@ -600,7 +641,12 @@ struct ResultsView: View {
 
     var body: some View {
         let accent = result.won ? Look.gold : Look.red
+        let round = result.gauntletRound
         VStack(spacing: 16) {
+            if let round {
+                Text(result.won ? "ROUND \(round) CLEARED" : "RUN OVER · \(Gauntlet.cleared(round, won: false)) ROUNDS")
+                    .font(Look.label(22)).tracking(3).foregroundStyle(Look.cyan)
+            }
             Text(result.won ? "VICTORY" : "DEFEAT")
                 .font(Look.display(92))
                 .tracking(6)
@@ -623,7 +669,11 @@ struct ResultsView: View {
                     Stat(symbol: "flame.fill", value: "×\(result.bestCombo)", label: "BEST COMBO", color: Look.cyan)
                 }
             }
-            if result.won {
+            if round != nil {
+                Text(result.newBest ? "NEW BEST RUN" : "BEST RUN · \(game.progress.gauntletBest) ROUNDS")
+                    .font(Look.display(24)).tracking(2)
+                    .foregroundStyle(result.newBest ? Look.lime : .white.opacity(0.55))
+            } else if result.won {
                 let goal = game.level.challenge
                 HStack(spacing: 10) {
                     Image(systemName: result.challengeMet ? "checkmark.seal.fill" : "xmark.circle")
@@ -646,7 +696,17 @@ struct ResultsView: View {
                 .neonPanel(Look.rarity(card), radius: 22)
             }
             HStack(spacing: 14) {
-                if result.won && game.levelID < Campaign.levels.count {
+                if round != nil {
+                    Button {
+                        if result.won { game.nextGauntletRound() } else { game.startGauntlet() }
+                    } label: {
+                        Label(result.won ? "Round \(round! + 1)" : "New run",
+                              systemImage: result.won ? "chevron.right.2" : "arrow.counterclockwise")
+                            .font(Look.display(30)).padding(.horizontal, 16)
+                    }
+                    .buttonStyle(.neon(Look.cyan))
+                }
+                if round == nil && result.won && game.levelID < Campaign.levels.count {
                     Button {
                         game.playNext()
                     } label: {
@@ -654,12 +714,14 @@ struct ResultsView: View {
                     }
                     .buttonStyle(.neon(Look.cyan))
                 }
-                Button {
-                    game.retry()
-                } label: {
-                    Label("Retry", systemImage: "arrow.counterclockwise").font(Look.display(26))
+                if round == nil {
+                    Button {
+                        game.retry()
+                    } label: {
+                        Label("Retry", systemImage: "arrow.counterclockwise").font(Look.display(26))
+                    }
+                    .buttonStyle(.neon(.white, prominent: false))
                 }
-                .buttonStyle(.neon(.white, prominent: false))
                 Button {
                     openMenu()
                 } label: {

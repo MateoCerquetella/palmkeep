@@ -984,6 +984,107 @@ func hackChecks() {
     check(!carrier.isAlive && towerHP - tower.hp >= Tuning.bombStructure - 1, "a hacked bomb carrier blows up their own turret (\(towerHP - tower.hp))")
 }
 
+/// A run whose round two rolls `twist` (seeds are cheap; walk until one does).
+@MainActor
+func gauntletRun(with twist: GauntletProtocol) -> GauntletRun {
+    for seed in UInt64(1)...2000 {
+        var run = GauntletRun(seed: seed)
+        run.advance()
+        if run.twist == twist { return run }
+    }
+    fatalError("no seed rolls \(twist)")
+}
+
+@MainActor
+func gauntletChecks() {
+    print("Gauntlet")
+    var a = GauntletRun(seed: 42)
+    var b = GauntletRun(seed: 42)
+    var twists: [GauntletProtocol?] = [a.twist]
+    var tough: [Float] = [a.level.toughness]
+    var same = true
+    for _ in 0..<11 {
+        a.advance()
+        b.advance()
+        same = same && a.level.name == b.level.name && a.level.enemyDeck == b.level.enemyDeck && a.twist == b.twist
+        twists.append(a.twist)
+        tough.append(a.level.toughness)
+    }
+    check(same, "the same seed deals the same rounds (a retry is fair)")
+    check(twists[0] == nil && twists.dropFirst().allSatisfy { $0 != nil }, "round one is plain; every later round rolls a protocol")
+    check(zip(twists.dropFirst(), twists.dropFirst(2)).allSatisfy { $0 != $1 }, "never the same protocol twice running")
+    check(Set(twists.compactMap { $0 }).count >= 4, "a dozen rounds see most protocols (\(Set(twists.compactMap { $0 }).count))")
+    check(zip(tough, tough.dropFirst()).allSatisfy { $0 < $1 }, "each round is tougher (\(tough.first!) -> \(tough.last!))")
+    check(a.round == 12 && a.level.isBoss && a.level.id == Gauntlet.idBase + 12, "every \(Gauntlet.bossEvery)th round is a boss")
+
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.startGauntlet()
+    check(g.gauntlet == nil, "locked until level \(Gauntlet.unlockLevel) is beaten")
+    g.progress.stars[Gauntlet.unlockLevel] = 1
+    g.startGauntlet()
+    w.step()
+    check(g.gauntlet?.round == 1 && g.phase == .ready && g.level.id == Gauntlet.idBase + 1, "then it opens and deals round one")
+    check(g.challengeLine == "ROUND 1", "the scoreboard shows the round, not a bonus goal (\(g.challengeLine))")
+
+    w.fight()
+    let scrap = g.progress.scrap
+    g.finish(won: true)
+    w.idle(3)
+    check(g.result?.gauntletRound == 1 && g.result?.won == true && g.result?.newBest == true && g.progress.gauntletBest == 1,
+          "winning round one sets a best of 1")
+    check(g.progress.scrap - scrap == Tuning.gauntletScrap(1) && g.progress.stars[Gauntlet.idBase + 1] == nil,
+          "pays scrap and leaves the campaign's stars alone")
+    g.nextGauntletRound()
+    w.step()
+    check(g.gauntlet?.round == 2 && g.phase == .ready && g.result == nil && g.gauntlet?.twist != nil, "Next deals round two, with a protocol")
+
+    g.gauntlet = gauntletRun(with: .overcharge)
+    g.prepareLevel(g.levelID)
+    check(g.maxFlickCharges == 3 && g.flickCharges == 3 && g.flickRechargeTime == Tuning.flickRecharge / 2,
+          "Overcharge: three flicks that recharge twice as fast")
+    g.gauntlet = gauntletRun(with: .zeroG)
+    g.prepareLevel(g.levelID)
+    check(g.zeroG && g.maxFlickCharges == Tuning.flickCharges, "Zero-G: free flicks all round")
+    g.gauntlet = gauntletRun(with: .blackIce)
+    check(g.shieldChance >= 0.7, "Black Ice: most robots spawn shielded")
+    g.gauntlet = gauntletRun(with: .bombRain)
+    check(g.bombChance >= 0.5, "Bomb Rain: half carry bombs")
+
+    g.gauntlet = gauntletRun(with: .storm)
+    g.prepareLevel(g.levelID)
+    g.ai.enabled = false
+    w.fight()
+    w.idle(Tuning.stormFirst + 0.5)
+    check(g.activeEvent != nil, "Grid Storm: the first event lands at \(Int(Tuning.stormFirst)) s")
+    let first = g.activeEvent?.kind
+    w.idle((first?.length ?? 0) + Tuning.stormEvery + 0.5)
+    check(g.activeEvent != nil || g.lastEvent != first, "and the next one close behind")
+
+    g.gauntlet = gauntletRun(with: .overclock)
+    g.prepareLevel(g.levelID)
+    g.ai.enabled = false
+    w.fight()
+    g.energy = 0
+    w.idle(2)
+    let expected = 2 * 1.6 / Tuning.energyInterval
+    check(abs(g.energy - expected) < 0.15, "Overclock: energy flows 60% faster (\(g.energy) vs \(expected))")
+
+    // Losing ends the run; the best stays the best.
+    g.finish(won: false)
+    w.idle(3)
+    check(g.result?.gauntletRound == 2 && g.result?.newBest == false && g.progress.gauntletBest == 1,
+          "losing round two ends the run with 1 cleared, best still 1")
+    g.startGauntlet()
+    w.step()
+    check(g.gauntlet?.round == 1 && g.phase == .ready, "New run starts again from round one")
+    g.progress.stars[1] = 1
+    g.choose(level: 2)
+    check(g.gauntlet == nil && g.level.id == 2, "picking a campaign level leaves the Gauntlet")
+    g.resetToPlacement()
+}
+
 @MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
@@ -1064,13 +1165,18 @@ enum Style: String, CaseIterable { case idle, casual, skilled }
 
 /// Plays a full battle. Returns whether the bot won and the stars.
 @MainActor
-func play(level: Int, style: Style, shots: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
+func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
     let w = World()
     w.setUp(level: level)
     let g = w.game
     // The cards a player would have by this level.
     g.progress.unlocked = Campaign.starterDeck + Campaign.levels.filter { $0.id < level }.compactMap(\.unlocks)
     g.progress.cardLevels = Dictionary(uniqueKeysWithValues: CardKind.allCases.map { ($0, min(5, 1 + (level - 1) / 3)) })
+    if let run {
+        g.gauntlet = run
+        g.prepareLevel(g.levelID)
+        w.step()
+    }
     w.fight()
     var think: Float = 0
     var lane = Int.random(in: 0...2)
@@ -1208,6 +1314,37 @@ func balanceReport(runs: Int) {
     check(early > late || runs < 3, "a casual player finds the late game harder (\(early) vs \(late) wins)")
 }
 
+/// How far bots get in the Gauntlet: a skilled player should go a fair way, and nobody forever.
+@MainActor
+func gauntletReport(runs: Int) {
+    print("Gauntlet (\(runs) runs per style): rounds cleared")
+    var reached: [Style: [Int]] = [:]
+    var killers: [String: Int] = [:]
+    for style in [Style.casual, .skilled] {
+        for _ in 0..<runs {
+            var run = GauntletRun()
+            var cleared = 0
+            while cleared < 20 {
+                // Gauntlet players have every card, at about the level a campaign clear leaves them.
+                guard play(level: 12, style: style, run: run).won else {
+                    if style == .skilled { killers[run.twist?.title ?? "none", default: 0] += 1 }
+                    break
+                }
+                cleared += 1
+                run.advance()
+            }
+            reached[style, default: []].append(cleared)
+        }
+        print("  \(style.rawValue): \(reached[style]!.sorted())")
+    }
+    print("  skilled runs ended on: \(killers.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
+    let skilled = reached[.skilled]!
+    let mean = Float(skilled.reduce(0, +)) / Float(skilled.count)
+    check(mean >= 3 || runs < 3, "a skilled player clears a few Gauntlet rounds (mean \(mean))")
+    check(skilled.contains { $0 < 20 }, "the Gauntlet gets hard enough to end a skilled run")
+    check(Float(reached[.casual]!.reduce(0, +)) <= Float(skilled.reduce(0, +)), "a casual player goes less far than a skilled one")
+}
+
 // MARK: - Main
 
 @MainActor
@@ -1218,6 +1355,7 @@ func main() {
     let runs = Int(env["RUNS"] ?? "") ?? 4
     if env["BALANCE_ONLY"] == "1" {
         balanceReport(runs: runs)
+        gauntletReport(runs: runs)
     } else if env["SHOTS"] == "1" {
         Snapshot.staged()
     } else {
@@ -1237,10 +1375,12 @@ func main() {
         eventChecks()
         bombChecks()
         hackChecks()
+        gauntletChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()
         balanceReport(runs: runs)
+        gauntletReport(runs: runs)
     }
     if failures.isEmpty {
         print("ALL CHECKS PASSED")

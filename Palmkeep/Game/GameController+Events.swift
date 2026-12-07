@@ -60,12 +60,13 @@ struct ActiveEvent {
 }
 
 extension GameController {
-    var zeroG: Bool { activeEvent?.kind == .zeroG }
+    var zeroG: Bool { activeEvent?.kind == .zeroG || gauntlet?.twist == .zeroG }
 
     func tickEvents(dt: Float) {
         guard tutorialStep == nil, board != nil else { return }
         guard var event = activeEvent else {
-            let pool = GridEvent.pool(for: level)
+            let twist = gauntlet?.twist
+            let pool = (twist == .storm ? GridEvent.allCases : GridEvent.pool(for: level)).filter { !(twist == .zeroG && $0 == .zeroG) }
             guard !pool.isEmpty, battleTime >= nextEvent else { return }
             // Never the same twice in a row.
             let pick = pool.filter { $0 != lastEvent }.randomElement() ?? pool[0]
@@ -84,7 +85,8 @@ extension GameController {
     func startEvent(_ kind: GridEvent) {
         lastEvent = kind
         activeEvent = ActiveEvent(kind: kind)
-        nextEvent = battleTime + kind.length + Tuning.eventEvery + Float.random(in: -4...4)
+        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : Tuning.eventEvery + Float.random(in: -4...4)
+        nextEvent = battleTime + kind.length + gap
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {
         case .emp:

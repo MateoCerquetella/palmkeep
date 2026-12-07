@@ -70,6 +70,7 @@ enum Demo {
         p.tutorialDone = true
         p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
         p.scrap = 640
+        p.gauntletBest = 9
         p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2]
         game.progress = p
     }
@@ -172,6 +173,13 @@ enum Demo {
         }
         try? await Task.sleep(for: .seconds(4.5))
         await shot("7-victory", game)
+        // The Gauntlet: round three's brief, with its protocol.
+        game.startGauntlet()
+        game.gauntlet?.advance()
+        game.gauntlet?.advance()
+        game.prepareLevel(game.levelID)
+        try? await Task.sleep(for: .seconds(2))
+        await shot("8-gauntlet", game)
         print("PALMKEEP_SHOT done")
     }
 }

@@ -15,7 +15,7 @@ extension GameController {
     }
 
     /// Share of their light robots that arrive shielded: none in the first district.
-    var shieldChance: Float { [0, 0.3, 0.45][min(level.district, 2)] }
+    var shieldChance: Float { gauntlet?.twist == .blackIce ? 0.7 : [0, 0.3, 0.45][min(level.district, 2)] }
 
     private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?) -> [Combatant] {
         guard let board else { return [] }

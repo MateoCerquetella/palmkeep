@@ -21,7 +21,7 @@ extension GameController {
         secondsLeft = Int(Tuning.battleLength)
         energy = Tuning.startEnergy
         energyShown = Double(energy)
-        flickCharges = Tuning.flickCharges
+        flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
         stats = (0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -31,7 +31,7 @@ extension GameController {
         nextSupply = Tuning.firstSupply
         endEvent()
         lastEvent = nil
-        nextEvent = Tuning.firstEvent
+        nextEvent = gauntlet?.twist == .storm ? Tuning.stormFirst : Tuning.firstEvent
         updateChallenge()
         bossSpawned = false
         bossHealth = nil
@@ -141,6 +141,20 @@ extension GameController {
 
     func retry() { prepareLevel(levelID) }
 
+    /// A fresh Gauntlet run from round one.
+    func startGauntlet() {
+        guard progress.gauntletOpen else { return }
+        gauntlet = GauntletRun()
+        if board != nil && phase != .battle { prepareLevel(levelID) }
+    }
+
+    /// After a round is won: on to the next, tougher one.
+    func nextGauntletRound() {
+        guard gauntlet != nil, result?.won == true else { return }
+        gauntlet?.advance()
+        prepareLevel(levelID)
+    }
+
     func playNext() {
         let next = min(levelID + 1, Campaign.levels.count)
         prepareLevel(progress.isOpen(Campaign.level(next)) ? next : levelID)
@@ -148,6 +162,7 @@ extension GameController {
 
     func choose(level id: Int) {
         guard progress.isOpen(Campaign.level(id)) else { return }
+        gauntlet = nil
         levelID = id
         if board != nil && phase != .battle { prepareLevel(id) }
     }
@@ -199,7 +214,7 @@ extension GameController {
             return
         }
 
-        let rate = (overtime ? 2 : 1) / Tuning.energyInterval
+        let rate = (overtime ? 2 : 1) * (gauntlet?.twist == .overclock ? 1.6 : 1) / Tuning.energyInterval
         if tutorialStep == nil || tutorialStep! > 0 {
             energy = min(Tuning.maxEnergy, energy + dt * rate)
         } else {
@@ -230,7 +245,7 @@ extension GameController {
         let spot = SIMD3<Float>(0, 0, -0.27)
         if let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first {
             boss.isBoss = true
-            boss.maxHP *= 1 + Float(level.id) * 0.04
+            boss.maxHP *= 1 + Float(gauntlet?.round ?? level.id) * 0.04
             // Big and slow: a race to bring it down before it flattens a turret, not a sure loss.
             boss.stats.damage *= 0.7
             boss.stats.speed *= 0.85
@@ -254,6 +269,12 @@ extension GameController {
 
     /// Keeps the scoreboard's bonus line current; a goal met mid-battle gets a callout.
     func updateChallenge() {
+        if let run = gauntlet {
+            let line = "ROUND \(run.round)" + (run.twist.map { " · " + $0.title } ?? "")
+            if line != challengeLine { challengeLine = line }
+            if challengeState != nil { challengeState = nil }
+            return
+        }
         let line: String
         let state: Bool?
         switch level.challenge {
@@ -362,6 +383,14 @@ extension GameController {
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts)
+        if let run = gauntlet {
+            outcome.bestCombo = stats.bestCombo
+            outcome.gauntletRound = run.round
+            outcome.scrap = won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round
+            outcome.newBest = Gauntlet.cleared(run.round, won: won) > progress.gauntletBest
+            pendingResult = outcome
+            return
+        }
         outcome.scrap = won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars
         outcome.bestCombo = stats.bestCombo
         updateChallenge()
@@ -389,7 +418,9 @@ extension GameController {
         pendingResult = nil
         do {
             var p = progress
-            if outcome.won {
+            if let round = outcome.gauntletRound {
+                p.gauntletBest = max(p.gauntletBest, Gauntlet.cleared(round, won: outcome.won))
+            } else if outcome.won {
                 p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
                 if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }
                 if outcome.challengeNew, !p.challenges.contains(levelID) { p.challenges.append(levelID) }

@@ -160,13 +160,15 @@ extension GameController {
         back.scale = SIMD3<Float>(width * 1.15, 0.006, length * 0.8)
 
         // One light per flick charge across the back of the hand: lit cyan when ready.
-        let total = Tuning.flickCharges
+        let total = maxFlickCharges
         for k in 0..<total {
             let pip = part(&glove.pips, k, in: holder, mesh: Models.sphere(1), material: Models.glow(Palette.cyan))
             let across = (Float(k) - Float(total - 1) / 2) * width * 0.35
             pip.position = center + side * across + up * 0.0035
             pip.scale = SIMD3<Float>(repeating: 0.0042)
+            pip.isEnabled = true
         }
+        for k in total..<max(total, glove.pips.count) { glove.pips[k].isEnabled = false }
         let pipLook = "\(flickCharges)/\(total)"
         if pipLook != glove.pipLook {
             glove.pipLook = pipLook

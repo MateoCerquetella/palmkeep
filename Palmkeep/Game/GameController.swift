@@ -41,6 +41,8 @@ struct BattleResult: Equatable {
     var challengeMet = false
     /// Met for the first time: pays Challenge.reward.
     var challengeNew = false
+    /// The Gauntlet round this was, if it was one.
+    var gauntletRound: Int?
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by
@@ -52,7 +54,9 @@ final class GameController {
 
     var phase: GamePhase = .placing
     var levelID = 1
-    var level: Level { Campaign.level(levelID) }
+    var level: Level { gauntlet?.level ?? Campaign.level(levelID) }
+    /// The endless run under way, if you're in the Gauntlet instead of the campaign.
+    var gauntlet: GauntletRun?
     var progress = Progress.load()
     /// Your energy, shown on the tray (updated in small steps, not every frame).
     var energyShown: Double = Double(Tuning.startEnergy)
