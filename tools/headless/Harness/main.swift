@@ -685,6 +685,9 @@ func warmUpChecks() {
         }
     }
     check(cold.isEmpty, "the brief builds every model the battle can spawn (cold: \(cold))")
+    check(g.warmRack?.parent === g.board && (g.warmRack?.children.count ?? 0) >= 6, "and puts them in the scene, out of sight")
+    w.fight()
+    check(g.warmRack == nil && g.board?.findEntity(named: "warmRack") == nil, "the fight clears them away")
 }
 
 @MainActor

@@ -52,11 +52,20 @@ extension GameController {
         guard board != nil else { return }
         var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
         if level.isBoss { cards.append((.titan, .enemy)) }
+        warmRack?.removeFromParent()
+        let rack = Entity()
+        rack.name = "warmRack"
+        // RealityKit prepares a model's meshes and materials when it first enters the scene, so
+        // put one of each in: shrunk to nothing, under the table, until the fight starts.
+        rack.position = SIMD3<Float>(0, -0.05, 0)
+        rack.scale = SIMD3<Float>(repeating: 0.001)
         Profile.measure("warmUp") {
             for (card, team) in cards where card.role == .unit {
-                _ = Models.unit(card, team: team)
+                rack.addChild(Models.unit(card, team: team).root)
             }
         }
+        board?.addChild(rack)
+        warmRack = rack
     }
 
     func buildBase(_ team: Team) {
@@ -114,6 +123,8 @@ extension GameController {
     /// The Fight button.
     func startBattle() {
         guard phase == .ready, board != nil else { return }
+        warmRack?.removeFromParent()
+        warmRack = nil
         phase = .battle
         handles?.isEnabled = false
         countdown = 3

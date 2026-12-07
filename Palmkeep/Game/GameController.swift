@@ -155,6 +155,8 @@ final class GameController {
     var challengeLine = ""
     var challengeState: Bool?
     @ObservationIgnored var bossSpawned = false
+    /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
+    @ObservationIgnored var warmRack: Entity?
     @ObservationIgnored var lastAlarm: Double = -10
     @ObservationIgnored var countdownTimer: Float = 0
     @ObservationIgnored var endTimer: Float?
