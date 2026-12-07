@@ -107,6 +107,15 @@ PROPS = {
     "PropTerminal": ([KIT + "#Props_Computer"], ("h", 0.042)),
     "PropAntenna": (["quaternius/RoofAntenna.glb"], ("h", 0.048)),
     "PropRadar": (["quaternius/RoofRadar.glb"], ("h", 0.036)),
+    "PropShelf": ([KIT + "#Props_Shelf_Tall"], ("h", 0.05)),
+    "PropPod": ([KIT + "#Props_Pod"], ("h", 0.04)),
+    "PropContainer": ([KIT + "#Props_ContainerFull"], ("h", 0.03)),
+    "PropLaser": ([KIT + "#Props_Laser"], ("h", 0.035)),
+    # The battlefield itself: a deck of Scifi Kit floor tiles in gunmetal and slim pylons at the corners.
+    "DeckTile": ([KIT + "#FloorTile_Basic"], ("w", 0.06),
+                 {"tint": {"Main": (0.085, 0.095, 0.13), "DarkGrey": (0.045, 0.05, 0.07)}}),
+    "DeckPylon": ([KIT + "#Column_Slim"], ("h", 0.07),
+                  {"tint": {"Main": (0.13, 0.14, 0.18), "DarkGrey": (0.06, 0.065, 0.085)}}),
 }
 
 

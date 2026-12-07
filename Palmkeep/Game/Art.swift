@@ -12,8 +12,9 @@ enum Art {
     /// optional): the game asks `has(_:)` and falls back.
     static let names = ["Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "ArcherTower", "Archer", "Warden", "Shadow",
-                        "Mech", "Soldier", "Turret", "EnemyCore"] + propNames
-    static let propNames = ["PropCrate", "PropCell", "PropTerminal", "PropAntenna", "PropRadar"]
+                        "Mech", "Soldier", "Turret", "EnemyCore", "DeckTile", "DeckPylon"] + propNames
+    static let propNames = ["PropCrate", "PropCell", "PropTerminal", "PropAntenna", "PropRadar",
+                            "PropContainer", "PropPod", "PropLaser", "PropShelf"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true

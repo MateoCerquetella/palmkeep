@@ -82,8 +82,12 @@ enum Models {
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
 
+        // A plinth with some depth, so the board reads as a device sitting on your table.
+        let panels = deck(root, width: w, depth: d)
         let mat = metal(Palette.deck, roughness: 0.45, metallic: 0.5)
-        add(root, box(w + 0.016, 0.006, d + 0.016, corner: 0.004), mat, at: SIMD3<Float>(0, -0.003, 0))
+        add(root, box(w + 0.016, 0.018, d + 0.016, corner: 0.004), mat, at: SIMD3<Float>(0, -0.009 - panels, 0))
+        add(root, box(w + 0.02, 0.0016, d + 0.02, corner: 0.005), glow(Palette.magenta, opacity: 0.55),
+            at: SIMD3<Float>(0, -0.012 - panels, 0))
         // Rim lights: your side cyan, theirs red, fading along the long edges.
         for (z, color) in [(d / 2 + 0.008, Palette.cyan), (-d / 2 - 0.008, Palette.red)] {
             add(root, box(w + 0.016, 0.0016, 0.0022), glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0004, z))
@@ -143,20 +147,57 @@ enum Models {
         return root
     }
 
-    /// Props along the long edges, when the art is there.
+    /// The play surface: Scifi Kit floor panels in gunmetal, laid edge to edge just under the lane
+    /// markings, and a slim pylon at each corner. Without the art, the plain plinth top shows.
+    /// Returns how deep the panels are (0 without the art), so the plinth sits under them.
+    private static func deck(_ root: Entity, width w: Float, depth d: Float) -> Float {
+        guard let template = Art.instance("DeckTile") else { return 0 }
+        let bounds = template.visualBounds(relativeTo: nil)
+        let size = max(bounds.extents.x, bounds.extents.z)
+        guard size > 0.001 else { return 0 }
+        let across = max(1, Int((w / size).rounded())), along = max(1, Int((d / size).rounded()))
+        let scale = SIMD3<Float>(w / Float(across) / bounds.extents.x, 1, d / Float(along) / bounds.extents.z)
+        let lift = -bounds.max.y - 0.0002
+        let center = (bounds.min + bounds.max) / 2
+        let tiles = Entity()
+        tiles.name = "deckTiles"
+        for i in 0..<across {
+            for k in 0..<along {
+                let tile = i == 0 && k == 0 ? template : template.clone(recursive: true)
+                tile.scale = scale
+                tile.position = SIMD3<Float>(-w / 2 + (Float(i) + 0.5) * w / Float(across) - center.x * scale.x, lift,
+                                             -d / 2 + (Float(k) + 0.5) * d / Float(along) - center.z * scale.z)
+                // Alternate the panel's turn so the seams don't line up into stripes.
+                if (i + k) % 2 == 1 { tile.orientation = yawRotation(.pi) }
+                tiles.addChild(tile)
+            }
+        }
+        root.addChild(tiles)
+        for (x, z) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
+            guard let pylon = Art.instance("DeckPylon") else { break }
+            pylon.position = SIMD3<Float>(x * (w / 2 + 0.03), -0.018, z * (d / 2 - 0.02))
+            pylon.orientation = yawRotation(x > 0 ? -.pi / 2 : .pi / 2)
+            root.addChild(pylon)
+            add(pylon, sphere(0.0035), glow(z > 0 ? Palette.cyan : Palette.red, opacity: 0.95), at: SIMD3<Float>(0, 0.072, 0))
+        }
+        return bounds.extents.y + 0.0002
+    }
+
+    /// Props along the long edges, between the outer lanes and the rim, when the art is there.
     private static func dress(_ root: Entity) {
-        let spots: [(SIMD3<Float>, Float)] = [
-            (SIMD3<Float>(-0.225, 0, 0.1), 0.3), (SIMD3<Float>(0.226, 0, -0.08), 2.1), (SIMD3<Float>(-0.224, 0, -0.14), 1.2),
-            (SIMD3<Float>(0.225, 0, 0.12), -0.6), (SIMD3<Float>(-0.226, 0, 0.0), 2.6), (SIMD3<Float>(0.224, 0, 0.02), 0.9),
-        ]
-        let available = Art.propNames.filter { Art.has($0) }
-        guard !available.isEmpty else { return }
-        for (i, spot) in spots.enumerated() {
-            guard let prop = Art.instance(available[i % available.count]) else { continue }
-            prop.position = spot.0
-            prop.orientation = yawRotation(spot.1)
-            prop.scale = SIMD3<Float>(repeating: 0.8)
-            root.addChild(prop)
+        let names = Art.propNames.filter { Art.has($0) }
+        guard !names.isEmpty else { return }
+        let zs: [Float] = [-0.27, -0.19, -0.1, -0.03, 0.05, 0.12, 0.2, 0.28]
+        var n = 0
+        for side: Float in [-1, 1] {
+            for (k, z) in zs.enumerated() where (k + (side > 0 ? 1 : 0)) % 2 == 0 || abs(z) < 0.15 {
+                guard let prop = Art.instance(names[n % names.count]) else { continue }
+                n += 1
+                prop.position = SIMD3<Float>(side * 0.218, 0, z)
+                prop.orientation = yawRotation(side > 0 ? -.pi / 2 : .pi / 2 + Float(k) * 0.4)
+                prop.scale = SIMD3<Float>(repeating: 0.75)
+                root.addChild(prop)
+            }
         }
     }
 

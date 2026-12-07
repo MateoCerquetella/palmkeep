@@ -16,8 +16,8 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   soldier below)
 - [Character Soldier](https://poly.pizza/m/PpLF4rt4ah) (the rifle soldier and the mech's pilot)
 - [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
-- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured, and the crate, energy
-  cell and terminal props)
+- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured; the board's floor
+  panels and corner pylons; the crate, energy cell, terminal, container, pod, laser and shelf props)
 - [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
   (board props)
 
