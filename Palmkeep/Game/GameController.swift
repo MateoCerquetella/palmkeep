@@ -151,6 +151,13 @@ final class GameController {
     @ObservationIgnored var comboTimer: Float = 0
     @ObservationIgnored var supply: SupplyDrop?
     @ObservationIgnored var nextSupply = Tuning.firstSupply
+    /// Grid events (GameController+Events): the one running, the last one, when the next comes, the laser wall.
+    @ObservationIgnored var activeEvent: ActiveEvent?
+    @ObservationIgnored var lastEvent: GridEvent?
+    @ObservationIgnored var nextEvent = Tuning.firstEvent
+    @ObservationIgnored var laser: Entity?
+    /// The running event on the scoreboard ("LASER SWEEP IN 2"), nil when there's none.
+    var eventLine: String?
     /// The bonus goal's live line on the scoreboard, and whether it's met (true), lost (false) or open (nil).
     var challengeLine = ""
     var challengeState: Bool?

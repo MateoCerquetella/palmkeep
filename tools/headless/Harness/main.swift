@@ -835,6 +835,70 @@ func flickTuningChecks() {
 }
 
 @MainActor
+func eventChecks() {
+    print("Grid events")
+    check(GridEvent.pool(for: Campaign.levels[0]).isEmpty && GridEvent.pool(for: Campaign.levels[1]).isEmpty,
+          "levels 1 and 2 have no grid events")
+    check(!GridEvent.pool(for: Campaign.levels[2]).contains(.laser) && Campaign.levels.contains { GridEvent.pool(for: $0).contains(.laser) },
+          "the laser waits for the second district")
+
+    let w = World()
+    w.setUp(level: 6)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    w.idle(Tuning.firstEvent + 0.3)
+    check(g.activeEvent != nil && g.eventLine != nil, "an event starts at \(Int(Tuning.firstEvent)) s and shows on the scoreboard")
+    g.endEvent()
+    check(g.eventLine == nil && g.laser == nil, "and clears when it ends")
+
+    // EMP: every turret goes quiet, then comes back.
+    g.startEvent(.emp)
+    let turrets = g.combatants.filter { $0.isAlive && $0.isStructure && $0.role != .core }
+    check(!turrets.isEmpty && turrets.allSatisfy { $0.state == .stunned }, "an EMP knocks out every turret, both sides' (\(turrets.count))")
+    check(g.combatants.filter { $0.role == .core }.allSatisfy { $0.state != .stunned }, "but not the cores")
+    w.idle(Tuning.empLength + 0.3)
+    check(turrets.allSatisfy { $0.state != .stunned } && g.activeEvent == nil, "they're back after \(Int(Tuning.empLength)) s")
+
+    // Zero-G: flicks are free.
+    g.startEvent(.zeroG)
+    g.flickCharges = 0
+    let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.05, 0, -0.05), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    let flicks = g.stats.flicks
+    g.tapFlick(robot)
+    check(g.stats.flicks == flicks + 1 && g.flickCharges == 0 && robot.state == .airborne, "in a gravity glitch a flick costs nothing")
+    g.endEvent()
+    g.tapFlick(g.spawn(.scrappers, team: .enemy, at: SIMD3(-0.05, 0, -0.05), cardLevel: 1, count: 1).first!)
+    check(g.stats.flicks == flicks + 1, "and after it, no charges means no flick")
+
+    // The laser: a warning, then a sweep that burns ground robots once each, both sides, not flyers.
+    for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
+    g.combatants.removeAll { $0.role == .unit }
+    w.idle(0.7)
+    let mine = g.spawn(.crusher, team: .player, at: SIMD3(-0.08, 0, 0.1), cardLevel: 1, count: 1).first!
+    let theirs = g.spawn(.crusher, team: .enemy, at: SIMD3(0.08, 0, -0.1), cardLevel: 1, count: 1).first!
+    let flyer = g.spawn(.drones, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    // Held still (stunned stays targetable) so only the laser touches them.
+    for c in [mine, theirs, flyer] { c.stun = 100; g.setState(c, .stunned) }
+    let hp = (mine.hp, theirs.hp, flyer.hp)
+    g.startEvent(.laser)
+    w.idle(Tuning.laserWarning - 0.2)
+    check(mine.hp == hp.0 && theirs.hp == hp.1 && g.laser != nil, "the laser warns before it fires")
+    w.idle(Tuning.laserSweep + 0.5)
+    let burnt = (hp.0 - mine.hp, hp.1 - theirs.hp)
+    check(abs(burnt.0 - Tuning.laserDamage) < 1 && abs(burnt.1 - Tuning.laserDamage) < 1,
+          "the sweep burns a robot of each side exactly once (\(burnt))")
+    check(flyer.hp == hp.2, "and flies under nothing: drones are above it")
+    check(g.laser == nil && g.activeEvent == nil, "then the wall is gone")
+
+    g.startEvent(.laser)
+    g.prepareLevel(6)
+    check(g.activeEvent == nil && g.laser == nil, "a new battle starts with no event")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1084,6 +1148,7 @@ func main() {
         dropChecks()
         flickTuningChecks()
         gloveChecks()
+        eventChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

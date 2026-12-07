@@ -29,6 +29,9 @@ extension GameController {
         comboTimer = 0
         removeSupply()
         nextSupply = Tuning.firstSupply
+        endEvent()
+        lastEvent = nil
+        nextEvent = Tuning.firstEvent
         updateChallenge()
         bossSpawned = false
         bossHealth = nil
@@ -208,6 +211,7 @@ extension GameController {
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
         tickSupply(dt: dt)
+        tickEvents(dt: dt)
         tickTutorial(dt: dt)
         Profile.measure("flicks") { updateFlicks(dt: dt) }
         Profile.measure("combat") { updateCombat(dt: dt) }

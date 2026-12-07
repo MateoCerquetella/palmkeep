@@ -20,6 +20,7 @@ A battle takes 2 to 3 minutes.
 4. **Stars.** One per turret, three for the core. Destroying the core wins at once. At 2:00, more stars wins. A tie goes to 1:00 of overtime with double energy, then to whoever has more base health left.
 5. **Combos and supply drops.** Ring-outs within 4 s of each other chain: the second pays 2 energy, the third 3, and from the third on each gives a flick back. Every 30 s from 0:25 a supply crate drops on the midline: the first robot to reach it takes +3 energy for its side (the Rogue AI sends runners), and flicking one of theirs into it blows it up on top of them.
 6. **Bonus goal.** Every level has one on top of winning: flick N robots off the table, bowl a strike, don't lose a turret, win before overtime, or win on a few cards. It shows live on the scoreboard and pays 120 scrap the first time; the level tile gets a gold seal.
+7. **Grid events.** From level 3, about every 36 s from 0:40, the city's grid glitches for a few seconds and the scoreboard says so. **EMP burst**: every turret on the board, yours and theirs, goes offline for 6 s (cores don't): push. **Gravity glitch**: for 7 s flicks are free and throw 30% harder. **Laser sweep** (from the second district): a 2.5 s warning, then a laser wall crosses the board and burns every robot on the ground for 140, both sides', once each; drones fly over it. Time your deploys around it.
 
 ### Cards
 

@@ -84,16 +84,17 @@ extension GameController {
                 && abs(center.y - p.y) < 0.08
         }
         guard !victims.isEmpty else { return 0 }
-        guard flickCharges > 0 else {
+        guard flickCharges > 0 || zeroG else {
             popup("RECHARGING", at: p + SIMD3<Float>(0, 0.02, 0), style: .callout, tone: .magenta, life: 0.8)
             play(.nope, at: p)
             return 0
         }
-        flickCharges -= 1
+        if !zeroG { flickCharges -= 1 }
         stats.flicks += 1
         let charged = charge >= 1
         let victim = victims.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }!
-        launch(victim, along: dir, power: GameController.flickPower(speed: speed, charged: charged), charged: charged)
+        let power = GameController.flickPower(speed: speed, charged: charged) * (zeroG ? Tuning.zeroGPower : 1)
+        launch(victim, along: dir, power: power, charged: charged)
         effects.sparks(at: p, color: charged ? Palette.magenta : Palette.gold, count: charged ? 12 : 6, speed: 0.2)
         effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: charged ? 0.05 : 0.03, color: charged ? Palette.magenta : Palette.gold, life: 0.25)
         play(.flick, at: p)
@@ -104,17 +105,17 @@ extension GameController {
     /// Without hand tracking: look at a robot and pinch to flick it away from you.
     func tapFlick(_ c: Combatant) {
         guard c.team == .enemy, c.role == .unit, c.isTargetable, phase == .battle, countdown == nil, endTimer == nil else { return }
-        guard flickCharges > 0 else {
+        guard flickCharges > 0 || zeroG else {
             popup("RECHARGING", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .magenta, life: 0.8)
             play(.nope, at: c.position)
             return
         }
-        flickCharges -= 1
+        if !zeroG { flickCharges -= 1 }
         stats.flicks += 1
         // Away from you, toward the nearest long edge: the best odds of a ring-out.
         let side: Float = c.position.x >= 0 ? 1 : -1
         let dir = simd_normalize(SIMD3<Float>(side * 0.9, 0, -0.45))
-        launch(c, along: dir, power: 1.9)
+        launch(c, along: dir, power: 1.9 * (zeroG ? Tuning.zeroGPower : 1))
         effects.sparks(at: c.aimPoint, color: Palette.gold, count: 6, speed: 0.2)
         play(.flick, at: c.position)
     }

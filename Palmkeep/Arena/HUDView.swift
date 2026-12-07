@@ -250,6 +250,16 @@ struct Scoreboard: View {
                 .accessibilityLabel(game.paused ? "Resume" : "Pause")
             }
             ChallengeChip(symbol: game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
+            if let line = game.eventLine {
+                Text("⚠ " + line)
+                    .font(Look.display(20))
+                    .tracking(2)
+                    .foregroundStyle(Look.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 4)
+                    .background(Chamfer(cut: 6).fill(Look.magenta))
+                    .shadow(color: Look.magenta.opacity(0.7), radius: 10)
+            }
             if let boss = game.bossHealth {
                 HStack(spacing: 10) {
                     Image(systemName: "crown.fill").foregroundStyle(Look.red)

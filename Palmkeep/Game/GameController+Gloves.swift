@@ -111,7 +111,7 @@ extension GameController {
         // Fingertips: thumb and middle are the flick's; they show its state.
         let loaded = hands[i].flickLoaded
         let charged = loaded && hands[i].loadedTime >= Tuning.flickChargeTime
-        let look = flickCharges == 0 ? "empty" : (charged ? "charged" : (loaded ? "loaded" : "idle"))
+        let look = flickCharges == 0 && !zeroG ? "empty" : (charged ? "charged" : (loaded ? "loaded" : "idle"))
         let tipColor: UIColor = look == "charged" ? Palette.magenta : (look == "loaded" ? Palette.gold : (look == "empty" ? Palette.smoke : Palette.cyan))
         for (c, chain) in chains.prefix(5).enumerated() {
             guard let last = chain.last else { continue }
