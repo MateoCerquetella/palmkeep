@@ -69,6 +69,7 @@ extension GameController {
 
     func placeInFront() {
         guard phase == .placing else { return }
+        Layout.halfWidth = Layout.defaultHalfWidth
         var point = GameController.fallbackBoardPoint
         if let head = tracking.devicePose() {
             let position = head.translation
@@ -88,11 +89,28 @@ extension GameController {
         return abs(toHead.x) + abs(toHead.z) > 0.01 ? atan2(toHead.x, toHead.z) : 0
     }
 
-    /// Looked at a glowing table and pinched: the board lands there, sized to fit it.
+    /// Looked at a glowing table and pinched: the table becomes the board, edge to edge, with
+    /// your side nearest you.
     func placeOnTable(_ table: TableSurface, near point: SIMD3<Float>) {
-        let fit = min(table.depth / (2 * Layout.halfDepth + 0.2), table.width / (2 * Layout.halfWidth + 0.06))
-        if fit < boardSize { boardSize = min(max(fit, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound) }
-        placeBoard(at: SIMD3<Float>(point.x, table.center.y, point.z))
+        let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: Tuning.boardScaleRange)
+        Layout.halfWidth = fit.halfWidth
+        boardSize = fit.scale
+        placeBoard(at: fit.center, yaw: fit.yaw)
+        say("Fitted to your table", for: 2)
+    }
+
+    /// The brief's "Fit to table": the board fills the table it sits on again.
+    func fitToTable() {
+        guard let board, phase == .ready || phase == .results else { return }
+        let here = board.position(relativeTo: nil)
+        let under = table(under: here) ?? tracking.tables.values.min {
+            simd_distance($0.center, here) < simd_distance($1.center, here)
+        }
+        guard let table = under else {
+            say("No table found yet: look around the table for a moment", for: 2.5)
+            return
+        }
+        placeOnTable(table, near: here)
     }
 
     /// Point at your table and hold a fingertip still on it: that's where your side of the board
@@ -128,6 +146,12 @@ extension GameController {
         touch.anchor = nil
         touch.hold = 0
         ring.isEnabled = false
+        // Touched a table ARKit has found: the whole table becomes the board.
+        if let found = table(under: SIMD3<Float>(tip.x, surface, tip.z)) {
+            placeOnTable(found, near: tip)
+            return
+        }
+        Layout.halfWidth = Layout.defaultHalfWidth
         let yaw = yawToward(head: tip)
         // Your edge sits at the fingertip; the rest of the board runs away from you.
         let away = yawRotation(yaw).act(SIMD3<Float>(0, 0, -1))

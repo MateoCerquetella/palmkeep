@@ -128,6 +128,11 @@ final class TrackingService {
         leftHand = left
         rightHand = right
     }
+
+    /// Test hook: a table as if ARKit had found it.
+    func injectTable(_ table: TableSurface?, id: UUID = UUID()) {
+        if let table { tables[id] = table } else { tables.removeAll() }
+    }
     #endif
 
     /// Head pose in world space, if world tracking is running.

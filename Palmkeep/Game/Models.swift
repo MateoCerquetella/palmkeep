@@ -97,54 +97,63 @@ enum Models {
 
     // MARK: - The holo-table
 
-    /// A dark steel mat with three glowing lanes, a magenta midline, each side's deploy zone and
-    /// soft rim lights: reads as a game board on any real desk.
+    /// The game drawn onto your real table: a smoked-glass film so the neon reads, a fine holo
+    /// grid, glowing edges (your side cyan, theirs red), corner brackets, the magenta midline and
+    /// a projector pylon at each corner. No floor, no roads: the table is the board.
     static func board() -> Entity {
         let root = Entity()
         root.name = "board"
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
 
-        // A plinth with some depth, so the board reads as a device sitting on your table.
-        let panels = deck(root, width: w, depth: d)
-        let mat = metal(Palette.deck, roughness: 0.45, metallic: 0.5)
-        add(root, box(w + 0.016, 0.018, d + 0.016, corner: 0.004), mat, at: SIMD3<Float>(0, -0.009 - panels, 0))
-        add(root, box(w + 0.02, 0.0016, d + 0.02, corner: 0.005), glow(Palette.magenta, opacity: 0.55),
-            at: SIMD3<Float>(0, -0.012 - panels, 0))
-        // Rim lights: your side cyan, theirs red, fading along the long edges.
-        for (z, color) in [(d / 2 + 0.008, Palette.cyan), (-d / 2 - 0.008, Palette.red)] {
-            add(root, box(w + 0.016, 0.0016, 0.0022), glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0004, z))
+        add(root, box(w, 0.0004, d), glow(Palette.deck, opacity: 0.32), at: SIMD3<Float>(0, 0.0002, 0))
+        // Each side's half glows faintly in its colour, strongest at its own edge.
+        for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
+            for k in 0..<4 {
+                let band = d / 2 / 4
+                let z = sign * (d / 2 - (Float(k) + 0.5) * band)
+                add(root, box(w, 0.0003, band), glow(color, opacity: 0.07 - Float(k) * 0.015), at: SIMD3<Float>(0, 0.0004, z))
+            }
         }
-        for x in [-w / 2 - 0.008, w / 2 + 0.008] {
+        // The holo grid: fine lines every 4 cm, a brighter one every 12.
+        let step: Float = 0.04
+        var i = 0
+        var x = -w / 2 + step
+        while x < w / 2 - 0.005 {
+            add(root, box(0.0006, 0.0003, d), glow(Palette.cyan, opacity: i % 3 == 2 ? 0.16 : 0.07), at: SIMD3<Float>(x, 0.0006, 0))
+            x += step
+            i += 1
+        }
+        i = 0
+        var z = -d / 2 + step
+        while z < d / 2 - 0.005 {
+            let color = z > 0 ? Palette.cyan : Palette.red
+            add(root, box(w, 0.0003, 0.0006), glow(color, opacity: i % 3 == 2 ? 0.16 : 0.07), at: SIMD3<Float>(0, 0.0006, z))
+            z += step
+            i += 1
+        }
+        // Edges: bright on each side's own end, fading toward the middle along the long edges.
+        for (ez, color) in [(d / 2, Palette.cyan), (-d / 2, Palette.red)] {
+            add(root, box(w, 0.0012, 0.0024), glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0008, ez))
+        }
+        for ex in [-w / 2, w / 2] {
             for k in 0..<6 {
                 let t = (Float(k) + 0.5) / 6
-                let z = -d / 2 + t * d
                 let color = t > 0.5 ? Palette.cyan : Palette.red
-                let fade = abs(t - 0.5) * 2
-                add(root, box(0.0022, 0.0016, d / 6 - 0.004), glow(color, opacity: 0.25 + 0.6 * fade), at: SIMD3<Float>(x, 0.0004, z))
+                add(root, box(0.0024, 0.0012, d / 6 - 0.003), glow(color, opacity: 0.3 + 0.6 * abs(t - 0.5) * 2),
+                    at: SIMD3<Float>(ex, 0.0008, -d / 2 + t * d))
             }
         }
-        // Lanes: lighter strips with a dashed centre line.
-        let laneMat = metal(UIColor(red: 0.13, green: 0.15, blue: 0.21, alpha: 1), roughness: 0.6, metallic: 0.3)
-        let dash = glow(Palette.white, opacity: 0.22)
-        for x in Layout.lanes {
-            add(root, box(0.052, 0.0008, d - 0.05, corner: 0.0004), laneMat, at: SIMD3<Float>(x, 0.0004, 0))
-            var z = -d / 2 + 0.05
-            while z < d / 2 - 0.04 {
-                add(root, box(0.0016, 0.0009, 0.012), dash, at: SIMD3<Float>(x, 0.0009, z))
-                z += 0.03
-            }
-        }
-        // A faint grid.
-        let grid = glow(Palette.cyan, opacity: 0.06)
-        var gz = -d / 2 + 0.06
-        while gz < d / 2 - 0.02 {
-            add(root, box(w - 0.01, 0.0003, 0.0008), grid, at: SIMD3<Float>(0, 0.0002, gz))
-            gz += 0.06
+        // Corner brackets.
+        for (cx, cz) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
+            let color = cz > 0 ? Palette.cyan : Palette.red
+            let arm: Float = 0.05
+            add(root, box(arm, 0.002, 0.005), glow(color), at: SIMD3<Float>(cx * (w / 2 - arm / 2), 0.0012, cz * d / 2))
+            add(root, box(0.005, 0.002, arm), glow(color), at: SIMD3<Float>(cx * w / 2, 0.0012, cz * (d / 2 - arm / 2)))
         }
         // The midline.
-        add(root, box(w, 0.0008, 0.014), glow(Palette.magenta, opacity: 0.28), at: SIMD3<Float>(0, 0.0005, 0))
-        add(root, box(w, 0.001, 0.0024), glow(Palette.magenta, opacity: 0.9), at: SIMD3<Float>(0, 0.0007, 0))
+        add(root, box(w, 0.0005, 0.016), glow(Palette.magenta, opacity: 0.22), at: SIMD3<Float>(0, 0.0007, 0))
+        add(root, box(w, 0.001, 0.0024), glow(Palette.magenta, opacity: 0.95), at: SIMD3<Float>(0, 0.0009, 0))
 
         // Deploy zones, lit while you carry a card.
         let zone = Entity()
@@ -164,46 +173,23 @@ enum Models {
             root.addChild(push)
         }
 
+        pylons(root, width: w, depth: d)
         dress(root)
         // Taps on the mat (deploys without hand tracking) need a target.
         interactive(root, size: SIMD3<Float>(w, 0.01, d), center: SIMD3<Float>(0, -0.004, 0), hover: false)
         return root
     }
 
-    /// The play surface: Scifi Kit floor panels in gunmetal, laid edge to edge just under the lane
-    /// markings, and a slim pylon at each corner. Without the art, the plain plinth top shows.
-    /// Returns how deep the panels are (0 without the art), so the plinth sits under them.
-    private static func deck(_ root: Entity, width w: Float, depth d: Float) -> Float {
-        guard let template = Art.instance("DeckTile") else { return 0 }
-        let bounds = template.visualBounds(relativeTo: nil)
-        let size = max(bounds.extents.x, bounds.extents.z)
-        guard size > 0.001 else { return 0 }
-        let across = max(1, Int((w / size).rounded())), along = max(1, Int((d / size).rounded()))
-        let scale = SIMD3<Float>(w / Float(across) / bounds.extents.x, 1, d / Float(along) / bounds.extents.z)
-        let lift = -bounds.max.y - 0.0002
-        let center = (bounds.min + bounds.max) / 2
-        let tiles = Entity()
-        tiles.name = "deckTiles"
-        for i in 0..<across {
-            for k in 0..<along {
-                let tile = i == 0 && k == 0 ? template : template.clone(recursive: true)
-                tile.scale = scale
-                tile.position = SIMD3<Float>(-w / 2 + (Float(i) + 0.5) * w / Float(across) - center.x * scale.x, lift,
-                                             -d / 2 + (Float(k) + 0.5) * d / Float(along) - center.z * scale.z)
-                // Alternate the panel's turn so the seams don't line up into stripes.
-                if (i + k) % 2 == 1 { tile.orientation = yawRotation(.pi) }
-                tiles.addChild(tile)
-            }
-        }
-        root.addChild(tiles)
+    /// A slim projector pylon just outside each corner, its light in that end's colour.
+    private static func pylons(_ root: Entity, width w: Float, depth d: Float) {
         for (x, z) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
-            guard let pylon = Art.instance("DeckPylon") else { break }
-            pylon.position = SIMD3<Float>(x * (w / 2 + 0.03), -0.018, z * (d / 2 - 0.02))
+            guard let pylon = Art.instance("DeckPylon") else { return }
+            pylon.position = SIMD3<Float>(x * (w / 2 + 0.018), 0, z * (d / 2 - 0.02))
             pylon.orientation = yawRotation(x > 0 ? -.pi / 2 : .pi / 2)
+            pylon.scale = SIMD3<Float>(repeating: 0.7)
             root.addChild(pylon)
             add(pylon, sphere(0.0035), glow(z > 0 ? Palette.cyan : Palette.red, opacity: 0.95), at: SIMD3<Float>(0, 0.072, 0))
         }
-        return bounds.extents.y + 0.0002
     }
 
     /// Props along the long edges, between the outer lanes and the rim, when the art is there.
@@ -216,7 +202,7 @@ enum Models {
             for (k, z) in zs.enumerated() where (k + (side > 0 ? 1 : 0)) % 2 == 0 || abs(z) < 0.15 {
                 guard let prop = Art.instance(names[n % names.count]) else { continue }
                 n += 1
-                prop.position = SIMD3<Float>(side * 0.218, 0, z)
+                prop.position = SIMD3<Float>(side * (Layout.halfWidth - 0.022), 0, z)
                 prop.orientation = yawRotation(side > 0 ? -.pi / 2 : .pi / 2 + Float(k) * 0.4)
                 prop.scale = SIMD3<Float>(repeating: 0.75)
                 root.addChild(prop)

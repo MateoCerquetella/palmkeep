@@ -691,6 +691,50 @@ func warmUpChecks() {
 }
 
 @MainActor
+func tableFitChecks() {
+    print("The table is the board")
+    // A 0.9 x 1.5 m table, you at its short end.
+    let table = TableSurface(center: SIMD3(0, 0.75, -1), yaw: 0, width: 0.9, depth: 1.5)
+    let end = Layout.fit(table, viewer: SIMD3(0, 1.6, 0), scaleRange: Tuning.boardScaleRange)
+    check(abs(end.yaw) < 0.01, "your side faces you")
+    check(Layout.halfDepth * end.scale <= 0.75 && Layout.halfDepth * end.scale > 0.72, "the board runs the table's length (\(end.scale))")
+    check(end.halfWidth * end.scale <= 0.45 && end.halfWidth * end.scale > 0.4, "and fills its width (\(end.halfWidth * end.scale) m of 0.45)")
+    // The same table, you at its long side: the board turns and its width is capped.
+    let side = Layout.fit(table, viewer: SIMD3(2, 1.6, -1), scaleRange: Tuning.boardScaleRange)
+    check(abs(side.yaw - .pi / 2) < 0.01, "sit at the long side and the board turns to face you")
+    check(Layout.halfDepth * side.scale <= 0.45 && side.halfWidth <= Layout.widthRange.upperBound, "and still fits (\(side.scale), \(side.halfWidth))")
+    // A turned table.
+    let turned = TableSurface(center: SIMD3(1, 0.7, -1), yaw: 0.5, width: 0.8, depth: 1.2)
+    let t = Layout.fit(turned, viewer: SIMD3(1 + sin(0.5) * 2, 1.6, -1 + cos(0.5) * 2), scaleRange: Tuning.boardScaleRange)
+    check(abs(t.yaw - 0.5) < 0.01, "a turned table turns the board with it")
+
+    // Pick the table in the game: the board lands on it, fitted, and the lanes spread to match.
+    let w = World()
+    w.setUp()
+    let g = w.game
+    g.resetToPlacement()
+    g.tracking.injectTable(table)
+    g.placeOnTable(table, near: table.center)
+    check(g.phase == .ready && simd_distance(g.board!.position, table.center) < 0.001, "picking a table puts the board on it")
+    check(abs(Layout.halfWidth - end.halfWidth) < 0.001 && abs(g.boardScale - end.scale) < 0.001, "fitted edge to edge")
+    let towers = g.combatants.filter { if case .tower = $0.role { return true } else { return false } }
+    check(towers.allSatisfy { Layout.inBounds($0.position) } && towers.contains { abs(abs($0.position.x) - Layout.halfWidth * 0.625) < 0.001 },
+          "the side lanes and turrets spread with the width")
+    check(g.board?.findEntity(named: "handle-corner-0") != nil, "the corners can still resize it")
+    // Resize, then Fit to table puts it back.
+    g.setBoardSize(1)
+    g.fitToTable()
+    check(abs(g.boardScale - end.scale) < 0.001, "Fit table fills the table again")
+    w.fight()
+    w.idle(3)
+    check(g.combatants.filter { $0.isAlive && $0.role == .unit }.allSatisfy { Layout.inBounds($0.position, margin: 0.01) }, "units stay on the wider board")
+    g.tracking.injectTable(nil)
+    g.resetToPlacement()
+    g.placeInFront()
+    check(abs(Layout.halfWidth - Layout.defaultHalfWidth) < 0.001, "placing in the air goes back to the standard board")
+}
+
+@MainActor
 func artChecks() {
     print("Art")
     let w = World()
@@ -883,6 +927,7 @@ func main() {
         Snapshot.staged()
     } else {
         placementChecks()
+        tableFitChecks()
         popupChecks()
         battleChecks()
         overtimeChecks()

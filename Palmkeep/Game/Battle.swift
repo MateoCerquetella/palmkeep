@@ -39,9 +39,47 @@ enum Palette {
 
 /// Board layout in board-local meters: +z points at the player, y = 0 is the table top.
 enum Layout {
-    static let halfWidth: Float = 0.24
+    /// Half the board's width. Fitting the board to a real table sets it: a wider table, a wider
+    /// field (the depth, and so the walk between bases, never changes).
+    static var halfWidth: Float = defaultHalfWidth
+    static let defaultHalfWidth: Float = 0.24
+    static let widthRange: ClosedRange<Float> = 0.2...0.36
     static let halfDepth: Float = 0.36
-    static let lanes: [Float] = [-0.15, 0, 0.15]
+    /// The three lanes: the middle one and one each side, five-eighths of the way to the edge.
+    static var lanes: [Float] {
+        let k = halfWidth * 0.625
+        return [-k, 0, k]
+    }
+
+    /// How a board fills a real table: its depth runs along whichever of the table's axes points
+    /// at you, its width stretches to the other one.
+    struct TableFit: Equatable {
+        var center: SIMD3<Float>
+        var yaw: Float
+        var scale: Float
+        var halfWidth: Float
+    }
+
+    static func fit(_ table: TableSurface, viewer: SIMD3<Float>?, scaleRange: ClosedRange<Float>) -> TableFit {
+        let turn = yawRotation(table.yaw)
+        let xAxis = turn.act(SIMD3<Float>(1, 0, 0))
+        let zAxis = turn.act(SIMD3<Float>(0, 0, 1))
+        var toViewer = (viewer ?? table.center + zAxis) - table.center
+        toViewer.y = 0
+        if simd_length(toViewer) < 1e-3 { toViewer = zAxis }
+        let dx = simd_dot(xAxis, toViewer), dz = simd_dot(zAxis, toViewer)
+        let along: Float, across: Float, axis: SIMD3<Float>
+        if abs(dz) >= abs(dx) {
+            (along, across, axis) = (table.depth, table.width, dz >= 0 ? zAxis : -zAxis)
+        } else {
+            (along, across, axis) = (table.width, table.depth, dx >= 0 ? xAxis : -xAxis)
+        }
+        // A couple of centimetres in from each edge, so the corner handles stay on the table.
+        let margin: Float = 0.03
+        let scale = min(max((along - margin) / (2 * halfDepth), scaleRange.lowerBound), scaleRange.upperBound)
+        let width = min(max((across - margin) / scale / 2, widthRange.lowerBound), widthRange.upperBound)
+        return TableFit(center: table.center, yaw: atan2(axis.x, axis.z), scale: scale, halfWidth: width)
+    }
     /// Your half ends a little short of the middle line.
     static let deployFront: Float = 0.04
     static let deployBack: Float = 0.34

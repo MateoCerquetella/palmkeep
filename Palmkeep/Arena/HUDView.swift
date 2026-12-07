@@ -477,6 +477,10 @@ struct BoardControls: View {
             Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel("Turn the board")
+            Button { game.fitToTable() } label: {
+                Label("Fit table", systemImage: "rectangle.dashed").font(Look.label(18))
+            }
+            .accessibilityLabel("Fit the board to the table")
         }
     }
 }
