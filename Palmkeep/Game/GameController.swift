@@ -43,6 +43,8 @@ struct BattleResult: Equatable {
     var challengeNew = false
     /// The Gauntlet round this was, if it was one.
     var gauntletRound: Int?
+    /// This win opened the Gauntlet.
+    var gauntletOpened = false
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by

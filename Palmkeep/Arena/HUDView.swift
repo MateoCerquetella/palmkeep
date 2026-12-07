@@ -749,6 +749,17 @@ struct ResultsView: View {
                 .lineLimit(1)
                 .foregroundStyle(result.challengeMet ? Look.gold : .white.opacity(0.45))
             }
+            if result.gauntletOpened {
+                HStack(spacing: 12) {
+                    Image(systemName: "infinity").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("NEW MODE").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.6))
+                        Text("GAUNTLET OPEN").font(Look.display(32)).foregroundStyle(Look.magenta)
+                    }
+                }
+                .padding(.horizontal, 22).padding(.vertical, 10)
+                .neonPanel(Look.magenta, radius: 22)
+            }
             if let card = result.unlocked {
                 HStack(spacing: 12) {
                     Image(systemName: card.symbol).font(.system(size: 30, weight: .bold)).foregroundStyle(Look.rarity(card))
@@ -772,6 +783,14 @@ struct ResultsView: View {
                             .font(Look.display(30)).padding(.horizontal, 16)
                     }
                     .buttonStyle(.neon(Look.cyan))
+                }
+                if round == nil && result.won && game.levelID == Campaign.levels.count && game.progress.gauntletOpen {
+                    Button {
+                        game.startGauntlet()
+                    } label: {
+                        Label("Gauntlet", systemImage: "infinity").font(Look.display(30)).padding(.horizontal, 16)
+                    }
+                    .buttonStyle(.neon(Look.magenta))
                 }
                 if round == nil && result.won && game.levelID < Campaign.levels.count {
                     Button {

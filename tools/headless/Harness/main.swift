@@ -1101,6 +1101,9 @@ func gauntletChecks() {
     w.idle(3)
     check(g.result?.gauntletRound == 2 && g.result?.newBest == false && g.progress.gauntletBest == 1,
           "losing round two ends the run with 1 cleared, best still 1")
+    g.retry()
+    w.step()
+    check(g.gauntlet?.round == 1 && g.gauntlet?.augments.isEmpty == true, "a lost run can't be retried from where it ended")
     g.startGauntlet()
     w.step()
     check(g.gauntlet?.round == 1 && g.phase == .ready, "New run starts again from round one")
@@ -1118,6 +1121,21 @@ func gauntletChecks() {
     g.choose(level: 2)
     check(g.gauntlet == nil && g.level.id == 2, "picking a campaign level leaves the Gauntlet")
     g.resetToPlacement()
+
+    // Beating level 4 the first time says the Gauntlet opened; a second time doesn't.
+    let w4 = World()
+    w4.setUp(level: Gauntlet.unlockLevel)
+    w4.game.progress.stars[Gauntlet.unlockLevel - 1] = 1
+    w4.fight()
+    w4.game.finish(won: true)
+    w4.idle(3)
+    check(w4.game.result?.gauntletOpened == true && w4.game.progress.gauntletOpen, "the first level-4 win announces GAUNTLET OPEN")
+    w4.game.retry()
+    w4.step()
+    w4.fight()
+    w4.game.finish(won: true)
+    w4.idle(3)
+    check(w4.game.result?.gauntletOpened == false, "a repeat win doesn't")
 }
 
 @MainActor

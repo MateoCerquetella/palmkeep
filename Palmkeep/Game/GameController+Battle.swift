@@ -8,6 +8,8 @@ extension GameController {
 
     /// Puts both bases on the board and waits on the brief (phase `.ready`).
     func prepareLevel(_ id: Int) {
+        // A lost Gauntlet run can't be replayed from the round it ended on.
+        if let run = gauntlet, run.over { gauntlet = run.restarted }
         clearBattlefield()
         levelID = id
         result = nil
@@ -415,6 +417,7 @@ extension GameController {
                 outcome.scrap += 100
             }
             outcome.newBest = outcome.stars > previous
+            outcome.gauntletOpened = previous == 0 && levelID == Gauntlet.unlockLevel
         }
         pendingResult = outcome
     }
@@ -426,6 +429,7 @@ extension GameController {
         do {
             var p = progress
             if let round = outcome.gauntletRound {
+                if !outcome.won { gauntlet?.over = true }
                 let cleared = Gauntlet.cleared(round, won: outcome.won)
                 p.gauntletBest = max(p.gauntletBest, cleared)
                 if let day = gauntlet?.daily {

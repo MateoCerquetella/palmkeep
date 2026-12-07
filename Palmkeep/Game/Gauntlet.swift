@@ -99,6 +99,11 @@ struct GauntletRun {
     private(set) var twist: GauntletProtocol?
     /// Drafted so far, in order (repeats stack).
     var augments: [Augment] = []
+    /// Lost a round: the next battle starts the run again from round one.
+    var over = false
+
+    /// The same kind of run (today's again, or a new random one) from round one.
+    var restarted: GauntletRun { daily.map { GauntletRun(seed: seed, daily: $0) } ?? GauntletRun() }
 
     init(seed: UInt64 = .random(in: 1...UInt64.max), daily: String? = nil) {
         self.seed = seed
