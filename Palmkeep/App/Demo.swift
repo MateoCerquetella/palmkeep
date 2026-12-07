@@ -148,6 +148,10 @@ enum Demo {
             game.tracking.injectHands(left: nil, right: nil)
         }
         try? await Task.sleep(for: .seconds(8))
+        if !game.combatants.contains(where: { $0.team == .enemy && $0.isTargetable && $0.role == .unit }) {
+            _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[2], 0, -0.05), cardLevel: 1, count: 3)
+            try? await Task.sleep(for: .seconds(1))
+        }
         if let target = game.combatants.filter({ $0.team == .enemy && $0.isTargetable && $0.role == .unit }).first {
             game.cast(.orbital, team: .player, at: target.position.flat, cardLevel: 2)
             try? await Task.sleep(for: .seconds(0.85))
@@ -155,7 +159,8 @@ enum Demo {
         }
         // A supply crate landing on the midline.
         if game.supply == nil { game.nextSupply = game.battleTime }
-        try? await Task.sleep(for: .seconds(1.1))
+        for _ in 0..<30 where game.supply?.landed != true { try? await Task.sleep(for: .seconds(0.1)) }
+        try? await Task.sleep(for: .seconds(0.4))
         if game.supply != nil { await shot("4b-supply", game) }
         // A grid event: the laser wall halfway across the board.
         game.startEvent(.laser)

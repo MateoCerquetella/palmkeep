@@ -412,7 +412,9 @@ final class GameController {
                 entity.isEnabled = phase == .battle
             case "panel":
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
-                entity.position = SIMD3<Float>(0, 0.27, -Layout.halfDepth - 0.04)
+                // The Gauntlet's augment draft makes the results taller: lift it clear of the far rail.
+                let draft = phase == .results && gauntlet != nil && result?.won == true
+                entity.position = SIMD3<Float>(0, draft ? 0.3 : 0.27, -Layout.halfDepth - 0.04)
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
                 entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)
