@@ -356,16 +356,17 @@ enum Models {
         add(face, box(0.058, 0.003, 0.074, corner: 0.006), glow(kind.rarityColor, opacity: 0.95), at: SIMD3<Float>(0, -0.0012, 0))
         add(face, box(0.054, 0.004, 0.07, corner: 0.005), metal(UIColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 1), roughness: 0.25, metallic: 0.6),
             at: .zero)
-        add(face, cylinder(0.0008, 0.019), glow(kind.rarityColor, opacity: 0.25), at: SIMD3<Float>(0, 0.0024, -0.004))
+        add(face, cylinder(0.0008, 0.017), glow(kind.rarityColor, opacity: 0.25), at: SIMD3<Float>(0, 0.0024, -0.008))
+        // The miniature stands toward the card's far end so it never hides the name along the near edge.
         let figure = Entity()
         figure.name = "cardFigure"
-        figure.position = SIMD3<Float>(0, 0.003, -0.004)
+        figure.position = SIMD3<Float>(0, 0.003, -0.009)
         face.addChild(figure)
         var puppet: Puppet?
         switch kind.role {
         case .unit:
             let made = unit(kind, team: .player)
-            let size: Float = kind == .titan ? 0.42 : kind == .crusher || kind == .mech ? 0.58 : 0.72
+            let size: Float = kind == .titan ? 0.36 : kind == .crusher || kind == .mech ? 0.48 : 0.66
             made.visual.scale = SIMD3<Float>(repeating: size)
             if kind.stats.flying { made.visual.position.y = 0.008 }
             figure.addChild(made.root)

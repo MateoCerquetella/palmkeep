@@ -189,9 +189,11 @@ final class Effects {
     }
 
     func orbitalHit(at p: SIMD3<Float>, radius: Float) {
-        let column = Models.beam(Palette.gold, opacity: 0.7)
-        spawn(column, at: p, life: 0.5, scaleFrom: SIMD3<Float>(radius * 0.9, 0.8, radius * 0.9), scaleTo: SIMD3<Float>(radius * 0.05, 0.8, radius * 0.05),
-              hold: 0.2)
+        // A narrow, hot beam that pinches out fast, a ground flash and a ring racing outward.
+        let column = Models.beam(Palette.gold, opacity: 0.55)
+        spawn(column, at: p, life: 0.35, scaleFrom: SIMD3<Float>(radius * 0.45, 0.45, radius * 0.45),
+              scaleTo: SIMD3<Float>(radius * 0.02, 0.45, radius * 0.02), hold: 0.12)
+        shockwave(at: p, radius: radius * 1.4, color: Palette.orange, life: 0.45)
         explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45)
         scorch(at: p, radius: radius * 0.8)
     }

@@ -311,11 +311,15 @@ struct CardLabel: View {
                 }
                 Spacer()
                 Text(card.title().uppercased())
-                    .font(Look.label(15))
-                    .tracking(1)
+                    .font(Look.label(14))
+                    .tracking(0.5)
                     .foregroundStyle(Look.rarity(card))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                    .frame(maxWidth: .infinity)
+                    .background(Capsule().fill(.black.opacity(0.75)))
             }
             .padding(6)
             .frame(width: 72, height: 94)
