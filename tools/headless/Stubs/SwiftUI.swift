@@ -8,7 +8,7 @@
 // MARK: - Core
 
 @MainActor @preconcurrency public protocol View {
-    associatedtype Body: View
+    associatedtype Body: View = Never
     @ViewBuilder @MainActor var body: Body { get }
 }
 extension Never: View { public typealias Body = Never }
@@ -66,6 +66,14 @@ public struct Angle {
 }
 
 public protocol Shape: ShapeStyle, View {}
+public struct Path {
+    public init() {}
+    public mutating func move(to p: CGPoint) {}
+    public mutating func addLine(to p: CGPoint) {}
+    public mutating func closeSubpath() {}
+}
+public struct Rectangle: Shape { public typealias Body = Never; public init() {} }
+public struct ContentShapeKinds { public static let hoverEffect = ContentShapeKinds(), interaction = ContentShapeKinds() }
 extension Shape {
     public func fill<S: ShapeStyle>(_ s: S) -> AnyView { AnyView(EmptyView()) }
     public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> AnyView { AnyView(EmptyView()) }
@@ -88,12 +96,13 @@ public struct Font {
     public static let headline = Font(), body = Font(), callout = Font(), caption = Font(), caption2 = Font(), footnote = Font(), subheadline = Font()
     public static func system(size: CGFloat, weight: Weight = .regular, design: Design = .default) -> Font { Font() }
     public func weight(_ w: Weight) -> Font { self }
+    public static func custom(_ name: String, size: CGFloat) -> Font { Font() }
 }
 
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom }
 public struct Alignment {
-    public static let leading = Alignment(), center = Alignment(), trailing = Alignment(), top = Alignment(), bottom = Alignment()
+    public static let leading = Alignment(), center = Alignment(), trailing = Alignment(), top = Alignment(), bottom = Alignment(), topLeading = Alignment()
 }
 public enum Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
     public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2), top = Set(rawValue: 4), bottom = Set(rawValue: 8), leading = Set(rawValue: 16), trailing = Set(rawValue: 32) } }
@@ -110,6 +119,16 @@ public struct Animation {
 public enum Visibility { case automatic, visible, hidden }
 
 public protocol PrimitiveButtonStyle {}
+public struct ButtonStyleConfiguration {
+    public struct Label: View { public typealias Body = Never }
+    public let label = Label()
+    public let isPressed = false
+}
+@MainActor @preconcurrency public protocol ButtonStyle {
+    associatedtype Body: View
+    typealias Configuration = ButtonStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
 public struct BorderedProminentButtonStyle: PrimitiveButtonStyle {}
 public struct PlainButtonStyle: PrimitiveButtonStyle {}
 extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle { public static var borderedProminent: Self { .init() } }
@@ -124,6 +143,7 @@ public struct Text: View {
     public func monospacedDigit() -> Text { self }
     public func tracking(_ t: CGFloat) -> Text { self }
     public func strikethrough(_ on: Bool = true) -> Text { self }
+    public enum Case { case uppercase, lowercase }
 }
 public enum AccessibilityChildBehavior { case ignore, contain, combine }
 public struct Label: View {
@@ -215,6 +235,11 @@ extension View {
                       alignment: Alignment = .center) -> AnyView { AnyView(self) }
     public func fixedSize() -> AnyView { AnyView(self) }
     public func buttonStyle<S: PrimitiveButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
+    public func buttonStyle<S: ButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
+    public func textCase(_ c: Text.Case?) -> AnyView { AnyView(self) }
+    public func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
+    public func contentShape<S: Shape>(_ kind: ContentShapeKinds, _ shape: S) -> AnyView { AnyView(self) }
+    public func hoverEffect() -> AnyView { AnyView(self) }
     public func tint(_ c: Color?) -> AnyView { AnyView(self) }
     public func environment<T: AnyObject & Observable>(_ object: T?) -> AnyView { AnyView(self) }
     public func disabled(_ d: Bool) -> AnyView { AnyView(self) }
@@ -285,6 +310,7 @@ public struct EnvironmentValues {
     public var openImmersiveSpace: OpenImmersiveSpaceAction { OpenImmersiveSpaceAction() }
     public var dismissImmersiveSpace: DismissImmersiveSpaceAction { DismissImmersiveSpaceAction() }
     public var scenePhase: ScenePhase { .active }
+    public var isEnabled: Bool { true }
 }
 @propertyWrapper public struct Environment<Value> {
     public init(_ type: Value.Type) where Value: AnyObject & Observable {}

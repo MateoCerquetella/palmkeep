@@ -46,3 +46,8 @@ All three loops are [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/)
 `tools/fetch_music.sh` downloads them and encodes them for the app. Thank you, Tsorthan and Luis.
 
 Sound effects are Palmkeep's own (`tools/make_sounds.py`).
+
+## Font
+
+[Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) by Cadson Demak, under the
+[SIL Open Font License 1.1](Palmkeep/Resources/Fonts/ChakraPetch-OFL.txt).

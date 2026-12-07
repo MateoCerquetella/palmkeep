@@ -32,10 +32,8 @@ struct ContentView: View {
                             .font(Look.label(18))
                             .lineLimit(1)
                             .fixedSize()
-                            .padding(.horizontal, 8)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(tab == t ? Look.cyan : .gray.opacity(0.35))
+                    .buttonStyle(.neon(tab == t ? Look.cyan : .white.opacity(0.6), prominent: tab == t))
                 }
                 Spacer()
                 HStack(spacing: 6) {
@@ -58,6 +56,7 @@ struct ContentView: View {
             }
         }
         .padding(30)
+        .background(Look.ink.opacity(0.72))
         // Four level tiles side by side, never wrapped words.
         .frame(minWidth: 780, minHeight: 680)
         .onAppear { appModel.launcherOpen = true }
@@ -91,16 +90,12 @@ struct ContentView: View {
     private func header(_ game: GameController) -> some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("PALMKEEP")
-                    .font(Look.display(52))
-                    .tracking(8)
+                GlitchTitle(text: "PALMKEEP", size: 52)
+                Text("// TABLETOP ROBOT WAR. FLICK THEM OFF YOUR DESK.")
+                    .font(Look.label(16))
+                    .tracking(1.5)
                     .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(LinearGradient(colors: [Look.cyan, Look.magenta], startPoint: .leading, endPoint: .trailing))
-                Text("Tabletop robot war. Flick them off your desk.")
-                    .font(Look.label(18))
-                    .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Look.cyan.opacity(0.7))
             }
             Spacer()
             switch appModel.immersiveState {
@@ -108,11 +103,9 @@ struct ContentView: View {
                 Button {
                     Task { await play() }
                 } label: {
-                    Label("Play", systemImage: "play.fill").font(Look.display(26)).padding(.horizontal, 14)
+                    Label("Play", systemImage: "play.fill").font(Look.display(28)).padding(.horizontal, 14)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Look.cyan)
-                .controlSize(.extraLarge)
+                .buttonStyle(.neon(Look.cyan))
             case .inTransition:
                 ProgressView()
             case .open:
@@ -121,11 +114,13 @@ struct ContentView: View {
                         Text("Look at your table and pinch, or touch it with a fingertip and hold.")
                             .font(Look.label(16)).foregroundStyle(.secondary)
                         Button("Put it in front of me", systemImage: "rectangle.portrait.and.arrow.forward") { game.placeInFront() }
+                            .buttonStyle(.neon(Look.cyan, prominent: false))
                     }
                 } else {
                     Button("Leave", systemImage: "xmark", role: .destructive) {
                         Task { await dismissImmersiveSpace() }
                     }
+                    .buttonStyle(.neon(Look.red, prominent: false))
                 }
             }
         }
@@ -154,7 +149,7 @@ struct CampaignMap: View {
                 let open = game.progress.totalStars >= gate
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text(Campaign.districts[d].uppercased())
+                        Text("\(String(format: "%02d", d + 1)) // " + Campaign.districts[d].uppercased())
                             .font(Look.display(24)).tracking(3)
                             .foregroundStyle(open ? Look.cyan : .secondary)
                         if !open {
@@ -197,8 +192,8 @@ struct LevelTile: View {
                     if level.isBoss { Image(systemName: "crown.fill").foregroundStyle(Look.red) }
                     if !open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
                 }
-                Text(level.name)
-                    .font(Look.label(16))
+                Text(level.name.uppercased())
+                    .font(Look.label(15))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -217,8 +212,11 @@ struct LevelTile: View {
             }
             .padding(12)
             .frame(width: 150, height: 112)
-            .background(RoundedRectangle(cornerRadius: 18).fill(selected ? accent.opacity(0.28) : Look.ink.opacity(0.5)))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(selected ? accent : accent.opacity(open ? 0.35 : 0.1), lineWidth: selected ? 3 : 1.5))
+            .background(Chamfer(cut: 16).fill(selected ? accent.opacity(0.24) : Look.ink.opacity(0.6)))
+            .overlay(Chamfer(cut: 16).stroke(selected ? accent : accent.opacity(open ? 0.35 : 0.1), lineWidth: selected ? 2.5 : 1.2))
+            .shadow(color: selected ? accent.opacity(0.5) : .clear, radius: 12)
+            .contentShape(.hoverEffect, Chamfer(cut: 16))
+            .hoverEffect()
         }
         .buttonStyle(.plain)
         .disabled(!open)
@@ -261,10 +259,10 @@ struct CardTile: View {
                 Text("\(card.cost)")
                     .font(Look.display(20)).foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Look.magenta))
+                    .background(Chamfer(cut: 8).fill(Look.magenta))
             }
             Text(card.title().uppercased()).font(Look.display(20)).foregroundStyle(unlocked ? .white : .secondary)
-            Text(unlocked ? card.blurb : lockedText).font(Look.label(14)).foregroundStyle(.secondary).lineLimit(2)
+            Text(unlocked ? card.blurb : lockedText).font(Look.body(15)).foregroundStyle(.secondary).lineLimit(2)
             if unlocked {
                 HStack {
                     Text("LV \(level)").font(Look.label(15)).foregroundStyle(Look.gold)
@@ -275,6 +273,7 @@ struct CardTile: View {
                         } label: {
                             Label("\(cost)", systemImage: "arrow.up.circle.fill").font(Look.label(15))
                         }
+                        .buttonStyle(NeonButtonStyle(tint: Look.lime, prominent: false, cut: 7))
                         .disabled(game.progress.scrap < cost)
                     } else {
                         Text("MAX").font(Look.label(15)).foregroundStyle(Look.gold)
@@ -287,12 +286,14 @@ struct CardTile: View {
                         .font(Look.label(15))
                         .frame(maxWidth: .infinity)
                 }
-                .tint(inDeck ? Look.cyan : .gray)
+                .buttonStyle(.neon(inDeck ? Look.cyan : .white.opacity(0.6), prominent: inDeck))
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Look.ink.opacity(0.55)))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(inDeck ? color : color.opacity(0.2), lineWidth: inDeck ? 2.5 : 1))
+        .background(Chamfer(cut: 18).fill(Look.ink.opacity(0.62)))
+        .overlay(Chamfer(cut: 18).stroke(inDeck ? color : color.opacity(0.2), lineWidth: inDeck ? 2 : 1))
+        // The rarity stripe down the left edge.
+        .overlay(HStack { Rectangle().fill(color.opacity(unlocked ? 0.9 : 0.25)).frame(width: 3).padding(.vertical, 22); Spacer() })
     }
 
     private var lockedText: String {
@@ -324,7 +325,7 @@ struct SettingsView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                Text("HOW TO PLAY").font(Look.display(18)).tracking(2)
+                Text("// HOW TO PLAY").font(Look.display(18)).tracking(2).foregroundStyle(Look.cyan)
                 HowTo(symbol: "hand.draw.fill", title: "Drag a card", detail: "Pinch a card (or look at it and pinch) and drop it on your half.")
                 HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table = gone, +1 energy.")
                 HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
@@ -332,6 +333,7 @@ struct SettingsView: View {
             }
             Divider()
             Button("Reset progress", role: .destructive) { game.resetProgress() }
+                .buttonStyle(.neon(Look.red, prominent: false))
         }
         .font(Look.label(17))
     }
@@ -347,7 +349,7 @@ struct HowTo: View {
             Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Look.cyan).frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Look.label(17))
-                Text(detail).font(Look.label(14)).foregroundStyle(.secondary)
+                Text(detail).font(Look.body(15)).foregroundStyle(.secondary)
             }
         }
     }

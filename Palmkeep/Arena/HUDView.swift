@@ -31,19 +31,110 @@ enum Look {
         }
     }
 
-    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .black, design: .rounded) }
-    static func label(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
+    // Chakra Petch (SIL OFL, Resources/Fonts): squared, cut-corner letters that read as machine HUD text.
+    static func display(_ size: CGFloat) -> Font { .custom("ChakraPetch-Bold", size: size) }
+    static func label(_ size: CGFloat) -> Font { .custom("ChakraPetch-SemiBold", size: size) }
+    static func body(_ size: CGFloat) -> Font { .custom("ChakraPetch-Medium", size: size) }
 }
 
-/// Dark glass with a neon edge: the frame every panel shares.
+/// A rectangle with its top-left and bottom-right corners cut at 45°: the frame of every panel,
+/// tile, chip and button.
+struct Chamfer: Shape {
+    var cut: CGFloat = 14
+
+    func path(in r: CGRect) -> Path {
+        let c = min(cut, r.width / 2, r.height / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + c, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - c))
+        p.addLine(to: CGPoint(x: r.maxX - c, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.minY + c))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Buttons: a filled chamfered slab (prominent) or a neon outline (ghost), uppercase, with gaze highlight.
+struct NeonButtonStyle: ButtonStyle {
+    var tint: Color = Look.cyan
+    var prominent = true
+    var cut: CGFloat = 12
+
+    func makeBody(configuration: Configuration) -> some View {
+        NeonButtonBody(label: configuration.label, pressed: configuration.isPressed, tint: tint,
+                       prominent: prominent, cut: cut)
+    }
+}
+
+private struct NeonButtonBody: View {
+    let label: ButtonStyleConfiguration.Label
+    let pressed: Bool
+    let tint: Color
+    let prominent: Bool
+    let cut: CGFloat
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let shape = Chamfer(cut: cut)
+        label
+            .font(Look.label(20))
+            .textCase(.uppercase)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .foregroundStyle(prominent ? Look.ink : tint)
+            .background(shape.fill(prominent ? tint : tint.opacity(0.1)))
+            .overlay(shape.stroke(tint.opacity(prominent ? 1 : 0.75), lineWidth: 1.5))
+            .shadow(color: tint.opacity(prominent && enabled ? 0.5 : 0), radius: 10)
+            .opacity(enabled ? (pressed ? 0.75 : 1) : 0.35)
+            .scaleEffect(pressed ? 0.97 : 1)
+            .contentShape(.hoverEffect, shape)
+            .hoverEffect()
+    }
+}
+
+extension ButtonStyle where Self == NeonButtonStyle {
+    static func neon(_ tint: Color = Look.cyan, prominent: Bool = true) -> NeonButtonStyle {
+        NeonButtonStyle(tint: tint, prominent: prominent)
+    }
+    /// A square icon button (+, −, pause).
+    static func neonIcon(_ tint: Color = .white) -> NeonButtonStyle { NeonButtonStyle(tint: tint, prominent: false, cut: 8) }
+}
+
+/// The game's name with a cyan/magenta split, like a signal slightly out of phase.
+struct GlitchTitle: View {
+    let text: String
+    var size: CGFloat = 52
+
+    var body: some View {
+        ZStack {
+            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(Look.magenta).offset(x: -2.5, y: 1)
+            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(Look.cyan).offset(x: 2.5, y: -1)
+            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(.white)
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text.capitalized)
+    }
+}
+
+/// Dark glass with a cut-corner neon edge: the frame every panel shares.
 struct NeonPanel: ViewModifier {
     var accent: Color = Look.cyan
     var radius: CGFloat = 28
 
     func body(content: Content) -> some View {
+        let shape = Chamfer(cut: radius * 0.7)
         content
-            .background(Look.ink.opacity(0.78), in: RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).stroke(accent.opacity(0.7), lineWidth: 2))
+            .background(Look.ink.opacity(0.86), in: shape)
+            .overlay(shape.stroke(accent.opacity(0.75), lineWidth: 1.5))
+            // A bright tab along the top edge, just past the cut corner: the panel's "label".
+            .overlay(ZStack(alignment: .topLeading) {
+                Color.clear
+                Rectangle().fill(accent).frame(width: 64, height: 4).offset(x: radius * 0.7 + 10, y: -1.5)
+            })
             .shadow(color: accent.opacity(0.35), radius: 18)
     }
 }
@@ -155,7 +246,7 @@ struct Scoreboard: View {
                     Image(systemName: game.paused ? "play.fill" : "pause.fill")
                         .font(.system(size: 26, weight: .bold))
                 }
-                .buttonBorderShape(.circle)
+                .buttonStyle(.neonIcon())
                 .accessibilityLabel(game.paused ? "Resume" : "Pause")
             }
             ChallengeChip(symbol: game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
@@ -203,8 +294,8 @@ struct Meter: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.black.opacity(0.6))
-                Capsule()
+                Chamfer(cut: 5).fill(.black.opacity(0.6))
+                Chamfer(cut: 5)
                     .fill(LinearGradient(colors: [color.opacity(0.75), color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(0, geo.size.width * value))
                     .shadow(color: color.opacity(0.8), radius: 6)
@@ -250,8 +341,8 @@ struct EnergyBar: View {
                 let fill = min(max(energy - Double(i), 0), 1)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.1))
-                        RoundedRectangle(cornerRadius: 5)
+                        Chamfer(cut: 4).fill(.white.opacity(0.1))
+                        Chamfer(cut: 4)
                             .fill(LinearGradient(colors: [Look.magenta, Color(red: 1, green: 0.55, blue: 0.95)], startPoint: .bottom, endPoint: .top))
                             .frame(width: geo.size.width * fill)
                             .opacity(fill >= 1 ? 1 : 0.55)
@@ -301,7 +392,7 @@ struct CardLabel: View {
                         .font(Look.display(26))
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
-                        .background(Circle().fill(affordable ? Look.magenta : .gray))
+                        .background(Chamfer(cut: 9).fill(affordable ? Look.magenta : .gray))
                         .shadow(color: affordable ? Look.magenta : .clear, radius: 6)
                     Spacer()
                     if game.progress.level(of: card) > 1 {
@@ -320,7 +411,7 @@ struct CardLabel: View {
                     .padding(.horizontal, 4)
                     .padding(.vertical, 2)
                     .frame(maxWidth: .infinity)
-                    .background(Capsule().fill(.black.opacity(0.75)))
+                    .background(Chamfer(cut: 5).fill(.black.opacity(0.75)))
             }
             .padding(6)
             .frame(width: 72, height: 94)
@@ -342,7 +433,7 @@ struct StructureBar: View {
             if value > 0 {
                 Meter(value: value, color: color)
                     .frame(width: index % 3 == 1 ? 120 : 84, height: 12)
-                    .overlay(Capsule().stroke(.black.opacity(0.7), lineWidth: 1.5))
+                    .overlay(Chamfer(cut: 5).stroke(.black.opacity(0.7), lineWidth: 1.5))
             } else {
                 Image(systemName: "xmark.octagon.fill")
                     .font(.system(size: 22, weight: .black))
@@ -391,8 +482,8 @@ struct ChallengeChip: View {
         .foregroundStyle(color)
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
-        .background(Capsule().fill(color.opacity(0.14)))
-        .overlay(Capsule().stroke(color.opacity(0.5), lineWidth: 1))
+        .background(Chamfer(cut: 5).fill(color.opacity(0.14)))
+        .overlay(Chamfer(cut: 5).stroke(color.opacity(0.5), lineWidth: 1))
         .animation(.spring(response: 0.3, dampingFraction: 0.6), value: state)
     }
 }
@@ -420,7 +511,7 @@ struct BriefView: View {
                 Text(done ? "DONE" : "+\(Challenge.reward) SCRAP")
                     .font(Look.label(14)).tracking(1.5)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill((done ? Look.gold : Look.lime).opacity(0.18)))
+                    .background(Chamfer(cut: 5).fill((done ? Look.gold : Look.lime).opacity(0.18)))
             }
             .font(Look.label(20))
             .lineLimit(1)
@@ -432,7 +523,7 @@ struct BriefView: View {
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(Look.red)
                         .frame(width: 40, height: 40)
-                        .background(Circle().fill(Look.red.opacity(0.15)))
+                        .background(Chamfer(cut: 9).fill(Look.red.opacity(0.15)))
                         .accessibilityLabel(card.title(for: .enemy))
                 }
             }
@@ -446,11 +537,11 @@ struct BriefView: View {
                     .padding(.horizontal, 60)
                     .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(level.isBoss ? Look.red : Look.cyan)
+            .buttonStyle(.neon(level.isBoss ? Look.red : Look.cyan))
             BoardControls(game: game)
             Button("All levels", systemImage: "map.fill") { openMenu() }
                 .font(Look.label(20))
+                .buttonStyle(.neon(.white, prominent: false))
         }
         .padding(34)
         .frame(width: 640)
@@ -467,19 +558,20 @@ struct BoardControls: View {
             Image(systemName: "arrow.up.left.and.arrow.down.right").foregroundStyle(.white.opacity(0.6))
             Text("Drag the corners, or").font(Look.label(18)).foregroundStyle(.white.opacity(0.6))
             Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
-                .buttonBorderShape(.circle)
+                .buttonStyle(.neonIcon())
                 .accessibilityLabel("Smaller board")
             Text("\(Int((game.boardSize * 100).rounded()))%")
                 .font(Look.label(20)).monospacedDigit().foregroundStyle(.white).frame(width: 64)
             Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
-                .buttonBorderShape(.circle)
+                .buttonStyle(.neonIcon())
                 .accessibilityLabel("Bigger board")
             Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
-                .buttonBorderShape(.circle)
+                .buttonStyle(.neonIcon())
                 .accessibilityLabel("Turn the board")
             Button { game.fitToTable() } label: {
                 Label("Fit table", systemImage: "rectangle.dashed").font(Look.label(18))
             }
+            .buttonStyle(.neon(Look.cyan, prominent: false))
             .accessibilityLabel("Fit the board to the table")
         }
     }
@@ -545,19 +637,20 @@ struct ResultsView: View {
                     } label: {
                         Label("Next", systemImage: "chevron.right.2").font(Look.display(30)).padding(.horizontal, 16)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Look.cyan)
+                    .buttonStyle(.neon(Look.cyan))
                 }
                 Button {
                     game.retry()
                 } label: {
                     Label("Retry", systemImage: "arrow.counterclockwise").font(Look.display(26))
                 }
+                .buttonStyle(.neon(.white, prominent: false))
                 Button {
                     openMenu()
                 } label: {
                     Label("Levels", systemImage: "map.fill").font(Look.display(26))
                 }
+                .buttonStyle(.neon(.white, prominent: false))
             }
         }
         .padding(36)
@@ -604,8 +697,7 @@ struct PauseView: View {
             } label: {
                 Label("Resume", systemImage: "play.fill").font(Look.display(32)).padding(.horizontal, 30)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Look.cyan)
+            .buttonStyle(.neon(Look.cyan))
             BoardControls(game: game)
             HStack(spacing: 14) {
                 Button("Restart", systemImage: "arrow.counterclockwise") { game.retry() }
@@ -613,6 +705,7 @@ struct PauseView: View {
                 Button("Levels", systemImage: "map.fill") { openMenu() }
             }
             .font(Look.label(22))
+            .buttonStyle(.neon(.white, prominent: false))
         }
         .padding(36)
         .frame(width: 620)
