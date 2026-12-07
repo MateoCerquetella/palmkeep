@@ -54,6 +54,10 @@ jobs:
           xcrun simctl bootstatus "$dev" -b
           app=$(find build/Build/Products -name Palmkeep.app -path "*xrsimulator*" | head -1)
           xcrun simctl install "$dev" "$app"
+          # The simulator sometimes loses its own system services (backboardd, IOHID) mid-run, which
+          # kills the app without a crash report. That's the runner, not the game: reboot and play once more.
+          for attempt in 1 2; do
+          pkill -f "log stream" || true
           xcrun simctl spawn "$dev" log stream --style compact --predicate 'process == "Palmkeep"' > shots/app.log 2>&1 &
           xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo > shots/console.log 2>&1 &
           elapsed=0
@@ -63,7 +67,16 @@ jobs:
           done
           echo "--- console"; cat shots/console.log | tail -40
           echo "--- skinned characters"; grep -E "clips [0-9]+/|has no animation|unavailable" shots/console.log || echo "no clip log lines"
-          if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; else
+          if xcrun simctl spawn "$dev" launchctl list | grep -qi palmkeep; then echo "APP STILL RUNNING"; break; fi
+          if [ "$attempt" = 1 ] && ! ls ~/Library/Logs/DiagnosticReports/Palmkeep* >/dev/null 2>&1; then
+            echo "app gone with no crash report; rebooting the simulator for one more run"
+            grep -iE "died|interrupted" shots/app.log | tail -5 | cut -c1-300 || true
+            xcrun simctl shutdown "$dev" || true
+            xcrun simctl boot "$dev"
+            xcrun simctl bootstatus "$dev" -b
+            continue
+          fi
+          if true; then
             echo "APP NOT RUNNING"
             # Print the crash report (the simulator writes them to the host's DiagnosticReports).
             for f in $(ls -t ~/Library/Logs/DiagnosticReports/Palmkeep* 2>/dev/null | head -1); do
@@ -87,6 +100,7 @@ jobs:
             tail -5 shots/app.log | cut -c1-300
             exit 1
           fi
+          done
           ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i palmkeep && exit 1 || true
       - name: Stage App Store screenshots in the simulator (3840 x 2160)
         run: |
