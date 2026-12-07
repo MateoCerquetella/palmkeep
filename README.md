@@ -39,6 +39,8 @@ Each card has five levels (+10% health and damage per level), bought with scrap 
 
 There are 12 levels in three districts: Neon Docks, Chrome Heights and The Core. Each level has its own enemy deck and AI personality: balanced, rusher, turtler or swarmer. Levels 4, 8 and 12 bring a boss partway through. Stars open the next district. Wins unlock new cards: Drones, EMP, Crusher, Mech and Titan. The deck holds 5 to 8 cards.
 
+![The launcher: campaign map](docs/launcher.jpg)
+
 Level 1 teaches by showing. A ghost fingertip drags a card onto the board, then two robots walk in to be flicked.
 
 ## Run it
