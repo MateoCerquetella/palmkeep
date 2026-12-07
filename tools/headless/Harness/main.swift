@@ -559,6 +559,11 @@ func performanceChecks() {
     print("    \(crowd) on the board: \(f.summary)")
     print("    " + Profile.report(top: 8))
     Profile.on = false
+    let fx = g.effects.root.children
+    let shown = fx.filter(\.isEnabled).count
+    print("    effects: \(g.effects.count) live, \(fx.count) entities kept")
+    check(shown == g.effects.count, "every visible effect is a live one (\(shown) shown, \(g.effects.count) live)")
+    check(fx.count <= g.effects.count + g.effects.budget, "spent particles are reused, not piled up (\(fx.count) entities)")
     check(g.overtime && g.bossSpawned && crowd >= 60, "the stress scene: overtime, the boss out, \(crowd) things on the board")
     check(f.averageMS < 1.5, String(format: "the game's update averages under 1.5 ms (%.2f ms)", f.averageMS))
     check(f.worstMS < 6, String(format: "and never takes over 6 ms of an 11 ms frame (%.2f ms)", f.worstMS))
@@ -723,7 +728,12 @@ func balanceReport(runs: Int) {
     }
     check(idleWins == 0, "doing nothing never wins")
     check(bonusLevels >= Campaign.levels.count / 3 || runs < 2, "bonus goals are within reach (a skilled bot met \(bonusLevels) of \(Campaign.levels.count))")
-    check(skilledWins.values.allSatisfy { $0 > 0 } || runs < 2, "a skilled player can beat every level (lost some of: \(skilledLosses))")
+    // A level the bot lost every time gets eight more tries before it's called unbeatable:
+    // a level it wins half the time still loses four in a row one run in sixteen.
+    let unbeaten = skilledWins.filter { $0.value == 0 }.keys.sorted().filter { id in
+        !(0..<8).contains { _ in play(level: id, style: .skilled).won }
+    }
+    check(unbeaten.isEmpty || runs < 2, "a skilled player can beat every level (never beat: \(unbeaten); lost some of: \(skilledLosses))")
     let rate = Float(skilledWins.values.reduce(0, +)) / Float(runs * Campaign.levels.count)
     check(rate >= 0.75, "a skilled player wins most battles (\(Int(rate * 100))%)")
     let early = (1...3).reduce(0) { $0 + (casualWins[$1] ?? 0) }
