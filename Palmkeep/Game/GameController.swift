@@ -205,7 +205,29 @@ final class GameController {
 
     // MARK: - Frame loop
 
+    /// What a frame costs: the game's own CPU time per update, and frames that came late.
+    struct FrameStats {
+        var frames = 0
+        var totalMS: Double = 0
+        var worstMS: Double = 0
+        /// Frames whose gap was over 1.5× a 90 Hz frame.
+        var late = 0
+        var averageMS: Double { frames == 0 ? 0 : totalMS / Double(frames) }
+        var summary: String {
+            String(format: "update avg %.2f ms, worst %.2f ms, late frames %d of %d", averageMS, worstMS, late, frames)
+        }
+    }
+    @ObservationIgnored var frameStats = FrameStats()
+
     func update(dt rawDT: Float) {
+        let started = DispatchTime.now().uptimeNanoseconds
+        defer {
+            let ms = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000
+            frameStats.frames += 1
+            frameStats.totalMS += ms
+            frameStats.worstMS = max(frameStats.worstMS, ms)
+            if rawDT > 1.5 / 90 { frameStats.late += 1 }
+        }
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
         tickToast(dt: realDT)

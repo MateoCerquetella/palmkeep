@@ -531,6 +531,35 @@ func challengeChecks() {
     check(loaded?.scrap == 42 && loaded?.challenges == [] && loaded?.stars[1] == 3, "an old save loads")
 }
 
+/// The worst crowd the game makes: level 12 in overtime, the boss out, both armies at full size.
+/// Measures the game's own CPU time per frame (the rendering is Apple's and isn't in this number).
+@MainActor
+func performanceChecks() {
+    print("Frame budget")
+    let w = World()
+    w.setUp(level: 12)
+    let g = w.game
+    w.fight()
+    g.battleTime = Tuning.battleLength - 0.2
+    w.idle(0.5)
+    g.battleTime = max(g.battleTime, Float(Campaign.level(12).bossAt ?? 0) + 0.1)
+    w.idle(0.3)
+    let kinds: [CardKind] = [.scrappers, .troopers, .hazmat, .drones, .crusher, .mech]
+    for (i, kind) in (kinds + kinds + kinds).enumerated() {
+        let x = Layout.lanes[i % 3] + Float(i / 6 - 1) * 0.02
+        _ = g.spawn(kind, team: .player, at: SIMD3(x, 0, 0.12), cardLevel: 5)
+        _ = g.spawn(kind, team: .enemy, at: SIMD3(x, 0, -0.12), cardLevel: 5)
+    }
+    let crowd = g.combatants.count
+    g.frameStats = .init()
+    w.idle(8)
+    let f = g.frameStats
+    print("    \(crowd) on the board: \(f.summary)")
+    check(g.overtime && g.bossSpawned && crowd >= 60, "the stress scene: overtime, the boss out, \(crowd) things on the board")
+    check(f.averageMS < 1.5, String(format: "the game's update averages under 1.5 ms (%.2f ms)", f.averageMS))
+    check(f.worstMS < 6, String(format: "and never takes over 6 ms of an 11 ms frame (%.2f ms)", f.worstMS))
+}
+
 @MainActor
 func artChecks() {
     print("Art")
@@ -720,6 +749,7 @@ func main() {
         aiChecks()
         progressChecks()
         challengeChecks()
+        performanceChecks()
         artChecks()
         balanceReport(runs: runs)
     }

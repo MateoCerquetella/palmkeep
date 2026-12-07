@@ -53,6 +53,8 @@ enum Demo {
             try? await Task.sleep(for: .seconds(5))
             let units = game.combatants.filter { $0.role == .unit && $0.isAlive }
             print("Palmkeep demo: phase \(game.phase), t \(game.secondsLeft), units \(units.count), stars \(game.playerStars)-\(game.enemyStars), energy \(Int(game.energyShown)), popups \(game.popups.count)")
+            print("PALMKEEP_PERF units \(game.combatants.count), \(game.frameStats.summary)")
+            game.frameStats = .init()
         }
         pilot.cancel()
     }
