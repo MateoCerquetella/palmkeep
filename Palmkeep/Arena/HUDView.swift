@@ -654,6 +654,19 @@ struct BriefView: View {
                     BonusLine(game: game, level: level)
                 }
                 RowDivider()
+                InfoRow(symbol: "hand.raised.fill", label: "Grip", tint: Look.secondary) {
+                    HStack(spacing: 10) {
+                        Text(Level.gripName(game.grip))
+                            .font(Look.font(18, .semibold))
+                            .foregroundStyle(.white)
+                        Text(game.grip < 1.01 ? "Flicks at full strength" : "\(Int(((game.grip - 1) * 100).rounded()))% heavier to flick")
+                            .font(Look.font(15))
+                            .foregroundStyle(Look.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                RowDivider()
                 InfoRow(symbol: "exclamationmark.shield.fill", label: "They bring", tint: Look.red) {
                     HStack(spacing: 6) {
                         ForEach(level.enemyDeck) { card in

@@ -186,6 +186,9 @@ final class GameController {
     @ObservationIgnored var roomStats = RoomStats()
     @ObservationIgnored var breach: Breach?
     @ObservationIgnored var closedBreaches: [ClosedBreach] = []
+    /// Look at one of their robots, pinch and pull back: the sling being aimed (GameController+Sling).
+    @ObservationIgnored var sling: Sling?
+    @ObservationIgnored var lastSling: Double = -10
     @ObservationIgnored var nextBreach = Tuning.firstBreach
     @ObservationIgnored var nest: Nest?
     @ObservationIgnored var nextNest = Tuning.firstNest

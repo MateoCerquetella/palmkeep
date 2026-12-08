@@ -127,9 +127,10 @@ extension GameController {
         pendingSpells.removeAll()
         closeBreach(sealed: false)
         clearClosedBreaches()
+        cancelSling()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook"].contains($0.name) }
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "slingAim"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
@@ -276,7 +277,10 @@ extension GameController {
             tickPods(dt: dt)
         }
         tickTutorial(dt: dt)
-        Profile.measure("flicks") { updateFlicks(dt: dt) }
+        Profile.measure("flicks") {
+            updateFlicks(dt: dt)
+            updateSling(dt: dt)
+        }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("structureHP") { syncStructureHealth() }
     }

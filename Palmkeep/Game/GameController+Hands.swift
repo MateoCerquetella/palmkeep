@@ -150,10 +150,7 @@ extension GameController {
             popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
             return
         }
-        // Weight: a scrapper sails, a trooper flies, a hazmat trooper barely clears the table.
-        let weight = (min(max((c.card?.stats.hp ?? 90) / 90, 0.6), 2.2)).squareRoot()
-        let throwPower = power / weight
-        c.velocity = dir * (0.32 * throwPower) + SIMD3<Float>(0, 0.42 + 0.08 * throwPower, 0)
+        c.velocity = launchVelocity(c, along: dir, power: power)
         c.chargedFlight = charged
         c.spin = SIMD3<Float>(Float.random(in: -1...1), 0.3, Float.random(in: -1...1)) * 14
         if !wasInRoom { c.position.y = max(c.position.y, 0.004) }
@@ -162,6 +159,21 @@ extension GameController {
         c.age = 0
         setState(c, .airborne)
         c.puppet?.loop(.fly, speed: 1.6, cutIn: true)
+    }
+
+    /// Weight: a scrapper sails, a trooper flies, a hazmat trooper barely clears the table; and
+    /// theirs grip harder level by level.
+    func launchVelocity(_ c: Combatant, along dir: SIMD3<Float>, power: Float) -> SIMD3<Float> {
+        let weight = (min(max((c.card?.stats.hp ?? 90) / 90, 0.6), 2.2)).squareRoot()
+        let throwPower = power / (weight * (c.team == .enemy ? grip : 1))
+        return dir * (0.32 * throwPower) + SIMD3<Float>(0, 0.42 + 0.08 * throwPower, 0)
+    }
+
+    /// Their robots' grip this battle (Level.grip; the Gauntlet's rises round by round).
+    var grip: Float {
+        if lab { return 1 }
+        if let run = gauntlet { return min(1.7, 1 + 0.05 * Float(run.round - 1)) }
+        return level.grip
     }
 
     /// Flight under the game's own gravity: bowling into friends, landing hard, or falling off
@@ -316,6 +328,8 @@ extension GameController {
             return
         }
         if let unit = combatant(owning: entity), unit.team == .enemy, unit.role == .unit, activeSlot == nil {
+            // The pinch that just let go of a sling isn't a tap as well.
+            guard clock - lastSling > 0.35 else { return }
             tapFlick(unit)
             return
         }
@@ -344,10 +358,15 @@ extension GameController {
         combatants.first { isEntity(entity, inside: $0.entity) }
     }
 
-    /// Routes a drag from the view: cards, board handles.
+    /// Routes a drag from the view: cards, board handles, a sling on one of their robots.
     func handleDrag(on entity: Entity, to world: SIMD3<Float>) {
         if let slot = cardIndex(of: entity) {
             dragCard(slot, to: world)
+            return
+        }
+        if sling != nil || (activeSlot == nil && combatant(owning: entity).map { $0.team == .enemy && $0.role == .unit } == true) {
+            if sling == nil, let unit = combatant(owning: entity) { startSling(unit, at: world) }
+            pullSling(to: world)
             return
         }
         var e: Entity? = entity
@@ -361,6 +380,10 @@ extension GameController {
     }
 
     func handleDragEnded(on entity: Entity) {
+        if sling != nil {
+            releaseSling()
+            return
+        }
         if let slot = cardIndex(of: entity) {
             dropCard(slot)
             return

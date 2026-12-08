@@ -29,6 +29,14 @@ struct Level: Identifiable {
     let brief: String
 
     var isBoss: Bool { bossAt != nil }
+    /// How hard their robots hold on to the board against a flick (or a sling): the same step
+    /// every level, from 1 on the first to 1.6 on the last, so flicks get harder as evenly as the
+    /// rest of the fight does.
+    var grip: Float { 1 + 0.055 * Float(id - 1) }
+    /// The grip in a word, for the brief.
+    static func gripName(_ grip: Float) -> String {
+        grip < 1.12 ? "Loose" : grip < 1.3 ? "Firm" : grip < 1.48 ? "Strong" : "Iron"
+    }
     var districtName: String { Campaign.districts[district] }
     var challenge: Challenge { Campaign.challenge(for: id) }
 }
@@ -79,7 +87,7 @@ enum Campaign {
         case 2: return .ringOuts(4)
         case 3: return .flawless
         case 4: return .strikes(1)
-        case 5: return .fast(110)
+        case 5: return .fast(135)
         case 6: return .flawless
         case 7: return .ringOuts(6)
         case 8: return .strikes(2)
@@ -104,30 +112,30 @@ enum Campaign {
               ai: AIProfile(style: .turtler, income: 0.8, reaction: 1.8, pushAt: 8), toughness: 0.9,
               unlocks: .crusher, brief: "They dig in behind turrets."),
         Level(id: 4, name: "The Foreman", district: 0, enemyDeck: [.scrappers, .troopers, .crusher],
-              ai: AIProfile(style: .balanced, income: 0.85, reaction: 1.6, pushAt: 7), toughness: 0.92,
+              ai: AIProfile(style: .balanced, income: 0.78, reaction: 1.6, pushAt: 7), toughness: 0.82,
               bossAt: 50, brief: "Boss. The Overlord's foreman walks the docks."),
 
         Level(id: 5, name: "Skyline", district: 1, enemyDeck: [.scrappers, .drones, .crusher, .emp],
               ai: AIProfile(style: .rusher, income: 0.95, reaction: 1.4, pushAt: 5),
               unlocks: .mech, brief: "Rushers. Hold the line early."),
         Level(id: 6, name: "Mirror Towers", district: 1, enemyDeck: [.turret, .troopers, .orbital, .crusher],
-              ai: AIProfile(style: .turtler, income: 0.95, reaction: 1.4, pushAt: 8), toughness: 0.98,
+              ai: AIProfile(style: .turtler, income: 1.02, reaction: 1.4, pushAt: 8), toughness: 1.07,
               unlocks: .gunship, brief: "Turrets everywhere. Bring a tank, or fly over them."),
         Level(id: 7, name: "Drone Nest", district: 1, enemyDeck: [.drones, .scrappers, .gunship, .emp],
-              ai: AIProfile(style: .swarmer, income: 1.05, reaction: 1.2, pushAt: 6), toughness: 1.05,
+              ai: AIProfile(style: .swarmer, income: 1.18, reaction: 1.2, pushAt: 6), toughness: 1.22,
               brief: "The sky is full. Bring ranged."),
         Level(id: 8, name: "The Architect", district: 1, enemyDeck: [.crusher, .troopers, .orbital, .turret, .drones],
-              ai: AIProfile(style: .balanced, income: 1.0, reaction: 1.2, pushAt: 7), toughness: 1.0,
+              ai: AIProfile(style: .balanced, income: 0.97, reaction: 1.2, pushAt: 7), toughness: 0.95,
               bossAt: 50, unlocks: .titan, brief: "Boss. It builds faster than you can break."),
 
         Level(id: 9, name: "Server Farm", district: 2, enemyDeck: [.scrappers, .troopers, .drones, .emp, .orbital],
-              ai: AIProfile(style: .balanced, income: 1.15, reaction: 1, pushAt: 7), toughness: 1.15,
+              ai: AIProfile(style: .balanced, income: 1.21, reaction: 1, pushAt: 7), toughness: 1.27,
               unlocks: .hack, brief: "Every trick they have."),
         Level(id: 10, name: "Firewall", district: 2, enemyDeck: [.turret, .crusher, .troopers, .orbital, .emp],
-              ai: AIProfile(style: .turtler, income: 1.2, reaction: 0.9, pushAt: 9), toughness: 1.2,
+              ai: AIProfile(style: .turtler, income: 1.28, reaction: 0.9, pushAt: 9), toughness: 1.32,
               brief: "Break the wall before it breaks you."),
         Level(id: 11, name: "Overclock", district: 2, enemyDeck: [.scrappers, .drones, .crusher, .emp, .gunship],
-              ai: AIProfile(style: .rusher, income: 1.3, reaction: 0.8, pushAt: 5), toughness: 1.2,
+              ai: AIProfile(style: .rusher, income: 1.42, reaction: 0.8, pushAt: 5), toughness: 1.4,
               brief: "Everything, faster."),
         Level(id: 12, name: "The Overlord", district: 2,
               enemyDeck: [.scrappers, .troopers, .drones, .gunship, .crusher, .orbital, .emp, .turret],
