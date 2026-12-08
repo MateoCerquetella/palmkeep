@@ -15,7 +15,8 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   [Scifi Smg](https://poly.pizza/m/NHYaHnTNIM) and a [Scifi Pistol](https://poly.pizza/m/U0Q1BrKL1y)
 - Toon Shooter: [Character Hazmat](https://poly.pizza/m/z3TSQYx1Kn) (the flamer)
 - Spike Platform (the spike trap)
-- Sci-fi props: Scifi Container (the core), Scifi Pod (the gun tower), Barrier Single (walls),
+- [Geodesic Dome](https://poly.pizza/m/T7Ge6maWq4) (your base, its glass lit cyan)
+- Sci-fi props: Scifi Pod (the gun tower), Barrier Single (walls),
   Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
 - [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
   cyan punk)

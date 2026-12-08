@@ -186,6 +186,8 @@ extension Tuning {
     static let scorchLife: Float = 6
     /// A marcher's walk up the tunnel to the mouth (seconds).
     static let marchTime: Float = 1.6
+    /// Bits of debris spiralling into a breach.
+    static let portalMotes = 8
 }
 
 extension GameController {
@@ -207,13 +209,16 @@ extension GameController {
         let open = min(1, max(0, (breach.age - Tuning.breachWarning * 0.35) / Tuning.portalOpen))
         let ease = 1 - (1 - open) * (1 - open)
         hole.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(max(0.001, ease), max(0.001, ease), 1)
-        hole.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: max(0.001, 0.6 + 0.4 * ease))
-        let flicker = 0.85 + 0.15 * sin(breach.age * 23) * sin(breach.age * 7)
-        hole.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: max(0.001, ease * flicker))
+        // The vortex winds up from nothing while the cracks spread, a beat ahead of the hole.
+        let grow = min(1, breach.age / (Tuning.breachWarning * 0.35 + Tuning.portalOpen))
+        let wound = 1 - (1 - grow) * (1 - grow) * (1 - grow)
+        hole.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: max(0.001, wound))
+        hole.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: max(0.001, wound))
+        spinVortex(hole, radius: breach.radius, age: breach.age, dt: dt, rate: 1)
         if breach.age < Tuning.breachWarning, Int(breach.age * 14) % 2 == 0 {
             let a = Float.random(in: 0..<(2 * .pi))
-            let p = hole.convert(position: SIMD3<Float>(cos(a), sin(a), 0.1) * breach.radius * 1.05, to: board)
-            effects.sparks(at: p, color: Palette.orange, count: 2, speed: 0.25)
+            let p = hole.convert(position: SIMD3<Float>(cos(a), sin(a), 0.1) * breach.radius * 1.3, to: board)
+            effects.sparks(at: p, color: Palette.magenta, count: 2, speed: 0.2)
         }
         // Each wave's robots start up the tunnel `marchTime` before they're due.
         let next = breach.waves
@@ -240,6 +245,30 @@ extension GameController {
     }
 
     /// The marchers of a wave reach the mouth: the real robots take over from here.
+    /// Turns the spiral arms (the inner ones faster, the way matter speeds up as it falls in) and
+    /// walks the debris in along the spiral, shrinking, until the dark swallows it and it starts
+    /// again at the edge. Everything flows inward: the arms turn clockwise as you face the wall.
+    /// `radius` nil (a breach closing) leaves the debris where it is.
+    func spinVortex(_ hole: Entity, radius: Float?, age: Float, dt: Float, rate: Float) {
+        let z = SIMD3<Float>(0, 0, 1)
+        for (name, speed) in [("portalSwirlOuter", Float(1.1)), ("portalSwirlInner", Float(2.6))] {
+            guard let arm = hole.findEntity(named: name) else { continue }
+            arm.orientation = simd_quatf(angle: -dt * speed * rate, axis: z) * arm.orientation
+        }
+        guard let r = radius, let motes = hole.findEntity(named: "portalHeat") else { return }
+        let n = Float(Tuning.portalMotes)
+        for (k, mote) in motes.children.enumerated() {
+            let phase = Float(k) / n
+            var p = age * 0.45 * rate + phase
+            p -= p.rounded(.down)
+            let fall = p * p
+            let rho = r * (1.85 - 0.9 * fall)
+            let theta = phase * 2 * .pi * 2.3 - p * 2.6 - age * 0.4 * rate
+            mote.position = SIMD3<Float>(cos(theta) * rho, sin(theta) * rho, 0.0025)
+            mote.scale = SIMD3<Float>(repeating: max(0.0001, r * 0.075 * (1 - 0.85 * fall)))
+        }
+    }
+
     func retireMarchers(_ breach: Breach, wave: Int) {
         for m in breach.marchers where m.wave == wave { m.root.removeFromParent() }
         breach.marchers.removeAll { $0.wave == wave }
@@ -255,6 +284,8 @@ extension GameController {
             c.entity.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(k, k, 1)
             c.entity.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: k)
             c.entity.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: k)
+            // Collapsing, it spins up.
+            spinVortex(c.entity, radius: nil, age: c.age, dt: dt, rate: 1 + 3 * shut)
             if shut >= 1 { c.entity.findEntity(named: "portalWorld")?.removeFromParent() }
             let fade = max(0, 1 - (c.age - Tuning.portalClose) / Tuning.scorchLife)
             if c.age > Tuning.portalClose { c.entity.components.set(OpacityComponent(opacity: fade)) }
@@ -272,9 +303,11 @@ extension GameController {
 }
 
 extension Models {
-    /// A hole burned through your wall: scorched plaster and cracks, a rim glowing like hot metal,
-    /// and through it (a RealityKit portal) the Rogue AI's tunnel, lit in bands, a furnace glowing
-    /// at its far end. Local +Z points out of the wall; `r` is the opening's radius (board units).
+    /// A black hole torn in your wall: a hole of pure dark with a thin white-hot ring at its edge,
+    /// two spiral arms of glowing matter swirling into it (they spin, fast near the edge and slow
+    /// further out), bits of debris spiralling in and vanishing, violet cracks in the plaster round
+    /// it. Through the dark (a RealityKit portal) a tunnel falls away into the Rogue AI's side.
+    /// Local +Z points out of the wall; `r` is the opening's radius (board units).
     static func breachPortal(radius r: Float) -> Entity {
         let hole = Entity()
         hole.name = "breach"
@@ -283,8 +316,8 @@ extension Models {
 
         // Scorch and cracks on the wall.
         // Built from shared unit meshes, scaled: a breach opening mid-fight builds no new mesh.
-        add(hole, cylinder(0.0006, 1), glow(UIColor(red: 0.05, green: 0.035, blue: 0.03, alpha: 1)),
-            at: SIMD3<Float>(0, 0, 0.0006), scale: SIMD3<Float>(r * 1.4, 1, r * 1.4), rotation: upright)
+        add(hole, cylinder(0.0006, 1), glow(UIColor(red: 0.03, green: 0.02, blue: 0.04, alpha: 1)),
+            at: SIMD3<Float>(0, 0, 0.0006), scale: SIMD3<Float>(r * 1.5, 1, r * 1.5), rotation: upright)
         let cracks = Entity()
         cracks.name = "portalCracks"
         cracks.scale = SIMD3<Float>(repeating: 0.001)
@@ -293,52 +326,68 @@ extension Models {
             seed = seed &* 6364136223846793005 &+ 1442695040888963407
             let a = Float(k) / 9 * 2 * .pi + Float((seed >> 40) & 0xFF) / 255 * 0.5
             let length = r * (0.45 + Float((seed >> 32) & 0xFF) / 255 * 0.55)
-            let mid = SIMD3<Float>(cos(a), sin(a), 0) * (r * 1.05 + length / 2)
-            add(cracks, box(1, 1, 0.0008), glow(UIColor(red: 0.95, green: 0.38, blue: 0.08, alpha: 1)),
-                at: mid + SIMD3<Float>(0, 0, 0.0012), scale: SIMD3<Float>(length, r * 0.035, 1),
+            let mid = SIMD3<Float>(cos(a), sin(a), 0) * (r * 1.25 + length / 2)
+            add(cracks, box(1, 1, 0.0008), glow(UIColor(red: 0.75, green: 0.25, blue: 1, alpha: 1)),
+                at: mid + SIMD3<Float>(0, 0, 0.0012), scale: SIMD3<Float>(length, r * 0.03, 1),
                 rotation: simd_quatf(angle: a, axis: SIMD3<Float>(0, 0, 1)))
         }
         hole.addChild(cracks)
 
-        // The rim: molten orange inside a darker red band, and a faint heat halo.
-        let rim = Entity()
-        rim.name = "portalRim"
-        rim.scale = SIMD3<Float>(repeating: 0.001)
-        add(rim, portalRimHot, glow(UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1)),
-            at: SIMD3<Float>(0, 0, 0.0016), scale: SIMD3<Float>(r, 1, r), rotation: upright)
-        add(rim, portalRimRed, glow(UIColor(red: 0.75, green: 0.12, blue: 0.08, alpha: 1)),
-            at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r, 1, r), rotation: upright)
-        hole.addChild(rim)
-        let heat = Entity()
-        heat.name = "portalHeat"
-        heat.scale = SIMD3<Float>(repeating: 0.001)
-        add(heat, portalHalo, glow(Palette.orange, opacity: 0.18),
-            at: SIMD3<Float>(0, 0, 0.0018), scale: SIMD3<Float>(r, 1, r), rotation: upright)
-        hole.addChild(heat)
+        // The vortex (it opens and collapses as one): a soft halo, two spiral arms that spin, and
+        // the photon ring hugging the edge of the dark.
+        let vortex = Entity()
+        vortex.name = "portalRim"
+        vortex.scale = SIMD3<Float>(repeating: 0.001)
+        add(vortex, portalHalo, glow(UIColor(red: 0.85, green: 0.2, blue: 0.9, alpha: 1), opacity: 0.2),
+            at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25), rotation: upright)
+        for (name, mesh, color, z) in [
+            ("portalSwirlOuter", portalSwirlOuter, UIColor(red: 0.8, green: 0.15, blue: 0.95, alpha: 1), Float(0.0017)),
+            ("portalSwirlInner", portalSwirlInner, UIColor(red: 1, green: 0.55, blue: 0.85, alpha: 1), Float(0.0019)),
+        ] {
+            let spin = Entity()
+            spin.name = name
+            spin.position = SIMD3<Float>(0, 0, z)
+            add(spin, mesh, glow(color), at: .zero, scale: SIMD3<Float>(r, 1, r), rotation: upright)
+            vortex.addChild(spin)
+        }
+        add(vortex, portalRimHot, glow(UIColor(red: 1, green: 0.92, blue: 1, alpha: 1)),
+            at: SIMD3<Float>(0, 0, 0.0021), scale: SIMD3<Float>(r, 1, r), rotation: upright)
+        hole.addChild(vortex)
 
-        // The world on the far side of the wall.
+        // Debris caught in the pull: the animation walks each one in along a spiral until it's gone.
+        let motes = Entity()
+        motes.name = "portalHeat"
+        motes.scale = SIMD3<Float>(repeating: 0.001)
+        for k in 0..<Tuning.portalMotes {
+            let shade: CGFloat = k % 2 == 0 ? 1 : 0.7
+            let m = add(motes, box(1, 1, 1), glow(UIColor(red: shade, green: 0.4 * shade, blue: 0.95 * shade, alpha: 1)),
+                        at: .zero, scale: SIMD3<Float>(repeating: r * 0.07))
+            m.name = "portalMote\(k)"
+        }
+        hole.addChild(motes)
+
+        // The world on the far side: a tunnel falling away into the dark, faint violet ribs that die
+        // out within a few steps, and the Rogue AI's light, small and far.
         let world = Entity()
         world.name = "portalWorld"
         world.components.set(WorldComponent())
         let depth = r * 7
         // The tunnel, seen from inside (a cylinder turned inside out by its negative scale).
-        add(world, cylinder(1, 1), glow(UIColor(red: 0.05, green: 0.035, blue: 0.045, alpha: 1)),
+        add(world, cylinder(1, 1), glow(UIColor(red: 0.01, green: 0.005, blue: 0.02, alpha: 1)),
             at: SIMD3<Float>(0, 0, -depth / 2 - 0.0005), scale: SIMD3<Float>(-r * 0.99, depth, r * 0.99), rotation: upright)
-        // Glowing ribs down its length, dimming into the distance. Open rings, not capped
-        // cylinders: a cap would be a solid disc that hides everything behind it.
+        // Open rings, not capped cylinders: a cap would be a solid disc hiding everything behind it.
         for k in 1...6 {
-            let fade = CGFloat(1 - Float(k) / 7.5)
-            let band = UIColor(red: 0.12 + 0.85 * fade, green: 0.03 + 0.3 * fade, blue: 0.02 + 0.06 * fade, alpha: 1)
+            let fade = CGFloat(pow(1 - Float(k) / 7, 2.2))
+            let band = UIColor(red: 0.02 + 0.6 * fade, green: 0.01 + 0.08 * fade, blue: 0.04 + 0.8 * fade, alpha: 1)
             add(world, portalRib, glow(band), at: SIMD3<Float>(0, 0, -Float(k) * depth / 7),
                 scale: SIMD3<Float>(r * 0.98, 1, r * 0.98), rotation: upright)
         }
-        // A walkway along the bottom, and the furnace at the far end.
-        add(world, box(1, 1, 1), glow(UIColor(red: 0.09, green: 0.08, blue: 0.09, alpha: 1)),
+        add(world, box(1, 1, 1), glow(UIColor(red: 0.04, green: 0.03, blue: 0.05, alpha: 1)),
             at: SIMD3<Float>(0, -r * 0.6, -depth / 2), scale: SIMD3<Float>(r * 0.9, r * 0.05, depth))
-        add(world, sphere(1), glow(UIColor(red: 1, green: 0.42, blue: 0.12, alpha: 1)),
-            at: SIMD3<Float>(0, 0, -depth + r * 0.2), scale: SIMD3<Float>(repeating: r * 0.45))
-        add(world, sphere(1), glow(UIColor(red: 0.9, green: 0.18, blue: 0.08, alpha: 1), opacity: 0.35),
-            at: SIMD3<Float>(0, 0, -depth + r * 0.25), scale: SIMD3<Float>(repeating: r * 0.75))
+        add(world, sphere(1), glow(UIColor(red: 1, green: 0.3, blue: 0.55, alpha: 1)),
+            at: SIMD3<Float>(0, 0, -depth + r * 0.2), scale: SIMD3<Float>(repeating: r * 0.12))
+        add(world, sphere(1), glow(UIColor(red: 0.6, green: 0.1, blue: 0.7, alpha: 1), opacity: 0.3),
+            at: SIMD3<Float>(0, 0, -depth + r * 0.25), scale: SIMD3<Float>(repeating: r * 0.3))
         hole.addChild(world)
 
         // The opening: a disc that shows the world behind it, clipped at the wall's plane.
@@ -359,10 +408,44 @@ extension Models {
     }
 
     /// Shared by every breach, built once.
-    static let portalRimHot = annulus(inner: 0.97, outer: 1.06, name: "portalRimHot")
-    static let portalRimRed = annulus(inner: 1.06, outer: 1.16, name: "portalRimRed")
-    static let portalHalo = annulus(inner: 1.0, outer: 1.5, name: "portalHeatHalo")
+    static let portalRimHot = annulus(inner: 0.97, outer: 1.04, name: "portalRimHot")
+    static let portalHalo = annulus(inner: 0.9, outer: 1.6, name: "portalHeatHalo")
     static let portalRib = annulus(inner: 0.86, outer: 1.0, name: "portalRib")
+    static let portalSwirlOuter = spiral(arms: 3, turns: 0.85, inner: 0.95, outer: 1.95, width: 0.2, name: "portalSwirlOuter")
+    static let portalSwirlInner = spiral(arms: 4, turns: 0.6, inner: 0.95, outer: 1.4, width: 0.12, name: "portalSwirlInner")
     /// A round window of radius 1, facing +Z.
     static let portalDisc: MeshResource = .generatePlane(width: 2, height: 2, cornerRadius: 1)
+
+    /// Flat spiral arms in the XZ plane (seen from both sides): each sweeps `turns` of a circle
+    /// from `outer` in to `inner`, widest in its middle and thinning to a wisp at both ends.
+    static func spiral(arms: Int, turns: Float, inner: Float, outer: Float, width: Float, steps: Int = 28,
+                       name: String) -> MeshResource {
+        var positions: [SIMD3<Float>] = []
+        var normals: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        for (side, up) in [(0, Float(1)), (1, Float(-1))] {
+            for arm in 0..<arms {
+                let base = UInt32(positions.count)
+                for i in 0...steps {
+                    let t = Float(i) / Float(steps)
+                    let r = outer + (inner - outer) * t
+                    let a = Float(arm) / Float(arms) * 2 * .pi + t * turns * 2 * .pi
+                    let half = width * 0.5 * sin(t * .pi) * (0.6 + 0.4 * (1 - t))
+                    for rr in [max(0, r - half), r + half] {
+                        positions.append(SIMD3<Float>(sin(a) * rr, 0, cos(a) * rr))
+                        normals.append(SIMD3<Float>(0, up, 0))
+                    }
+                }
+                for i in 0..<steps {
+                    let a0 = base + UInt32(2 * i), b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3
+                    indices += side == 0 ? [a0, b0, a1, a1, b0, b1] : [a0, a1, b0, a1, b1, b0]
+                }
+            }
+        }
+        var d = MeshDescriptor(name: name)
+        d.positions = MeshBuffers.Positions(positions)
+        d.normals = MeshBuffers.Normals(normals)
+        d.primitives = .triangles(indices)
+        return (try? MeshResource.generate(from: [d])) ?? annulus(inner: inner, outer: outer, name: name)
+    }
 }

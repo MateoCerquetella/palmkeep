@@ -98,7 +98,9 @@ SKYLINE = {"tint": {"_defaultMat": (0.07, 0.075, 0.095), "border": (0.035, 0.037
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
     # Paths under quaternius/ are Quaternius models (see CREDITS.md).
-    "Keep": (["quaternius/ScifiContainer.glb"], ("w", 0.12)),
+    # Your base: Quaternius' Geodesic Dome, its dark glass panels lit in your cyan (a shield dome).
+    "Keep": (["quaternius/GeodesicDome.glb"], ("w", 0.1),
+             {"split_dark": {"Atlas": {"name": "DomeGlass", "rgb": (0.05, 0.55, 0.7), "glow": 1.2, "below": 0.3}}}),
     "ArcherTower": (["quaternius/ScifiPod.glb"], ("h", 0.075)),
     "Palisade": (["quaternius/BarrierSingle.glb"] * 2, ("w", 0.13)),
     "Bramble": (["quaternius/SpikePlatform.glb"], ("w", 0.066)),
@@ -641,6 +643,7 @@ def build_prop(name, spec):
     pivot.scale = (s, s, s)
     if opts.get("flat"):
         flatten_atlas(objs)
+    split_dark(opts.get("split_dark", {}))
     tint(opts.get("tint", {}))
     glow(opts.get("glow", {}))
     apart = {o.name: opts["apart"][o.name] for o in objs if o.name in opts.get("apart", {})}
@@ -704,6 +707,47 @@ def glow(materials):
             else:
                 bsdf.inputs["Emission Color"].default_value = base.default_value
             bsdf.inputs["Emission Strength"].default_value = k
+
+
+def split_dark(spec):
+    """Faces whose atlas colour is dark move to a material of their own ({atlas material: {"name", "rgb",
+    "glow", "below"}}): a texture-atlas model's glass panels, say, lit in a team's colour."""
+    for atlas_name, opt in spec.items():
+        src = next((m for m in bpy.data.materials if m.name.rsplit(".", 1)[0] == atlas_name), None)
+        if not src or not src.node_tree:
+            continue
+        tex = next((n for n in src.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+        if not tex:
+            continue
+        img = tex.image
+        w, h = img.size
+        px = img.pixels[:]
+        new = bpy.data.materials.new(opt["name"])
+        new.use_nodes = True
+        bsdf = next(n for n in new.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = (*opt["rgb"], 1)
+        bsdf.inputs["Emission Color"].default_value = (*opt["rgb"], 1)
+        bsdf.inputs["Emission Strength"].default_value = opt.get("glow", 0)
+        bsdf.inputs["Roughness"].default_value = 0.2
+        new.diffuse_color = (*opt["rgb"], 1)
+        for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+            slots = [i for i, sl in enumerate(o.material_slots) if sl.material == src]
+            uv = o.data.uv_layers.active
+            if not slots or not uv:
+                continue
+            o.data.materials.append(new)
+            target = len(o.data.materials) - 1
+            for poly in o.data.polygons:
+                if poly.material_index not in slots:
+                    continue
+                u = sum(uv.data[i].uv[0] for i in poly.loop_indices) / poly.loop_total
+                v = sum(uv.data[i].uv[1] for i in poly.loop_indices) / poly.loop_total
+                x = min(w - 1, max(0, int((u % 1) * w)))
+                y = min(h - 1, max(0, int((v % 1) * h)))
+                k = (y * w + x) * 4
+                lum = 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2]
+                if lum < opt.get("below", 0.25):
+                    poly.material_index = target
 
 
 def tint(colors):
