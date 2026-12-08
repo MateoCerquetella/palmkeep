@@ -107,7 +107,7 @@ final class GameController {
             sounds.musicOn = musicOn
         }
     }
-    var handGlowOn = Prefs.bool(Prefs.handGlow, default: true) {
+    var handGlowOn = Prefs.bool(Prefs.handGlow, default: false) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
     /// The board's size, set with the corner handles or the menu; kept for next time.
@@ -137,6 +137,8 @@ final class GameController {
     @ObservationIgnored var subscriptions: [EventSubscription] = []
     @ObservationIgnored var touch = TableTouch()
     @ObservationIgnored var gloves = [Glove(), Glove()]
+    /// Without the gloves: a light between thumb and middle finger while a flick is loaded.
+    @ObservationIgnored var flickTips: [ModelEntity?] = [nil, nil]
     @ObservationIgnored var handleDrag: HandleDrag?
     @ObservationIgnored var boardGrab: BoardGrab?
     @ObservationIgnored var pinchStart: Float?

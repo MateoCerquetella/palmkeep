@@ -1779,7 +1779,16 @@ func gloveChecks() {
     g.handGlowOn = false
     w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
     check(glove.root?.isEnabled == false, "and gloves can be turned off in Settings")
-    g.handGlowOn = true
+    // Bare hands (the default): only a small light between thumb and middle finger, while loaded.
+    check(g.flickTips[1]?.isEnabled != true, "a bare hand shows nothing while no flick is loaded")
+    for _ in 0..<5 { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
+    check(g.flickTips[1]?.isEnabled == true && g.flickTips[1]?.name == "flickTip-loaded", "loading a flick lights a gold spark at the fingertips")
+    for _ in 0..<Int(Tuning.flickChargeTime * 90 + 5) { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
+    check(g.flickTips[1]?.name == "flickTip-charged", "holding it turns it magenta")
+    w.step()
+    check(g.flickTips[1]?.isEnabled == false, "the light goes with the hand")
+    UserDefaults.standard.removeObject(forKey: Prefs.handGlow)
+    check(GameController(tracking: w.tracking).handGlowOn == false, "gloves are off unless you turn them on")
 }
 
 @MainActor

@@ -40,6 +40,7 @@ extension GameController {
         let eye = anyHand ? tracking.devicePose()?.translation : nil
         for i in 0..<2 {
             let glove = gloves[i]
+            updateFlickTip(hand: i, pose: handGlowOn ? nil : poses[i])
             guard handGlowOn, let pose = poses[i], pose.outline.count >= 6 else {
                 if let root = glove.root, root.isEnabled { root.isEnabled = false }
                 continue
@@ -48,6 +49,35 @@ extension GameController {
             if !root.isEnabled { root.isEnabled = true }
             drawGlove(glove, pose: pose, hand: i, eye: eye)
         }
+    }
+
+    /// Your own hand, and between thumb and middle finger a small light while a flick is loaded:
+    /// gold, then a magenta pulse once it's charged.
+    private func updateFlickTip(hand i: Int, pose: HandPose?) {
+        guard let pose, hands[i].flickLoaded else {
+            if let tip = flickTips[i], tip.isEnabled { tip.isEnabled = false }
+            return
+        }
+        let tip: ModelEntity
+        if let existing = flickTips[i], existing.parent === root {
+            tip = existing
+        } else {
+            tip = ModelEntity(mesh: Models.sphere(0.005), materials: [Models.glow(Palette.gold)])
+            tip.name = "flickTip"
+            root.addChild(tip)
+            flickTips[i] = tip
+        }
+        let charged = hands[i].loadedTime >= Tuning.flickChargeTime
+        let look = charged ? "charged" : "loaded"
+        if tip.name != "flickTip-" + look {
+            tip.name = "flickTip-" + look
+            tip.model?.materials = [Models.glow(charged ? Palette.magenta : Palette.gold)]
+        }
+        tip.isEnabled = true
+        tip.position = (pose.thumbTip + pose.middleTip) * 0.5
+        let grow = min(hands[i].loadedTime / Tuning.flickChargeTime, 1)
+        let pulse: Float = charged ? 1 + 0.25 * sin(Float(clock) * 18) : 1
+        tip.scale = SIMD3<Float>(repeating: (0.6 + 0.4 * grow) * pulse)
     }
 
     private func gloveRoot(_ glove: Glove) -> Entity {
