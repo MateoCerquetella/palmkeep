@@ -1240,6 +1240,42 @@ func bossChecks() {
 }
 
 @MainActor
+func pitChecks() {
+    print("Data pits")
+    let w = World()
+    w.setUp(level: 2)
+    check(w.game.pits.isEmpty && w.board.findEntity(named: "pit") == nil, "no pits in the first district")
+    w.setUp(level: 5)
+    let g = w.game
+    g.ai.enabled = false
+    check(g.pits.count == 2 && w.board.children.filter { $0.name == "pit" }.count == 2, "two pits from the second district")
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let pit = g.pits[0]
+    // A robot flicked so it comes down over the pit drops through: a ring-out mid-board.
+    let robot = g.spawn(.troopers, team: .enemy, at: pit + SIMD3(0, 0, -0.05), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    g.breakShield(robot)
+    robot.bomb = false
+    g.launch(robot, along: SIMD3(0, 0, 1), power: 1)
+    robot.position = pit + SIMD3(0, 0.01, 0)
+    robot.velocity = SIMD3(0, 0, 0)
+    w.idle(2)
+    check(!robot.isAlive && g.stats.ringOuts == 1 && g.stats.pitDrops == 1, "a robot landing in a pit drops through: a ring-out")
+    // Walkers go round.
+    let walker = g.spawn(.troopers, team: .player, at: pit + SIMD3(0, 0, 0.04), cardLevel: 1, count: 1).first!
+    let foe = g.spawn(.troopers, team: .enemy, at: pit + SIMD3(0, 0, -0.08), cardLevel: 1, count: 1).first!
+    foe.stats.speed = 0
+    var dipped = false
+    for _ in 0..<Int(3 / dt) {
+        w.step()
+        if walker.isAlive && walker.state != .airborne && walker.state != .falling && g.inPit(walker.position) { dipped = true }
+    }
+    check(!dipped && walker.isAlive, "a robot walking across never steps into one")
+    check(g.onSolidGround(SIMD3(0, 0, 0.2)) && !g.onSolidGround(pit) && !g.onSolidGround(SIMD3(1, 0, 0)), "solid ground is the board minus the pits")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1538,6 +1574,7 @@ func main() {
         gauntletChecks()
         featChecks()
         bossChecks()
+        pitChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

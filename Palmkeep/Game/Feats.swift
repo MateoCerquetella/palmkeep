@@ -3,7 +3,7 @@ import Foundation
 /// Lifetime goals across every battle, campaign and Gauntlet alike. Each pays scrap once.
 enum Feat: String, CaseIterable, Identifiable, Codable {
     case firstOut, sweeper, gravity, bowler, returnToSender, netrunner, bountyHunter, chain
-    case scavenger, veteran, runner, legend, fullMarks, parry
+    case scavenger, veteran, runner, legend, fullMarks, parry, pitfall
 
     var id: String { rawValue }
 
@@ -24,6 +24,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .legend: return (.gauntletBest, 10)
         case .fullMarks: return (.stars, 36)
         case .parry: return (.interrupts, 3)
+        case .pitfall: return (.pitDrops, 10)
         }
     }
 
@@ -43,6 +44,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .legend: return "GAUNTLET LEGEND"
         case .fullMarks: return "FULL MARKS"
         case .parry: return "PARRY"
+        case .pitfall: return "DOWN THE HOLE"
         }
     }
 
@@ -61,6 +63,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .runner, .legend: return "Clear \(n) Gauntlet rounds in one run."
         case .fullMarks: return "Three stars on every campaign level."
         case .parry: return "Flick a boss mid-stomp \(n) times."
+        case .pitfall: return "Flick \(n) robots into a data pit."
         }
     }
 
@@ -80,6 +83,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .legend: return "trophy.fill"
         case .fullMarks: return "star.circle.fill"
         case .parry: return "hand.raised.fill"
+        case .pitfall: return "circle.dashed"
         }
     }
 
@@ -87,7 +91,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
     var reward: Int {
         switch self {
         case .firstOut: return 20
-        case .sweeper, .bowler, .returnToSender, .scavenger, .chain: return 80
+        case .sweeper, .bowler, .returnToSender, .scavenger, .chain, .pitfall: return 80
         case .netrunner, .bountyHunter, .runner, .veteran, .parry: return 120
         case .gravity, .legend, .fullMarks: return 250
         }
@@ -97,7 +101,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
 /// The lifetime numbers feats read.
 enum Lifetime: String, Codable {
     /// Added up battle by battle.
-    case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins, interrupts
+    case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins, interrupts, pitDrops
     /// Bests and totals read straight off the save.
     case bestCombo, gauntletBest, stars
 }

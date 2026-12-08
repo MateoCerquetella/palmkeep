@@ -26,7 +26,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         combo = 0
         comboTimer = 0
         removeSupply()
@@ -43,6 +43,7 @@ extension GameController {
         tutorialStep = nil
         for team in [Team.player, .enemy] { buildBase(team) }
         applyBulwark()
+        buildPits()
         ai = EnemyAI(level: level)
         phase = .ready
         handles?.isEnabled = true
@@ -111,7 +112,7 @@ extension GameController {
         for p in projectiles { p.entity.removeFromParent() }
         projectiles.removeAll()
         pendingSpells.removeAll()
-        board?.children.filter { $0.name == "wreck" }.forEach { $0.removeFromParent() }
+        board?.children.filter { $0.name == "wreck" || $0.name == "pit" }.forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
         cards = [nil, nil, nil, nil]
@@ -447,7 +448,7 @@ extension GameController {
             if level.tutorial { p.tutorialDone = true }
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
-                                            (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts)]
+                                            (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()

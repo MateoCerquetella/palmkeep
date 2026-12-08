@@ -191,13 +191,13 @@ extension GameController {
         guard c.position.y <= 0 else { return }
         if c.chargedFlight {
             c.chargedFlight = false
-            if Layout.inBounds(c.position) { chargedShock(at: c.position, from: c) }
+            if onSolidGround(c.position) { chargedShock(at: c.position, from: c) }
         }
-        if c.bomb && Layout.inBounds(c.position) {
+        if c.bomb && onSolidGround(c.position) {
             detonate(c, flicked: true)
             return
         }
-        if Layout.inBounds(c.position) {
+        if onSolidGround(c.position) {
             // A hard landing.
             c.position.y = 0
             let impact = max(0, -c.velocity.y)
@@ -210,7 +210,12 @@ extension GameController {
             play(.thud, at: c.position)
             damage(c, hurt, from: nil, team: .player, label: true)
         } else {
-            // Over the edge.
+            // Over the edge, or down a pit.
+            if inPit(c.position) {
+                c.velocity = SIMD3<Float>(0, min(c.velocity.y, -0.2), 0)
+                effects.shockwave(at: SIMD3<Float>(c.position.x, 0.002, c.position.z), radius: Tuning.pitRadius * 1.6, color: Palette.magenta, life: 0.4)
+                stats.pitDrops += 1
+            }
             setState(c, .falling)
             c.healthBar?.holder.isEnabled = false
             stats.ringOuts += 1

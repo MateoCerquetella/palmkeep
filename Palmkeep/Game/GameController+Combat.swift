@@ -208,6 +208,7 @@ extension GameController {
         var p = c.position + dir * min(length, c.stats.speed * dt)
         p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
         p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
+        if !c.stats.flying { p = avoidPits(p, radius: c.stats.radius) }
         c.position = SIMD3<Float>(p.x, 0, p.z)
         face(c, toward: dest, rate: 8 * dt)
     }

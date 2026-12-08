@@ -155,7 +155,7 @@ final class GameController {
     /// Slow motion after a big moment: remaining real seconds and the time scale.
     @ObservationIgnored var slowMo: (left: Float, scale: Float) = (0, 1)
     @ObservationIgnored var flickTimer: Float = 0
-    @ObservationIgnored var stats = (flicks: 0, ringOuts: 0, deployed: 0, strikes: 0, bestCombo: 0, supplies: 0, crateBombs: 0, bombTosses: 0, hacks: 0, elites: 0, interrupts: 0)
+    @ObservationIgnored var stats = (flicks: 0, ringOuts: 0, deployed: 0, strikes: 0, bestCombo: 0, supplies: 0, crateBombs: 0, bombTosses: 0, hacks: 0, elites: 0, interrupts: 0, pitDrops: 0)
     /// Ring-outs in a row (GameController+Drops), and the time left to add another.
     @ObservationIgnored var combo = 0
     @ObservationIgnored var comboTimer: Float = 0
