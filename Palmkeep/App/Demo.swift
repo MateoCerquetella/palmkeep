@@ -27,6 +27,8 @@ enum Demo {
         // The simulator's camera sits about 1.7 m up looking level: put the board a bit below
         // eye height and far enough out that the whole board, tray and panels are in frame.
         GameController.fallbackBoardPoint = SIMD3<Float>(0, 1.3, -1.45)
+        // The demo places the board itself, after it picks the level.
+        GameController.autoPlaces = false
         try? await Task.sleep(for: .seconds(3))
         await Art.preload()
         for name in ArtClips.table.keys.sorted() {
@@ -37,6 +39,7 @@ enum Demo {
         game.levelID = 8
         game.placeInFront()
         guard let board = game.board else { return }
+        if game.levelID != 8 || game.mapLayout == .open { game.prepareLevel(8) }
         // The simulator camera can't look down at a table: tip the board toward it.
         // The simulator has a head pose, so the board landed 0.55 m below eye level and close:
         // lift it and push it out so the camera, which looks level, sees all of it.
