@@ -389,22 +389,24 @@ struct LevelTile: View {
 enum Portrait {
     private static var cache: [String: UIImage] = [:]
 
-    static func image(_ card: CardKind) -> UIImage? {
-        guard let name = model(card) else { return nil }
-        if let hit = cache[name] { return hit }
-        let image = UIImage(named: "portrait-" + name)
-        if let image { cache[name] = image }
+    /// Their robot (the level tiles) or your unit (the deck), as the game draws that side.
+    static func image(_ card: CardKind, team: Team = .enemy) -> UIImage? {
+        guard let name = model(card, team: team) else { return nil }
+        let file = (team == .player ? "portrait-player-" : "portrait-") + name
+        if let hit = cache[file] { return hit }
+        let image = UIImage(named: file)
+        if let image { cache[file] = image }
         return image
     }
 
     /// Fixed names: the launcher draws before the 3D models load, so it can't ask `Art`.
-    static func model(_ card: CardKind) -> String? {
+    static func model(_ card: CardKind, team: Team = .enemy) -> String? {
         switch card {
-        case .troopers: return "Digger"
+        case .troopers: return team == .player ? "Soldier" : "Digger"
         case .scrappers: return "Gnawling"
         case .hazmat: return "Archer"
         case .drones: return "KiteRaider"
-        case .gunship: return "ShipEnemy"
+        case .gunship: return team == .player ? "ShipPlayer" : "ShipEnemy"
         case .crusher: return "Brute"
         case .mech: return "Mech"
         case .titan: return "Warlord"
@@ -543,6 +545,36 @@ struct DeckView: View {
     }
 }
 
+/// A card's art: your unit's portrait standing in a glow of its rarity colour, or the spell's
+/// symbol when it has no model.
+struct CardArt: View {
+    let card: CardKind
+    let unlocked: Bool
+    let rarity: Color
+
+    var body: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [rarity.opacity(unlocked ? 0.45 : 0.12), rarity.opacity(0)],
+                                         center: .center, startRadius: 4, endRadius: 46))
+            if let portrait = Portrait.image(card, team: .player) {
+                Image(uiImage: portrait)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(4)
+                    .saturation(unlocked ? 1 : 0)
+                    .opacity(unlocked ? 1 : 0.45)
+                    .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+            } else {
+                Image(systemName: card.symbol)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(unlocked ? Color.white : Color.white.opacity(0.4))
+            }
+        }
+        .frame(width: 84, height: 84)
+        .accessibilityHidden(true)
+    }
+}
+
 struct CardTile: View {
     let game: GameController
     let card: CardKind
@@ -554,11 +586,7 @@ struct CardTile: View {
         let level = game.progress.level(of: card)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
-                Image(systemName: card.symbol)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(unlocked ? Color.white : Color.white.opacity(0.4))
-                    .frame(width: 48, height: 48)
-                    .background(Color.white.opacity(0.08), in: Circle())
+                CardArt(card: card, unlocked: unlocked, rarity: color)
                 Spacer()
                 Text("\(card.cost)")
                     .font(.system(size: 20, weight: .heavy, design: .rounded))

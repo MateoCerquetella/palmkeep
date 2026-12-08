@@ -673,12 +673,18 @@ struct BriefView: View {
                 InfoRow(symbol: "exclamationmark.shield.fill", label: "They bring", tint: Look.red) {
                     HStack(spacing: 6) {
                         ForEach(level.enemyDeck) { card in
-                            Image(systemName: card.symbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(Look.red)
-                                .frame(width: 32, height: 32)
-                                .background(Look.red.opacity(0.14), in: Circle())
-                                .accessibilityLabel(card.title(for: .enemy))
+                            Group {
+                                if let portrait = Portrait.image(card) {
+                                    Image(uiImage: portrait).resizable().scaledToFit().padding(2)
+                                } else {
+                                    Image(systemName: card.symbol)
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(Look.red)
+                                }
+                            }
+                            .frame(width: 40, height: 40)
+                            .background(Look.red.opacity(0.14), in: Circle())
+                            .accessibilityLabel(card.title(for: .enemy))
                         }
                     }
                 }

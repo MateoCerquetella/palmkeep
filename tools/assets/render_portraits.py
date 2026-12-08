@@ -7,7 +7,9 @@ import bpy, sys, os, math, mathutils
 args = sys.argv[sys.argv.index("--") + 1:]
 out, size, files = args[0], int(args[1]), args[2:]
 os.makedirs(out, exist_ok=True)
-RED = (1.0, 0.24, 0.32, 1)
+# TEAM=player renders your side (cyan, files named portrait-player-<Name>.png); default is theirs.
+PLAYER = os.environ.get("TEAM") == "player"
+RED = (0.20, 0.90, 1.00, 1) if PLAYER else (1.0, 0.24, 0.32, 1)
 
 def principled(mat):
     if not mat or not mat.use_nodes: return None
@@ -54,7 +56,7 @@ for f in files:
     bpy.context.view_layer.update()
     objs = [o for o in scene.objects if o.type == "MESH"]
     # As in the game: only the robots take their side's colour (CardKind.isRobot).
-    if os.path.splitext(os.path.basename(f))[0] not in ("Archer", "Mech", "ShipEnemy"): tint(objs)
+    if os.path.splitext(os.path.basename(f))[0] not in ("Archer", "Mech", "ShipEnemy", "ShipPlayer", "Soldier", "Warden"): tint(objs)
     deps = bpy.context.evaluated_depsgraph_get()
     lo = mathutils.Vector((1e9,) * 3); hi = mathutils.Vector((-1e9,) * 3)
     for o in objs:
@@ -87,7 +89,7 @@ for f in files:
         l.data.energy = energy; l.data.color = color; l.rotation_euler = rot
         scene.collection.objects.link(l)
     light("key", 2.4, (math.radians(50), 0, math.radians(35)))
-    light("rim", 5.0, (math.radians(-60), 0, math.radians(-20)), (1.0, 0.25, 0.3))
+    light("rim", 5.0, (math.radians(-60), 0, math.radians(-20)), RED[:3])
     light("fill", 0.8, (math.radians(70), 0, math.radians(-120)), (0.6, 0.85, 1.0))
-    scene.render.filepath = os.path.join(out, "portrait-" + os.path.splitext(os.path.basename(f))[0] + ".png")
+    scene.render.filepath = os.path.join(out, ("portrait-player-" if PLAYER else "portrait-") + os.path.splitext(os.path.basename(f))[0] + ".png")
     bpy.ops.render.render(write_still=True)
