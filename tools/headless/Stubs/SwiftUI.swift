@@ -440,8 +440,20 @@ public struct EntityTargetedGesture: Gesture {
 @MainActor public final class ViewAttachmentEntity: Entity {
     public required init() { super.init() }
 }
+public struct Rect3D { public init() {} }
+public struct LocalSpace3D { public static let local = LocalSpace3D() }
+public struct SceneSpace3D { public static let scene = SceneSpace3D() }
+public struct GeometryProxy3D { public func frame(in space: LocalSpace3D) -> Rect3D { Rect3D() } }
+public struct GeometryReader3D: View {
+    public init(@ViewBuilder content: @escaping (GeometryProxy3D) -> AnyView) {}
+    public typealias Body = Never
+}
 public struct RealityViewContent {
     @MainActor public func add(_ entity: Entity) {}
+    @MainActor public var entities: [Entity] { [] }
+    @MainActor public func convert(_ rect: Rect3D, from: LocalSpace3D, to: SceneSpace3D) -> BoundingBox {
+        BoundingBox(min: .zero, max: .zero)
+    }
     public func subscribe<E>(to event: E.Type, _ handler: @escaping (E) -> Void) -> EventSubscription { EventSubscription() }
 }
 public struct RealityViewAttachments {

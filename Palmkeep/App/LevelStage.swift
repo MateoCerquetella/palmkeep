@@ -16,26 +16,48 @@ struct LevelStage: View {
     }
 
     var body: some View {
-        RealityView { content in
-            await Art.preload()
-            let (stage, puppet) = LevelStage.build(card)
-            content.add(stage)
-            let motion = self.motion
-            motion.puppet = puppet
-            puppet?.loop(.idle)
-            motion.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
-                let dt = Float(event.deltaTime)
-                MainActor.assumeIsolated {
-                    motion.age += dt
-                    // Faces you three-quarters on and sways, so you see its shape, never its back.
-                    let yaw = 0.35 + 0.4 * sin(motion.age * 0.45)
-                    stage.findEntity(named: "stageModel")?.orientation = simd_quatf(angle: yaw, axis: SIMD3<Float>(0, 1, 0))
-                    stage.findEntity(named: "stageRing")?.orientation = simd_quatf(angle: motion.age * 0.6, axis: SIMD3<Float>(0, 1, 0))
+        GeometryReader3D { proxy in
+            RealityView { content in
+                await Art.preload()
+                let (stage, puppet) = LevelStage.build(card)
+                content.add(stage)
+                LevelStage.fit(stage, into: content.convert(proxy.frame(in: .local), from: .local, to: .scene))
+                let motion = self.motion
+                motion.puppet = puppet
+                puppet?.loop(.idle)
+                motion.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
+                    let dt = Float(event.deltaTime)
+                    MainActor.assumeIsolated {
+                        motion.age += dt
+                        // Faces you three-quarters on and sways, so you see its shape, never its back.
+                        let yaw = 0.35 + 0.4 * sin(motion.age * 0.45)
+                        stage.findEntity(named: "stageModel")?.orientation = simd_quatf(angle: yaw, axis: SIMD3<Float>(0, 1, 0))
+                        stage.findEntity(named: "stageRing")?.orientation = simd_quatf(angle: motion.age * 0.6, axis: SIMD3<Float>(0, 1, 0))
+                    }
+                }
+            } update: { content in
+                // The window can be resized: keep it inside its frame.
+                if let stage = content.entities.first {
+                    LevelStage.fit(stage, into: content.convert(proxy.frame(in: .local), from: .local, to: .scene))
                 }
             }
         }
         .id(card)
         .accessibilityHidden(true)
+    }
+
+    /// The stage at scale 1: a plinth 10.4 cm across, the robot 9 cm tall on it.
+    static let natural = SIMD2<Float>(0.11, 0.1)
+
+    /// Scales the stage to the view's frame (in metres) and stands it on the frame's floor,
+    /// a little in front of the window so it reads as an object, not a picture.
+    @MainActor static func fit(_ stage: Entity, into frame: BoundingBox) {
+        let size = frame.max - frame.min
+        guard size.x > 0.001, size.y > 0.001 else { return }
+        let s = min(size.x * 0.92 / natural.x, size.y * 0.88 / natural.y)
+        stage.scale = SIMD3<Float>(repeating: s)
+        let mid = (frame.min + frame.max) / 2
+        stage.position = SIMD3<Float>(mid.x, frame.min.y + size.y * 0.06 + 0.01 * s, frame.max.z + 0.02 * s)
     }
 
     /// The robot a level is about: its boss, or the biggest robot in their deck.
@@ -74,8 +96,6 @@ struct LevelStage: View {
         let height = box.max.y - box.min.y
         if height > 0.001 { unit.root.scale = SIMD3<Float>(repeating: 0.09 / height) }
         root.addChild(unit.root)
-        // The window's middle is the origin: drop it so the plinth sits low, and bring it forward.
-        root.position = SIMD3<Float>(0, -0.05, 0.04)
         return (root, unit.puppet)
     }
 }

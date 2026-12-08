@@ -321,7 +321,8 @@ final class GameController {
         } else {
             // Units idle on the board between battles (results screen): keep them animating.
             for unit in combatants { unit.tickVisual(dt: dt) }
-            tickTrophy(dt: realDT)
+            // Wall time, not the clamped step: a slow frame mustn't hold the stars back.
+            tickTrophy(dt: min(max(rawDT, 0), 0.25))
         }
     }
 

@@ -23,7 +23,7 @@ extension GameController {
         let root = Entity()
         root.name = "trophy"
         let gold = Self.goldGem
-        let socket = Models.metal(UIColor(red: 0.16, green: 0.16, blue: 0.18, alpha: 1), roughness: 0.45, metallic: 0.9)
+        let socket = Models.metal(UIColor(red: 0.2, green: 0.21, blue: 0.25, alpha: 1), roughness: 0.5, metallic: 0.3)
         let mesh = Self.starMesh
         for i in 0..<3 {
             let slot = Entity()
@@ -40,7 +40,7 @@ extension GameController {
                 gem.name = "trophyGem"
                 gem.scale = .zero
                 slot.addChild(gem)
-                let halo = ModelEntity(mesh: Models.annulus(inner: 0.016, outer: 0.03, name: "trophyHalo"),
+                let halo = ModelEntity(mesh: Models.annulus(inner: 0.02, outer: 0.044, name: "trophyHalo"),
                                        materials: [Models.glow(Palette.gold, opacity: 0.35)])
                 halo.name = "trophyHalo"
                 halo.orientation = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(1, 0, 0))
@@ -94,6 +94,9 @@ extension GameController {
             if t.popped <= i {
                 t.popped = i + 1
                 play(.star)
+                #if DEBUG
+                print("Palmkeep: star \(i + 1) of \(t.earned) landed")
+                #endif
                 let at = t.root.position + slot.position * t.root.scale
                 effects.sparks(at: at, color: Palette.gold, count: 14, speed: 0.22, size: 0.002)
                 // Three stars: the last lands with a white flash on top.
@@ -114,14 +117,15 @@ extension GameController {
         trophy = t
     }
 
-    /// Gold that reads as gold in any room: metallic, fairly polished, with a warm inner glow.
+    /// Gold that reads as gold in any room. Fully metallic, it went black in a dim room (nothing
+    /// bright to reflect), so it is half metal and lit from inside: the facets still shade it.
     static let goldGem: PhysicallyBasedMaterial = {
         var m = PhysicallyBasedMaterial()
         m.baseColor = .init(tint: UIColor(red: 1.0, green: 0.78, blue: 0.22, alpha: 1))
-        m.metallic = .init(floatLiteral: 1)
-        m.roughness = .init(floatLiteral: 0.22)
-        m.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.62, blue: 0.12, alpha: 1))
-        m.emissiveIntensity = 0.35
+        m.metallic = .init(floatLiteral: 0.45)
+        m.roughness = .init(floatLiteral: 0.3)
+        m.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.66, blue: 0.16, alpha: 1))
+        m.emissiveIntensity = 0.9
         return m
     }()
 
