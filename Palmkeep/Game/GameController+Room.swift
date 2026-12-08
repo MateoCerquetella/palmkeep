@@ -17,8 +17,11 @@ struct Room {
     struct Perch {
         /// Where the sniper stands.
         var spot: SIMD3<Float>
-        /// No real surface there: a hovering platform holds it up.
-        var hover: Bool
+        /// What it stands on: a real piece of furniture, or a stack of crates the Rogue AI drops
+        /// on your table beside the board (or on the board's far corner) when there's none near.
+        var furniture: Bool
+        /// The crate stack's height under `spot` (0 on furniture).
+        var stack: Float = 0
     }
 
     /// The real table under the board, when ARKit found it: robots knocked off the board but
@@ -28,6 +31,12 @@ struct Room {
         var yaw: Float
         var halfWidth: Float
         var halfDepth: Float
+    }
+
+    /// Whether `p` (board space) is over the tabletop `t`.
+    static func inside(_ t: Tabletop, _ p: SIMD3<Float>) -> Bool {
+        let q = yawRotation(-t.yaw).act(p - t.center)
+        return abs(q.x) <= t.halfWidth && abs(q.z) <= t.halfDepth
     }
 
     var floorY: Float = -0.74
@@ -57,8 +66,12 @@ extension Tuning {
     static let tableHeight: Float = 0.74
     /// Breaches open this far above the table (meters).
     static let breachHeight: Float = 0.45
-    /// Walls and perches further than this from the board (meters) are left out.
+    /// Walls further than this from the board (meters) are left out.
     static let roomReach: Float = 4
+    /// Furniture further than this from the board's centre (meters) is too far for a sniper.
+    static let perchReach: Float = 1.4
+    /// A two-crate stack (board units).
+    static let crateStack: Float = 0.04
 }
 
 extension GameController {
@@ -127,19 +140,35 @@ extension GameController {
             let local = yawRotation(-surface.yaw).act(offset)
             let underBoard = abs(local.x) < surface.width / 2 + 0.05 && abs(local.z) < surface.depth / 2 + 0.05
             let distance = simd_length(offset.flat)
-            guard !underBoard, distance > 0.5, distance < Tuning.roomReach * 0.6,
+            guard !underBoard, distance > 0.4, distance < Tuning.perchReach,
                   surface.center.y > floor + 0.25, surface.center.y < origin.y + 0.8 else { continue }
             // The point of it nearest the board, a little in from its edge.
             let x = min(max(local.x, -surface.width / 2 + 0.08), surface.width / 2 - 0.08)
             let z = min(max(local.z, -surface.depth / 2 + 0.08), surface.depth / 2 - 0.08)
             let spot = surface.center + yawRotation(surface.yaw).act(SIMD3<Float>(x, 0, z))
-            room.perches.append(Room.Perch(spot: board.convert(position: spot, from: nil), hover: false))
+            room.perches.append(Room.Perch(spot: board.convert(position: spot, from: nil), furniture: true))
         }
         room.scannedPerches = room.perches.count
+        // Nearest first: a sniper picks from the two closest.
+        room.perches.sort { simd_length($0.spot.flat) < simd_length($1.spot.flat) }
+        room.perches = Array(room.perches.prefix(2))
+        if room.perches.isEmpty, let t = room.table {
+            // No furniture near: crates on your table beside the board, on their half, when the
+            // table has room there.
+            for side: Float in [-1, 1] {
+                let base = SIMD3<Float>(side * (Layout.halfWidth + Slab.rim + 0.055), -Slab.thickness, -0.17)
+                let clear = [SIMD3<Float>(0.03, 0, 0.03), SIMD3<Float>(-0.03, 0, -0.03), SIMD3<Float>(0.03, 0, -0.03), SIMD3<Float>(-0.03, 0, 0.03)]
+                if clear.allSatisfy({ Room.inside(t, base + $0) }) {
+                    room.perches.append(Room.Perch(spot: base + SIMD3<Float>(0, Tuning.crateStack, 0), furniture: false,
+                                                   stack: Tuning.crateStack))
+                }
+            }
+        }
         if room.perches.isEmpty {
-            // Hovering platforms just past the side edges, on their half: within reach.
+            // The table is all board: crates on the board's far corners.
             room.perches = [-1, 1].map { (side: Float) in
-                Room.Perch(spot: SIMD3<Float>(side * (Layout.halfWidth + 0.13), 0.09, -0.17), hover: true)
+                Room.Perch(spot: SIMD3<Float>(side * (Layout.halfWidth - 0.03), Tuning.crateStack, -(Layout.halfDepth - 0.03)),
+                           furniture: false, stack: Tuning.crateStack)
             }
         }
         return room
@@ -153,8 +182,7 @@ extension GameController {
     /// Whether `p` is over the real table (the board itself when ARKit found no table).
     func overTable(_ p: SIMD3<Float>) -> Bool {
         guard let t = room.table else { return Layout.inBounds(p) }
-        let q = yawRotation(-t.yaw).act(p - t.center)
-        return abs(q.x) <= t.halfWidth && abs(q.z) <= t.halfDepth
+        return Room.inside(t, p)
     }
 
     /// The nearest point on the real table's edge to `p` (the board's, with no table), at table height.

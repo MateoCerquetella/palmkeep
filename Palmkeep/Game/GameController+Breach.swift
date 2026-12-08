@@ -13,12 +13,24 @@ final class Breach {
     let landing: SIMD3<Float>
     var age: Float = 0
     var waves = 0
+    /// Radius of the opening (board units).
+    let radius: Float
+    /// Robots marching up the tunnel toward the opening (visual only: the real ones spawn as each
+    /// reaches the mouth, where the portal clips the marcher away).
+    var marchers: [(root: Entity, puppet: Puppet?, wave: Int)] = []
 
-    init(entity: Entity, wall: Room.Wall, landing: SIMD3<Float>) {
+    init(entity: Entity, wall: Room.Wall, landing: SIMD3<Float>, radius: Float) {
         self.entity = entity
         self.wall = wall
         self.landing = landing
+        self.radius = radius
     }
+}
+
+/// A breach that has closed: its portal shrinking shut, then a scorch mark that fades.
+struct ClosedBreach {
+    let entity: Entity
+    var age: Float = 0
 }
 
 extension Tuning {
@@ -41,6 +53,7 @@ extension GameController {
     var breachesOn: Bool { tutorialStep == nil && (gauntlet != nil || level.id >= 2) }
 
     func tickBreach(dt: Float) {
+        tickClosedBreaches(dt: dt)
         guard breachesOn, board != nil else { return }
         guard let breach else {
             if battleTime >= nextBreach {
@@ -49,17 +62,10 @@ extension GameController {
             return
         }
         breach.age += dt
-        // The rim turns and the heart pulses; it flickers while it's still cracking open.
-        let spin = simd_quatf(angle: breach.age * 1.6, axis: SIMD3<Float>(0, 1, 0))
-        breach.entity.findEntity(named: "breachRim")?.orientation = spin
-        let opening = min(1, breach.age / Tuning.breachWarning)
-        let pulse = 1 + 0.06 * sin(breach.age * 9)
-        breach.entity.findEntity(named: "breachCore")?.scale = SIMD3<Float>(repeating: max(0.05, opening) * pulse)
-        if breach.age < Tuning.breachWarning, Int(breach.age * 12) % 2 == 0 {
-            effects.sparks(at: breach.wall.spot, color: Palette.magenta, count: 2, speed: 0.25)
-        }
+        animateBreach(breach, dt: dt)
         let due = Tuning.breachWarning + Float(breach.waves) * Tuning.breachWaveGap
         if breach.waves < Tuning.breachWaves && breach.age >= due {
+            retireMarchers(breach, wave: breach.waves)
             breachWave(breach)
             breach.waves += 1
         }
@@ -73,35 +79,17 @@ extension GameController {
         nextBreach = battleTime + Tuning.breachEvery + Float.random(in: -5...5)
         let s = max(boardScale, 0.01)
         let r = Tuning.breachSize / 2 / s
-        let hole = Entity()
-        hole.name = "breach"
+        let hole = Models.breachPortal(radius: r)
         hole.position = wall.spot
-        // Its flat face (local y) turned toward the room.
-        hole.orientation = rotation(from: SIMD3<Float>(0, 1, 0), to: wall.normal)
-        hole.scale = .one
-        let core = Entity()
-        core.name = "breachCore"
-        Models.add(core, Models.cylinder(0.002, 1), Models.glow(UIColor(red: 0.02, green: 0, blue: 0.04, alpha: 1)),
-                   at: .zero, scale: SIMD3<Float>(r, 1, r))
-        Models.add(core, Models.cylinder(0.003, 1), Models.glow(Palette.magenta, opacity: 0.35),
-                   at: SIMD3<Float>(0, 0.001, 0), scale: SIMD3<Float>(r * 0.7, 1, r * 0.7))
-        hole.addChild(core)
-        let rim = Models.ring(Palette.magenta, fill: 0)
-        rim.name = "breachRim"
-        rim.scale = SIMD3<Float>(r * 1.08, 1, r * 1.08)
-        hole.addChild(rim)
-        let outer = Models.ring(Palette.red, fill: 0)
-        outer.scale = SIMD3<Float>(r * 1.25, 1, r * 1.25)
-        hole.addChild(outer)
+        hole.orientation = wallFrame(wall.normal)
         // Look at it and pinch, or touch it, to seal it.
-        Models.interactive(hole, size: SIMD3<Float>(r * 2.6, 0.04 / s, r * 2.6))
+        Models.interactive(hole, size: SIMD3<Float>(r * 2.6, r * 2.6, 0.04 / s))
         board.addChild(hole)
-
         // Its robots land on the board's edge nearest it, no deeper than just past the middle.
         let edge = edgePoint(near: wall.spot)
         let landing = SIMD3<Float>(min(max(edge.x, -Layout.halfWidth + 0.03), Layout.halfWidth - 0.03), 0,
                                    min(max(edge.z, -Layout.halfDepth + 0.05), 0.06))
-        breach = Breach(entity: hole, wall: wall, landing: landing)
+        breach = Breach(entity: hole, wall: wall, landing: landing, radius: r)
         roomStats.breaches += 1
         effects.shockwave(at: wall.spot, radius: r * 1.6, color: Palette.magenta, life: 0.5)
         popup("WALL BREACH", at: SIMD3<Float>(0, 0.09, -0.05), style: .banner, tone: .magenta,
@@ -144,7 +132,13 @@ extension GameController {
         } else {
             effects.puff(at: breach.wall.spot, color: Palette.smoke, count: 6, size: 0.01, speed: 0.05)
         }
-        breach.entity.removeFromParent()
+        for m in breach.marchers { m.root.removeFromParent() }
+        breach.marchers.removeAll()
+        // Shuts, then leaves a scorch that fades (tickClosedBreaches); no longer pinchable.
+        breach.entity.components.remove(CollisionComponent.self)
+        breach.entity.components.remove(InputTargetComponent.self)
+        breach.entity.name = "breachClosed"
+        closedBreaches.append(ClosedBreach(entity: breach.entity))
         self.breach = nil
     }
 
@@ -179,5 +173,179 @@ extension GameController {
         effects.puff(at: trip.to + SIMD3<Float>(0, 0.003, 0), color: Palette.smoke, count: 4, size: 0.003, speed: 0.05)
         if !c.isFlying { play(.thud, at: trip.to) }
         setState(c, .moving)
+    }
+}
+
+// MARK: - The portal
+
+extension Tuning {
+    /// Once the cracks have spread, the wall gives way over this long.
+    static let portalOpen: Float = 0.9
+    static let portalClose: Float = 0.5
+    /// The scorch left on the wall fades over this long.
+    static let scorchLife: Float = 6
+    /// A marcher's walk up the tunnel to the mouth (seconds).
+    static let marchTime: Float = 1.6
+}
+
+extension GameController {
+    /// Local +Z out of the wall into the room, +Y up: the portal's frame.
+    func wallFrame(_ normal: SIMD3<Float>) -> simd_quatf {
+        let n = simd_normalize(normal)
+        // Yaw +Z round to the normal's heading, then tilt it up or down (walls are near vertical).
+        let yaw = simd_quatf(angle: atan2(n.x, n.z), axis: SIMD3<Float>(0, 1, 0))
+        let pitch = simd_quatf(angle: -asin(max(-1, min(1, n.y))), axis: SIMD3<Float>(1, 0, 0))
+        return yaw * pitch
+    }
+
+    /// Cracks spread, then the opening widens; robots march up the tunnel ahead of each wave.
+    func animateBreach(_ breach: Breach, dt: Float) {
+        guard let board else { return }
+        let hole = breach.entity
+        let crack = min(1, breach.age / (Tuning.breachWarning * 0.45))
+        hole.findEntity(named: "portalCracks")?.scale = SIMD3<Float>(repeating: max(0.001, crack))
+        let open = min(1, max(0, (breach.age - Tuning.breachWarning * 0.35) / Tuning.portalOpen))
+        let ease = 1 - (1 - open) * (1 - open)
+        hole.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(max(0.001, ease), max(0.001, ease), 1)
+        hole.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: max(0.001, 0.6 + 0.4 * ease))
+        let flicker = 0.85 + 0.15 * sin(breach.age * 23) * sin(breach.age * 7)
+        hole.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: max(0.001, ease * flicker))
+        if breach.age < Tuning.breachWarning, Int(breach.age * 14) % 2 == 0 {
+            let a = Float.random(in: 0..<(2 * .pi))
+            let p = hole.convert(position: SIMD3<Float>(cos(a), sin(a), 0.1) * breach.radius * 1.05, to: board)
+            effects.sparks(at: p, color: Palette.orange, count: 2, speed: 0.25)
+        }
+        // Each wave's robots start up the tunnel `marchTime` before they're due.
+        let next = breach.waves
+        if next < Tuning.breachWaves, !breach.marchers.contains(where: { $0.wave == next }),
+           breach.age >= Tuning.breachWarning + Float(next) * Tuning.breachWaveGap - Tuning.marchTime,
+           let world = hole.findEntity(named: "portalWorld") {
+            let flying = next == 1 && level.id >= 3
+            for k in 0..<(flying ? 1 : 2) {
+                let made = Models.unit(flying ? .drones : .scrappers, team: .enemy)
+                made.root.position = SIMD3<Float>((Float(k) - 0.5) * breach.radius * 0.5,
+                                                  flying ? -breach.radius * 0.1 : -breach.radius * 0.55, -breach.radius * 6)
+                made.visual.scale = SIMD3<Float>(repeating: flying ? 1 : 0.85)
+                made.puppet?.loop(flying ? .fly : .walk, speed: 1.4)
+                world.addChild(made.root)
+                breach.marchers.append((made.root, made.puppet, next))
+            }
+        }
+        for m in breach.marchers {
+            m.puppet?.tick(dt: dt)
+            let due = Tuning.breachWarning + Float(m.wave) * Tuning.breachWaveGap
+            let k = min(1, max(0, 1 - (due - breach.age) / Tuning.marchTime))
+            m.root.position.z = -breach.radius * 6 * (1 - k) + breach.radius * 0.2 * k
+        }
+    }
+
+    /// The marchers of a wave reach the mouth: the real robots take over from here.
+    func retireMarchers(_ breach: Breach, wave: Int) {
+        for m in breach.marchers where m.wave == wave { m.root.removeFromParent() }
+        breach.marchers.removeAll { $0.wave == wave }
+    }
+
+    func tickClosedBreaches(dt: Float) {
+        guard !closedBreaches.isEmpty else { return }
+        for i in closedBreaches.indices.reversed() {
+            closedBreaches[i].age += dt
+            let c = closedBreaches[i]
+            let shut = min(1, c.age / Tuning.portalClose)
+            let k = max(0.001, 1 - shut * shut)
+            c.entity.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(k, k, 1)
+            c.entity.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: k)
+            c.entity.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: k)
+            if shut >= 1 { c.entity.findEntity(named: "portalWorld")?.removeFromParent() }
+            let fade = max(0, 1 - (c.age - Tuning.portalClose) / Tuning.scorchLife)
+            if c.age > Tuning.portalClose { c.entity.components.set(OpacityComponent(opacity: fade)) }
+            if fade <= 0 {
+                c.entity.removeFromParent()
+                closedBreaches.remove(at: i)
+            }
+        }
+    }
+
+    func clearClosedBreaches() {
+        for c in closedBreaches { c.entity.removeFromParent() }
+        closedBreaches.removeAll()
+    }
+}
+
+extension Models {
+    /// A hole burned through your wall: scorched plaster and cracks, a rim glowing like hot metal,
+    /// and through it (a RealityKit portal) the Rogue AI's tunnel, lit in bands, a furnace glowing
+    /// at its far end. Local +Z points out of the wall; `r` is the opening's radius (board units).
+    static func breachPortal(radius r: Float) -> Entity {
+        let hole = Entity()
+        hole.name = "breach"
+        // Discs and rings are built flat (XZ): stand them up in the wall's plane.
+        let upright = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(1, 0, 0))
+
+        // Scorch and cracks on the wall.
+        add(hole, cylinder(0.0006, r * 1.4), glow(UIColor(red: 0.05, green: 0.035, blue: 0.03, alpha: 1), opacity: 0.85),
+            at: SIMD3<Float>(0, 0, 0.0006), rotation: upright)
+        let cracks = Entity()
+        cracks.name = "portalCracks"
+        cracks.scale = SIMD3<Float>(repeating: 0.001)
+        var seed: UInt64 = 0x5EED
+        for k in 0..<9 {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            let a = Float(k) / 9 * 2 * .pi + Float((seed >> 40) & 0xFF) / 255 * 0.5
+            let length = r * (0.45 + Float((seed >> 32) & 0xFF) / 255 * 0.55)
+            let mid = SIMD3<Float>(cos(a), sin(a), 0) * (r * 1.05 + length / 2)
+            add(cracks, box(length, r * 0.035, 0.0008), glow(UIColor(red: 0.95, green: 0.38, blue: 0.08, alpha: 1)),
+                at: mid + SIMD3<Float>(0, 0, 0.0012), rotation: simd_quatf(angle: a, axis: SIMD3<Float>(0, 0, 1)))
+        }
+        hole.addChild(cracks)
+
+        // The rim: molten orange inside a darker red band, and a faint heat halo.
+        let rim = Entity()
+        rim.name = "portalRim"
+        rim.scale = SIMD3<Float>(repeating: 0.001)
+        add(rim, annulus(inner: 0.97, outer: 1.06, name: "portalRimHot"), glow(UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1)),
+            at: SIMD3<Float>(0, 0, 0.0016), scale: SIMD3<Float>(r, 1, r), rotation: upright)
+        add(rim, annulus(inner: 1.06, outer: 1.16, name: "portalRimRed"), glow(UIColor(red: 0.75, green: 0.12, blue: 0.08, alpha: 1)),
+            at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r, 1, r), rotation: upright)
+        hole.addChild(rim)
+        let heat = Entity()
+        heat.name = "portalHeat"
+        heat.scale = SIMD3<Float>(repeating: 0.001)
+        add(heat, annulus(inner: 1.0, outer: 1.5, name: "portalHeatHalo"), glow(Palette.orange, opacity: 0.18),
+            at: SIMD3<Float>(0, 0, 0.0018), scale: SIMD3<Float>(r, 1, r), rotation: upright)
+        hole.addChild(heat)
+
+        // The world on the far side of the wall.
+        let world = Entity()
+        world.name = "portalWorld"
+        world.components.set(WorldComponent())
+        let depth = r * 7
+        // The tunnel, seen from inside (a cylinder turned inside out by its negative scale).
+        add(world, cylinder(1, 1), glow(UIColor(red: 0.05, green: 0.035, blue: 0.045, alpha: 1)),
+            at: SIMD3<Float>(0, 0, -depth / 2 - 0.0005), scale: SIMD3<Float>(-r * 0.99, depth, r * 0.99), rotation: upright)
+        // Light bands down its length, dimming into the distance.
+        for k in 1...6 {
+            let fade = CGFloat(1 - Float(k) / 7.5)
+            let band = UIColor(red: 0.12 + 0.85 * fade, green: 0.03 + 0.3 * fade, blue: 0.02 + 0.06 * fade, alpha: 1)
+            add(world, cylinder(1, 1), glow(band), at: SIMD3<Float>(0, 0, -Float(k) * depth / 7),
+                scale: SIMD3<Float>(-r * 0.97, r * 0.07, r * 0.97), rotation: upright)
+        }
+        // A walkway along the bottom, and the furnace at the far end.
+        add(world, box(r * 0.9, r * 0.05, depth), glow(UIColor(red: 0.09, green: 0.08, blue: 0.09, alpha: 1)),
+            at: SIMD3<Float>(0, -r * 0.6, -depth / 2))
+        add(world, sphere(r * 0.45), glow(UIColor(red: 1, green: 0.42, blue: 0.12, alpha: 1)), at: SIMD3<Float>(0, 0, -depth + r * 0.2))
+        add(world, sphere(r * 0.75), glow(UIColor(red: 0.9, green: 0.18, blue: 0.08, alpha: 1), opacity: 0.35),
+            at: SIMD3<Float>(0, 0, -depth + r * 0.25))
+        hole.addChild(world)
+
+        // The opening: a disc that shows the world behind it, clipped at the wall's plane.
+        let mouth = ModelEntity(mesh: .generatePlane(width: 2 * r, height: 2 * r, cornerRadius: r), materials: [PortalMaterial()])
+        mouth.name = "portalMouth"
+        var portal = PortalComponent(target: world)
+        portal.clippingMode = .plane(.positiveZ)
+        mouth.components.set(portal)
+        mouth.position = SIMD3<Float>(0, 0, 0.002)
+        mouth.scale = SIMD3<Float>(0.001, 0.001, 1)
+        hole.addChild(mouth)
+        return hole
     }
 }

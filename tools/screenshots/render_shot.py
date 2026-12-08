@@ -205,6 +205,26 @@ def place_prim(p):
             bpy.ops.mesh.primitive_cylinder_add(radius=1, depth=2, vertices=40)
         elif kind == "cone":
             bpy.ops.mesh.primitive_cone_add(radius1=1, depth=2, vertices=24)
+        elif kind.startswith("annulus:"):
+            # A flat ring in the RK XZ plane, outer radius 1 (scaled by half below).
+            import bmesh
+            inner = float(kind.split(":")[1])
+            mesh = bpy.data.meshes.new("annulus")
+            bm = bmesh.new()
+            n = 64
+            outer_v = [bm.verts.new((math.cos(2 * math.pi * k / n), math.sin(2 * math.pi * k / n), 0)) for k in range(n)]
+            inner_v = [bm.verts.new((inner * math.cos(2 * math.pi * k / n), inner * math.sin(2 * math.pi * k / n), 0)) for k in range(n)]
+            for k in range(n):
+                j = (k + 1) % n
+                bm.faces.new((outer_v[k], outer_v[j], inner_v[j], inner_v[k]))
+            bm.to_mesh(mesh)
+            bm.free()
+            o = bpy.data.objects.new("annulus", mesh)
+            bpy.context.collection.objects.link(o)
+            o.matrix_world = C @ Matrix(p["matrix"]) @ CI @ Matrix.Diagonal((hx, hz, 1, 1))
+            color = p.get("color", [1, 1, 1, 1])
+            o.data.materials.append(material(color, unlit=p.get("unlit", False), opacity=p.get("opacity", 1)))
+            return
         else:
             return
         o = bpy.context.object

@@ -185,6 +185,7 @@ final class GameController {
     @ObservationIgnored var room = Room()
     @ObservationIgnored var roomStats = RoomStats()
     @ObservationIgnored var breach: Breach?
+    @ObservationIgnored var closedBreaches: [ClosedBreach] = []
     @ObservationIgnored var nextBreach = Tuning.firstBreach
     @ObservationIgnored var nest: Nest?
     @ObservationIgnored var nextNest = Tuning.firstNest

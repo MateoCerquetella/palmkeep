@@ -75,24 +75,26 @@ extension GameController {
         let props = Entity()
         props.name = "nest"
         props.position = perch.spot
-        if perch.hover {
-            // A crate on a hover beam: there's nothing real to stand on there.
-            if let crate = Art.instance("PropCrate") {
-                Art.tint(crate, to: Palette.red)
-                crate.scale = SIMD3<Float>(repeating: 1.6)
-                crate.position = SIMD3<Float>(0, -0.03, 0)
-                props.addChild(crate)
-            } else {
-                Models.add(props, Models.box(0.035, 0.03, 0.035, corner: 0.003), Models.metal(Palette.steel), at: SIMD3<Float>(0, -0.015, 0))
+        if perch.stack > 0 {
+            // Two crates, crossed, standing on the table (or the board's corner): its nest.
+            let layer = perch.stack / 2
+            for k in 0..<2 {
+                let y = -perch.stack + layer * Float(k)
+                if let crate = Art.instance("PropCrate") {
+                    crate.position = SIMD3<Float>(0, y, 0)
+                    crate.orientation = yawRotation(k == 0 ? 0.2 : 0.2 + .pi / 2)
+                    props.addChild(crate)
+                } else {
+                    Models.add(props, Models.box(0.045, layer, 0.025, corner: 0.002), Models.metal(Palette.steel),
+                               at: SIMD3<Float>(0, y + layer / 2, 0), rotation: yawRotation(k == 0 ? 0.2 : 0.2 + .pi / 2))
+                }
             }
-            let beam = Models.beam(Palette.red, opacity: 0.25)
-            beam.scale = SIMD3<Float>(0.006, perch.spot.y, 0.006)
-            beam.position = SIMD3<Float>(0, -perch.spot.y, 0)
-            props.addChild(beam)
-        } else if let antenna = Art.instance("PropAntenna") {
-            // An uplink beside it on your furniture.
+        }
+        if let antenna = Art.instance("PropAntenna") {
+            // Its uplink beside it, in their colour.
             Art.tint(antenna, to: Palette.red)
-            antenna.position = SIMD3<Float>(0.03, 0, 0)
+            antenna.position = SIMD3<Float>(0.022, perch.stack > 0 ? -perch.stack : 0, 0.012)
+            antenna.scale = SIMD3<Float>(repeating: 0.8)
             props.addChild(antenna)
         }
         board.addChild(props)

@@ -126,6 +126,7 @@ extension GameController {
         projectiles.removeAll()
         pendingSpells.removeAll()
         closeBreach(sealed: false)
+        clearClosedBreaches()
         clearNest()
         clearPods()
         board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight"].contains($0.name) }

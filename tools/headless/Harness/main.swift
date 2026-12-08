@@ -1311,8 +1311,10 @@ func roomChecks() {
     w.setUp(level: 5)
     let g = w.game
     // Nothing scanned (the simulator): stand-ins all round.
-    check(g.room.walls.count == 3 && g.room.scannedWalls == 0 && g.room.perches.count == 2 && g.room.perches.allSatisfy(\.hover),
-          "with nothing scanned, the room gets three stand-in walls and two hover perches")
+    check(g.room.walls.count == 3 && g.room.scannedWalls == 0 && g.room.perches.count == 2
+          && g.room.perches.allSatisfy { !$0.furniture && $0.stack > 0 && $0.spot.y >= $0.stack - Slab.thickness - 1e-4 },
+          "with nothing scanned, the room gets three stand-in walls and two crate-stack perches, standing on something")
+    check(g.room.perches.allSatisfy { simd_length($0.spot.flat) < 0.6 }, "and they're near the board")
     check(abs(g.room.floorY + Tuning.tableHeight / g.boardScale) < 0.01 && g.room.ceilingY > 1, "and a floor a table's height down, a ceiling overhead")
 
     // A scanned room: a wall 1.5 m to the board's left, a floor, a couch.
@@ -1326,8 +1328,12 @@ func roomChecks() {
     let onWall = wall.map { abs(w.world($0.spot).x - wallCenter.x) < 0.02 } ?? false
     check(g.room.scannedWalls == 1 && onWall && (wall?.normal.x ?? 0) > 0.9, "a scanned wall gets a breach spot on it, facing the board")
     check(abs(g.room.floorY + 0.7 / g.boardScale) < 0.01 && g.room.scannedFloor, "the scanned floor is the floor")
-    check(g.room.scannedPerches == 1 && !(g.room.perches.first?.hover ?? true) && abs(w.world(g.room.perches[0].spot).y - (origin.y - 0.3)) < 0.01,
+    check(g.room.scannedPerches == 1 && (g.room.perches.first?.furniture ?? false) && abs(w.world(g.room.perches[0].spot).y - (origin.y - 0.3)) < 0.01,
           "a couch beside the table is a perch")
+    // Furniture across the room is too far: crates near the board instead.
+    w.tracking.injectRoom(perches: [TableSurface(center: origin + SIMD3(2.6, -0.3, 0.3), yaw: 0, width: 1.2, depth: 0.5)])
+    w.setUp(level: 5)
+    check(g.room.scannedPerches == 0 && g.room.perches.allSatisfy { !$0.furniture }, "furniture across the room is too far for a sniper")
     w.tracking.injectRoom()
 }
 
@@ -1507,8 +1513,8 @@ func sniperChecks() {
     g.nextNest = g.battleTime
     w.step()
     let sniper = g.nest?.sniper
-    check(sniper != nil && sniper!.perched && !Layout.inBounds(sniper!.position) && w.board.findEntity(named: "nest") != nil,
-          "a sniper sets up on a perch off the board")
+    check(sniper != nil && sniper!.perched && sniper!.position.y > 0.02 && w.board.findEntity(named: "nest") != nil,
+          "a sniper sets up on a perch, standing on its crates")
     var sawSight = false
     for _ in 0..<Int(4 / dt) {
         w.step()

@@ -92,6 +92,20 @@ public struct BoundingBox {
 }
 
 @MainActor
+public enum MeshBuffers {
+    public struct Positions { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
+    public struct Normals { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
+}
+
+public struct MeshDescriptor {
+    public enum Primitives { case triangles([UInt32]) }
+    public var name: String
+    public var positions = MeshBuffers.Positions([])
+    public var normals: MeshBuffers.Normals?
+    public var primitives: Primitives?
+    public init(name: String = "") { self.name = name }
+}
+
 public final class MeshResource {
     public typealias Font = UIFont
     public let kind: String
@@ -108,6 +122,19 @@ public final class MeshResource {
     public static func generateCylinder(height: Float, radius: Float) -> MeshResource { MeshResource("cylinder", half: SIMD3(radius, height / 2, radius)) }
     public static func generateCone(height: Float, radius: Float) -> MeshResource { MeshResource("cone", half: SIMD3(radius, height / 2, radius)) }
     public static func generatePlane(width: Float, depth: Float, cornerRadius: Float = 0) -> MeshResource { MeshResource("plane", half: SIMD3(width / 2, 0, depth / 2)) }
+    public static func generatePlane(width: Float, height: Float, cornerRadius: Float = 0) -> MeshResource { MeshResource("plane", half: SIMD3(width / 2, height / 2, 0)) }
+    /// Custom meshes: the stub keeps the name and the points' bounds.
+    public static func generate(from descriptors: [MeshDescriptor]) throws -> MeshResource {
+        let pts = descriptors.flatMap { $0.positions.elements }
+        var half = SIMD3<Float>.zero
+        for p in pts { half = SIMD3(max(half.x, abs(p.x)), max(half.y, abs(p.y)), max(half.z, abs(p.z))) }
+        // A flat ring (Models.annulus) is recorded as "annulus:<inner/outer>" so the renderer can rebuild it.
+        let radii = pts.map { ($0.x * $0.x + $0.z * $0.z).squareRoot() }
+        if let lo = radii.min(), let hi = radii.max(), hi > 0, pts.allSatisfy({ abs($0.y) < 1e-5 }) {
+            return MeshResource("annulus:\(lo / hi)", half: SIMD3(hi, 0, hi))
+        }
+        return MeshResource(descriptors.first?.name ?? "mesh", half: half)
+    }
     public static func generateText(_ string: String, extrusionDepth: Float = 0.25, font: Font = .systemFont(ofSize: 0.1),
                                     containerFrame: CGRect = .zero, alignment: CTTextAlignment = .left,
                                     lineBreakMode: CTLineBreakMode = .byTruncatingTail) -> MeshResource {
@@ -289,6 +316,18 @@ public struct PhysicsMotionComponent: Component {
 public struct InputTargetComponent: Component { public init() {} }
 public struct HoverEffectComponent: Component { public init() {} }
 public struct BillboardComponent: Component { public init() {} }
+public struct WorldComponent: Component { public init() {} }
+public struct PortalComponent: Component {
+    public enum ClippingMode {
+        public enum Plane { case positiveX, negativeX, positiveY, negativeY, positiveZ, negativeZ }
+        case disabled
+        case plane(Plane)
+    }
+    public var target: Entity?
+    public var clippingMode: ClippingMode = .disabled
+    public init(target: Entity) { self.target = target }
+}
+public struct PortalMaterial: Material { public init() {} }
 public struct OpacityComponent: Component {
     public var opacity: Float
     public init(opacity: Float) { self.opacity = opacity }

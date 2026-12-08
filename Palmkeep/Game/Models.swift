@@ -425,15 +425,39 @@ enum Models {
     /// A ring of radius 1 (scale it in x and z), with a faint fill.
     static func ring(_ color: UIColor, fill: Float = 0.12) -> Entity {
         let root = Entity()
-        let segments = 32
-        let rim = glow(color, opacity: 0.95)
-        for i in 0..<segments {
-            let a = Float(i) / Float(segments) * 2 * .pi
-            add(root, box(2 * .pi / Float(segments) * 1.05, 0.0016, 0.03), rim,
-                at: SIMD3<Float>(sin(a), 0.0008, cos(a)), rotation: yawRotation(a))
-        }
+        add(root, ringMesh, glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0008, 0))
         if fill > 0 { add(root, cylinder(0.0006, 1), glow(color, opacity: fill), at: .zero) }
         return root
+    }
+
+    /// A flat ring in the XZ plane, radius 1 and 3% wide, seen from both sides: one mesh (it was
+    /// 32 boxes, and shockwaves make a lot of rings).
+    static let ringMesh: MeshResource = annulus(inner: 0.985, outer: 1.015, name: "ring")
+
+    static func annulus(inner: Float, outer: Float, segments: Int = 48, name: String) -> MeshResource {
+        var positions: [SIMD3<Float>] = []
+        var normals: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        for (side, up) in [(0, Float(1)), (1, Float(-1))] {
+            let base = UInt32(positions.count)
+            for i in 0..<segments {
+                let a = Float(i) / Float(segments) * 2 * .pi
+                for r in [inner, outer] {
+                    positions.append(SIMD3<Float>(sin(a) * r, 0, cos(a) * r))
+                    normals.append(SIMD3<Float>(0, up, 0))
+                }
+            }
+            for i in 0..<segments {
+                let a0 = base + UInt32(2 * i), b0 = a0 + 1
+                let a1 = base + UInt32(2 * ((i + 1) % segments)), b1 = a1 + 1
+                indices += side == 0 ? [a0, b0, a1, a1, b0, b1] : [a0, a1, b0, a1, b1, b0]
+            }
+        }
+        var d = MeshDescriptor(name: name)
+        d.positions = MeshBuffers.Positions(positions)
+        d.normals = MeshBuffers.Normals(normals)
+        d.primitives = .triangles(indices)
+        return (try? MeshResource.generate(from: [d])) ?? cylinder(0.0016, outer)
     }
 
     static func bolt(_ color: UIColor) -> Entity {
