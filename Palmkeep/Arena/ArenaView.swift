@@ -9,7 +9,7 @@ struct ArenaView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
 
-    static let panelIDs = ["scoreboard", "panel", "tray", "hp-0", "hp-1", "hp-2", "hp-3", "hp-4", "hp-5",
+    static let panelIDs = ["scoreboard", "panel", "tray", "lab", "hp-0", "hp-1", "hp-2", "hp-3", "hp-4", "hp-5",
                            "cost-0", "cost-1", "cost-2", "cost-3"]
 
     var body: some View {
@@ -38,6 +38,7 @@ struct ArenaView: View {
             Attachment(id: "scoreboard") { Scoreboard(game: game, openMenu: showLauncher) }
             Attachment(id: "panel") { CenterPanel(game: game, openMenu: showLauncher) }
             Attachment(id: "tray") { TrayBar(game: game) }
+            Attachment(id: "lab") { LabPanel(game: game) }
             Attachment(id: "hp-0") { StructureBar(game: game, index: 0) }
             Attachment(id: "hp-1") { StructureBar(game: game, index: 1) }
             Attachment(id: "hp-2") { StructureBar(game: game, index: 2) }

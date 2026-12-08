@@ -37,6 +37,15 @@ extension GameController {
         updateChallenge()
         bossSpawned = false
         bossHealth = nil
+        roomStats = RoomStats()
+        nextBreach = Tuning.firstBreach
+        nextNest = Tuning.firstNest
+        nextPod = Tuning.firstPod
+        liftReady = true
+        liftRefill = 0
+        liftTimer = 0
+        liftHold = [0, 0]
+        room = scanRoom()
         structureHealth = Array(repeating: 1, count: 6)
         hand = [nil, nil, nil, nil]
         nextCard = nil
@@ -45,6 +54,7 @@ extension GameController {
         applyBulwark()
         buildPits()
         ai = EnemyAI(level: level)
+        if lab { setUpLab() }
         phase = .ready
         handles?.isEnabled = true
         board?.findEntity(named: "pushZone0")?.isEnabled = false
@@ -59,6 +69,8 @@ extension GameController {
         guard board != nil else { return }
         var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
         if level.isBoss { cards.append((.titan, .enemy)) }
+        // What comes in from the room: breach scrappers and drones, snipers, pod gunbots.
+        if breachesOn || nestsOn || podsOn { cards += [(.scrappers, .enemy), (.drones, .enemy), (.troopers, .enemy)] }
         warmRack?.removeFromParent()
         let rack = Entity()
         rack.name = "warmRack"
@@ -69,6 +81,10 @@ extension GameController {
         Profile.measure("warmUp") {
             for (card, team) in cards where card.role == .unit {
                 rack.addChild(Models.unit(card, team: team).root)
+            }
+            if (level.isBoss || podsOn), let pod = Art.instance("PropPod") {
+                Art.tint(pod, to: Palette.red)
+                rack.addChild(pod)
             }
         }
         board?.addChild(rack)
@@ -112,7 +128,12 @@ extension GameController {
         for p in projectiles { p.entity.removeFromParent() }
         projectiles.removeAll()
         pendingSpells.removeAll()
-        board?.children.filter { $0.name == "wreck" || $0.name == "pit" }.forEach { $0.removeFromParent() }
+        palmLift = nil
+        closeBreach(sealed: false)
+        clearNest()
+        clearPods()
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight"].contains($0.name) }
+            .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
         cards = [nil, nil, nil, nil]
@@ -134,6 +155,8 @@ extension GameController {
         warmRack = nil
         phase = .battle
         handles?.isEnabled = false
+        // ARKit may have found more of the room since the board went down.
+        room = scanRoom()
         countdown = 3
         countdownTimer = Tuning.countdown
         dealHand()
@@ -149,6 +172,7 @@ extension GameController {
     func startGauntlet(daily: Bool = false) {
         guard progress.gauntletOpen else { return }
         let day = Gauntlet.today()
+        lab = false
         gauntlet = daily ? GauntletRun(seed: Gauntlet.seed(for: day), daily: day) : GauntletRun()
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
@@ -168,6 +192,7 @@ extension GameController {
     func choose(level id: Int) {
         guard progress.isOpen(Campaign.level(id)) else { return }
         gauntlet = nil
+        lab = false
         levelID = id
         if board != nil && phase != .battle { prepareLevel(id) }
     }
@@ -204,6 +229,11 @@ extension GameController {
             return
         }
         battleTime += dt
+        if lab {
+            // The lab's clock never runs out.
+            tickLive(dt: dt)
+            return
+        }
         let total = Tuning.battleLength + (overtime ? Tuning.overtimeLength : 0)
         let left = max(0, Int((total - battleTime).rounded(.up)))
         if left != secondsLeft {
@@ -224,6 +254,11 @@ extension GameController {
             return
         }
 
+        tickLive(dt: dt)
+    }
+
+    /// Everything that runs while the battle is live: energy, the AI, events, the room, hands, combat.
+    private func tickLive(dt: Float) {
         let rate = (overtime ? 2 : 1) * energyBoost / Tuning.energyInterval
         if tutorialStep == nil || tutorialStep! > 0 {
             energy = min(Tuning.maxEnergy, energy + dt * rate)
@@ -238,8 +273,14 @@ extension GameController {
         tickBossAbilities(dt: dt)
         tickSupply(dt: dt)
         tickEvents(dt: dt)
+        Profile.measure("room") {
+            tickBreach(dt: dt)
+            tickNests(dt: dt)
+            tickPods(dt: dt)
+        }
         tickTutorial(dt: dt)
         Profile.measure("flicks") { updateFlicks(dt: dt) }
+        Profile.measure("lift") { updateLift(dt: dt) }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("structureHP") { syncStructureHealth() }
     }
@@ -253,7 +294,15 @@ extension GameController {
     private func tickBoss() {
         guard let at = level.bossAt, !bossSpawned, battleTime >= at else { return }
         bossSpawned = true
+        // It comes through your ceiling in a drop pod (GameController+DropPod).
         let spot = SIMD3<Float>(0, 0, -0.27)
+        dropPod(at: spot, boss: true)
+        popup(level.name.uppercased(), at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "BOSS INCOMING", life: 2.4)
+        play(.roar, at: spot)
+    }
+
+    /// The boss steps out of its pod.
+    func spawnBoss(at spot: SIMD3<Float>) {
         if let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first {
             boss.isBoss = true
             boss.maxHP *= 1 + Float(gauntlet?.round ?? level.id) * 0.04
@@ -263,7 +312,6 @@ extension GameController {
             boss.hp = boss.maxHP
             boss.stats.scale *= 1.15
         }
-        popup(level.name.uppercased(), at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "BOSS INCOMING", life: 2.4)
         play(.roar, at: spot)
     }
 
@@ -385,6 +433,7 @@ extension GameController {
     func finish(won: Bool) {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
+        dropRiders()
         endTimer = 2.2
         play(won ? .victory : .defeat, at: .zero)
         if won {
@@ -429,7 +478,8 @@ extension GameController {
         endTimer = nil
         guard var outcome = pendingResult else { return }
         pendingResult = nil
-        do {
+        // The lab saves nothing.
+        if !lab {
             var p = progress
             if let round = outcome.gauntletRound {
                 if !outcome.won { gauntlet?.over = true }

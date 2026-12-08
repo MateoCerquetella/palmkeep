@@ -37,7 +37,7 @@ def material(color, unlit=False, opacity=1.0, rough=0.7):
     alpha = opacity * (color[3] if len(color) > 3 else 1)
     if unlit:
         b.inputs["Emission Color"].default_value = (*color[:3], 1)
-        b.inputs["Emission Strength"].default_value = 1.0
+        b.inputs["Emission Strength"].default_value = float(os.environ.get("GLOW", "1.0"))
         b.inputs["Base Color"].default_value = (0, 0, 0, 1)
     b.inputs["Alpha"].default_value = alpha
     _mats[key] = m
@@ -210,6 +210,37 @@ def place_hud(name, hud):
     o.data.materials.append(m)
 
 
+TONES = {"white": (0.95, 0.97, 1.0), "cyan": (0.2, 0.9, 1.0), "red": (1.0, 0.3, 0.38), "gold": (1.0, 0.82, 0.32),
+         "magenta": (1.0, 0.3, 0.85), "lime": (0.6, 1.0, 0.45)}
+FONT = os.path.join(os.path.dirname(MODELS), "Fonts", "ChakraPetch-Bold.ttf")
+
+
+def place_popups(popups, eye):
+    """The game's SwiftUI labels (RING OUT, WALL BREACH...) as glowing text facing the camera."""
+    size = {"banner": 0.034, "callout": 0.017, "damage": 0.011, "hint": 0.014}
+    for p in popups:
+        style = p["style"]
+        bpy.ops.object.text_add()
+        o = bpy.context.object
+        o.data.body = p["text"]
+        o.data.align_x = "CENTER"
+        o.data.align_y = "CENTER"
+        o.data.size = size.get(style, 0.016) * float(os.environ.get("LABEL_SCALE", "1.6"))
+        o.data.extrude = 0.0008
+        if os.path.exists(FONT):
+            o.data.font = bpy.data.fonts.load(FONT, check_existing=True)
+        at = rk(p["position"])
+        o.location = at
+        look = (eye - at).normalized()
+        # Text faces +Z in its own frame: turn that toward the eye, keeping it upright.
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = look.to_track_quat("Z", "Y")
+        color = TONES.get(p["tone"], TONES["white"])
+        o.data.materials.append(material((*color, 1), unlit=True))
+        m = o.data.materials[0]
+        m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 3.0
+
+
 def camera(sc, cam_doc):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.sensor_fit = "HORIZONTAL"
@@ -228,7 +259,8 @@ for name in NAMES:
     for p in doc["prims"]:
         place_prim(p)
     place_hands(doc["hands"])
-    place_hud(name, doc["hud"])
+    place_hud(name, doc.get("hud", {}))
+    place_popups(doc["state"].get("popups", []), rk(doc["camera"]["eye"]))
     camera(sc, doc["camera"])
     sc.render.filepath = os.path.join(OUT, name + ".png")
     bpy.ops.render.render(write_still=True)

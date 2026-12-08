@@ -172,7 +172,43 @@ struct CampaignMap: View {
                 }
             }
             if !game.progress.gauntletOpen { GauntletTile(game: game, play: play) }
+            LabTile(game: game, play: play)
         }
+    }
+}
+
+/// The Room Lab: a sandbox for trying the room features on demand. Always open.
+struct LabTile: View {
+    let game: GameController
+    var play: () -> Void
+
+    var body: some View {
+        let active = game.lab
+        HStack(spacing: 18) {
+            Image(systemName: "flask.fill")
+                .font(.system(size: 36, weight: .black))
+                .foregroundStyle(Look.lime)
+                .frame(width: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("ROOM LAB // SANDBOX").font(Look.display(26)).tracking(3)
+                Text("Breaches, snipers, drop pods, climbers and the palm lift, on demand. No clock, nothing saved.")
+                    .font(Look.body(16)).foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(2)
+            }
+            Spacer()
+            Button("Open", systemImage: "play.fill") {
+                game.startLab()
+                if game.board == nil { play() }
+            }
+            .buttonStyle(.neon(Look.lime))
+            .font(Look.label(18))
+        }
+        .padding(16)
+        .frame(maxWidth: 760)
+        .background(Chamfer(cut: 18).fill(active ? Look.lime.opacity(0.18) : Look.ink.opacity(0.6)))
+        .overlay(Chamfer(cut: 18).stroke(Look.lime.opacity(active ? 1 : 0.4), lineWidth: active ? 2.5 : 1.2))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Room Lab, a sandbox for the room features")
     }
 }
 
@@ -239,7 +275,7 @@ struct LevelTile: View {
     var body: some View {
         let open = game.progress.isOpen(level)
         let stars = game.progress.stars[level.id] ?? 0
-        let selected = game.gauntlet == nil && game.levelID == level.id
+        let selected = game.gauntlet == nil && !game.lab && game.levelID == level.id
         let accent = level.isBoss ? Look.red : Look.cyan
         Button {
             game.choose(level: level.id)

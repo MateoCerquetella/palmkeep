@@ -25,6 +25,18 @@ A battle takes 2 to 3 minutes.
 9. **Boss fights.** Bosses stomp: a red ring grows under them for 1.3 s, then everything of yours on the ground inside it is hurt, knocked back and stunned. Flick the boss while the ring grows to cancel the stomp (**INTERRUPTED!**) and stun it. At half health a boss goes into **Overdrive**: faster, stomping more often, and from the second district it calls in escorts. The first boss stomps less often.
 10. **Data pits.** From the second district two glowing pits sit on the midline between the lanes. Flick a robot so it comes down in one and it drops through: a ring-out without reaching the edge. Walking robots go round them.
 
+### The room joins the fight
+
+The battle doesn't stay on the table. The game reads your room from ARKit: walls, floor, ceiling, and other surfaces such as a couch, a shelf or a side table. If ARKit hasn't found something (or you're in the simulator), it uses a stand-in at a typical distance. The Rogue AI pays energy for each of these attacks, just as it does for a card.
+
+- **Wall breaches** (from level 2): a magenta hole cracks open in one of your real walls. After 2 s, robots come through in three waves: scrapper pairs leap across the room and, from level 3, a drone flies in. They land on the board edge nearest the wall. To seal it early, look at the breach and pinch, or touch it. Sealing costs one flick.
+- **The floor is the scrapyard:** a robot you flick off the table falls all the way to your real floor and breaks apart there. If your real table is bigger than the board, a robot that comes down on the tabletop breaks there instead. From the second district a tough one sometimes survives (elites always do). It runs across the floor, climbs your real table's edge, and walks back to the board. Flick it again near the top, or look at it and pinch. A second fall always finishes it.
+- **Sniper nests** (second district on): a gunbot sets up on your furniture. If ARKit found none, it stands on a hovering platform beside the board. A red laser shows which of your troops it's aiming at for about a second, then it fires. Flick it off its perch, or look at it and pinch.
+- **Drop pods:** bosses come through your ceiling. A hatch glows overhead, a red target grows on the board, and the pod slams down. Your troops under it are hurt and knocked back. From the third district, ordinary pods also bring pairs of gunbots onto their half.
+- **Palm lift** (from level 2): lay an open hand palm-up on your troops and hold it there for a moment. Up to four climb on. Carry them anywhere over the board, then tip your hand over to set them down; they also hop off on their own after 8 s. You get one lift, then it takes 40 s to recharge. The open-hand light on the tray shows when it's ready. It needs hand tracking.
+
+**Room Lab** (the launcher, under the campaign): a sandbox for trying all of this on the headset. A panel beside the board has buttons for Breach, Sniper, Pod, Boss pod, Robots (three to flick) and Refill (energy, flicks and the lift), plus switches for the Rogue AI and for fallen robots climbing back. The clock never runs out and nothing is saved.
+
 ### Cards
 
 | Card | Cost | What it does |
@@ -120,6 +132,13 @@ Palmkeep/
     GameController+Combat.swift    spawning, targeting, attacks, damage, spells
     GameController+Hands.swift     the flick, airborne physics, ring-outs, input routing
     GameController+Tutorial.swift  level 1's guided start
+    GameController+Room.swift      the room from ARKit (walls, floor, ceiling, perches) in board space, with stand-ins
+    GameController+Breach.swift    wall breaches and robots crossing the room to the board
+    GameController+Scrapyard.swift falls to the floor, survivors climbing back up the table
+    GameController+Snipers.swift   sniper nests on your furniture
+    GameController+DropPod.swift   drop pods through the ceiling (bosses arrive this way)
+    GameController+Lift.swift      the palm lift
+    GameController+Lab.swift       the Room Lab sandbox
     Art.swift, ArtClips.swift      USDZ loading, team tinting, skinned animation clips
     Models.swift                   every entity: authored models with primitive fallbacks
     Effects.swift                  explosions, beams, sparks, debris, trails
@@ -145,6 +164,8 @@ tools/headless/build.sh --typecheck-only        # type-check all app code, Swift
 BALANCE_ONLY=1 RUNS=8 BATTLE_LOG=1 tools/headless/build.sh
 ```
 
+Pictures of the room features without a Mac: `SHOTS=1 SHOT_SET=room tools/headless/build.sh` stages a breach, a sniper, a boss pod, a climber and the palm lift, and `tools/screenshots/render_shot.py` renders them in Blender with the real models (`GLOW=2.2 SAMPLES=32 RES=1280x720 blender -b --python tools/screenshots/render_shot.py -- Palmkeep/Resources/Models tools/headless/out/shots tools/headless/out/screens`). It's a stand-in room and lighting, not the visionOS renderer.
+
 The checks:
 - **The board:** placement, corner resize and turn, the move bar, and touch-to-place.
 - **Labels:** popups rise, expire, stack and stay capped.
@@ -152,6 +173,7 @@ The checks:
 - **Combat:** spells, the turret's lifetime, Crusher targeting.
 - **The battle:** win, loss, overtime and the time-up decision.
 - **The flick:** a simulated middle-finger snap, ring-out energy, landing damage, bowling, heavy stagger, charges and look-and-pinch.
+- **The room:** stand-in and scanned rooms, breaches opening, landing and sealing, falls to the floor and climbing back, a sniper aiming and being knocked off, a boss pod landing, and the palm lift picking up, carrying and setting down.
 - **The rest:** the tutorial flow, the AI playing and defending, bosses, progress and upgrades, every model and clip, and every sound file.
 
 Balance, 4 runs per level. The bots drag cards and flick through the same entry points as your hands:

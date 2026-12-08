@@ -12,6 +12,15 @@ struct TableSurface {
     var depth: Float
 }
 
+/// A wall ARKit found: where it is, which way it faces (either way: the game turns it toward
+/// the board), and how big it is.
+struct WallSurface {
+    var center: SIMD3<Float>
+    var normal: SIMD3<Float>
+    var width: Float
+    var height: Float
+}
+
 /// Owns the ARKit session: hands, planes (tables and walls) and the head pose.
 @MainActor
 @Observable
@@ -21,6 +30,12 @@ final class TrackingService {
     @ObservationIgnored private(set) var rightHand: HandPose?
     @ObservationIgnored private(set) var tables: [UUID: TableSurface] = [:]
     @ObservationIgnored private(set) var wallPoints: [UUID: SIMD3<Float>] = [:]
+    /// The rest of the room, for the fights that spill off the table: walls, the floor and
+    /// ceiling heights, and other surfaces (seats, shelves, other tables) robots can perch on.
+    @ObservationIgnored private(set) var walls: [UUID: WallSurface] = [:]
+    @ObservationIgnored private(set) var floors: [UUID: Float] = [:]
+    @ObservationIgnored private(set) var ceilings: [UUID: Float] = [:]
+    @ObservationIgnored private(set) var perches: [UUID: TableSurface] = [:]
 
     private(set) var tableCount = 0
     private(set) var status = "Idle"
@@ -117,6 +132,10 @@ final class TrackingService {
         handsAuthorized = false
         tables.removeAll()
         wallPoints.removeAll()
+        walls.removeAll()
+        floors.removeAll()
+        ceilings.removeAll()
+        perches.removeAll()
         tableCount = 0
         isRunning = false
         status = "Idle"
@@ -132,6 +151,14 @@ final class TrackingService {
     /// Test hook: a table as if ARKit had found it.
     func injectTable(_ table: TableSurface?, id: UUID = UUID()) {
         if let table { tables[id] = table } else { tables.removeAll() }
+    }
+
+    /// Test hook: a room as if ARKit had scanned it.
+    func injectRoom(walls: [WallSurface] = [], floor: Float? = nil, ceiling: Float? = nil, perches: [TableSurface] = []) {
+        self.walls = Dictionary(uniqueKeysWithValues: walls.map { (UUID(), $0) })
+        floors = floor.map { [UUID(): $0] } ?? [:]
+        ceilings = ceiling.map { [UUID(): $0] } ?? [:]
+        self.perches = Dictionary(uniqueKeysWithValues: perches.map { (UUID(), $0) })
     }
     #endif
 
@@ -161,6 +188,10 @@ final class TrackingService {
             if update.event == .removed {
                 tables[anchor.id] = nil
                 wallPoints[anchor.id] = nil
+                walls[anchor.id] = nil
+                floors[anchor.id] = nil
+                ceilings[anchor.id] = nil
+                perches[anchor.id] = nil
             } else {
                 record(anchor)
             }
@@ -177,6 +208,17 @@ final class TrackingService {
         let center = transform.translation
 
         if anchor.alignment == .horizontal {
+            floors[anchor.id] = anchor.classification == .floor ? center.y : nil
+            ceilings[anchor.id] = anchor.classification == .ceiling ? center.y : nil
+            let perch = anchor.classification != .floor && anchor.classification != .ceiling
+                && extent.width > 0.2 && extent.height > 0.2
+            if perch {
+                let xAxis = SIMD3<Float>(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z)
+                perches[anchor.id] = TableSurface(center: center, yaw: atan2(-xAxis.z, xAxis.x),
+                                                  width: extent.width, depth: extent.height)
+            } else {
+                perches[anchor.id] = nil
+            }
             let classifiedTable = anchor.classification == .table
             let unlabelledButTableHeight = anchor.classification != .floor
                 && anchor.classification != .ceiling
@@ -193,6 +235,17 @@ final class TrackingService {
         } else if anchor.alignment == .vertical {
             if anchor.classification == .wall || extent.width > 0.6 {
                 wallPoints[anchor.id] = center
+                // The plane's normal is whichever of the anchor's other two axes lies flat.
+                let a = SIMD3<Float>(transform.columns.1.x, transform.columns.1.y, transform.columns.1.z)
+                let b = SIMD3<Float>(transform.columns.2.x, transform.columns.2.y, transform.columns.2.z)
+                var normal = abs(a.y) < abs(b.y) ? a : b
+                normal.y = 0
+                if simd_length(normal) > 1e-3 {
+                    walls[anchor.id] = WallSurface(center: center, normal: simd_normalize(normal),
+                                                   width: extent.width, height: extent.height)
+                }
+            } else {
+                walls[anchor.id] = nil
             }
         }
     }

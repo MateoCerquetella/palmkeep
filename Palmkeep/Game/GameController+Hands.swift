@@ -124,6 +124,9 @@ extension GameController {
     /// charged; bigger robots fly less far.
     func launch(_ c: Combatant, along dir: SIMD3<Float>, power: Float, charged: Bool = false) {
         c.flicked = true
+        let wasInRoom = c.inRoom
+        if c.perched { knockOffPerch(c) }
+        c.climbTo = nil
         if c.shield {
             breakShield(c)
             if !charged {
@@ -152,7 +155,7 @@ extension GameController {
         c.velocity = dir * (0.32 * throwPower) + SIMD3<Float>(0, 0.42 + 0.08 * throwPower, 0)
         c.chargedFlight = charged
         c.spin = SIMD3<Float>(Float.random(in: -1...1), 0.3, Float.random(in: -1...1)) * 14
-        c.position.y = max(c.position.y, 0.004)
+        if !wasInRoom { c.position.y = max(c.position.y, 0.004) }
         c.target = nil
         c.bowled = []
         c.age = 0
@@ -167,7 +170,7 @@ extension GameController {
         c.position += c.velocity * dt
         if Int(c.age * 30) % 2 == 0 { effects.trail(at: c.aimPoint, color: Palette.gold) }
         if c.state == .falling {
-            if c.position.y < -0.5 { kill(c, by: nil) }
+            updateFall(c)
             return
         }
         // Bowling: anything of theirs it hits takes a knock too.
@@ -211,7 +214,10 @@ extension GameController {
             damage(c, hurt, from: nil, team: .player, label: true)
         } else {
             // Over the edge, or down a pit.
+            c.toughFall = survivesFall(c)
             if inPit(c.position) {
+                c.pitDrop = true
+                c.toughFall = false
                 c.velocity = SIMD3<Float>(0, min(c.velocity.y, -0.2), 0)
                 effects.shockwave(at: SIMD3<Float>(c.position.x, 0.002, c.position.z), radius: Tuning.pitRadius * 1.6, color: Palette.magenta, life: 0.4)
                 stats.pitDrops += 1
@@ -219,8 +225,11 @@ extension GameController {
             setState(c, .falling)
             c.healthBar?.holder.isEnabled = false
             stats.ringOuts += 1
-            let edge = SIMD3<Float>(min(max(c.position.x, -Layout.halfWidth), Layout.halfWidth), 0.04,
-                                    min(max(c.position.z, -Layout.halfDepth), Layout.halfDepth))
+            // Where the label goes: the edge it went over, or right there if it was out in the room.
+            let edge = Layout.inBounds(c.position, margin: 0.05)
+                ? SIMD3<Float>(min(max(c.position.x, -Layout.halfWidth), Layout.halfWidth), 0.04,
+                               min(max(c.position.z, -Layout.halfDepth), Layout.halfDepth))
+                : c.position + SIMD3<Float>(0, 0.04, 0)
             // Ring-outs in quick succession pay more, and from the second on give a flick back.
             let step = registerRingOut()
             let reward = Float(min(step, 3))
@@ -299,6 +308,10 @@ extension GameController {
         guard phase == .battle else { return }
         if let slot = cardIndex(of: entity) {
             tapCard(slot)
+            return
+        }
+        if let breach, isEntity(entity, inside: breach.entity) {
+            sealBreach()
             return
         }
         if let unit = combatant(owning: entity), unit.team == .enemy, unit.role == .unit, activeSlot == nil {

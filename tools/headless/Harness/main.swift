@@ -90,7 +90,7 @@ final class World {
         for c in game.combatants {
             let p = c.position
             if p.x.isNaN || p.y.isNaN || p.z.isNaN { failures.append("NaN position at frame \(frames)") }
-            if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !Layout.inBounds(p, margin: 0.01) {
+            if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
                 failures.append("unit outside the board: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) (frame \(frames))")
             }
         }
@@ -460,7 +460,8 @@ func aiChecks() {
     b.setUp(level: 4)
     b.fight()
     b.game.battleTime = Campaign.level(4).bossAt! - 0.1
-    b.idle(0.5)
+    // It comes down in a drop pod (podChecks).
+    b.idle(0.5 + Tuning.podWarning + Tuning.podFall)
     check(b.game.combatants.contains { $0.isBoss }, "the Overlord marches in on boss levels")
     b.idle(1)
     check(b.game.bossHealth != nil, "with a health bar on the scoreboard")
@@ -877,6 +878,9 @@ func eventChecks() {
     check(g.stats.flicks == flicks + 1, "and after it, no charges means no flick")
 
     // The laser: a warning, then a sweep that burns ground robots once each, both sides, not flyers.
+    // (No sniper nest or breach joining in.)
+    g.nextNest = .infinity
+    g.nextBreach = .infinity
     for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
     g.combatants.removeAll { $0.role == .unit }
     w.idle(0.7)
@@ -1142,7 +1146,8 @@ func gauntletChecks() {
     g.energy = 0
     g.launch(elite, along: SIMD3(1, 0, 0), power: 2)
     w.idle(2)
-    check(!elite.isAlive && g.stats.elites == 1 && g.energy >= Tuning.eliteBounty + 0.99,
+    // Elites are tough: it lands on your floor alive and starts climbing back (scrapyardChecks).
+    check((!elite.isAlive || elite.state == .climbing) && g.stats.elites == 1 && g.energy >= Tuning.eliteBounty + 0.99,
           "flicking an elite off the table pays the bounty (\(g.energy) energy)")
     g.endEvent()
     g.progress.stars[1] = 1
@@ -1276,6 +1281,385 @@ func pitChecks() {
     }
     check(!dipped && walker.isAlive, "a robot walking across never steps into one")
     check(g.onSolidGround(SIMD3(0, 0, 0.2)) && !g.onSolidGround(pit) && !g.onSolidGround(SIMD3(1, 0, 0)), "solid ground is the board minus the pits")
+}
+
+// MARK: - The room
+
+extension HandPose {
+    /// An open right hand, palm up (or turned over), its palm centred on board point `c`.
+    @MainActor init(palmAt c: SIMD3<Float>, up: Bool, in w: World) {
+        self.init(flickAt: w.world(c), loaded: false)
+        let side: Float = up ? 1 : -1
+        func at(_ p: SIMD3<Float>) -> SIMD3<Float> { w.world(c + p) }
+        wrist = at(SIMD3(0, 0, 0.045))
+        middleKnuckle = at(SIMD3(0, 0, -0.045))
+        indexKnuckle = at(SIMD3(0.02 * side, 0, -0.04))
+        ringKnuckle = at(SIMD3(-0.015 * side, 0, -0.04))
+        littleKnuckle = at(SIMD3(-0.03 * side, 0, -0.035))
+        indexTip = at(SIMD3(0.02 * side, 0, -0.12))
+        middleTip = at(SIMD3(0, 0, -0.13))
+        ringTip = at(SIMD3(-0.015 * side, 0, -0.12))
+        littleTip = at(SIMD3(-0.03 * side, 0, -0.1))
+        thumbTip = at(SIMD3(0.05 * side, 0, -0.01))
+    }
+}
+
+@MainActor
+func roomChecks() {
+    print("The room")
+    let w = World()
+    w.setUp(level: 5)
+    let g = w.game
+    // Nothing scanned (the simulator): stand-ins all round.
+    check(g.room.walls.count == 3 && g.room.scannedWalls == 0 && g.room.perches.count == 2 && g.room.perches.allSatisfy(\.hover),
+          "with nothing scanned, the room gets three stand-in walls and two hover perches")
+    check(abs(g.room.floorY + Tuning.tableHeight / g.boardScale) < 0.01 && g.room.ceilingY > 1, "and a floor a table's height down, a ceiling overhead")
+
+    // A scanned room: a wall 1.5 m to the board's left, a floor, a couch.
+    let origin = w.world(.zero)
+    let wallCenter = origin + SIMD3(-1.5, 0.6, 0)
+    w.tracking.injectRoom(walls: [WallSurface(center: wallCenter, normal: SIMD3(-1, 0, 0), width: 3, height: 2.4)],
+                          floor: origin.y - 0.7, ceiling: origin.y + 1.8,
+                          perches: [TableSurface(center: origin + SIMD3(1.2, -0.3, 0.3), yaw: 0, width: 1.2, depth: 0.5)])
+    w.setUp(level: 5)
+    let wall = g.room.walls.first
+    let onWall = wall.map { abs(w.world($0.spot).x - wallCenter.x) < 0.02 } ?? false
+    check(g.room.scannedWalls == 1 && onWall && (wall?.normal.x ?? 0) > 0.9, "a scanned wall gets a breach spot on it, facing the board")
+    check(abs(g.room.floorY + 0.7 / g.boardScale) < 0.01 && g.room.scannedFloor, "the scanned floor is the floor")
+    check(g.room.scannedPerches == 1 && !(g.room.perches.first?.hover ?? true) && abs(w.world(g.room.perches[0].spot).y - (origin.y - 0.3)) < 0.01,
+          "a couch beside the table is a perch")
+    w.tracking.injectRoom()
+}
+
+@MainActor
+func breachChecks() {
+    print("Wall breaches")
+    let w = World()
+    w.setUp(level: 1, tutorialDone: true)
+    check(!w.game.breachesOn || w.game.level.tutorial == false, "the tutorial level has no breaches")
+    w.setUp(level: 3)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    check(g.breachesOn && g.breach == nil, "no breach at the start")
+    g.ai.energy = 10
+    g.nextBreach = g.battleTime
+    w.step()
+    check(g.breach != nil && w.board.findEntity(named: "breach") != nil, "a breach opens on a wall when it's due")
+    let before = w.enemies.count
+    w.idle(Tuning.breachWarning + 0.1)
+    let flying = g.combatants.filter { $0.team == .enemy && $0.role == .unit && $0.inbound != nil }
+    check(flying.count == 2 && flying.allSatisfy { !Layout.inBounds($0.position) || $0.position.y > 0.01 },
+          "after the warning a pair of robots comes through, crossing the room")
+    w.idle(3)
+    let arrived = w.enemies.filter { $0.inbound == nil && Layout.inBounds($0.position) && $0.state != .spawning }
+    check(arrived.count >= before + 2, "and lands on the board, ready to fight (\(arrived.count))")
+    w.idle(Tuning.breachWaveGap * 2 + 1.5)
+    check(g.breach == nil && w.board.findEntity(named: "breach") == nil, "it closes by itself after \(Tuning.breachWaves) waves")
+    check(w.enemies.contains { $0.isFlying }, "one wave is a drone (from level 3)")
+
+    // Sealing it: a flick charge.
+    g.ai.energy = 10
+    g.nextBreach = g.battleTime
+    w.step()
+    g.flickCharges = 2
+    let hole = g.breach!.entity
+    g.handleTap(on: hole, worldPoint: w.world(g.breach!.wall.spot))
+    check(g.breach == nil && g.flickCharges == 1 && g.roomStats.sealed == 1, "pinching it seals it, for one flick")
+    g.ai.energy = 10
+    g.nextBreach = g.battleTime
+    w.step()
+    g.flickCharges = 0
+    g.sealBreach()
+    check(g.breach != nil, "with no flicks left it stays open")
+    g.closeBreach(sealed: false)
+    g.ai.energy = 1
+    g.nextBreach = g.battleTime
+    w.step()
+    check(g.breach == nil && g.nextBreach > g.battleTime, "the Rogue AI pays for a breach: short of energy, it waits")
+}
+
+@MainActor
+func scrapyardChecks() {
+    print("The scrapyard")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    func overTheEdge(_ c: Combatant) {
+        g.breakShield(c)
+        c.bomb = false
+        g.launch(c, along: SIMD3(1, 0, 0), power: 2.4)
+    }
+    let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    overTheEdge(robot)
+    var lowest: Float = 0
+    for _ in 0..<Int(2.5 / dt) {
+        w.step()
+        if robot.state == .falling { lowest = min(lowest, robot.position.y) }
+    }
+    check(!robot.isAlive && abs(lowest - g.room.floorY) < 0.05 && g.roomStats.scrapped == 1,
+          "a robot flicked off the table falls all the way to your floor and breaks (\(lowest))")
+
+    w.setUp(level: 6)
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    // Elites always survive the fall.
+    let tough = g.spawn(.troopers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+    tough.elite = true
+    tough.stats.speed = 0.03
+    w.idle(0.7)
+    overTheEdge(tough)
+    w.idle(2)
+    check(tough.isAlive && tough.state == .climbing && tough.position.y < -0.3, "from the second district a tough one survives and starts back")
+    let hp = tough.hp
+    var back = false
+    for _ in 0..<Int(20 / dt) {
+        w.step()
+        if tough.isAlive && !tough.inRoom && Layout.inBounds(tough.position) && tough.position.y == 0 { back = true; break }
+    }
+    check(back && hp < tough.maxHP && g.roomStats.climbed == 1,
+          "it climbs the side of the table and gets back on the board (\(tough.state) at \(tough.position), hp \(Int(hp))/\(Int(tough.maxHP)))")
+    w.idle(0.5)
+    overTheEdge(tough)
+    w.idle(2.5)
+    check(!tough.isAlive, "a second fall finishes it")
+
+    // Finishing a climber off with a look and a pinch.
+    let other = g.spawn(.troopers, team: .enemy, at: SIMD3(-Layout.halfWidth + 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+    other.elite = true
+    w.idle(0.7)
+    g.breakShield(other)
+    other.bomb = false
+    g.launch(other, along: SIMD3(-1, 0, 0), power: 2.4)
+    w.idle(2)
+    let rings = g.stats.ringOuts
+    g.flickCharges = 2
+    g.tapFlick(other)
+    w.idle(2)
+    check(!other.isAlive && g.stats.ringOuts == rings + 1, "pinching a climber knocks it back down for good (another ring-out)")
+
+    // A real table bigger than the board: 1.5 m by 0.95 m under it.
+    let t = World()
+    t.setUp(level: 2)
+    t.tracking.injectTable(TableSurface(center: t.world(.zero), yaw: 0, width: 1.5, depth: 0.95))
+    t.game.prepareLevel(2)
+    t.step()
+    let h = t.game
+    h.ai.enabled = false
+    t.fight()
+    for c in h.combatants where c.isStructure { c.stun = 1000; h.setState(c, .stunned) }
+    check(h.room.table != nil, "the board knows the real table under it")
+    let short = h.spawn(.scrappers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+    t.idle(0.7)
+    h.breakShield(short)
+    short.bomb = false
+    h.launch(short, along: SIMD3(1, 0, 0), power: 0.7)
+    var low: Float = 0
+    for _ in 0..<Int(2 / dt) {
+        t.step()
+        if short.state == .falling { low = min(low, short.position.y) }
+    }
+    check(!short.isAlive && low > -0.02, "knocked off the board but still over the table, it breaks on the tabletop (\(low))")
+    t.setUp(level: 6)
+    h.ai.enabled = false
+    t.fight()
+    for c in h.combatants where c.isStructure { c.stun = 1000; h.setState(c, .stunned) }
+    let far = h.spawn(.troopers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+    far.elite = true
+    t.idle(0.7)
+    h.breakShield(far)
+    far.bomb = false
+    h.launch(far, along: SIMD3(1, 0, 0), power: 2.4)
+    var climbedAt: Float?
+    var home = false
+    for _ in 0..<Int(30 / dt) {
+        t.step()
+        if far.state == .climbing && far.position.y < -0.1 && far.position.y > h.room.floorY + 0.05 { climbedAt = far.position.x }
+        if climbedAt != nil && far.isAlive && !far.inRoom && far.state != .airborne && far.state != .falling { home = true; break }
+    }
+    check(far.position.y == 0 && home && (climbedAt ?? 0) > (h.room.table?.halfWidth ?? 1) - 0.01 && (climbedAt ?? 0) > Layout.halfWidth + 0.1,
+          "past the table it lands on the floor, climbs the table's own edge and walks back to the board (climbed at x \(climbedAt ?? 0))")
+}
+
+@MainActor
+func sniperChecks() {
+    print("Sniper nests")
+    let w = World()
+    w.setUp(level: 2)
+    check(!w.game.nestsOn, "none in the first district")
+    w.setUp(level: 6)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.05, 0, 0.2), cardLevel: 1, count: 1).first!
+    mine.stats.speed = 0
+    mine.stats.damage = 0
+    mine.hp = 1000
+    mine.maxHP = 1000
+    g.ai.energy = 10
+    g.nextNest = g.battleTime
+    w.step()
+    let sniper = g.nest?.sniper
+    check(sniper != nil && sniper!.perched && !Layout.inBounds(sniper!.position) && w.board.findEntity(named: "nest") != nil,
+          "a sniper sets up on a perch off the board")
+    var sawSight = false
+    for _ in 0..<Int(4 / dt) {
+        w.step()
+        if g.board?.findEntity(named: "sniperSight") != nil { sawSight = true }
+    }
+    check(sawSight && mine.hp < 1000, "it aims with a red laser, then shoots your troops (\(Int(mine.hp)))")
+    check(sniper!.inRoom && simd_distance(sniper!.position, g.room.perches.map(\.spot).min { simd_distance($0, sniper!.position) < simd_distance($1, sniper!.position) }!) < 0.001,
+          "and never leaves its perch")
+    g.flickCharges = 2
+    g.tapFlick(sniper!)
+    w.idle(2.5)
+    check(!sniper!.isAlive && g.roomStats.snipers == 1 && g.nest == nil && w.board.findEntity(named: "nest") == nil,
+          "flicked off its perch, it falls and the nest is gone")
+    check(g.nextNest > g.battleTime, "the next one comes later")
+}
+
+@MainActor
+func podChecks() {
+    print("Drop pods")
+    let w = World()
+    w.setUp(level: 4)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.01, 0, -0.26), cardLevel: 1, count: 1).first!
+    mine.stats.speed = 0
+    mine.stats.damage = 0
+    w.idle(0.7)
+    let hp = mine.hp
+    g.battleTime = g.level.bossAt! - 0.05
+    w.idle(0.2)
+    check(g.pods.count == 1 && !g.combatants.contains { $0.isBoss }, "the boss is announced by a pod in your ceiling, not on the board yet")
+    check(g.pods.first.map { $0.entity.position.y > 1 } ?? false, "it starts up at the ceiling")
+    w.idle(Tuning.podWarning + Tuning.podFall + 0.1)
+    check(g.combatants.contains { $0.isBoss && $0.isAlive }, "it slams down and the boss steps out")
+    check(mine.hp < hp, "hurting your troops under it (\(hp) -> \(mine.hp))")
+    w.idle(Tuning.podLinger + 1.5)
+    check(g.pods.isEmpty && w.board.findEntity(named: "pod") == nil, "then the pod sinks away")
+
+    w.setUp(level: 2)
+    check(!w.game.podsOn, "no ordinary pods before the third district")
+    w.setUp(level: 10)
+    g.ai.enabled = false
+    w.fight()
+    let before = w.enemies.count
+    g.ai.energy = 10
+    g.nextPod = g.battleTime
+    w.idle(Tuning.podWarning + Tuning.podFall + 0.9)
+    check(w.enemies.count == before + 2, "in the third district ordinary pods bring two gunbots")
+}
+
+@MainActor
+func liftChecks() {
+    print("Palm lift")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let squad = g.spawn(.troopers, team: .player, at: SIMD3(0, 0, 0.2), cardLevel: 1, count: 3)
+    for c in squad { c.stats.speed = 0; c.stats.damage = 0 }
+    w.idle(0.8)
+    check(g.liftReady && g.liftUnlocked, "the lift is ready at the start")
+    // A palm passing over doesn't scoop them.
+    w.step(right: HandPose(palmAt: SIMD3(0, 0.015, 0.2), up: true, in: w))
+    w.step()
+    check(squad.allSatisfy { $0.state != .carried }, "a palm just passing over picks no one up")
+    for _ in 0..<Int(0.4 / dt) { w.step(right: HandPose(palmAt: SIMD3(0, 0.015, 0.2), up: true, in: w)) }
+    check(squad.allSatisfy { $0.state == .carried } && !g.liftReady, "holding an open palm up on your troops lifts them")
+    check(squad.allSatisfy { !$0.isTargetable }, "riding, they can't be shot")
+    // Carry them deep into their half.
+    let goal = SIMD3<Float>(-0.1, 0.06, -0.15)
+    for k in 1...40 {
+        let p = lerp(SIMD3(0, 0.015, 0.2), goal, Float(k) / 40)
+        w.step(right: HandPose(palmAt: p, up: true, in: w))
+    }
+    let riding = squad[0].position
+    check(simd_distance(riding.xz, goal.xz) < 0.03 && riding.y > 0.05, "they ride along on the palm")
+    w.step(right: HandPose(palmAt: goal, up: false, in: w))
+    w.step()
+    check(squad.allSatisfy { $0.state == .stunned && $0.position.y == 0 && simd_distance($0.position.xz, goal.xz) < 0.03 },
+          "tip the hand over and they're set down where it is")
+    w.idle(1)
+    let others = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.25), cardLevel: 1, count: 1)
+    w.idle(0.7)
+    for _ in 0..<Int(0.5 / dt) { w.step(right: HandPose(palmAt: SIMD3(0.1, 0.015, 0.25), up: true, in: w)) }
+    check(others[0].state != .carried, "one lift, then it recharges")
+    g.liftTimer = Tuning.liftRecharge - 0.05
+    w.idle(0.1)
+    check(g.liftReady, "ready again after \(Int(Tuning.liftRecharge)) s")
+}
+
+@MainActor
+func labChecks() {
+    print("Room Lab")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.startLab()
+    check(g.lab && g.level.name == "Room Lab" && g.phase == .ready, "the lab opens as its own level")
+    let scrap = g.progress.scrap
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    w.idle(Tuning.battleLength + Tuning.overtimeLength + 5)
+    check(g.phase == .battle && g.result == nil, "its clock never runs out")
+    check(g.breach == nil && g.nest == nil && g.pods.isEmpty && g.ai.played.isEmpty && g.activeEvent == nil,
+          "nothing comes on a timer and the Rogue AI sits still")
+    g.labBreach()
+    g.labSniper()
+    g.labPod()
+    g.labBoss()
+    check(g.breach != nil && g.nest != nil && g.pods.count == 2, "each button fires its feature: breach, sniper, pod, boss pod")
+    w.idle(Tuning.podWarning + Tuning.podFall + 0.3)
+    check(g.combatants.contains { $0.isBoss && $0.isAlive }, "the boss steps out of its pod")
+    g.labBoss()
+    check(g.pods.filter(\.boss).count <= 1, "only one boss at a time")
+    let n = w.enemies.count
+    g.labRobots()
+    w.idle(0.7)
+    check(w.enemies.count == n + 3, "Robots brings three to flick")
+    g.energy = 0
+    g.flickCharges = 0
+    g.liftReady = false
+    g.labRefill()
+    check(g.energy == Tuning.maxEnergy && g.flickCharges == g.maxFlickCharges && g.liftReady, "Refill tops up energy, flicks and the lift")
+    // Climbing back on: every fallen robot survives; off: none do.
+    let a = g.spawn(.scrappers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.05), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    g.breakShield(a)
+    a.bomb = false
+    g.launch(a, along: SIMD3(1, 0, 0), power: 2.4)
+    w.idle(2.2)
+    check(a.state == .climbing, "with climbing on, a flicked robot climbs back")
+    g.labClimbBack = false
+    let b = g.spawn(.scrappers, team: .enemy, at: SIMD3(-Layout.halfWidth + 0.02, 0, -0.05), cardLevel: 1, count: 1).first!
+    w.idle(0.7)
+    g.breakShield(b)
+    b.bomb = false
+    g.launch(b, along: SIMD3(-1, 0, 0), power: 2.4)
+    w.idle(2.2)
+    check(!b.isAlive, "with it off, it breaks on the floor")
+    g.setLabAI(true)
+    check(g.ai.enabled, "the Rogue AI can be switched on")
+    // Destroying their core ends the round, but nothing is saved.
+    if let core = w.base(.enemy, .core) { g.kill(core, by: nil) }
+    w.idle(3)
+    check(g.phase == .results && g.progress.scrap == scrap, "a lab result pays and saves nothing")
+    g.choose(level: 1)
+    check(!g.lab && g.level.id == 1, "picking a campaign level leaves the lab")
 }
 
 @MainActor
@@ -1444,6 +1828,8 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
             think = 100
         case .casual:
             think = Float.random(in: 2...4)
+            // Now and then they notice the room: a sniper, a breach, a robot climbing back.
+            if Float.random(in: 0...1) < 0.3 { handleRoom(g) }
             if Float.random(in: 0...1) < 0.3, let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement() {
                 g.tapFlick(r)
             }
@@ -1456,6 +1842,7 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
             }
         case .skilled:
             think = 0.5
+            handleRoom(g)
             // A boss winding up a stomp: flick it to cancel.
             if g.flickCharges > 0, let boss = g.combatants.first(where: { $0.isBoss && $0.windup != nil && $0.isTargetable }) {
                 g.tapFlick(boss)
@@ -1508,9 +1895,24 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
         let bases = g.combatants.filter(\.isBaseBuilding).map { "\($0.team == .player ? "P" : "E")\($0.role):\(Int(max(0, $0.hp)))" }
         print("    L\(level) \(style): won=\(g.result?.won ?? false) t=\(Int(g.battleTime)) bases=[\(bases.joined(separator: " "))] " +
               "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) " +
-              "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false)")
+              "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false) room=\(g.roomStats)")
     }
     return (g.result?.won ?? false, g.result?.stars ?? 0, Int(g.battleTime), g.result?.challengeMet ?? false)
+}
+
+/// A bot's answer to the room: knock the sniper off, finish a robot climbing back near the top,
+/// seal a breach before its robots come through.
+@MainActor
+func handleRoom(_ g: GameController) {
+    if g.flickCharges > 0, let sniper = g.nest?.sniper, sniper.perched {
+        g.tapFlick(sniper)
+    }
+    if g.flickCharges > 0, let climber = g.combatants.first(where: { $0.state == .climbing && $0.position.y > g.room.floorY * 0.4 }) {
+        g.tapFlick(climber)
+    }
+    if g.flickCharges > 0, let breach = g.breach, breach.waves < Tuning.breachWaves - 1 {
+        g.sealBreach()
+    }
 }
 
 @MainActor
@@ -1618,7 +2020,7 @@ func main() {
         balanceReport(runs: runs)
         gauntletReport(runs: runs)
     } else if env["SHOTS"] == "1" {
-        Snapshot.staged()
+        if env["SHOT_SET"] == "room" { Snapshot.room() } else { Snapshot.staged() }
     } else {
         placementChecks()
         tableFitChecks()
@@ -1641,6 +2043,13 @@ func main() {
         bossChecks()
         pitChecks()
         grabChecks()
+        roomChecks()
+        breachChecks()
+        scrapyardChecks()
+        sniperChecks()
+        podChecks()
+        liftChecks()
+        labChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()
