@@ -49,7 +49,7 @@ extension GameController {
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[2], 0, -0.1), cardLevel: 1, count: 2)
                 popup(tracking.handTrackingAvailable ? "FLICK THEM!" : "LOOK + PINCH TO FLICK",
                       at: SIMD3<Float>(Layout.lanes[2], 0.08, 0.02), style: .hint, tone: .gold,
-                      detail: tracking.handTrackingAvailable ? "middle finger on thumb, then snap it out" : "knock robots off the table")
+                      detail: tracking.handTrackingAvailable ? "middle finger on thumb, then snap it out" : "or pinch one, pull back and let go")
             }
         case 1:
             let robots = combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isTargetable }
