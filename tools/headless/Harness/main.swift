@@ -2089,6 +2089,7 @@ func main() {
         slingChecks()
         feelChecks()
         soundLoadChecks()
+        landingChecks()
         tutorialChecks()
         aiChecks()
         progressChecks()
@@ -2261,4 +2262,36 @@ func soundLoadChecks() {
     w.game.prepareLevel(3)
     w.step()
     check(w.game.sounds.preloaded, "every sound is loaded before the fight, not on its first play")
+}
+
+@MainActor
+func landingChecks() {
+    print("Picking up a card")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    g.energy = 10
+    w.idle(1.2)
+    check(g.cards.compactMap { $0 }.allSatisfy { !$0.face.components.has(OpacityComponent.self) },
+          "cards you can afford are solid, not see-through")
+    let home = GameController.cardHome(0)
+    let spot = SIMD3<Float>(0.05, 0.06, 0.15)
+    for k in 1...8 {
+        g.dragCard(0, to: w.world(lerp(home, spot, Float(k) / 8)))
+        w.step()
+    }
+    guard let ghost = g.ghost, let beam = ghost.beam else { check(false, "a carried card shows where it will land"); return }
+    let top = ghost.root.position.y + beam.position.y + beam.scale.y / 2
+    check(ghost.root.isEnabled && beam.isEnabled && abs(top - (g.cards[0]!.root.position.y - 0.006)) < 0.01
+          && abs(beam.position.x + ghost.root.position.x - g.cards[0]!.root.position.x) < 0.01,
+          "a laser runs from the carried card straight down to the landing ring")
+    g.dropCard(0)
+    w.step()
+    check(ghost.root.isEnabled == false, "and goes when the card is dropped")
+    g.energy = 0
+    w.idle(0.6)
+    check(g.cards.compactMap { $0 }.contains { $0.face.components.has(OpacityComponent.self) },
+          "cards you can't afford dim")
 }

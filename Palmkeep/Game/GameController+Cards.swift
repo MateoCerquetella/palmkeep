@@ -34,6 +34,8 @@ final class Ghost {
     var ring: Entity
     var valid = true
     var radius: Float = 0.02
+    /// A laser from the carried card straight down to where it will land.
+    var beam: ModelEntity?
 
     init(root: Entity, ring: Entity) {
         self.root = root
@@ -104,10 +106,18 @@ extension GameController {
             let affordable = energy >= Float(slot.kind.cost) - 0.001
             let targetDim: Float = affordable ? 1 : 0.45
             slot.dim += (targetDim - slot.dim) * min(1, dt * 8)
-            slot.face.components.set(OpacityComponent(opacity: slot.dim))
+            // Only when it visibly changes, and none at all once fully lit: an opacity component
+            // makes the card see-through, and setting one every frame re-dirties it.
+            let shown = slot.face.components[OpacityComponent.self]?.opacity ?? 1
+            if slot.dim > 0.995 {
+                if shown < 1 { slot.face.components.remove(OpacityComponent.self) }
+            } else if abs(shown - slot.dim) > 0.02 {
+                slot.face.components.set(OpacityComponent(opacity: slot.dim))
+            }
             slot.figure.orientation = yawRotation(sin(Float(clock) * 0.8 + Float(i)) * 0.5)
             if let carried = slot.carried {
                 slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
+                aimGhostBeam(from: slot.root.position)
                 slot.root.orientation = simd_slerp(slot.root.orientation, simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), min(1, dt * 12))
                 slot.root.scale = SIMD3<Float>(repeating: 0.8)
             } else {
@@ -132,6 +142,8 @@ extension GameController {
             if let other = activeSlot, other != i { cards[other]?.carried = nil }
             activeSlot = i
             play(.cardLift, at: slot.home)
+            // The robot on the card reacts to being picked up.
+            slot.puppet?.once(.taunt)
             showZones(true)
         }
         let p = local(world)
@@ -273,12 +285,24 @@ extension GameController {
             let color = valid ? (kind.role == .spell ? Palette.orange : Palette.cyan) : Palette.red
             ghost.ring = Models.ring(color, fill: valid ? 0.18 : 0.1)
             ghost.root.addChild(ghost.ring)
+            ghost.beam?.removeFromParent()
+            ghost.beam = Models.add(ghost.root, Models.cylinder(1, 0.0007), Models.glow(color), at: .zero)
             ghost.valid = valid
         }
         ghost.root.isEnabled = true
         ghost.root.position = SIMD3<Float>(p.x, 0.0015, p.z)
         let pulse = 1 + sin(Float(clock) * 8) * 0.04
-        ghost.root.scale = SIMD3<Float>(radius * pulse, 1, radius * pulse)
+        ghost.ring.scale = SIMD3<Float>(radius * pulse, 1, radius * pulse)
+    }
+
+    /// The laser from the card's underside (where it is now, following the hand) down to the ring.
+    private func aimGhostBeam(from card: SIMD3<Float>) {
+        guard let ghost, ghost.root.isEnabled, let beam = ghost.beam else { return }
+        let base = ghost.root.position
+        let height = max(0, card.y - 0.006 - base.y)
+        beam.isEnabled = height > 0.004
+        beam.position = SIMD3<Float>(card.x - base.x, height / 2, card.z - base.z)
+        beam.scale = SIMD3<Float>(1, max(height, 0.001), 1)
     }
 
     private func hideGhost() {
