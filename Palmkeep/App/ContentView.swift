@@ -516,8 +516,11 @@ struct CardTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.title()).font(.title3.weight(.bold))
                     .foregroundStyle(unlocked ? Color.white : Color.white.opacity(0.5))
-                Text(Look.rarityName(card) + (unlocked ? " · Level \(level)" : ""))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                HStack(spacing: 6) {
+                    Circle().fill(color).frame(width: 8, height: 8)
+                    Text(Look.rarityName(card) + (unlocked ? " · Level \(level)" : ""))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                }
             }
             Text(unlocked ? card.blurb : lockedText)
                 .font(.callout).foregroundStyle(.secondary)
@@ -527,10 +530,12 @@ struct CardTile: View {
                 HStack(spacing: 10) {
                     if inDeck {
                         Button("In deck", systemImage: "checkmark") { game.toggleDeck(card) }
+                            .lineLimit(1).fixedSize()
                             .buttonStyle(.borderedProminent)
                             .tint(Look.cyan)
                     } else {
                         Button("Add", systemImage: "plus") { game.toggleDeck(card) }
+                            .lineLimit(1).fixedSize()
                             .buttonStyle(.bordered)
                     }
                     Spacer(minLength: 0)
