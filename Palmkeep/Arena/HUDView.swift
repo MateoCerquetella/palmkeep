@@ -342,16 +342,13 @@ struct TrayBar: View {
             EnergyBar(energy: game.energyShown)
                 .frame(width: 330, height: 26)
             FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill)
-            if game.liftUnlocked {
-                LiftGauge(ready: game.liftReady, refill: game.liftRefill)
-            }
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
         .neonPanel(Look.magenta, radius: 26)
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Energy \(Int(game.energyShown)) of 10. Flicks \(game.flickCharges)" + (game.liftReady ? ". Lift ready" : ""))
+        .accessibilityLabel("Energy \(Int(game.energyShown)) of 10. Flicks \(game.flickCharges)")
     }
 }
 
@@ -402,26 +399,6 @@ struct FlickGauge: View {
     }
 }
 
-/// The palm lift: an open hand, lit when it's ready, with a ring filling while it recharges.
-struct LiftGauge: View {
-    let ready: Bool
-    let refill: Double
-
-    var body: some View {
-        ZStack {
-            Circle().fill(ready ? Look.cyan.opacity(0.25) : .white.opacity(0.08))
-            if !ready {
-                Circle().trim(from: 0, to: refill).stroke(Look.cyan, lineWidth: 3).rotationEffect(.degrees(-90))
-            }
-            Image(systemName: "hand.raised.fill")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(ready ? Look.cyan : .white.opacity(0.35))
-        }
-        .frame(width: 40, height: 40)
-        .shadow(color: ready ? Look.cyan : .clear, radius: 6)
-    }
-}
-
 /// The Room Lab's buttons: fire any room feature on demand.
 struct LabPanel: View {
     let game: GameController
@@ -453,7 +430,7 @@ struct LabPanel: View {
                 .font(Look.label(18))
             Toggle("Fallen robots climb back", isOn: Binding(get: { game.labClimbBack }, set: { game.labClimbBack = $0 }))
                 .font(Look.label(18))
-            Text("Robots: flick them off the edge to see the floor.\nLift: open palm up on your troops.")
+            Text("Robots: flick them off the edge to see the floor.")
                 .font(Look.body(15)).foregroundStyle(.white.opacity(0.6))
         }
         .padding(22)

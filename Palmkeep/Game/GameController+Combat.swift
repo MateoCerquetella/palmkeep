@@ -123,9 +123,6 @@ extension GameController {
                 updateAirborne(c, dt: dt)
             case .climbing:
                 updateClimber(c, dt: dt)
-            case .carried:
-                // The palm carries it (GameController+Lift).
-                break
             case .moving, .attacking:
                 if c.isStructure {
                     thinkStructure(c, dt: dt)

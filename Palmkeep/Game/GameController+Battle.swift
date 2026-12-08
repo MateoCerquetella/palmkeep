@@ -41,10 +41,6 @@ extension GameController {
         nextBreach = Tuning.firstBreach
         nextNest = Tuning.firstNest
         nextPod = Tuning.firstPod
-        liftReady = true
-        liftRefill = 0
-        liftTimer = 0
-        liftHold = [0, 0]
         room = scanRoom()
         structureHealth = Array(repeating: 1, count: 6)
         hand = [nil, nil, nil, nil]
@@ -129,7 +125,6 @@ extension GameController {
         for p in projectiles { p.entity.removeFromParent() }
         projectiles.removeAll()
         pendingSpells.removeAll()
-        palmLift = nil
         closeBreach(sealed: false)
         clearNest()
         clearPods()
@@ -281,7 +276,6 @@ extension GameController {
         }
         tickTutorial(dt: dt)
         Profile.measure("flicks") { updateFlicks(dt: dt) }
-        Profile.measure("lift") { updateLift(dt: dt) }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("structureHP") { syncStructureHealth() }
     }
@@ -434,7 +428,6 @@ extension GameController {
     func finish(won: Bool) {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
-        dropRiders()
         endTimer = 2.2
         play(won ? .victory : .defeat, at: .zero)
         if won {

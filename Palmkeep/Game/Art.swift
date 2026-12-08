@@ -13,13 +13,9 @@ enum Art {
     static let names = ["Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "ArcherTower", "Archer", "Warden", "Shadow",
                         "Mech", "Soldier", "Turret", "EnemyCore", "DeckPylon",
-                        "ShipPlayer", "ShipEnemy"] + propNames + skylineNames
-    static let propNames = ["PropCrate", "PropCell", "PropTerminal", "PropAntenna", "PropRadar",
-                            "PropContainer", "PropPod", "PropLaser", "PropShelf",
-                            "PropNeonSign", "PropHoloSign", "PropStreetLamp", "PropAirCon", "PropDumpster",
-                            "PropDish", "PropBarrel", "PropPipes", "PropTrashcan", "PropRelay", "PropHoverCar"]
-    /// Towers for the skyline behind their base (Map.swift places them).
-    static let skylineNames: [String] = ["Skyline1", "Skyline2", "Skyline3", "Skyline4", "Skyline5"]
+                        "ShipPlayer", "ShipEnemy"] + propNames
+    /// Props the game uses: supply crates, the sniper's uplink, drop pods.
+    static let propNames = ["PropCrate", "PropAntenna", "PropPod"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true

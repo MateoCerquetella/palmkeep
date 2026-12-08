@@ -191,7 +191,7 @@ struct LabTile: View {
                 .frame(width: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text("ROOM LAB // SANDBOX").font(Look.display(26)).tracking(3)
-                Text("Breaches, snipers, drop pods, climbers and the palm lift, on demand. No clock, nothing saved.")
+                Text("Breaches, snipers, drop pods and climbers, on demand. No clock, nothing saved.")
                     .font(Look.body(16)).foregroundStyle(.white.opacity(0.6))
                     .lineLimit(2)
             }

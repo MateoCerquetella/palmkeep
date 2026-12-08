@@ -94,10 +94,6 @@ final class GameController {
     var boardVersion = 0
     var tutorialStep: Int?
     var bossHealth: Double?
-    /// The palm lift (GameController+Lift): ready, or how far it has recharged (0...1).
-    var liftReady = true
-    var liftRefill: Double = 0
-
     // MARK: - Settings (persisted)
 
     var soundEffectsOn = Prefs.bool(Prefs.soundEffects, default: true) {
@@ -195,9 +191,6 @@ final class GameController {
     @ObservationIgnored var nextNest = Tuning.firstNest
     @ObservationIgnored var pods: [DropPod] = []
     @ObservationIgnored var nextPod = Tuning.firstPod
-    @ObservationIgnored var palmLift: PalmLift?
-    @ObservationIgnored var liftTimer: Float = 0
-    @ObservationIgnored var liftHold: [Float] = [0, 0]
     /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
     @ObservationIgnored var lastAlarm: Double = -10

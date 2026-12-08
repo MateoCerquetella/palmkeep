@@ -3,7 +3,7 @@ import simd
 
 /// The Room Lab: a sandbox battle for trying every room feature on demand. A panel beside the
 /// board fires each one (a breach, a sniper nest, a drop pod, a boss pod, robots to flick), tops
-/// up energy, flicks and the lift, and turns the Rogue AI and climbing back on or off. The clock
+/// up energy and flicks, and turns the Rogue AI and climbing back on or off. The clock
 /// never runs out and nothing is saved.
 extension Campaign {
     static let lab = Level(id: 99, name: "Room Lab", district: 2, enemyDeck: [.scrappers, .troopers, .drones],
@@ -72,9 +72,6 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
-        liftReady = true
-        liftTimer = 0
-        liftRefill = 0
         play(.coin, at: SIMD3<Float>(0, Layout.trayY, Layout.trayZ))
     }
 

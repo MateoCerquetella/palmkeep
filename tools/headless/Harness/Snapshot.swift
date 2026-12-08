@@ -138,7 +138,6 @@ enum Snapshot {
         _ = squad
         _ = g.spawn(.troopers, team: .player, at: SIMD3(0.02, 0, 0.2), cardLevel: 1, count: 2)
         w.idle(0.8)
-        g.liftReady = true
         for _ in 0..<Int(0.45 / dt) { w.step(right: HandPose(palmAt: SIMD3(0.02, 0.015, 0.2), up: true, in: w)) }
         for k in 1...30 {
             let p = lerp(SIMD3(0.02, 0.015, 0.2), SIMD3(-0.06, 0.09, -0.02), Float(k) / 30)

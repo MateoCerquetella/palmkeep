@@ -50,7 +50,6 @@ struct RoomStats {
     var snipers = 0
     var scrapped = 0
     var climbed = 0
-    var lifts = 0
 }
 
 extension Tuning {

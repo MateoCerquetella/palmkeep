@@ -1561,47 +1561,6 @@ func podChecks() {
     check(w.enemies.count == before + 2, "in the third district ordinary pods bring two gunbots")
 }
 
-@MainActor
-func liftChecks() {
-    print("Palm lift")
-    let w = World()
-    w.setUp(level: 2)
-    let g = w.game
-    g.ai.enabled = false
-    w.fight()
-    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    let squad = g.spawn(.troopers, team: .player, at: SIMD3(0, 0, 0.2), cardLevel: 1, count: 3)
-    for c in squad { c.stats.speed = 0; c.stats.damage = 0 }
-    w.idle(0.8)
-    check(g.liftReady && g.liftUnlocked, "the lift is ready at the start")
-    // A palm passing over doesn't scoop them.
-    w.step(right: HandPose(palmAt: SIMD3(0, 0.015, 0.2), up: true, in: w))
-    w.step()
-    check(squad.allSatisfy { $0.state != .carried }, "a palm just passing over picks no one up")
-    for _ in 0..<Int(0.4 / dt) { w.step(right: HandPose(palmAt: SIMD3(0, 0.015, 0.2), up: true, in: w)) }
-    check(squad.allSatisfy { $0.state == .carried } && !g.liftReady, "holding an open palm up on your troops lifts them")
-    check(squad.allSatisfy { !$0.isTargetable }, "riding, they can't be shot")
-    // Carry them deep into their half.
-    let goal = SIMD3<Float>(-0.1, 0.06, -0.15)
-    for k in 1...40 {
-        let p = lerp(SIMD3(0, 0.015, 0.2), goal, Float(k) / 40)
-        w.step(right: HandPose(palmAt: p, up: true, in: w))
-    }
-    let riding = squad[0].position
-    check(simd_distance(riding.xz, goal.xz) < 0.03 && riding.y > 0.05, "they ride along on the palm")
-    w.step(right: HandPose(palmAt: goal, up: false, in: w))
-    w.step()
-    check(squad.allSatisfy { $0.state == .stunned && $0.position.y == 0 && simd_distance($0.position.xz, goal.xz) < 0.03 },
-          "tip the hand over and they're set down where it is")
-    w.idle(1)
-    let others = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.25), cardLevel: 1, count: 1)
-    w.idle(0.7)
-    for _ in 0..<Int(0.5 / dt) { w.step(right: HandPose(palmAt: SIMD3(0.1, 0.015, 0.25), up: true, in: w)) }
-    check(others[0].state != .carried, "one lift, then it recharges")
-    g.liftTimer = Tuning.liftRecharge - 0.05
-    w.idle(0.1)
-    check(g.liftReady, "ready again after \(Int(Tuning.liftRecharge)) s")
-}
 
 @MainActor
 func labChecks() {
@@ -1633,9 +1592,8 @@ func labChecks() {
     check(w.enemies.count == n + 3, "Robots brings three to flick")
     g.energy = 0
     g.flickCharges = 0
-    g.liftReady = false
     g.labRefill()
-    check(g.energy == Tuning.maxEnergy && g.flickCharges == g.maxFlickCharges && g.liftReady, "Refill tops up energy, flicks and the lift")
+    check(g.energy == Tuning.maxEnergy && g.flickCharges == g.maxFlickCharges, "Refill tops up energy and flicks")
     // Climbing back on: every fallen robot survives; off: none do.
     let a = g.spawn(.scrappers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.05), cardLevel: 1, count: 1).first!
     w.idle(0.7)
@@ -1735,7 +1693,6 @@ func mapChecks() {
     for _ in 0..<24 {
         g.prepareLevel(6)
         seen.insert(g.mapLayout.name)
-        check(g.board!.children.filter { $0.name == "dressing" }.count == 1, "one city per battle, the old one cleared")
         check(g.board!.children.filter { $0.name == "pit" }.count == g.mapLayout.pits.count, "the pits drawn match the map")
         for pit in g.pits {
             check(abs(pit.z) + Tuning.pitRadius < Layout.deployFront && abs(pit.x) + Tuning.pitRadius < Layout.halfWidth,
@@ -1746,7 +1703,7 @@ func mapChecks() {
         }
     }
     check(seen.count >= 3, "the map changes from battle to battle (\(seen.sorted()))")
-    check(!g.board!.findEntity(named: "dressing")!.children.filter { $0.name == "sign" }.isEmpty, "neon signs around the board")
+    check(g.board!.findEntity(named: "dressing") == nil && g.board!.findEntity(named: "sign") == nil, "no clutter around the board")
     g.prepareLevel(1)
     check(g.mapLayout == .open && g.pits.isEmpty, "the first district stays open")
     // A Gauntlet round rolls from the run's seed: the same round, the same map.
@@ -1754,9 +1711,8 @@ func mapChecks() {
     g.startGauntlet()
     check(g.gauntlet != nil, "(a run is on)")
     let first = g.mapLayout
-    let firstSigns = g.board!.findEntity(named: "dressing")!.children.count
     g.prepareLevel(g.levelID)
-    check(g.mapLayout == first && g.board!.findEntity(named: "dressing")!.children.count == firstSigns, "a Gauntlet round's map is set by its seed")
+    check(g.mapLayout == first, "a Gauntlet round's map is set by its seed")
 }
 
 @MainActor
@@ -2094,7 +2050,6 @@ func main() {
         scrapyardChecks()
         sniperChecks()
         podChecks()
-        liftChecks()
         labChecks()
         warmUpChecks()
         performanceChecks()
