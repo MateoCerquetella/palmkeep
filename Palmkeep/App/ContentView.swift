@@ -235,7 +235,6 @@ struct HeroCard: View {
         let replay = (game.progress.stars[next.id] ?? 0) > 0
         HStack(alignment: .center, spacing: 24) {
             LevelStage(card: LevelStage.headline(of: next))
-                .frame(width: 150, height: 150)
             VStack(alignment: .leading, spacing: 6) {
                 Text(started ? "Next up" : "Start here")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)

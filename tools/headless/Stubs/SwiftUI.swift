@@ -263,6 +263,7 @@ extension View {
     public func padding(_ length: CGFloat) -> AnyView { AnyView(self) }
     public func padding(_ edges: Edge.Set, _ length: CGFloat? = nil) -> AnyView { AnyView(self) }
     public func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> AnyView { AnyView(self) }
+    public func frame(depth: CGFloat?) -> AnyView { AnyView(self) }
     public func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat? = nil,
                       alignment: Alignment = .center) -> AnyView { AnyView(self) }
     public func fixedSize() -> AnyView { AnyView(self) }
