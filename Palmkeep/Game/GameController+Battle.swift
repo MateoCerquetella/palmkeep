@@ -129,7 +129,7 @@ extension GameController {
         clearClosedBreaches()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight"].contains($0.name) }
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }

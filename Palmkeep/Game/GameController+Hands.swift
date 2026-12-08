@@ -127,6 +127,7 @@ extension GameController {
         let wasInRoom = c.inRoom
         if c.perched { knockOffPerch(c) }
         c.climbTo = nil
+        c.hop = nil
         if c.shield {
             breakShield(c)
             if !charged {

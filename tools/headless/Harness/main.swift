@@ -1425,10 +1425,22 @@ func scrapyardChecks() {
     check(tough.isAlive && tough.state == .climbing && tough.position.y < -0.3, "from the second district a tough one survives and starts back")
     let hp = tough.hp
     var back = false
+    var phases: [String] = []
+    var bitLip = false
     for _ in 0..<Int(20 / dt) {
         w.step()
+        if let hook = tough.hook {
+            let name = "\(hook.phase)"
+            if phases.last != name { phases.append(name) }
+            if hook.phase == .zip, let claw = g.board?.findEntity(named: "climbHook")?.children.first {
+                bitLip = abs(claw.position.y - g.lipY - 0.002) < 0.001 && abs(simd_length(claw.position.flat - g.edgePoint(near: claw.position).flat)) < 0.01
+            }
+        }
         if tough.isAlive && !tough.inRoom && Layout.inBounds(tough.position) && tough.position.y == 0 { back = true; break }
     }
+    check(phases == ["aim", "flight", "tug", "zip", "mantle"] && bitLip,
+          "at the foot of the table it swings a grappling hook, it bites the lip, it reels up and hops over (\(phases))")
+    check(tough.hook == nil && g.board?.findEntity(named: "climbHook") == nil, "back on the board, the hook is stowed")
     check(back && hp < tough.maxHP && g.roomStats.climbed == 1,
           "it climbs the side of the table and gets back on the board (\(tough.state) at \(tough.position), hp \(Int(hp))/\(Int(tough.maxHP)))")
     w.idle(0.5)
@@ -1445,10 +1457,14 @@ func scrapyardChecks() {
     g.launch(other, along: SIMD3(-1, 0, 0), power: 2.4)
     w.idle(2)
     let rings = g.stats.ringOuts
+    while other.hook?.phase != .zip && other.isAlive { w.step() }
+    w.idle(0.2)
     g.flickCharges = 2
     g.tapFlick(other)
+    let cut = g.board?.findEntity(named: "climbHook") == nil
     w.idle(2)
     check(!other.isAlive && g.stats.ringOuts == rings + 1, "pinching a climber knocks it back down for good (another ring-out)")
+    check(cut, "knocked off its cable, the hook goes with it")
 
     // A real table bigger than the board: 1.5 m by 0.95 m under it.
     let t = World()

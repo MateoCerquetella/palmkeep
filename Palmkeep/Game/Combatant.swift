@@ -100,6 +100,10 @@ final class Combatant {
     var pitDrop = false
     /// Climbing back: the foot of the table edge it's heading for.
     var climbTo: SIMD3<Float>?
+    /// Climbing back from the floor: its grappling hook, once thrown.
+    var hook: ClimbHook?
+    /// Seconds into its hop from the tabletop up onto the board.
+    var hop: Float?
 
     init(team: Team, role: Role, card: CardKind?, stats: UnitStats, lane: Int, entity: Entity, visual: Entity) {
         id = Combatant.nextID
@@ -200,7 +204,12 @@ final class Combatant {
         case .spawning, .stunned:
             puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : .idle)
         case .climbing:
-            puppet.loop(.walk, speed: 1.4)
+            switch hook?.phase {
+            case .aim?, .flight?: puppet.loop(.attack, speed: 1.3)
+            case .tug?, .zip?: puppet.loop(.held)
+            case .mantle?: puppet.loop(.walk, speed: 2.2)
+            case nil: puppet.loop(.walk, speed: 1.4)
+            }
         case .moving:
             // Walk at the pace the feet actually cover, so they don't slide.
             let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03

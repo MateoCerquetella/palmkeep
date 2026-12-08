@@ -1016,7 +1016,7 @@ struct RewardRowView: View {
                 .frame(width: 26)
             Text(row.title)
                 .font(Look.font(18, .semibold))
-                .foregroundStyle(row.dim ? Look.tertiary : Color.white)
+                .foregroundStyle(row.dim ? Look.secondary : Color.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 12)
