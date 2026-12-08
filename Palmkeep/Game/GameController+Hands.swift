@@ -135,6 +135,10 @@ extension GameController {
             }
         }
         if c.stats.heavy {
+            if interruptStomp(c) {
+                damage(c, flickDamage, from: nil, team: .player, label: true)
+                return
+            }
             c.position += dir * 0.015
             c.stun = 0.6
             setState(c, .stunned)

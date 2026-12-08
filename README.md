@@ -22,6 +22,7 @@ A battle takes 2 to 3 minutes.
 6. **Bonus goal.** Every level has one on top of winning: flick N robots off the table, bowl a strike, don't lose a turret, win before overtime, or win on a few cards. It shows live on the scoreboard and pays 120 scrap the first time; the level tile gets a gold seal.
 7. **Grid events.** From level 3, about every 36 s from 0:40, the city's grid glitches for a few seconds and the scoreboard says so. **EMP burst**: every turret on the board, yours and theirs, goes offline for 6 s (cores don't): push. **Gravity glitch**: for 7 s flicks are free and throw 30% harder. **Laser sweep** (from the second district): a 2.5 s warning, then a laser wall crosses the board and burns every robot on the ground for 140, both sides', once each; drones fly over it. Time your deploys around it.
 8. **Bomb carriers.** From the second district some of their light robots carry a bomb with a blinking red light (faster when it's about to go). Let one reach your turret and it blows up on it (220). Flick it and it blows up where it lands, among its own side: 150 to every robot of theirs in 6 cm, a **BOMB TOSS**.
+9. **Boss fights.** Bosses stomp: a red ring grows under them for 1.3 s, then everything of yours on the ground inside it is hurt, knocked back and stunned. Flick the boss while the ring grows to cancel the stomp (**INTERRUPTED!**) and stun it. At half health a boss goes into **Overdrive**: faster, stomping more often, and from the second district it calls in escorts. The first boss stomps less often.
 
 ### Cards
 
@@ -49,7 +50,7 @@ There are 12 levels in three districts: Neon Docks, Chrome Heights and The Core.
 
 ### Feats
 
-Thirteen lifetime goals, in the launcher's Feats tab, count across the campaign and the Gauntlet: ring-outs (1, 50, 250), strikes, bomb tosses, hacks, elite bounties, a 4-chain, supply drops, 25 wins, Gauntlet runs of 5 and 10 rounds, and three stars everywhere. Each pays scrap once, and the results panel says when one lands.
+Fourteen lifetime goals, in the launcher's Feats tab, count across the campaign and the Gauntlet: ring-outs (1, 50, 250), strikes, bomb tosses, hacks, elite bounties, a 4-chain, supply drops, 25 wins, Gauntlet runs of 5 and 10 rounds, three stars everywhere, and three boss stomps cancelled. Each pays scrap once, and the results panel says when one lands.
 
 Level 1 teaches by showing. A ghost fingertip drags a card onto the board, then two robots walk in to be flicked.
 

@@ -63,6 +63,12 @@ final class Combatant {
     var bowled: Set<Int> = []
     /// Set for the boss Overlord.
     var isBoss = false
+    /// Boss fight state: time toward the next stomp, the windup left, the warning ring.
+    var bossClock: Float = 0
+    var windup: Float?
+    var telegraph: Entity?
+    var stompCount = 0
+    var enraged = false
     /// Flicked by the player's finger (feats, tutorial).
     var flicked = false
     /// An energy shield that takes the first flick (later districts' robots).

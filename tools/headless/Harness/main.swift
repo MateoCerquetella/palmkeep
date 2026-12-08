@@ -1193,6 +1193,53 @@ func featChecks() {
 }
 
 @MainActor
+func bossChecks() {
+    print("Boss fights")
+    let w = World()
+    w.setUp(level: 8)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let boss = g.spawn(.titan, team: .enemy, at: SIMD3(0, 0, -0.05), cardLevel: 1).first!
+    boss.isBoss = true
+    boss.stats.speed = 0
+    boss.stats.damage = 0
+    w.idle(0.8)
+    // Your trooper right next to it, out of its reach to fight back for a moment.
+    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.03, 0, -0.03), cardLevel: 1, count: 1).first!
+    mine.stats.speed = 0
+    mine.stats.damage = 0
+    w.idle(0.7)
+    let hp0 = mine.hp
+    let p0 = mine.position
+    w.idle(Tuning.firstStomp)
+    check(boss.windup != nil && boss.telegraph != nil, "the boss winds up a stomp (a red ring) \(Int(Tuning.firstStomp)) s in")
+    w.idle(Tuning.stompWindup + 0.1)
+    check(boss.windup == nil && boss.telegraph == nil && boss.stompCount == 1, "then stomps")
+    check(mine.hp < hp0 && simd_distance(mine.position, p0) > 0.01, "hurting and knocking back your robots nearby (\(hp0) -> \(mine.hp))")
+
+    // Flick it mid-windup: no stomp, and it reels.
+    boss.bossClock = Tuning.stompEvery
+    w.step()
+    check(boss.windup != nil, "next windup")
+    g.launch(boss, along: SIMD3(1, 0, 0), power: 1)
+    check(boss.windup == nil && boss.state == .stunned && g.stats.interrupts == 1, "a flick mid-windup interrupts it")
+    w.idle(Tuning.stompWindup + 0.2)
+    check(boss.stompCount == 1, "and the stomp never lands")
+
+    // Overdrive at half health.
+    let enemies = g.combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }.count
+    boss.hp = boss.maxHP * 0.45
+    w.step()
+    let now = g.combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }.count
+    check(boss.enraged && now > enemies, "at half health it goes into Overdrive and calls escorts (\(enemies) -> \(now))")
+    g.kill(boss, by: nil)
+    w.step()
+    check(boss.telegraph == nil, "a dead boss leaves no warning ring")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1309,6 +1356,10 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
             }
         case .skilled:
             think = 0.5
+            // A boss winding up a stomp: flick it to cancel.
+            if g.flickCharges > 0, let boss = g.combatants.first(where: { $0.isBoss && $0.windup != nil && $0.isTargetable }) {
+                g.tapFlick(boss)
+            }
             // Flick anything of theirs that's well into your half.
             if g.flickCharges > 0, let r = w.enemies.filter({ $0.position.z > 0.08 && $0.isTargetable && !$0.stats.heavy })
                 .max(by: { $0.position.z < $1.position.z }) {
@@ -1486,6 +1537,7 @@ func main() {
         hackChecks()
         gauntletChecks()
         featChecks()
+        bossChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

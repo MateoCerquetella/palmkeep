@@ -26,7 +26,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         combo = 0
         comboTimer = 0
         removeSupply()
@@ -234,6 +234,7 @@ extension GameController {
         }
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
+        tickBossAbilities(dt: dt)
         tickSupply(dt: dt)
         tickEvents(dt: dt)
         tickTutorial(dt: dt)
@@ -446,7 +447,7 @@ extension GameController {
             if level.tutorial { p.tutorialDone = true }
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
-                                            (.wins, outcome.won ? 1 : 0)]
+                                            (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()
