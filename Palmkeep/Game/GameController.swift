@@ -134,6 +134,11 @@ final class GameController {
     @ObservationIgnored var touch = TableTouch()
     @ObservationIgnored var gloves = [Glove(), Glove()]
     @ObservationIgnored var handleDrag: HandleDrag?
+    @ObservationIgnored var boardGrab: BoardGrab?
+    @ObservationIgnored var pinchStart: Float?
+    @ObservationIgnored var placingTime: Float = 0
+    /// Off in the headless placement checks, which place the board themselves.
+    static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
     @ObservationIgnored var mounted: [String: Entity] = [:]
@@ -265,9 +270,11 @@ final class GameController {
         if phase == .placing {
             syncTableHighlights()
             updateTouchPlacement(dt: realDT)
+            autoPlace(dt: realDT)
             return
         }
         guard board != nil else { return }
+        updateTwoHandGrab()
         Profile.measure("tray") { animateTray(dt: realDT) }
         Profile.measure("panels") { layoutPanels() }
         if paused || photoFreeze { return }
@@ -408,8 +415,9 @@ final class GameController {
         for (id, entity) in mounted where !id.hasPrefix("pop-") && !id.hasPrefix("cost-") {
             switch id {
             case "scoreboard":
-                entity.position = SIMD3<Float>(0, 0.16, -Layout.halfDepth - 0.02)
-                entity.isEnabled = phase == .battle
+                // High enough to clear their core and its health bar; hidden under the pause panel.
+                entity.position = SIMD3<Float>(0, 0.21, -Layout.halfDepth - 0.03)
+                entity.isEnabled = phase == .battle && !paused
             case "panel":
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
                 // The Gauntlet's augment draft makes the results taller: lift it clear of the far rail.

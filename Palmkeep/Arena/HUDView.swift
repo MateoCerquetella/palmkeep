@@ -323,6 +323,14 @@ struct TrayBar: View {
 
     var body: some View {
         HStack(spacing: 18) {
+            // Pause within reach, on the tray in front of you (the scoreboard is across the board).
+            Button {
+                game.pause()
+            } label: {
+                Image(systemName: "pause.fill").font(.system(size: 30, weight: .black))
+            }
+            .buttonStyle(.neonIcon())
+            .accessibilityLabel("Pause")
             HStack(spacing: 6) {
                 Image(systemName: "bolt.fill").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
                 Text("\(Int(game.energyShown))")
@@ -552,9 +560,6 @@ struct BriefView: View {
             }
             .buttonStyle(.neon(level.isBoss ? Look.red : Look.cyan))
             BoardControls(game: game)
-            Button("All levels", systemImage: "map.fill") { openMenu() }
-                .font(Look.label(20))
-                .buttonStyle(.neon(.white, prominent: false))
         }
         .padding(34)
         .frame(width: 640)
@@ -682,16 +687,9 @@ struct BoardControls: View {
                 Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
                     .buttonStyle(.neonIcon())
                     .accessibilityLabel("Bigger board")
-                Button { game.rotateBoard(by: .pi / 8) } label: { Image(systemName: "rotate.right") }
-                    .buttonStyle(.neonIcon())
-                    .accessibilityLabel("Turn the board")
-                Button { game.fitToTable() } label: {
-                    Label("Fit table", systemImage: "rectangle.dashed").font(Look.label(18))
-                }
-                .buttonStyle(.neon(Look.cyan, prominent: false))
-                .accessibilityLabel("Fit the board to the table")
             }
-            Label("or drag the board's glowing corners", systemImage: "arrow.up.left.and.arrow.down.right")
+            Label("Pinch with both hands: pull apart to resize, turn to rotate. Pinch the board to slide it.",
+                  systemImage: "hands.and.sparkles.fill")
                 .font(Look.body(16))
                 .foregroundStyle(.white.opacity(0.55))
         }
@@ -886,7 +884,6 @@ struct PauseView: View {
             BoardControls(game: game)
             HStack(spacing: 14) {
                 Button("Restart", systemImage: "arrow.counterclockwise") { game.retry() }
-                Button("Move board", systemImage: "hand.point.up.left") { game.resetToPlacement() }
                 Button("Levels", systemImage: "map.fill") { openMenu() }
             }
             .font(Look.label(22))

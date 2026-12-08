@@ -69,6 +69,10 @@ extension GameController {
 
     func placeInFront() {
         guard phase == .placing else { return }
+        if let table = tableInFront() {
+            placeOnTable(table, near: table.center)
+            return
+        }
         Layout.halfWidth = Layout.defaultHalfWidth
         var point = GameController.fallbackBoardPoint
         if let head = tracking.devicePose() {
@@ -95,22 +99,8 @@ extension GameController {
         let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: Tuning.boardScaleRange)
         Layout.halfWidth = fit.halfWidth
         boardSize = fit.scale
-        placeBoard(at: fit.center, yaw: fit.yaw)
+        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift, 0), yaw: fit.yaw)
         say("Fitted to your table", for: 2)
-    }
-
-    /// The brief's "Fit to table": the board fills the table it sits on again.
-    func fitToTable() {
-        guard let board, phase == .ready || phase == .results else { return }
-        let here = board.position(relativeTo: nil)
-        let under = table(under: here) ?? tracking.tables.values.min {
-            simd_distance($0.center, here) < simd_distance($1.center, here)
-        }
-        guard let table = under else {
-            say("No table found yet: look around the table for a moment", for: 2.5)
-            return
-        }
-        placeOnTable(table, near: here)
     }
 
     /// Point at your table and hold a fingertip still on it: that's where your side of the board
@@ -196,6 +186,12 @@ extension GameController {
         newBoard.addChild(effects.root)
         let grips = Models.handles()
         newBoard.addChild(grips)
+        // The whole board is a grip outside battle: pinch anywhere on it and drag to slide it.
+        let surface = Entity()
+        surface.name = "handle-surface"
+        Models.interactive(surface, size: SIMD3<Float>(Layout.halfWidth * 2, 0.004, Layout.halfDepth * 2),
+                           center: SIMD3<Float>(0, -0.001, 0), hover: false)
+        newBoard.addChild(surface)
         handles = grips
         let newTray = Entity()
         newTray.name = "tray"
@@ -210,6 +206,7 @@ extension GameController {
 
     /// Back to picking a table ("Move the board" with a fresh spot).
     func resetToPlacement() {
+        placingTime = 0
         clearBattlefield()
         board?.removeFromParent()
         board = nil
@@ -231,10 +228,12 @@ extension GameController {
     /// `world` is the drag point in scene space.
     func dragHandle(named name: String, to world: SIMD3<Float>) {
         guard let board, let parent = board.parent else { return }
+        // Mid-fight the board stays put: pinch-drags on it there are for cards and flicks.
+        guard boardAdjustable else { return }
         let p = parent.convert(position: world, from: nil)
         if handleDrag == nil {
             let kind: HandleDrag.Kind
-            if name == "handle-move" {
+            if name == "handle-move" || name == "handle-surface" {
                 kind = .move
             } else if let i = Int(name.split(separator: "-").last ?? "") {
                 kind = .corner(i)
@@ -287,11 +286,6 @@ extension GameController {
         boardSize = min(max(size, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
         board?.scale = SIMD3<Float>(repeating: boardSize)
         say("Board \(Int((boardSize * 100).rounded()))%", for: 1)
-    }
-
-    func rotateBoard(by angle: Float) {
-        guard let board else { return }
-        board.orientation = yawRotation(boardYaw + angle)
     }
 
     /// Board space from scene space.

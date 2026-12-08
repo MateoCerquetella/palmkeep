@@ -70,6 +70,13 @@ struct ArenaView: View {
                 }
                 .onEnded { value in game.handleDragEnded(on: value.entity) }
         )
+        // Look at the board and pinch with both hands, then pull apart or together: resize it.
+        .simultaneousGesture(
+            MagnifyGesture()
+                .targetedToAnyEntity()
+                .onChanged { value in game.pinchZoom(Float(value.magnification)) }
+                .onEnded { _ in game.endPinchZoom() }
+        )
         .task {
             await appModel.tracking.start()
         }

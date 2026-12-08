@@ -33,6 +33,12 @@ extension HandPose {
         littleTip = littleKnuckle + SIMD3(0, -0.045, -0.01)
     }
 
+    /// A hand pinching (index on thumb) at `p`.
+    init(pinchAt p: SIMD3<Float>) {
+        self.init(flickAt: p, loaded: false)
+        indexTip = thumbTip + SIMD3(0.006, 0, -0.004)
+    }
+
     /// The same hand with the joint chains a real one has (for the gloves).
     func withOutline() -> HandPose {
         var pose = self
@@ -733,16 +739,13 @@ func tableFitChecks() {
     g.resetToPlacement()
     g.tracking.injectTable(table)
     g.placeOnTable(table, near: table.center)
-    check(g.phase == .ready && simd_distance(g.board!.position, table.center) < 0.001, "picking a table puts the board on it")
+    check(g.phase == .ready && simd_distance(g.board!.position, table.center + SIMD3(0, Tuning.tableLift, 0)) < 0.001,
+          "picking a table puts the board on it, a hair above ARKit's plane")
     check(abs(Layout.halfWidth - end.halfWidth) < 0.001 && abs(g.boardScale - end.scale) < 0.001, "fitted edge to edge")
     let towers = g.combatants.filter { if case .tower = $0.role { return true } else { return false } }
     check(towers.allSatisfy { Layout.inBounds($0.position) } && towers.contains { abs(abs($0.position.x) - Layout.halfWidth * 0.625) < 0.001 },
           "the side lanes and turrets spread with the width")
     check(g.board?.findEntity(named: "handle-corner-0") != nil, "the corners can still resize it")
-    // Resize, then Fit to table puts it back.
-    g.setBoardSize(1)
-    g.fitToTable()
-    check(abs(g.boardScale - end.scale) < 0.001, "Fit table fills the table again")
     w.fight()
     w.idle(3)
     check(g.combatants.filter { $0.isAlive && $0.role == .unit }.allSatisfy { Layout.inBounds($0.position, margin: 0.01) }, "units stay on the wider board")
@@ -1276,6 +1279,67 @@ func pitChecks() {
 }
 
 @MainActor
+func grabChecks() {
+    print("Board: two-hand grab, auto placement")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    let board = g.board!
+    let s0 = g.boardScale
+    let p0 = board.position
+    let y0 = g.boardYaw
+    let c = p0 + SIMD3<Float>(0, 0.1, 0.2)
+    // Both hands pinch 20 cm apart, then pull to 30 cm apart, both moved 10 cm right.
+    w.step(left: HandPose(pinchAt: c + SIMD3(-0.1, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.1, 0, 0)))
+    check(g.boardGrab != nil, "pinching with both hands grabs the board")
+    for k in 1...10 {
+        let t = Float(k) / 10
+        let shift = SIMD3<Float>(0.1 * t, 0, 0)
+        w.step(left: HandPose(pinchAt: c + shift + SIMD3(-0.1 - 0.05 * t, 0, 0)),
+               right: HandPose(pinchAt: c + shift + SIMD3(0.1 + 0.05 * t, 0, 0)))
+    }
+    check(abs(g.boardScale - min(Tuning.boardScaleRange.upperBound, s0 * 1.5)) < 0.02, "pulling the hands apart grows it (\(s0) -> \(g.boardScale))")
+    check(abs(board.position.x - p0.x - 0.1) < 0.01, "moving both hands slides it")
+    // Turn the hands: the board turns with them.
+    let l = c + SIMD3<Float>(0.1, 0, 0) + SIMD3(-0.15 * cos(0.4), 0, 0.15 * sin(0.4))
+    let r = c + SIMD3<Float>(0.1, 0, 0) + SIMD3(0.15 * cos(0.4), 0, -0.15 * sin(0.4))
+    w.step(left: HandPose(pinchAt: l), right: HandPose(pinchAt: r))
+    check(abs(abs(g.boardYaw - y0) - 0.4) < 0.05, "turning the hands turns it (\(g.boardYaw - y0))")
+    w.step()
+    check(g.boardGrab == nil && abs(g.boardSize - g.boardScale) < 1e-4, "letting go keeps the new size")
+    // Mid-battle it stays put.
+    w.fight()
+    let held = board.position
+    w.step(left: HandPose(pinchAt: c + SIMD3(-0.1, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.1, 0, 0)))
+    w.step(left: HandPose(pinchAt: c + SIMD3(-0.2, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.2, 0, 0.1)))
+    check(g.boardGrab == nil && board.position == held, "not during a fight")
+    g.dragHandle(named: "handle-surface", to: board.position + SIMD3(0.1, 0, 0))
+    check(g.handleDrag == nil, "dragging the board mid-fight does nothing")
+    g.pause()
+    g.dragHandle(named: "handle-surface", to: board.position(relativeTo: nil))
+    g.dragHandle(named: "handle-surface", to: board.position(relativeTo: nil) + SIMD3(0.05, 0, 0))
+    g.endHandleDrag()
+    check(abs(board.position.x - held.x - 0.05) < 0.005, "paused, pinch the board and drag to slide it")
+    g.resume()
+
+    // Auto placement: a table in front gets the board at once; with none, it lands in front after a moment.
+    GameController.autoPlaces = true
+    g.resetToPlacement()
+    let table = TableSurface(center: SIMD3(0, 0.72, -0.8), yaw: 0, width: 1.0, depth: 0.7)
+    g.tracking.injectTable(table)
+    w.step()
+    check(g.phase == .ready && simd_distance(g.board!.position(relativeTo: nil), table.center + SIMD3(0, Tuning.tableLift, 0)) < 0.01,
+          "a table in front gets the board on its own")
+    g.tracking.injectTable(nil)
+    g.resetToPlacement()
+    w.idle(1)
+    check(g.phase == .placing, "no table: it waits a moment")
+    w.idle(Tuning.autoPlaceAfter)
+    check(g.phase == .ready && g.board != nil, "then puts the board in front of you")
+    GameController.autoPlaces = false
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1546,6 +1610,7 @@ func gauntletReport(runs: Int) {
 @MainActor
 func main() {
     GameController.persistsProgress = false
+    GameController.autoPlaces = false
     if ProcessInfo.processInfo.environment["NO_ART"] != "1" { FakeArt.install() }
     let env = ProcessInfo.processInfo.environment
     let runs = Int(env["RUNS"] ?? "") ?? 4
@@ -1575,6 +1640,7 @@ func main() {
         featChecks()
         bossChecks()
         pitChecks()
+        grabChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

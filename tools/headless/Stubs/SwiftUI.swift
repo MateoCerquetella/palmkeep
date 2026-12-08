@@ -371,6 +371,18 @@ public struct DragGesture: Gesture {
     public init() {}
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
+public struct MagnifyGesture: Gesture {
+    public init() {}
+    public func targetedToAnyEntity() -> EntityTargetedMagnify { EntityTargetedMagnify() }
+}
+public struct EntityTargetedMagnify: Gesture {
+    public struct Value {
+        @MainActor public var entity: Entity { Entity() }
+        public var magnification: CGFloat { 1 }
+    }
+    public func onEnded(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedMagnify { self }
+    public func onChanged(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedMagnify { self }
+}
 public struct EntityTargetedGesture: Gesture {
     public struct Value {
         @MainActor public var entity: Entity { Entity() }

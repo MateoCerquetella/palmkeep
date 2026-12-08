@@ -116,7 +116,7 @@ struct ContentView: View {
             case .open:
                 if game.phase == .placing {
                     VStack(alignment: .trailing, spacing: 6) {
-                        Text("Look at your table and pinch, or touch it with a fingertip and hold.")
+                        Text("The board lands on the table in front of you by itself. Or look at a table and pinch to put it there.")
                             .font(Look.label(16)).foregroundStyle(.secondary)
                         Button("Put it in front of me", systemImage: "rectangle.portrait.and.arrow.forward") { game.placeInFront() }
                             .buttonStyle(.neon(Look.cyan, prominent: false))
