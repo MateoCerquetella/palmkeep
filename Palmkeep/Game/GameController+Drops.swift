@@ -153,7 +153,7 @@ extension GameController {
         play(.bigExplode, at: crate.spot)
         for other in combatants where other.team == c.team && other.isTargetable
             && simd_distance(other.flat, crate.ground) < Tuning.supplyBlastRadius + other.stats.radius {
-            damage(other, other.isStructure ? Tuning.supplyBlast * 0.4 : Tuning.supplyBlast, from: nil, team: .player, label: true)
+            damage(other, other.isStructure ? Tuning.supplyBlast * 0.4 : Tuning.supplyBlast, from: nil, team: .player)
         }
         stats.crateBombs += 1
         energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)

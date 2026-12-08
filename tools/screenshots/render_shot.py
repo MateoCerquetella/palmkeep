@@ -44,9 +44,73 @@ def material(color, unlit=False, opacity=1.0, rough=0.7):
     return m
 
 
+_pbr = {}
+
+
+def pbr_material(color, look, opacity=1.0):
+    """A RealityKit PhysicallyBasedMaterial: tint, roughness, metallic, emission and (when the
+    snapshot names them) the albedo / normal / roughness textures, tiled by uvScale over the
+    box's top face (object coordinates, so it needs no UVs)."""
+    key = json.dumps([color, look, round(opacity, 2)], sort_keys=True)
+    if key in _pbr:
+        return _pbr[key]
+    m = bpy.data.materials.new("pbr")
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = look.get("rough", 0.5)
+    b.inputs["Metallic"].default_value = look.get("metal", 0)
+    em = look.get("emissive", [0, 0, 0, 1])
+    if look.get("emissiveIntensity", 0) > 0 and max(em[:3]) > 0:
+        b.inputs["Emission Color"].default_value = (*em[:3], 1)
+        b.inputs["Emission Strength"].default_value = look["emissiveIntensity"]
+    b.inputs["Base Color"].default_value = (*color[:3], 1)
+    b.inputs["Alpha"].default_value = opacity
+    if look.get("albedo"):
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        to01 = nt.nodes.new("ShaderNodeMapping")
+        to01.inputs["Location"].default_value = (0.5, 0.5, 0.5)
+        to01.inputs["Scale"].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(coord.outputs["Object"], to01.inputs["Vector"])
+        tile = nt.nodes.new("ShaderNodeMapping")
+        sx, sy = look.get("uvScale", [1, 1])
+        tile.inputs["Scale"].default_value = (sx, sy, 1)
+        nt.links.new(to01.outputs["Vector"], tile.inputs["Vector"])
+
+        def image(path, color_data):
+            t = nt.nodes.new("ShaderNodeTexImage")
+            t.image = bpy.data.images.load(os.path.join(ROOT, path), check_existing=True)
+            if not color_data:
+                t.image.colorspace_settings.name = "Non-Color"
+            nt.links.new(tile.outputs["Vector"], t.inputs["Vector"])
+            return t
+        alb = image(look["albedo"], True)
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1
+        nt.links.new(alb.outputs["Color"], mix.inputs[6])
+        mix.inputs[7].default_value = (*color[:3], 1)
+        nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+        if look.get("roughMap"):
+            r = image(look["roughMap"], False)
+            nt.links.new(r.outputs["Color"], b.inputs["Roughness"])
+        if look.get("normal"):
+            n = image(look["normal"], False)
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    _pbr[key] = m
+    return m
+
+
+ROOT = os.environ.get("ROOT", os.getcwd())
+
+
 def setup():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _mats.clear()
+    _pbr.clear()
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -66,7 +130,7 @@ def setup():
         o.scale = size
         o.data.materials.append(material(color, rough=rough))
         return o
-    slab("Table", (1.5, 0.95, 0.04), (0, 0.05, -0.0365), (0.30, 0.18, 0.10), 0.45)
+    slab("Table", (1.5, 0.95, 0.04), (0, 0.05, -0.032), (0.30, 0.18, 0.10), 0.45)
     for sx in (-1, 1):
         for sy in (-1, 1):
             slab("TableLeg", (0.05, 0.05, 0.72), (sx * 0.68, 0.05 + sy * 0.42, -0.4165), (0.38, 0.24, 0.14))
@@ -146,7 +210,10 @@ def place_prim(p):
         o = bpy.context.object
         o.matrix_world = C @ Matrix(p["matrix"]) @ CI @ Matrix.Diagonal((hx, hz, hy, 1))
     color = p.get("color", [1, 1, 1, 1])
-    o.data.materials.append(material(color, unlit=p.get("unlit", False), opacity=p.get("opacity", 1)))
+    if "pbr" in p:
+        o.data.materials.append(pbr_material(color, p["pbr"], opacity=p.get("opacity", 1)))
+    else:
+        o.data.materials.append(material(color, unlit=p.get("unlit", False), opacity=p.get("opacity", 1)))
 
 
 def place_hands(hands):

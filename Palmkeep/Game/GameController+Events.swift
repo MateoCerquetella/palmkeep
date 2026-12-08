@@ -160,7 +160,7 @@ extension GameController {
         for c in combatants where c.role == .unit && c.isTargetable && !c.isFlying
             && !event.burned.contains(ObjectIdentifier(c)) && abs(c.position.x - x) < Tuning.laserReach + c.stats.radius {
             event.burned.insert(ObjectIdentifier(c))
-            damage(c, Tuning.laserDamage, from: nil, team: c.team == .player ? .enemy : .player, label: true)
+            damage(c, Tuning.laserDamage, from: nil, team: c.team == .player ? .enemy : .player)
             effects.sparks(at: c.aimPoint, color: Palette.red, count: 6, speed: 0.14)
             fried += 1
         }

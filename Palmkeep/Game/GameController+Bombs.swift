@@ -56,7 +56,7 @@ extension GameController {
         var robots = 0
         for other in combatants where other !== c && other.team == side && other.isTargetable
             && simd_distance(other.flat, SIMD2<Float>(p.x, p.z)) < Tuning.bombRadius + other.stats.radius {
-            damage(other, other.isStructure ? Tuning.bombStructure : Tuning.bombBlast, from: nil, team: side.opponent, label: true)
+            damage(other, other.isStructure ? Tuning.bombStructure : Tuning.bombBlast, from: nil, team: side.opponent)
             if other.role == .unit { robots += 1 }
         }
         kill(c, by: nil)

@@ -76,8 +76,10 @@ enum Layout {
         }
         // A couple of centimetres in from each edge, so the corner handles stay on the table.
         let margin: Float = 0.03
-        let scale = min(max((along - margin) / (2 * halfDepth), scaleRange.lowerBound), scaleRange.upperBound)
-        let width = min(max((across - margin) / scale / 2, widthRange.lowerBound), widthRange.upperBound)
+        // The slab's rim stands outside the play area on every side.
+        let rim = Slab.rim
+        let scale = min(max((along - margin) / (2 * (halfDepth + rim)), scaleRange.lowerBound), scaleRange.upperBound)
+        let width = min(max((across - margin) / scale / 2 - rim, widthRange.lowerBound), widthRange.upperBound)
         return TableFit(center: table.center, yaw: atan2(axis.x, axis.z), scale: scale, halfWidth: width)
     }
     /// Your half ends a little short of the middle line.

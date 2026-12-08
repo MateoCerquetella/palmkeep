@@ -1,15 +1,27 @@
 import SwiftUI
 
 // The in-world UI: every piece is a small SwiftUI view in a RealityView attachment, so text is
-// real, crisp type. Few words, big numbers, the game's colours. (1 m is about 1360 points.)
+// real, crisp type. 1 m is about 1360 points; the far panels sit about a metre from your eyes.
+// One quiet look: dark plates with a hairline edge, SF Pro, sentence case, colour only where it
+// means something (cyan is yours, red is theirs, gold is a reward).
 
 enum Look {
-    static let cyan = Color(red: 0.20, green: 0.90, blue: 1.00)
-    static let red = Color(red: 1.00, green: 0.30, blue: 0.38)
-    static let gold = Color(red: 1.00, green: 0.82, blue: 0.32)
-    static let magenta = Color(red: 1.00, green: 0.34, blue: 0.86)
-    static let lime = Color(red: 0.60, green: 1.00, blue: 0.45)
-    static let ink = Color(red: 0.04, green: 0.05, blue: 0.09)
+    /// Yours.
+    static let cyan = Color(red: 0.32, green: 0.82, blue: 1.00)
+    /// Theirs.
+    static let red = Color(red: 1.00, green: 0.38, blue: 0.38)
+    /// Rewards only: stars, scrap, feats.
+    static let gold = Color(red: 1.00, green: 0.80, blue: 0.36)
+    /// Room and grid events.
+    static let violet = Color(red: 0.74, green: 0.58, blue: 1.00)
+    /// Something on your side (a helpful protocol, an augment).
+    static let green = Color(red: 0.46, green: 0.88, blue: 0.58)
+    /// The plate behind every in-world panel (#0E1116).
+    static let plate = Color(red: 0.055, green: 0.067, blue: 0.086)
+    static let secondary = Color.white.opacity(0.6)
+    static let tertiary = Color.white.opacity(0.4)
+    static let fill = Color.white.opacity(0.07)
+    static let hairline = Color.white.opacity(0.1)
 
     static func tone(_ t: Popup.Tone) -> Color {
         switch t {
@@ -17,141 +29,197 @@ enum Look {
         case .cyan: return cyan
         case .red: return red
         case .gold: return gold
-        case .magenta: return magenta
-        case .lime: return lime
+        case .magenta: return violet
+        case .lime: return green
         }
     }
 
     static func rarity(_ card: CardKind) -> Color {
         switch card.rarity {
-        case .common: return cyan
-        case .rare: return lime
-        case .epic: return magenta
-        case .legendary: return gold
+        case .common: return Color(white: 0.78)
+        case .rare: return Color(red: 0.38, green: 0.66, blue: 1.00)
+        case .epic: return Color(red: 0.74, green: 0.52, blue: 1.00)
+        case .legendary: return Color(red: 1.00, green: 0.62, blue: 0.26)
         }
     }
 
-    // Chakra Petch (SIL OFL, Resources/Fonts): squared, cut-corner letters that read as machine HUD text.
-    static func display(_ size: CGFloat) -> Font { .custom("ChakraPetch-Bold", size: size) }
-    static func label(_ size: CGFloat) -> Font { .custom("ChakraPetch-SemiBold", size: size) }
-    static func body(_ size: CGFloat) -> Font { .custom("ChakraPetch-Medium", size: size) }
-}
-
-/// A rectangle with its top-left and bottom-right corners cut at 45°: the frame of every panel,
-/// tile, chip and button.
-struct Chamfer: Shape {
-    var cut: CGFloat = 14
-
-    func path(in r: CGRect) -> Path {
-        let c = min(cut, r.width / 2, r.height / 2)
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + c, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - c))
-        p.addLine(to: CGPoint(x: r.maxX - c, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY + c))
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// Buttons: a filled chamfered slab (prominent) or a neon outline (ghost), uppercase, with gaze highlight.
-struct NeonButtonStyle: ButtonStyle {
-    var tint: Color = Look.cyan
-    var prominent = true
-    var cut: CGFloat = 12
-
-    func makeBody(configuration: Configuration) -> some View {
-        NeonButtonBody(label: configuration.label, pressed: configuration.isPressed, tint: tint,
-                       prominent: prominent, cut: cut)
-    }
-}
-
-private struct NeonButtonBody: View {
-    let label: ButtonStyleConfiguration.Label
-    let pressed: Bool
-    let tint: Color
-    let prominent: Bool
-    let cut: CGFloat
-    @Environment(\.isEnabled) private var enabled
-
-    var body: some View {
-        let shape = Chamfer(cut: cut)
-        label
-            .font(Look.label(20))
-            .textCase(.uppercase)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .foregroundStyle(prominent ? Look.ink : tint)
-            .background(shape.fill(prominent ? tint : tint.opacity(0.1)))
-            .overlay(shape.stroke(tint.opacity(prominent ? 1 : 0.75), lineWidth: 1.5))
-            .shadow(color: tint.opacity(prominent && enabled ? 0.5 : 0), radius: 10)
-            .opacity(enabled ? (pressed ? 0.75 : 1) : 0.35)
-            .scaleEffect(pressed ? 0.97 : 1)
-            .contentShape(.hoverEffect, shape)
-            .hoverEffect()
-    }
-}
-
-extension ButtonStyle where Self == NeonButtonStyle {
-    static func neon(_ tint: Color = Look.cyan, prominent: Bool = true) -> NeonButtonStyle {
-        NeonButtonStyle(tint: tint, prominent: prominent)
-    }
-    /// A square icon button (+, −, pause).
-    static func neonIcon(_ tint: Color = .white) -> NeonButtonStyle { NeonButtonStyle(tint: tint, prominent: false, cut: 8) }
-}
-
-/// The game's name with a cyan/magenta split, like a signal slightly out of phase.
-struct GlitchTitle: View {
-    let text: String
-    var size: CGFloat = 52
-
-    var body: some View {
-        ZStack {
-            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(Look.magenta).offset(x: -2.5, y: 1)
-            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(Look.cyan).offset(x: 2.5, y: -1)
-            Text(text).font(Look.display(size)).tracking(size * 0.14).foregroundStyle(.white)
+    static func rarityName(_ card: CardKind) -> String {
+        switch card.rarity {
+        case .common: return "Common"
+        case .rare: return "Rare"
+        case .epic: return "Epic"
+        case .legendary: return "Legendary"
         }
-        .lineLimit(1)
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text.capitalized)
+    }
+
+    /// SF Pro at a fixed size (attachments don't follow Dynamic Type's window sizes).
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .system(size: size, weight: weight) }
+    /// Scoreboard and counter digits: SF Pro Rounded Heavy. Pair with `.monospacedDigit()`.
+    static func digits(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy, design: .rounded) }
+    /// The logo only (Chakra Petch Bold, SIL OFL, Resources/Fonts).
+    static func logo(_ size: CGFloat) -> Font { .custom("ChakraPetch-Bold", size: size) }
+
+    /// Panels in: a small settle. Out: quick.
+    static let panelIn = Animation.spring(duration: 0.35, bounce: 0.15)
+    static let panelOut = Animation.easeOut(duration: 0.2)
+}
+
+extension String {
+    /// Some game strings still arrive in capitals ("TURRET DOWN"): show those in sentence case.
+    /// Mixed-case text passes through untouched.
+    var sentenceCased: String {
+        guard contains(where: { $0.isLetter }), !contains(where: { $0.isLowercase }) else { return self }
+        var s = lowercased()
+        for (word, keep) in [("emp", "EMP"), ("zero-g", "Zero-G"), ("ai", "AI"), ("overlord", "Overlord"), ("gauntlet", "Gauntlet")] {
+            s = s.replacingOccurrences(of: "\\b\(word)\\b", with: keep, options: .regularExpression)
+        }
+        if let i = s.firstIndex(where: { $0.isLetter || $0.isNumber }), s[i].isLetter {
+            s.replaceSubrange(i...i, with: String(s[i]).uppercased())
+        }
+        return s
     }
 }
 
-/// Dark glass with a cut-corner neon edge: the frame every panel shares.
-struct NeonPanel: ViewModifier {
-    var accent: Color = Look.cyan
-    var radius: CGFloat = 28
+// MARK: - Plates and buttons
+
+/// The frame every in-world panel shares: a near-opaque dark plate with a 1 pt inner edge.
+/// Opaque on purpose: glass would blur the board behind it.
+struct Plate: ViewModifier {
+    var radius: CGFloat = 24
 
     func body(content: Content) -> some View {
-        let shape = Chamfer(cut: radius * 0.7)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(Look.ink.opacity(0.93), in: shape)
-            .overlay(shape.stroke(accent.opacity(0.75), lineWidth: 1.5))
-            // A bright tab along the top edge, just past the cut corner: the panel's "label".
-            .overlay(ZStack(alignment: .topLeading) {
-                Color.clear
-                Rectangle().fill(accent).frame(width: 64, height: 4).offset(x: radius * 0.7 + 10, y: -1.5)
-            })
-            .shadow(color: accent.opacity(0.35), radius: 18)
+            .background(Look.plate.opacity(0.9), in: shape)
+            .overlay(shape.strokeBorder(Look.hairline, lineWidth: 1))
+    }
+}
+
+/// Panels settle in (scale 0.94 to 1 and fade) when they appear.
+struct PanelEntrance: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 0.94)
+            .opacity(shown ? 1 : 0)
+            .onAppear { withAnimation(Look.panelIn) { shown = true } }
     }
 }
 
 extension View {
-    func neonPanel(_ accent: Color = Look.cyan, radius: CGFloat = 28) -> some View {
-        modifier(NeonPanel(accent: accent, radius: radius))
+    func plate(radius: CGFloat = 24) -> some View { modifier(Plate(radius: radius)) }
+    func panelEntrance() -> some View { modifier(PanelEntrance()) }
+}
+
+/// In-world buttons: a filled capsule (primary), a quiet capsule (secondary) or a 60 pt circle
+/// (icon). Every one is at least 60 pt tall, the visionOS hit target.
+struct HUDButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, icon }
+    var kind: Kind = .secondary
+    var tint: Color = Look.cyan
+    /// Fill the width it's given (a grid of buttons) instead of hugging the label.
+    var wide = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        HUDButtonBody(label: configuration.label, pressed: configuration.isPressed, kind: kind, tint: tint, wide: wide)
+    }
+}
+
+private struct HUDButtonBody: View {
+    let label: ButtonStyleConfiguration.Label
+    let pressed: Bool
+    let kind: HUDButtonStyle.Kind
+    let tint: Color
+    let wide: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        Group {
+            if kind == .icon {
+                label
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 60, height: 60)
+                    .background(Color.white.opacity(0.12), in: Circle())
+                    .contentShape(.hoverEffect, Circle())
+            } else if wide {
+                styled(label.frame(maxWidth: .infinity, minHeight: 60))
+            } else {
+                styled(label.fixedSize().frame(minHeight: 60))
+            }
+        }
+        .opacity(enabled ? 1 : 0.4)
+        .scaleEffect(pressed ? 0.96 : 1)
+        .animation(.spring(duration: 0.2, bounce: 0.2), value: pressed)
+        .hoverEffect()
     }
 
-    /// A dark outline and a coloured glow, so a word reads over any room.
-    func outlined(_ glow: Color) -> some View {
-        self
-            .shadow(color: .black.opacity(0.9), radius: 0, x: 2, y: 2)
-            .shadow(color: .black.opacity(0.9), radius: 0, x: -1, y: -1)
-            .shadow(color: glow.opacity(0.8), radius: 10)
+    private func styled(_ content: some View) -> some View {
+        let primary = kind == .primary
+        return content
+            .font(Look.font(primary ? 22 : 20, .semibold))
+            .lineLimit(1)
+            .foregroundStyle(primary ? Look.plate : Color.white)
+            .padding(.horizontal, primary ? 32 : 24)
+            .background(primary ? tint : Color.white.opacity(0.12), in: Capsule())
+            .contentShape(.hoverEffect, Capsule())
+    }
+}
+
+extension ButtonStyle where Self == HUDButtonStyle {
+    static func hud(_ kind: HUDButtonStyle.Kind = .secondary, tint: Color = Look.cyan, wide: Bool = false) -> HUDButtonStyle {
+        HUDButtonStyle(kind: kind, tint: tint, wide: wide)
+    }
+}
+
+/// A grouped list inside a panel: rows on a slightly lighter card, hairlines between them.
+struct InfoRow<Value: View>: View {
+    let symbol: String
+    let label: String
+    var tint: Color = Look.secondary
+    let value: Value
+
+    init(symbol: String, label: String, tint: Color = Look.secondary, @ViewBuilder value: () -> Value) {
+        self.symbol = symbol
+        self.label = label
+        self.tint = tint
+        self.value = value()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 26)
+            Text(label)
+                .font(Look.font(18))
+                .foregroundStyle(Look.secondary)
+                .lineLimit(1)
+                .fixedSize()
+            Spacer(minLength: 12)
+            value
+        }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 48)
+    }
+}
+
+/// A hairline between grouped rows.
+struct RowDivider: View {
+    /// Lines up with the row's text, past its icon.
+    var inset: CGFloat = 56
+
+    var body: some View {
+        Rectangle().fill(Look.hairline).frame(height: 1).padding(.leading, inset)
+    }
+}
+
+extension View {
+    /// The lighter card a group of rows sits on.
+    func rowGroup() -> some View {
+        self.background(Look.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -163,15 +231,14 @@ struct PopupView: View {
     @State private var gone = false
 
     var body: some View {
-        let color = Look.tone(popup.tone)
-        content(color)
-            .scaleEffect(shown ? 1 : (popup.style == .banner ? 1.8 : 1.5))
+        content(Look.tone(popup.tone))
+            .scaleEffect(shown ? 1 : (popup.style == .banner ? 1.25 : 0.85))
             .opacity(gone ? 0 : (shown ? 1 : 0))
             .onAppear {
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.55)) { shown = true }
+                withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true }
                 if popup.style != .hint {
-                    let fade = max(0.1, Double(popup.life) - 0.35)
-                    withAnimation(.easeIn(duration: 0.3).delay(fade)) { gone = true }
+                    let fade = max(0.1, Double(popup.life) - 0.2)
+                    withAnimation(Look.panelOut.delay(fade)) { gone = true }
                 }
             }
             .allowsHitTesting(false)
@@ -180,41 +247,41 @@ struct PopupView: View {
     @ViewBuilder
     private func content(_ color: Color) -> some View {
         switch popup.style {
-        case .damage:
-            Text(popup.text)
-                .font(Look.display(34))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .outlined(color)
         case .callout:
-            VStack(spacing: 0) {
-                Text(popup.text).font(Look.display(44)).foregroundStyle(color).outlined(color)
-                if let detail = popup.detail {
-                    Text(detail).font(Look.display(30)).foregroundStyle(.white).outlined(color)
-                }
-            }
-        case .banner:
             VStack(spacing: 2) {
-                Text(popup.text)
-                    .font(Look.display(110))
-                    .tracking(4)
-                    .foregroundStyle(LinearGradient(colors: [.white, color], startPoint: .top, endPoint: .bottom))
-                    .outlined(color)
+                Text(popup.text.sentenceCased).font(Look.font(28, .bold)).foregroundStyle(color)
                 if let detail = popup.detail {
-                    Text(detail).font(Look.display(40)).tracking(3).foregroundStyle(color).outlined(color)
+                    Text(detail.sentenceCased).font(Look.font(20, .semibold)).foregroundStyle(.white.opacity(0.85))
                 }
             }
+            .lineLimit(1)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .plate(radius: 20)
+            .fixedSize()
+        case .banner:
+            VStack(spacing: 4) {
+                Text(popup.text.sentenceCased)
+                    .font(.system(size: 88, weight: .heavy, design: .rounded))
+                    .foregroundStyle(color)
+                if let detail = popup.detail {
+                    Text(detail.sentenceCased).font(Look.font(30, .semibold)).foregroundStyle(.white)
+                }
+            }
+            .lineLimit(1)
+            .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
             .fixedSize()
         case .hint:
             VStack(spacing: 6) {
-                Text(popup.text).font(Look.display(46)).tracking(2).foregroundStyle(color)
+                Text(popup.text.sentenceCased).font(Look.font(30, .bold)).foregroundStyle(color)
                 if let detail = popup.detail {
-                    Text(detail).font(Look.label(26)).foregroundStyle(.white.opacity(0.9))
+                    Text(detail.sentenceCased).font(Look.font(20)).foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, 28)
-            .padding(.vertical, 16)
-            .neonPanel(color, radius: 30)
+            .padding(.vertical, 18)
+            .plate(radius: 24)
             .fixedSize()
         }
     }
@@ -222,57 +289,58 @@ struct PopupView: View {
 
 // MARK: - Scoreboard (floats over their base)
 
+/// Your stars, the clock, their stars, and pause. The boss bar and a live grid event join it
+/// only while they're happening.
 struct Scoreboard: View {
     let game: GameController
-    var openMenu: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 22) {
-                StarRow(count: game.playerStars, color: Look.cyan)
-                VStack(spacing: -4) {
+        VStack(spacing: 14) {
+            HStack(spacing: 24) {
+                StarRow(count: game.playerStars, color: Look.cyan, size: 30)
+                    .accessibilityLabel("You: \(game.playerStars) stars")
+                VStack(spacing: 0) {
                     Text(clock)
-                        .font(Look.display(64))
+                        .font(Look.digits(64))
                         .monospacedDigit()
-                        .foregroundStyle(game.overtime ? Look.magenta : .white)
-                    Text(game.overtime ? "OVERTIME · 2× ⚡" : game.level.name.uppercased())
-                        .font(Look.label(18))
-                        .tracking(2)
-                        .foregroundStyle(game.overtime ? Look.magenta : .white.opacity(0.6))
+                        .contentTransition(.numericText(countsDown: true))
+                        .foregroundStyle(.white)
+                        .animation(.spring(duration: 0.3, bounce: 0), value: game.secondsLeft)
+                    Text(game.overtime ? "Overtime · 2× energy" : game.level.name)
+                        .font(Look.font(24, .semibold))
+                        .foregroundStyle(game.overtime ? Color.white : Look.secondary)
+                        .lineLimit(1)
                 }
-                .frame(minWidth: 190)
-                StarRow(count: game.enemyStars, color: Look.red)
+                .frame(minWidth: 200)
+                StarRow(count: game.enemyStars, color: Look.red, size: 30)
+                    .accessibilityLabel("Them: \(game.enemyStars) stars")
                 Button {
                     if game.paused { game.resume() } else { game.pause() }
                 } label: {
                     Image(systemName: game.paused ? "play.fill" : "pause.fill")
-                        .font(.system(size: 26, weight: .bold))
                 }
-                .buttonStyle(.neonIcon())
+                .buttonStyle(.hud(.icon))
                 .accessibilityLabel(game.paused ? "Resume" : "Pause")
             }
-            ChallengeChip(symbol: game.gauntlet?.symbol ?? game.level.challenge.symbol, text: game.challengeLine, state: game.challengeState)
-            if let line = game.eventLine {
-                Text("⚠ " + line)
-                    .font(Look.display(20))
-                    .tracking(2)
-                    .foregroundStyle(Look.ink)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 4)
-                    .background(Chamfer(cut: 6).fill(Look.magenta))
-                    .shadow(color: Look.magenta.opacity(0.7), radius: 10)
-            }
             if let boss = game.bossHealth {
-                HStack(spacing: 10) {
-                    Image(systemName: "crown.fill").foregroundStyle(Look.red)
-                    Text(game.level.name.uppercased()).font(Look.label(18)).tracking(2).foregroundStyle(Look.red)
-                    Meter(value: boss, color: Look.red).frame(width: 260, height: 12)
+                HStack(spacing: 12) {
+                    Image(systemName: "crown.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Look.red)
+                    Text(game.level.name).font(Look.font(22, .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Meter(value: boss, color: Look.red).frame(width: 280, height: 12)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Boss health \(Int(boss * 100)) percent")
+            }
+            if let line = game.eventLine {
+                Label(line.sentenceCased, systemImage: "exclamationmark.triangle.fill")
+                    .font(Look.font(24, .semibold))
+                    .foregroundStyle(Look.violet)
+                    .lineLimit(1)
             }
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 14)
-        .neonPanel(game.overtime ? Look.magenta : Look.cyan)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 16)
+        .plate(radius: 32)
         .fixedSize()
     }
 
@@ -285,16 +353,19 @@ struct Scoreboard: View {
 struct StarRow: View {
     let count: Int
     let color: Color
+    var size: CGFloat = 30
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: size * 0.15) {
             ForEach(0..<3, id: \.self) { i in
-                Image(systemName: i < count ? "star.fill" : "star")
-                    .font(.system(size: 30, weight: .black))
-                    .foregroundStyle(i < count ? color : color.opacity(0.3))
-                    .shadow(color: i < count ? color : .clear, radius: 8)
+                Image(systemName: "star.fill")
+                    .font(.system(size: size, weight: .bold))
+                    .foregroundStyle(i < count ? color : Color.white.opacity(0.16))
+                    .scaleEffect(i < count ? 1 : 0.86)
             }
         }
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: count)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(count) stars")
     }
 }
@@ -306,13 +377,13 @@ struct Meter: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Chamfer(cut: 5).fill(.black.opacity(0.6))
-                Chamfer(cut: 5)
-                    .fill(LinearGradient(colors: [color.opacity(0.75), color], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(0, geo.size.width * value))
-                    .shadow(color: color.opacity(0.8), radius: 6)
+                Capsule().fill(Color.black.opacity(0.55))
+                Capsule()
+                    .fill(color)
+                    .frame(width: max(0, geo.size.width * min(1, value)))
             }
         }
+        .animation(.spring(duration: 0.3, bounce: 0), value: value)
     }
 }
 
@@ -322,33 +393,38 @@ struct TrayBar: View {
     let game: GameController
 
     var body: some View {
-        HStack(spacing: 18) {
+        let energy = Int(game.energyShown)
+        HStack(spacing: 20) {
             // Pause within reach, on the tray in front of you (the scoreboard is across the board).
             Button {
                 game.pause()
             } label: {
-                Image(systemName: "pause.fill").font(.system(size: 30, weight: .black))
+                Image(systemName: "pause.fill")
             }
-            .buttonStyle(.neonIcon())
+            .buttonStyle(.hud(.icon))
             .accessibilityLabel("Pause")
             HStack(spacing: 6) {
-                Image(systemName: "bolt.fill").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
-                Text("\(Int(game.energyShown))")
-                    .font(Look.display(48))
+                Image(systemName: "bolt.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Look.cyan)
+                Text("\(energy)")
+                    .font(Look.digits(44))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(.white)
-                    .frame(width: 60)
+                    .frame(width: 56)
+                    .animation(.spring(duration: 0.25, bounce: 0), value: energy)
             }
             EnergyBar(energy: game.energyShown)
-                .frame(width: 330, height: 26)
+                .frame(width: 320, height: 22)
             FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill)
         }
-        .padding(.horizontal, 22)
+        .padding(.leading, 12)
+        .padding(.trailing, 26)
         .padding(.vertical, 12)
-        .neonPanel(Look.magenta, radius: 26)
+        // Concentric with the 60 pt pause circle: 30 + 12.
+        .plate(radius: 42)
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Energy \(Int(game.energyShown)) of 10. Flicks \(game.flickCharges)")
+        .accessibilityLabel("Energy \(energy) of 10. Flicks \(game.flickCharges)")
     }
 }
 
@@ -361,12 +437,10 @@ struct EnergyBar: View {
                 let fill = min(max(energy - Double(i), 0), 1)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        Chamfer(cut: 4).fill(.white.opacity(0.1))
-                        Chamfer(cut: 4)
-                            .fill(LinearGradient(colors: [Look.magenta, Color(red: 1, green: 0.55, blue: 0.95)], startPoint: .bottom, endPoint: .top))
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white.opacity(0.1))
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(Look.cyan.opacity(fill >= 1 ? 1 : 0.45))
                             .frame(width: geo.size.width * fill)
-                            .opacity(fill >= 1 ? 1 : 0.55)
-                            .shadow(color: fill >= 1 ? Look.magenta : .clear, radius: 5)
                     }
                 }
             }
@@ -374,28 +448,28 @@ struct EnergyBar: View {
     }
 }
 
-/// Three gold dots: flicks ready. The next one refills around the last dot.
+/// Flicks ready, as dots. The next one refills as a ring around the first empty dot.
 struct FlickGauge: View {
     let charges: Int
     var total = Tuning.flickCharges
     let refill: Double
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: "hand.point.up.left.fill")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(charges > 0 ? Look.gold : .white.opacity(0.35))
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(charges > 0 ? Color.white : Look.tertiary)
             ForEach(0..<total, id: \.self) { i in
                 ZStack {
-                    Circle().fill(i < charges ? Look.gold : .white.opacity(0.12))
+                    Circle().fill(i < charges ? Color.white : Color.white.opacity(0.14))
                     if i == charges && refill > 0 {
-                        Circle().trim(from: 0, to: refill).stroke(Look.gold, lineWidth: 3).rotationEffect(.degrees(-90))
+                        Circle().trim(from: 0, to: refill).stroke(Color.white.opacity(0.8), lineWidth: 3).rotationEffect(.degrees(-90))
                     }
                 }
                 .frame(width: 18, height: 18)
-                .shadow(color: i < charges ? Look.gold : .clear, radius: 5)
             }
         }
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: charges)
     }
 }
 
@@ -404,42 +478,40 @@ struct LabPanel: View {
     let game: GameController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("ROOM LAB").font(Look.display(30)).tracking(4).foregroundStyle(Look.lime)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    Button("Breach", systemImage: "rectangle.split.3x3") { game.labBreach() }
-                        .buttonStyle(.neon(Look.magenta))
-                    Button("Sniper", systemImage: "scope") { game.labSniper() }
-                        .buttonStyle(.neon(Look.red))
-                }
-                HStack(spacing: 10) {
-                    Button("Pod", systemImage: "arrow.down.to.line") { game.labPod() }
-                        .buttonStyle(.neon(Look.red))
-                    Button("Boss pod", systemImage: "crown.fill") { game.labBoss() }
-                        .buttonStyle(.neon(Look.red))
-                }
-                HStack(spacing: 10) {
-                    Button("Robots", systemImage: "ant.fill") { game.labRobots() }
-                        .buttonStyle(.neon(Look.gold))
-                    Button("Refill", systemImage: "bolt.fill") { game.labRefill() }
-                        .buttonStyle(.neon(Look.cyan))
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Room Lab").font(Look.font(28, .bold)).foregroundStyle(.white)
+                Text("Fire any room feature on demand.").font(Look.font(16)).foregroundStyle(Look.secondary)
             }
-            Toggle("Rogue AI plays", isOn: Binding(get: { game.labAI }, set: { game.setLabAI($0) }))
-                .font(Look.label(18))
-            Toggle("Fallen robots climb back", isOn: Binding(get: { game.labClimbBack }, set: { game.labClimbBack = $0 }))
-                .font(Look.label(18))
-            Text("Robots: flick them off the edge to see the floor.")
-                .font(Look.body(15)).foregroundStyle(.white.opacity(0.6))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                Button("Breach", systemImage: "rectangle.split.3x3") { game.labBreach() }
+                Button("Sniper", systemImage: "scope") { game.labSniper() }
+                Button("Pod", systemImage: "arrow.down.to.line") { game.labPod() }
+                Button("Boss pod", systemImage: "crown.fill") { game.labBoss() }
+                Button("Robots", systemImage: "ant.fill") { game.labRobots() }
+                Button("Refill", systemImage: "bolt.fill") { game.labRefill() }
+            }
+            .buttonStyle(.hud(.secondary, wide: true))
+            VStack(spacing: 0) {
+                Toggle("Rogue AI plays", isOn: Binding(get: { game.labAI }, set: { game.setLabAI($0) }))
+                    .padding(.horizontal, 18).frame(minHeight: 60)
+                RowDivider(inset: 18)
+                Toggle("Fallen robots climb back", isOn: Binding(get: { game.labClimbBack }, set: { game.labClimbBack = $0 }))
+                    .padding(.horizontal, 18).frame(minHeight: 60)
+            }
+            .font(Look.font(18))
+            .tint(Look.cyan)
+            .rowGroup()
+            Text("Flick the robots off the edge to see the floor.")
+                .font(Look.font(15)).foregroundStyle(Look.secondary)
         }
-        .padding(22)
-        .frame(width: 400)
-        .neonPanel(Look.lime, radius: 26)
+        .padding(24)
+        .frame(width: 440)
+        .plate(radius: 32)
     }
 }
 
-/// Lies on a card's face: the cost in a gem at the top, the name along the bottom.
+/// Lies on a card's face: the cost at the top, the name along the bottom.
 struct CardLabel: View {
     let game: GameController
     let slot: Int
@@ -447,34 +519,42 @@ struct CardLabel: View {
     var body: some View {
         if let card = game.hand[slot] {
             let affordable = game.energyShown >= Double(card.cost) - 0.001
-            VStack {
-                HStack {
+            let level = game.progress.level(of: card)
+            VStack(spacing: 0) {
+                HStack(alignment: .top) {
                     Text("\(card.cost)")
-                        .font(Look.display(26))
-                        .foregroundStyle(.white)
+                        .font(Look.digits(24))
+                        .monospacedDigit()
+                        .foregroundStyle(affordable ? Look.plate : Color.white.opacity(0.75))
                         .frame(width: 34, height: 34)
-                        .background(Chamfer(cut: 9).fill(affordable ? Look.magenta : .gray))
-                        .shadow(color: affordable ? Look.magenta : .clear, radius: 6)
-                    Spacer()
-                    if game.progress.level(of: card) > 1 {
-                        Text("L\(game.progress.level(of: card))")
-                            .font(Look.label(15))
-                            .foregroundStyle(Look.gold)
+                        .background(affordable ? Look.cyan : Color.white.opacity(0.2), in: Circle())
+                        .animation(.easeOut(duration: 0.2), value: affordable)
+                    Spacer(minLength: 0)
+                    if level > 1 {
+                        Text("Lv\(level)")
+                            .font(Look.font(13, .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Look.plate.opacity(0.8), in: Capsule())
                     }
                 }
-                Spacer()
-                Text(card.title().uppercased())
-                    .font(Look.label(14))
-                    .tracking(0.5)
-                    .foregroundStyle(Look.rarity(card))
+                Spacer(minLength: 0)
+                Text(card.title())
+                    .font(Look.font(15, .semibold))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                    .minimumScaleFactor(0.6)
                     .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 3)
                     .frame(maxWidth: .infinity)
-                    .background(Chamfer(cut: 5).fill(.black.opacity(0.75)))
+                    .background(Look.plate.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    // The rarity, as a thin line under the name.
+                    .overlay(alignment: .bottom) {
+                        Capsule().fill(Look.rarity(card)).frame(height: 2).padding(.horizontal, 10)
+                    }
             }
-            .padding(6)
+            .padding(5)
             .frame(width: 72, height: 94)
             .allowsHitTesting(false)
         }
@@ -494,11 +574,13 @@ struct StructureBar: View {
             if value > 0 {
                 Meter(value: value, color: color)
                     .frame(width: index % 3 == 1 ? 120 : 84, height: 12)
-                    .overlay(Chamfer(cut: 5).stroke(.black.opacity(0.7), lineWidth: 1.5))
+                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.6), lineWidth: 1.5))
             } else {
-                Image(systemName: "xmark.octagon.fill")
-                    .font(.system(size: 22, weight: .black))
-                    .foregroundStyle(color.opacity(0.7))
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(color.opacity(0.8))
+                    .frame(width: 30, height: 30)
+                    .background(Look.plate.opacity(0.85), in: Circle())
             }
         }
         .allowsHitTesting(false)
@@ -509,105 +591,116 @@ struct StructureBar: View {
 
 struct CenterPanel: View {
     let game: GameController
-    var openMenu: () -> Void = {}
+    /// Closes the battle and opens the launcher on the level grid.
+    var quit: () -> Void = {}
 
     var body: some View {
         Group {
             if game.phase == .results, let result = game.result {
-                ResultsView(game: game, result: result, openMenu: openMenu)
+                ResultsView(game: game, result: result, quit: quit)
             } else if game.paused {
-                PauseView(game: game, openMenu: openMenu)
+                PauseView(game: game, quit: quit)
             } else if game.phase == .ready {
-                BriefView(game: game, openMenu: openMenu)
+                BriefView(game: game)
             }
         }
         .fixedSize()
     }
 }
 
-/// The level's bonus goal as a pill: gold once met, struck through once it can't be.
-struct ChallengeChip: View {
-    let symbol: String
-    let text: String
-    let state: Bool?
-
+/// "Boss", as a small red tag.
+struct BossTag: View {
     var body: some View {
-        let color = state == true ? Look.gold : state == false ? Color.white.opacity(0.35) : Look.lime
-        HStack(spacing: 8) {
-            Image(systemName: state == true ? "checkmark.seal.fill" : state == false ? "xmark.circle" : symbol)
-            Text("BONUS · " + text).strikethrough(state == false)
-        }
-        .font(Look.label(16))
-        .tracking(1.5)
-        .lineLimit(1)
-        .foregroundStyle(color)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 5)
-        .background(Chamfer(cut: 5).fill(color.opacity(0.14)))
-        .overlay(Chamfer(cut: 5).stroke(color.opacity(0.5), lineWidth: 1))
-        .animation(.spring(response: 0.3, dampingFraction: 0.6), value: state)
+        Label("Boss", systemImage: "crown.fill")
+            .font(Look.font(16, .bold))
+            .foregroundStyle(Look.red)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Look.red.opacity(0.16), in: Capsule())
     }
 }
 
 struct BriefView: View {
     let game: GameController
-    var openMenu: () -> Void
 
     var body: some View {
         let level = game.level
         let run = game.gauntlet
-        VStack(spacing: 14) {
-            Text(run.map { ($0.daily != nil ? "DAILY RUN" : "GAUNTLET") + " · ROUND \($0.round)" + (level.isBoss ? " · BOSS" : "") }
-                 ?? "\(level.districtName.uppercased()) · LEVEL \(level.id)")
-                .font(Look.label(20)).tracking(3).foregroundStyle(level.isBoss ? Look.red : Look.cyan)
-            Text(level.name.uppercased())
-                .font(Look.display(64))
-                .foregroundStyle(.white)
-            Text(level.brief)
-                .font(Look.label(24))
-                .foregroundStyle(.white.opacity(0.75))
-            Label("MAP · \(game.mapLayout.name.uppercased())", systemImage: "map.fill")
-                .font(Look.label(16)).tracking(2).foregroundStyle(Look.magenta)
-            if let run {
-                TwistChip(twist: run.twist)
-                if !run.augments.isEmpty { AugmentRow(run: run) }
-            } else {
-                BonusLine(game: game, level: level)
+        VStack(spacing: 18) {
+            VStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    if level.isBoss { BossTag() }
+                    Text(eyebrow(level, run)).font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
+                }
+                Text(level.name).font(Look.font(34, .bold)).foregroundStyle(.white)
+                Text(level.brief)
+                    .font(Look.font(18))
+                    .foregroundStyle(Look.secondary)
+                    .multilineTextAlignment(.center)
             }
-            HStack(spacing: 10) {
-                Text("THEY BRING").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.5))
-                ForEach(level.enemyDeck) { card in
-                    Image(systemName: card.symbol)
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(Look.red)
-                        .frame(width: 40, height: 40)
-                        .background(Chamfer(cut: 9).fill(Look.red.opacity(0.15)))
-                        .accessibilityLabel(card.title(for: .enemy))
+            VStack(spacing: 0) {
+                InfoRow(symbol: "map.fill", label: "Map") {
+                    Text(game.mapLayout.name.sentenceCased).font(Look.font(18, .semibold)).foregroundStyle(.white)
+                }
+                if let run {
+                    RowDivider()
+                    TwistRow(twist: run.twist)
+                    if !run.augments.isEmpty {
+                        RowDivider()
+                        InfoRow(symbol: "cpu.fill", label: "Augments") { AugmentRow(run: run) }
+                    }
+                } else {
+                    RowDivider()
+                    BonusLine(game: game, level: level)
+                }
+                RowDivider()
+                InfoRow(symbol: "exclamationmark.shield.fill", label: "They bring", tint: Look.red) {
+                    HStack(spacing: 6) {
+                        ForEach(level.enemyDeck) { card in
+                            Image(systemName: card.symbol)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Look.red)
+                                .frame(width: 32, height: 32)
+                                .background(Look.red.opacity(0.14), in: Circle())
+                                .accessibilityLabel(card.title(for: .enemy))
+                        }
+                    }
+                }
+                RowDivider()
+                if let run {
+                    InfoRow(symbol: "trophy.fill", label: run.daily != nil ? "Today's best" : "Best run", tint: Look.gold) {
+                        Text(rounds(run.daily.map { game.progress.dailyBest(on: $0) } ?? game.progress.gauntletBest))
+                            .font(Look.font(18, .semibold)).monospacedDigit().foregroundStyle(.white)
+                    }
+                } else {
+                    InfoRow(symbol: "star.fill", label: "Best", tint: Look.gold) {
+                        StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold, size: 20)
+                    }
                 }
             }
-            if run == nil {
-                StarRow(count: game.progress.stars[level.id] ?? 0, color: Look.gold)
-            } else {
-                Text(run!.daily.map { "TODAY'S BEST · \(game.progress.dailyBest(on: $0)) ROUNDS" } ?? "BEST RUN · \(game.progress.gauntletBest) ROUNDS")
-                    .font(Look.label(18)).tracking(2).foregroundStyle(Look.gold)
-            }
+            .padding(.vertical, 4)
+            .rowGroup()
             Button {
                 game.startBattle()
             } label: {
-                Text("FIGHT")
-                    .font(Look.display(44))
-                    .tracking(6)
-                    .padding(.horizontal, 60)
-                    .padding(.vertical, 8)
+                Label("Fight", systemImage: "play.fill").frame(minWidth: 200)
             }
-            .buttonStyle(.neon(level.isBoss ? Look.red : Look.cyan))
+            .buttonStyle(.hud(.primary, tint: level.isBoss ? Look.red : Look.cyan))
             BoardControls(game: game)
         }
-        .padding(34)
-        .frame(width: 640)
-        .neonPanel(level.isBoss ? Look.red : Look.cyan, radius: 40)
+        .padding(28)
+        .frame(width: 600)
+        .plate(radius: 36)
+        .panelEntrance()
+    }
+
+    private func eyebrow(_ level: Level, _ run: GauntletRun?) -> String {
+        if let run { return (run.daily != nil ? "Daily run" : "Gauntlet") + " · Round \(run.round)" }
+        return "\(level.districtName) · Level \(level.id)"
     }
 }
+
+func rounds(_ n: Int) -> String { n == 1 ? "1 round" : "\(n) rounds" }
 
 /// The campaign level's bonus goal, on the brief.
 struct BonusLine: View {
@@ -616,38 +709,46 @@ struct BonusLine: View {
 
     var body: some View {
         let done = game.progress.challenges.contains(level.id)
-        HStack(spacing: 10) {
-            Image(systemName: done ? "checkmark.seal.fill" : level.challenge.symbol)
-            Text("BONUS").tracking(2).foregroundStyle(.white.opacity(0.5))
-            Text(level.challenge.text)
-            Text(done ? "DONE" : "+\(Challenge.reward) SCRAP")
-                .font(Look.label(14)).tracking(1.5)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Chamfer(cut: 5).fill((done ? Look.gold : Look.lime).opacity(0.18)))
+        InfoRow(symbol: done ? "checkmark.circle.fill" : level.challenge.symbol, label: "Bonus", tint: done ? Look.gold : Look.secondary) {
+            HStack(spacing: 10) {
+                Text(level.challenge.text)
+                    .font(Look.font(18, .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(done ? "Done" : "+\(Challenge.reward)")
+                    .font(Look.font(16, .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Look.gold)
+            }
         }
-        .font(Look.label(20))
-        .lineLimit(1)
-        .foregroundStyle(done ? Look.gold : Look.lime)
     }
 }
 
-/// A Gauntlet round's rule twist: lime when it helps you, magenta when it doesn't.
-struct TwistChip: View {
+/// A Gauntlet round's rule twist: green when it helps you, violet when it doesn't.
+struct TwistRow: View {
     let twist: GauntletProtocol?
 
     var body: some View {
-        let color = twist.map { $0.helps ? Look.lime : Look.magenta } ?? Look.cyan
-        HStack(spacing: 10) {
+        let color = twist.map { $0.helps ? Look.green : Look.violet } ?? Look.secondary
+        HStack(alignment: .top, spacing: 12) {
             Image(systemName: twist?.symbol ?? "flag.checkered")
-            Text("PROTOCOL").tracking(2).foregroundStyle(.white.opacity(0.5))
-            Text(twist?.title ?? "NONE").tracking(2)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 26)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Protocol · " + (twist?.title.sentenceCased ?? "None"))
+                    .font(Look.font(18, .semibold))
+                    .foregroundStyle(color)
+                if let twist {
+                    Text(twist.text).font(Look.font(16)).foregroundStyle(Look.secondary)
+                }
+            }
+            Spacer(minLength: 0)
         }
-        .font(Look.display(22))
-        .lineLimit(1)
-        .foregroundStyle(color)
-        .padding(.horizontal, 16).padding(.vertical, 6)
-        .background(Chamfer(cut: 7).fill(color.opacity(0.14)))
-        .overlay(Chamfer(cut: 7).stroke(color.opacity(0.6), lineWidth: 1.2))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
     }
 }
 
@@ -658,57 +759,63 @@ struct AugmentDraft: View {
     let run: GauntletRun
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text("PICK AN AUGMENT FOR ROUND \(run.round + 1)")
-                .font(Look.label(18)).tracking(3).foregroundStyle(Look.cyan)
+        VStack(spacing: 12) {
+            Text("Pick an augment for round \(run.round + 1)")
+                .font(Look.font(20, .semibold)).foregroundStyle(.white)
             HStack(spacing: 12) {
                 ForEach(offer) { a in
                     Button {
                         game.pickAugment(a)
                     } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: a.symbol).font(.system(size: 34, weight: .bold)).foregroundStyle(Look.lime)
-                            Text(a.title).font(Look.display(20)).tracking(1).foregroundStyle(.white)
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                            Text(a.text).font(Look.body(15)).foregroundStyle(.white.opacity(0.7))
+                            Image(systemName: a.symbol)
+                                .font(.system(size: 28, weight: .semibold))
+                                .foregroundStyle(Look.green)
+                                .frame(height: 36)
+                            Text(a.title.sentenceCased)
+                                .font(Look.font(18, .semibold)).foregroundStyle(.white)
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                            Text(a.text)
+                                .font(Look.font(15)).foregroundStyle(Look.secondary)
                                 .multilineTextAlignment(.center).lineLimit(3)
+                            Spacer(minLength: 0)
                             let held = run.count(a)
                             if held > 0 {
-                                Text("HELD ×\(held)").font(Look.label(12)).tracking(1.5).foregroundStyle(Look.gold)
+                                Text("Held ×\(held)").font(Look.font(14, .semibold)).foregroundStyle(Look.green)
                             }
                         }
-                        .padding(12)
-                        .frame(width: 176, height: 172)
-                        .background(Chamfer(cut: 14).fill(Look.ink.opacity(0.7)))
-                        .overlay(Chamfer(cut: 14).stroke(Look.lime.opacity(0.7), lineWidth: 1.5))
-                        .contentShape(.hoverEffect, Chamfer(cut: 14))
+                        .padding(14)
+                        .frame(width: 172, height: 176)
+                        .background(Look.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Look.hairline, lineWidth: 1))
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .hoverEffect()
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(a.title), \(a.text)")
+                    .accessibilityLabel("\(a.title.sentenceCased), \(a.text)")
                 }
             }
         }
     }
 }
 
-/// The augments a run holds, as small chips on the brief.
+/// The augments a run holds, as small chips.
 struct AugmentRow: View {
     let run: GauntletRun
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text("AUGMENTS").font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.5))
+        HStack(spacing: 6) {
             ForEach(Augment.allCases.filter { run.count($0) > 0 }) { a in
                 HStack(spacing: 4) {
                     Image(systemName: a.symbol)
-                    if run.count(a) > 1 { Text("×\(run.count(a))").font(Look.label(14)) }
+                    if run.count(a) > 1 { Text("×\(run.count(a))").font(Look.font(15, .semibold)) }
                 }
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(Look.lime)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Chamfer(cut: 6).fill(Look.lime.opacity(0.14)))
-                .accessibilityLabel(a.title)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Look.green)
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(Look.green.opacity(0.14), in: Capsule())
+                .accessibilityLabel(a.title.sentenceCased)
             }
         }
     }
@@ -719,21 +826,26 @@ struct BoardControls: View {
     let game: GameController
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 12) {
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
                 Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
-                    .buttonStyle(.neonIcon())
+                    .buttonStyle(.hud(.icon))
                     .accessibilityLabel("Smaller board")
-                Text("\(Int((game.boardSize * 100).rounded()))%")
-                    .font(Look.label(20)).monospacedDigit().foregroundStyle(.white).frame(width: 64)
+                VStack(spacing: 0) {
+                    Text("\(Int((game.boardSize * 100).rounded()))%")
+                        .font(Look.font(22, .semibold)).monospacedDigit().foregroundStyle(.white)
+                    Text("Board size").font(Look.font(14)).foregroundStyle(Look.secondary)
+                }
+                .frame(width: 96)
                 Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
-                    .buttonStyle(.neonIcon())
+                    .buttonStyle(.hud(.icon))
                     .accessibilityLabel("Bigger board")
             }
-            Label("Pinch with both hands: pull apart to resize, turn to rotate. Pinch the board to slide it.",
-                  systemImage: "hands.and.sparkles.fill")
-                .font(Look.body(16))
-                .foregroundStyle(.white.opacity(0.55))
+            Text("Or pinch with both hands to resize and turn it. Pinch the board to slide it.")
+                .font(Look.font(15))
+                .foregroundStyle(Look.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -741,198 +853,209 @@ struct BoardControls: View {
 struct ResultsView: View {
     let game: GameController
     let result: BattleResult
-    var openMenu: () -> Void
+    var quit: () -> Void
     @State private var shownStars = 0
+    @State private var rowsIn = false
 
     var body: some View {
-        let accent = result.won ? Look.gold : Look.red
         let round = result.gauntletRound
-        VStack(spacing: 16) {
-            if let round {
-                Text(result.won ? "ROUND \(round) CLEARED" : "RUN OVER · \(Gauntlet.cleared(round, won: false)) ROUNDS")
-                    .font(Look.label(22)).tracking(3).foregroundStyle(Look.cyan)
+        let rows = rewardRows
+        VStack(spacing: 20) {
+            VStack(spacing: 4) {
+                if let round {
+                    Text(result.won ? "Round \(round) cleared" : "Run over · \(rounds(Gauntlet.cleared(round, won: false)))")
+                        .font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
+                }
+                Text(result.won ? "Victory" : "Defeat")
+                    .font(.system(size: 60, weight: .heavy, design: .rounded))
+                    .foregroundStyle(result.won ? Color.white : Look.red)
             }
-            Text(result.won ? "VICTORY" : "DEFEAT")
-                .font(Look.display(92))
-                .tracking(6)
-                .foregroundStyle(LinearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
-                .outlined(accent)
-            if round == nil { HStack(spacing: 14) {
-                ForEach(0..<3, id: \.self) { i in
-                    Image(systemName: i < shownStars ? "star.fill" : "star")
-                        .font(.system(size: 64, weight: .black))
-                        .foregroundStyle(i < shownStars ? Look.gold : .white.opacity(0.2))
-                        .shadow(color: i < shownStars ? Look.gold : .clear, radius: 14)
-                        .scaleEffect(i < shownStars ? 1 : 0.8)
+            if round == nil {
+                HStack(spacing: 14) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 52, weight: .bold))
+                            .foregroundStyle(i < shownStars ? Look.gold : Color.white.opacity(0.14))
+                            .scaleEffect(i < shownStars ? 1 : 0.82)
+                    }
                 }
-            } }
-            HStack(spacing: 28) {
-                Stat(symbol: "gearshape.2.fill", value: "+\(result.scrap)", label: "SCRAP", color: Look.lime)
-                Stat(symbol: "hand.point.up.left.fill", value: "\(result.flicks)", label: "FLICKS", color: Look.gold)
-                Stat(symbol: "arrow.down.forward.circle.fill", value: "\(result.ringOuts)", label: "RING OUTS", color: Look.magenta)
-                if result.elites > 0 {
-                    Stat(symbol: "crown.fill", value: "\(result.elites)", label: "ELITES", color: Look.gold)
-                }
-                if result.bestCombo >= 2 {
-                    Stat(symbol: "flame.fill", value: "×\(result.bestCombo)", label: "BEST COMBO", color: Look.cyan)
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(result.stars) of 3 stars")
             }
-            if round != nil {
-                Text(result.newBest ? "NEW BEST RUN" : "BEST RUN · \(game.progress.gauntletBest) ROUNDS")
-                    .font(Look.display(24)).tracking(2)
-                    .foregroundStyle(result.newBest ? Look.lime : .white.opacity(0.55))
-            } else if result.won {
-                let goal = game.level.challenge
-                HStack(spacing: 10) {
-                    Image(systemName: result.challengeMet ? "checkmark.seal.fill" : "xmark.circle")
-                    Text("BONUS · " + goal.text)
-                    if result.challengeNew { Text("+\(Challenge.reward)").foregroundStyle(Look.lime) }
+            if !rows.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                        if i > 0 { RowDivider() }
+                        RewardRowView(row: row)
+                            .opacity(rowsIn ? 1 : 0)
+                            .offset(y: rowsIn ? 0 : 8)
+                            .animation(Look.panelIn.delay(0.15 + 0.06 * Double(i)), value: rowsIn)
+                    }
                 }
-                .font(Look.label(20))
+                .padding(.vertical, 4)
+                .rowGroup()
+            }
+            Text(stats)
+                .font(Look.font(17))
+                .foregroundStyle(Look.secondary)
                 .lineLimit(1)
-                .foregroundStyle(result.challengeMet ? Look.gold : .white.opacity(0.45))
-            }
-            if !result.feats.isEmpty {
-                HStack(spacing: 10) {
-                    ForEach(result.feats.prefix(2)) { f in
-                        HStack(spacing: 8) {
-                            Image(systemName: f.symbol).foregroundStyle(Look.gold)
-                            Text("FEAT · " + f.title).foregroundStyle(.white)
-                            Text("+\(f.reward)").foregroundStyle(Look.lime)
-                        }
-                        .font(Look.label(17))
-                        .lineLimit(1)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Chamfer(cut: 7).fill(Look.gold.opacity(0.14)))
-                        .overlay(Chamfer(cut: 7).stroke(Look.gold.opacity(0.6), lineWidth: 1.2))
-                    }
-                    if result.feats.count > 2 {
-                        Text("+\(result.feats.count - 2) MORE").font(Look.label(15)).foregroundStyle(Look.gold)
-                    }
-                }
-            }
-            if result.gauntletOpened {
-                HStack(spacing: 12) {
-                    Image(systemName: "infinity").font(.system(size: 30, weight: .black)).foregroundStyle(Look.magenta)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("NEW MODE").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.6))
-                        Text("GAUNTLET OPEN").font(Look.display(32)).foregroundStyle(Look.magenta)
-                    }
-                }
-                .padding(.horizontal, 22).padding(.vertical, 10)
-                .neonPanel(Look.magenta, radius: 22)
-            }
-            if let card = result.unlocked {
-                HStack(spacing: 12) {
-                    Image(systemName: card.symbol).font(.system(size: 30, weight: .bold)).foregroundStyle(Look.rarity(card))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("NEW CARD").font(Look.label(16)).tracking(2).foregroundStyle(.white.opacity(0.6))
-                        Text(card.title().uppercased()).font(Look.display(32)).foregroundStyle(Look.rarity(card))
-                    }
-                }
-                .padding(.horizontal, 22).padding(.vertical, 10)
-                .neonPanel(Look.rarity(card), radius: 22)
-            }
+                .minimumScaleFactor(0.8)
             if round != nil, result.won, let run = game.gauntlet {
                 AugmentDraft(game: game, offer: run.offer, run: run)
             }
-            HStack(spacing: 14) {
-                if round != nil && !result.won {
-                    Button {
-                        game.startGauntlet(daily: game.gauntlet?.daily != nil)
-                    } label: {
-                        Label(game.gauntlet?.daily != nil ? "Try again" : "New run", systemImage: "arrow.counterclockwise")
-                            .font(Look.display(30)).padding(.horizontal, 16)
-                    }
-                    .buttonStyle(.neon(Look.cyan))
-                }
-                if round == nil && result.won && game.levelID == Campaign.levels.count && game.progress.gauntletOpen {
-                    Button {
-                        game.startGauntlet()
-                    } label: {
-                        Label("Gauntlet", systemImage: "infinity").font(Look.display(30)).padding(.horizontal, 16)
-                    }
-                    .buttonStyle(.neon(Look.magenta))
-                }
-                if round == nil && result.won && game.levelID < Campaign.levels.count {
-                    Button {
-                        game.playNext()
-                    } label: {
-                        Label("Next", systemImage: "chevron.right.2").font(Look.display(30)).padding(.horizontal, 16)
-                    }
-                    .buttonStyle(.neon(Look.cyan))
-                }
-                if round == nil {
-                    Button {
-                        game.retry()
-                    } label: {
-                        Label("Retry", systemImage: "arrow.counterclockwise").font(Look.display(26))
-                    }
-                    .buttonStyle(.neon(.white, prominent: false))
-                }
-                Button {
-                    openMenu()
-                } label: {
-                    Label("Levels", systemImage: "map.fill").font(Look.display(26))
-                }
-                .buttonStyle(.neon(.white, prominent: false))
-            }
+            buttons(round: round)
         }
-        .padding(36)
-        .frame(width: 640)
-        .neonPanel(accent, radius: 40)
+        .padding(28)
+        .frame(width: 600)
+        .plate(radius: 36)
+        .panelEntrance()
+        .onAppear { rowsIn = true }
         .task { await revealStars() }
     }
 
-    /// The stars land one by one, each with a chime.
+    @ViewBuilder
+    private func buttons(round: Int?) -> some View {
+        HStack(spacing: 16) {
+            if round != nil {
+                if !result.won {
+                    Button(game.gauntlet?.daily != nil ? "Try again" : "New run", systemImage: "arrow.counterclockwise") {
+                        game.startGauntlet(daily: game.gauntlet?.daily != nil)
+                    }
+                    .buttonStyle(.hud(.primary))
+                }
+            } else if !result.won {
+                Button("Retry", systemImage: "arrow.counterclockwise") { game.retry() }
+                    .buttonStyle(.hud(.primary))
+            } else {
+                if game.levelID < Campaign.levels.count {
+                    Button("Next", systemImage: "chevron.right") { game.playNext() }
+                        .buttonStyle(.hud(.primary))
+                } else if game.progress.gauntletOpen {
+                    Button("Gauntlet", systemImage: "infinity") { game.startGauntlet() }
+                        .buttonStyle(.hud(.primary))
+                }
+                Button("Replay", systemImage: "arrow.counterclockwise") { game.retry() }
+                    .buttonStyle(.hud(.secondary))
+            }
+            Button("Levels", systemImage: "square.grid.2x2") { quit() }
+                .buttonStyle(.hud(.secondary))
+                .accessibilityHint("Closes the battle and opens the level list")
+        }
+    }
+
+    struct RewardRow {
+        let symbol: String
+        let title: String
+        var value: String = ""
+        var tint: Color = Look.gold
+        var dim = false
+    }
+
+    /// What this battle earned: the bonus goal, scrap, a new card or mode, feats.
+    private var rewardRows: [RewardRow] {
+        var rows: [RewardRow] = []
+        if result.gauntletRound == nil, result.won {
+            let goal = game.level.challenge
+            rows.append(RewardRow(symbol: result.challengeMet ? "checkmark.circle.fill" : "xmark.circle",
+                                  title: "Bonus · " + goal.text,
+                                  value: result.challengeNew ? "+\(Challenge.reward)" : (result.challengeMet ? "Done" : ""),
+                                  tint: result.challengeMet ? Look.gold : Look.tertiary, dim: !result.challengeMet))
+        }
+        if result.scrap > 0 {
+            rows.append(RewardRow(symbol: "gearshape.2.fill", title: "Scrap", value: "+\(result.scrap)"))
+        }
+        if let card = result.unlocked {
+            rows.append(RewardRow(symbol: card.symbol, title: "New card · " + card.title(), value: "Unlocked", tint: Look.rarity(card)))
+        }
+        if result.gauntletOpened {
+            rows.append(RewardRow(symbol: "infinity", title: "Gauntlet unlocked", value: "New mode"))
+        }
+        for f in result.feats.prefix(2) {
+            rows.append(RewardRow(symbol: f.symbol, title: "Feat · " + f.title.sentenceCased, value: "+\(f.reward)"))
+        }
+        if result.feats.count > 2 {
+            rows.append(RewardRow(symbol: "trophy.fill", title: "\(result.feats.count - 2) more feats",
+                                  value: "+\(result.feats.dropFirst(2).map(\.reward).reduce(0, +))"))
+        }
+        if result.gauntletRound != nil {
+            rows.append(result.newBest
+                        ? RewardRow(symbol: "trophy.fill", title: "New best run", value: rounds(game.progress.gauntletBest))
+                        : RewardRow(symbol: "trophy", title: "Best run", value: rounds(game.progress.gauntletBest), tint: Look.secondary))
+        }
+        return rows
+    }
+
+    private var stats: String {
+        var parts = [result.flicks == 1 ? "1 flick" : "\(result.flicks) flicks",
+                     result.ringOuts == 1 ? "1 ring-out" : "\(result.ringOuts) ring-outs"]
+        if result.bestCombo >= 2 { parts.append("best combo ×\(result.bestCombo)") }
+        if result.elites > 0 { parts.append(result.elites == 1 ? "1 elite" : "\(result.elites) elites") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The stars stamp in one by one, each with a chime.
     private func revealStars() async {
+        guard result.gauntletRound == nil else { return }
+        try? await Task.sleep(for: .milliseconds(350))
         for i in 0..<result.stars {
-            try? await Task.sleep(for: .milliseconds(450))
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { shownStars = i + 1 }
+            if i > 0 { try? await Task.sleep(for: .milliseconds(150)) }
+            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { shownStars = i + 1 }
             game.play(.star)
         }
     }
 }
 
-struct Stat: View {
-    let symbol: String
-    let value: String
-    let label: String
-    let color: Color
+struct RewardRowView: View {
+    let row: ResultsView.RewardRow
 
     var body: some View {
-        VStack(spacing: 2) {
-            Image(systemName: symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(color)
-            Text(value).font(Look.display(34)).monospacedDigit().foregroundStyle(.white)
-            Text(label).font(Look.label(14)).tracking(2).foregroundStyle(.white.opacity(0.55))
+        HStack(spacing: 12) {
+            Image(systemName: row.symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(row.tint)
+                .frame(width: 26)
+            Text(row.title)
+                .font(Look.font(18, .semibold))
+                .foregroundStyle(row.dim ? Look.tertiary : Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 12)
+            Text(row.value)
+                .font(Look.font(18, .bold))
+                .monospacedDigit()
+                .foregroundStyle(row.tint)
         }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 46)
         .accessibilityElement(children: .combine)
     }
 }
 
 struct PauseView: View {
     let game: GameController
-    var openMenu: () -> Void
+    var quit: () -> Void
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text("PAUSED").font(Look.display(64)).tracking(6).foregroundStyle(.white)
+        VStack(spacing: 22) {
+            Text("Paused").font(Look.font(34, .bold)).foregroundStyle(.white)
             Button {
                 game.resume()
             } label: {
-                Label("Resume", systemImage: "play.fill").font(Look.display(32)).padding(.horizontal, 30)
+                Label("Resume", systemImage: "play.fill").frame(minWidth: 200)
             }
-            .buttonStyle(.neon(Look.cyan))
-            BoardControls(game: game)
-            HStack(spacing: 14) {
+            .buttonStyle(.hud(.primary))
+            HStack(spacing: 16) {
                 Button("Restart", systemImage: "arrow.counterclockwise") { game.retry() }
-                Button("Levels", systemImage: "map.fill") { openMenu() }
+                Button("Quit to levels", systemImage: "square.grid.2x2") { quit() }
+                    .accessibilityHint("Closes the battle and opens the level list")
             }
-            .font(Look.label(22))
-            .buttonStyle(.neon(.white, prominent: false))
+            .buttonStyle(.hud(.secondary))
+            Rectangle().fill(Look.hairline).frame(height: 1)
+            BoardControls(game: game)
         }
-        .padding(36)
-        .frame(width: 620)
-        .neonPanel(Look.cyan, radius: 40)
+        .padding(28)
+        .frame(width: 520)
+        .plate(radius: 36)
+        .panelEntrance()
     }
 }

@@ -8,6 +8,7 @@ struct ArenaView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     static let panelIDs = ["scoreboard", "panel", "tray", "lab", "hp-0", "hp-1", "hp-2", "hp-3", "hp-4", "hp-5",
                            "cost-0", "cost-1", "cost-2", "cost-3"]
@@ -35,8 +36,8 @@ struct ArenaView: View {
                 if let entity = attachments.entity(for: popup.attachmentID) { game.mount(popup.attachmentID, entity) }
             }
         } attachments: {
-            Attachment(id: "scoreboard") { Scoreboard(game: game, openMenu: showLauncher) }
-            Attachment(id: "panel") { CenterPanel(game: game, openMenu: showLauncher) }
+            Attachment(id: "scoreboard") { Scoreboard(game: game) }
+            Attachment(id: "panel") { CenterPanel(game: game, quit: quitToLevels) }
             Attachment(id: "tray") { TrayBar(game: game) }
             Attachment(id: "lab") { LabPanel(game: game) }
             Attachment(id: "hp-0") { StructureBar(game: game, index: 0) }
@@ -100,6 +101,21 @@ struct ArenaView: View {
     }
 
     private func showLauncher() {
-        if !appModel.launcherOpen { openWindow(id: AppModel.launcherID) }
+        guard !appModel.launcherOpen else { return }
+        // Mark it now: the window's onAppear comes later, and a second call before then (the
+        // space's onDisappear right after "Levels") would open a second launcher.
+        appModel.launcherOpen = true
+        openWindow(id: AppModel.launcherID)
+    }
+
+    /// "Levels" on the results and "Quit to levels" on the pause panel: close the battle and land
+    /// on the launcher's level grid. The window opens first (an app can't dismiss its last scene);
+    /// the space's onDisappear then tears the board down.
+    private func quitToLevels() {
+        guard appModel.immersiveState == .open else { return }
+        appModel.immersiveState = .inTransition
+        appModel.launcherTab = .play
+        showLauncher()
+        Task { await dismissImmersiveSpace() }
     }
 }

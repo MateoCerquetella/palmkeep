@@ -22,7 +22,7 @@ targets:
         CFBundleDisplayName: Palmkeep
         LSApplicationCategoryType: public.app-category.action-games
         ITSAppUsesNonExemptEncryption: false
-        UIAppFonts: [ChakraPetch-Bold.ttf, ChakraPetch-SemiBold.ttf, ChakraPetch-Medium.ttf]  # bundled flat from Resources/Fonts
+        UIAppFonts: [ChakraPetch-Bold.ttf]  # the logo only; bundled flat from Resources/Fonts
         NSHandsTrackingUsageDescription: Palmkeep tracks your hands so you can grab, fling, smash and ward off tiny raiders.
         NSWorldSensingUsageDescription: Palmkeep finds your table and walls so the battle can happen in your room.
         UIApplicationSceneManifest:

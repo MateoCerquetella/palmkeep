@@ -395,15 +395,13 @@ extension GameController {
 
     // MARK: - Damage and death
 
-    func damage(_ t: Combatant, _ amount: Float, from source: Combatant?, team: Team? = nil, label: Bool = false) {
+    /// Damage numbers are gone: the hit flash, the hit clip and the health bar say it, and every
+    /// floating number was a SwiftUI attachment the renderer had to lay out.
+    func damage(_ t: Combatant, _ amount: Float, from source: Combatant?, team: Team? = nil) {
         guard t.isAlive, amount > 0 else { return }
         t.hp -= amount
         t.hitFlash = t.isStructure ? 0.06 : 0.12
         if !t.isStructure, t.puppet != nil, amount >= t.maxHP * 0.25, t.state != .airborne { t.puppet?.once(.hit, speed: 1.4) }
-        if label || amount >= 60 {
-            popup("\(Int(amount.rounded()))", at: t.aimPoint + SIMD3<Float>(0, 0.02, 0), style: .damage,
-                  tone: t.team == .enemy ? .gold : .red)
-        }
         if t.team == .player && t.role == .core && clock - lastAlarm > 6 {
             lastAlarm = clock
             play(.alarm, at: t.position)
@@ -509,7 +507,7 @@ extension GameController {
                     other.position += simd_normalize(away) * 0.012
                 }
                 damage(other, spell.damage * boost * (other.isStructure ? CardKind.spellStructureShare : 1),
-                       from: nil, team: team, label: true)
+                       from: nil, team: team)
             }
             slowMo = (0.25, 0.4)
         case .hack:

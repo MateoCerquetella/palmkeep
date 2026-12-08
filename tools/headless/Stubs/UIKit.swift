@@ -27,3 +27,20 @@ public final class UIFont {
 public enum CTTextAlignment { case left, right, center, justified, natural }
 public enum CTLineBreakMode { case byWordWrapping, byCharWrapping, byClipping, byTruncatingHead, byTruncatingTail, byTruncatingMiddle }
 
+
+/// CoreGraphics' image, for texture loading. On Linux it only remembers which file it was, so
+/// snapshots can name the texture for the offline renderer.
+public final class CGImage {
+    public let path: String
+    init(path: String) { self.path = path }
+}
+
+public final class UIImage {
+    public let cgImage: CGImage?
+    /// Finds `<name>.png` among the app's textures (the harness runs from the repo root).
+    public init?(named name: String) {
+        let path = "Palmkeep/Resources/Textures/\(name).png"
+        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        cgImage = CGImage(path: path)
+    }
+}

@@ -222,8 +222,8 @@ func popupChecks() {
     let b1 = g.popup("ONE", at: .zero, style: .banner)
     let b2 = g.popup("TWO", at: .zero, style: .banner)
     check(!g.popups.contains { $0.id == b1 } && g.popups.contains { $0.id == b2 }, "a new banner replaces the old one")
-    for k in 0..<20 { g.popup("\(k)", at: SIMD3(0, 0.03, 0), style: .damage) }
-    check(g.popups.filter { $0.style == .damage }.count <= 8, "small numbers are capped so the board stays readable")
+    for k in 0..<20 { g.popup("\(k)", at: SIMD3(Float(k) * 0.01, 0.03, 0), style: .callout) }
+    check(g.popups.filter { $0.style == .callout }.count <= Popup.maxCallouts, "callouts are capped so the board stays readable")
     let x1 = g.popup("A", at: SIMD3(0.1, 0.03, 0), style: .callout)
     let x2 = g.popup("B", at: SIMD3(0.1, 0.03, 0), style: .callout)
     check(g.popupAnchors[x2]!.entity.position.y > g.popupAnchors[x1]!.entity.position.y + 0.01, "labels that start together stack")
@@ -722,7 +722,7 @@ func tableFitChecks() {
     let table = TableSurface(center: SIMD3(0, 0.75, -1), yaw: 0, width: 0.9, depth: 1.5)
     let end = Layout.fit(table, viewer: SIMD3(0, 1.6, 0), scaleRange: Tuning.boardScaleRange)
     check(abs(end.yaw) < 0.01, "your side faces you")
-    check(Layout.halfDepth * end.scale <= 0.75 && Layout.halfDepth * end.scale > 0.72, "the board runs the table's length (\(end.scale))")
+    check((Layout.halfDepth + Slab.rim) * end.scale <= 0.75 && (Layout.halfDepth + Slab.rim) * end.scale > 0.72, "the board runs the table's length (\(end.scale))")
     check(end.halfWidth * end.scale <= 0.45 && end.halfWidth * end.scale > 0.4, "and fills its width (\(end.halfWidth * end.scale) m of 0.45)")
     // The same table, you at its long side: the board turns and its width is capped.
     let side = Layout.fit(table, viewer: SIMD3(2, 1.6, -1), scaleRange: Tuning.boardScaleRange)
@@ -740,7 +740,7 @@ func tableFitChecks() {
     g.resetToPlacement()
     g.tracking.injectTable(table)
     g.placeOnTable(table, near: table.center)
-    check(g.phase == .ready && simd_distance(g.board!.position, table.center + SIMD3(0, Tuning.tableLift, 0)) < 0.001,
+    check(g.phase == .ready && simd_distance(g.board!.position, table.center + SIMD3(0, Tuning.tableLift + Slab.thickness * g.boardScale, 0)) < 0.001,
           "picking a table puts the board on it, a hair above ARKit's plane")
     check(abs(Layout.halfWidth - end.halfWidth) < 0.001 && abs(g.boardScale - end.scale) < 0.001, "fitted edge to edge")
     let towers = g.combatants.filter { if case .tower = $0.role { return true } else { return false } }
@@ -1670,7 +1670,7 @@ func grabChecks() {
     let table = TableSurface(center: SIMD3(0, 0.72, -0.8), yaw: 0, width: 1.0, depth: 0.7)
     g.tracking.injectTable(table)
     w.step()
-    check(g.phase == .ready && simd_distance(g.board!.position(relativeTo: nil), table.center + SIMD3(0, Tuning.tableLift, 0)) < 0.01,
+    check(g.phase == .ready && simd_distance(g.board!.position(relativeTo: nil), table.center + SIMD3(0, Tuning.tableLift + Slab.thickness * g.boardScale, 0)) < 0.01,
           "a table in front gets the board on its own")
     g.tracking.injectTable(nil)
     g.resetToPlacement()

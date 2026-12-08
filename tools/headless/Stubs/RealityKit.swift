@@ -107,6 +107,7 @@ public final class MeshResource {
     }
     public static func generateCylinder(height: Float, radius: Float) -> MeshResource { MeshResource("cylinder", half: SIMD3(radius, height / 2, radius)) }
     public static func generateCone(height: Float, radius: Float) -> MeshResource { MeshResource("cone", half: SIMD3(radius, height / 2, radius)) }
+    public static func generatePlane(width: Float, depth: Float, cornerRadius: Float = 0) -> MeshResource { MeshResource("plane", half: SIMD3(width / 2, 0, depth / 2)) }
     public static func generateText(_ string: String, extrusionDepth: Float = 0.25, font: Font = .systemFont(ofSize: 0.1),
                                     containerFrame: CGRect = .zero, alignment: CTTextAlignment = .left,
                                     lineBreakMode: CTLineBreakMode = .byTruncatingTail) -> MeshResource {
@@ -148,17 +149,53 @@ public struct PhysicallyBasedMaterial: Material {
         public init(floatLiteral value: Float) { scale = value }
     }
     public enum Blending { case opaque; case transparent(opacity: Opacity) }
-    public struct BaseColor { public var tint: UIColor; public init(tint: UIColor = .white) { self.tint = tint } }
+    public struct BaseColor {
+        public var tint: UIColor
+        public var texture: MaterialParameters.Texture?
+        public init(tint: UIColor = .white, texture: MaterialParameters.Texture? = nil) { self.tint = tint; self.texture = texture }
+    }
     public struct EmissiveColor { public var color: UIColor; public init(color: UIColor = .black) { self.color = color } }
-    public struct Roughness: ExpressibleByFloatLiteral { public var scale: Float; public init(floatLiteral v: Float) { scale = v } }
+    public struct Roughness: ExpressibleByFloatLiteral {
+        public var scale: Float
+        public var texture: MaterialParameters.Texture?
+        public init(floatLiteral v: Float) { scale = v }
+        public init(scale: Float = 1, texture: MaterialParameters.Texture? = nil) { self.scale = scale; self.texture = texture }
+    }
+    public struct Normal { public var texture: MaterialParameters.Texture?; public init(texture: MaterialParameters.Texture? = nil) { self.texture = texture } }
+    public struct Clearcoat { public var scale: Float; public init(scale: Float = 1) { self.scale = scale } }
+    public struct ClearcoatRoughness { public var scale: Float; public init(scale: Float = 1) { self.scale = scale } }
+    public struct TextureCoordinateTransform {
+        public var offset: SIMD2<Float>
+        public var scale: SIMD2<Float>
+        public var rotation: Float
+        public init(offset: SIMD2<Float> = .zero, scale: SIMD2<Float> = .one, rotation: Float = 0) {
+            self.offset = offset; self.scale = scale; self.rotation = rotation
+        }
+    }
     public struct Metallic: ExpressibleByFloatLiteral { public var scale: Float; public init(floatLiteral v: Float) { scale = v } }
     public var baseColor = BaseColor()
     public var emissiveColor = EmissiveColor()
     public var emissiveIntensity: Float = 1
     public var roughness = Roughness(floatLiteral: 1)
     public var metallic = Metallic(floatLiteral: 0)
+    public var normal = Normal()
+    public var clearcoat = Clearcoat(scale: 0)
+    public var clearcoatRoughness = ClearcoatRoughness(scale: 0)
+    public var textureCoordinateTransform = TextureCoordinateTransform()
     public var blending: Blending = .opaque
     public init() {}
+}
+
+public enum MaterialParameters {
+    public struct Texture { public let resource: TextureResource; public init(_ resource: TextureResource) { self.resource = resource } }
+}
+
+public final class TextureResource {
+    public enum Semantic { case color, normal, raw, hdrColor, scalar }
+    public struct CreateOptions { public var semantic: Semantic?; public init(semantic: Semantic?) { self.semantic = semantic } }
+    /// The image file it came from (headless only).
+    public let path: String
+    public init(image: CGImage, withName resourceName: String? = nil, options: CreateOptions) throws { path = image.path }
 }
 
 public struct UnlitMaterial: Material {

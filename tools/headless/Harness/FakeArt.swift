@@ -21,7 +21,7 @@ enum FakeArt {
         }
         // The turret's gun swivels on its own joint.
         Art.install(model("Turret", joints: [("TurretHead", nil, SIMD3(0, 0, 0.02), .zero)]), as: "Turret")
-        for name in ["Keep", "ArcherTower", "Ruins", "Shadow", "EnemyCore", "DeckPylon", "ShipPlayer", "ShipEnemy"]
+        for name in ["Keep", "ArcherTower", "Ruins", "Shadow", "EnemyCore", "ShipPlayer", "ShipEnemy"]
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }

@@ -81,7 +81,7 @@ extension GameController {
             p.x = min(max(p.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
             p.z = min(max(p.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
             u.position = p
-            damage(u, Tuning.stompDamage * toughness, from: boss, team: boss.team, label: true)
+            damage(u, Tuning.stompDamage * toughness, from: boss, team: boss.team)
             if u.isAlive {
                 u.stun = max(u.stun, Tuning.stompStun)
                 setState(u, .stunned)

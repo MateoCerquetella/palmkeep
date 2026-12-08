@@ -132,20 +132,6 @@ enum Snapshot {
         target = SIMD3(at.x - 0.05, at.y + 0.08, at.z)
         take("r5-climber", w, note: "climbing back up the table")
 
-        // 5. Your troops riding your palm across the board.
-        clear()
-        let squad = troops([SIMD3(0.02, 0, 0.2)])
-        _ = squad
-        _ = g.spawn(.troopers, team: .player, at: SIMD3(0.02, 0, 0.2), cardLevel: 1, count: 2)
-        w.idle(0.8)
-        for _ in 0..<Int(0.45 / dt) { w.step(right: HandPose(palmAt: SIMD3(0.02, 0.015, 0.2), up: true, in: w)) }
-        for k in 1...30 {
-            let p = lerp(SIMD3(0.02, 0.015, 0.2), SIMD3(-0.06, 0.09, -0.02), Float(k) / 30)
-            w.step(right: HandPose(palmAt: p, up: true, in: w))
-        }
-        eye = SIMD3(0.2, 0.3, 0.38)
-        target = SIMD3(-0.06, 0.07, -0.02)
-        take("r6-lift", w, note: "palm lift")
         eye = SIMD3(0, 0.5, 0.6)
         target = SIMD3(0, 0.05, -0.1)
     }
@@ -233,6 +219,16 @@ enum Snapshot {
             if let simple = model.materials.first as? SimpleMaterial {
                 item["color"] = rgba(simple.color)
                 item["unlit"] = false
+            } else if let pbr = model.materials.first as? PhysicallyBasedMaterial {
+                item["color"] = rgba(pbr.baseColor.tint)
+                item["unlit"] = false
+                var look: [String: Any] = ["rough": pbr.roughness.scale, "metal": pbr.metallic.scale,
+                                           "emissive": rgba(pbr.emissiveColor.color), "emissiveIntensity": pbr.emissiveIntensity,
+                                           "uvScale": [pbr.textureCoordinateTransform.scale.x, pbr.textureCoordinateTransform.scale.y]]
+                if let t = pbr.baseColor.texture { look["albedo"] = t.resource.path }
+                if let t = pbr.normal.texture { look["normal"] = t.resource.path }
+                if let t = pbr.roughness.texture { look["roughMap"] = t.resource.path }
+                item["pbr"] = look
             } else if let unlit = model.materials.first as? UnlitMaterial {
                 var c = rgba(unlit.color)
                 if case .transparent(let o) = unlit.blending { c[3] *= o.scale }

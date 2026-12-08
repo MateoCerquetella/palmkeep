@@ -7,6 +7,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BLENDER="${BLENDER:-$HOME/Developer/tools/blender/blender}"
 PYTHON="${PYTHON:-$HOME/Developer/tools/usd-venv/bin/python}"
+export ROOT
 SHOTS="$ROOT/tools/headless/out/shots"
 OUT="$ROOT/tools/headless/out/screens"
 if [ "${1:-}" = "--render-only" ]; then shift; else

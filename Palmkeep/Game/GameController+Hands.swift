@@ -139,13 +139,13 @@ extension GameController {
         }
         if c.stats.heavy {
             if interruptStomp(c) {
-                damage(c, flickDamage, from: nil, team: .player, label: true)
+                damage(c, flickDamage, from: nil, team: .player)
                 return
             }
             c.position += dir * 0.015
             c.stun = 0.6
             setState(c, .stunned)
-            damage(c, flickDamage, from: nil, team: .player, label: true)
+            damage(c, flickDamage, from: nil, team: .player)
             popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
             return
         }
@@ -179,7 +179,7 @@ extension GameController {
             guard d < c.stats.radius + other.stats.radius + 0.004, c.position.y < (other.isStructure ? 0.08 : 0.04) else { continue }
             c.bowled.insert(other.id)
             let hit: Float = other.isStructure ? 70 : 30
-            damage(other, hit, from: nil, team: .player, label: true)
+            damage(other, hit, from: nil, team: .player)
             effects.impact(at: other.aimPoint, color: Palette.gold)
             play(.punch, at: other.position)
             if other.role == .unit && !other.stats.heavy && other.isAlive {
@@ -211,7 +211,7 @@ extension GameController {
             setState(c, .stunned)
             effects.puff(at: c.position + SIMD3<Float>(0, 0.004, 0), color: Palette.smoke, count: 4, size: 0.003, speed: 0.05)
             play(.thud, at: c.position)
-            damage(c, hurt, from: nil, team: .player, label: true)
+            damage(c, hurt, from: nil, team: .player)
         } else {
             // Over the edge, or down a pit.
             c.toughFall = survivesFall(c)

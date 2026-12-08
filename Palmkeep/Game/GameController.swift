@@ -7,9 +7,8 @@ import simd
 /// A floating label, drawn by SwiftUI in a RealityView attachment (crisp text, real type),
 /// anchored to a point on the board that the game animates.
 struct Popup: Identifiable, Equatable {
+    static let maxCallouts = 4
     enum Style: Equatable {
-        /// A small number over a unit.
-        case damage
         /// A punchy word: "RING OUT", "+1".
         case callout
         /// A big centred title: "FIGHT!", "TURRET DOWN".
@@ -337,9 +336,10 @@ final class GameController {
         if style == .banner {
             for old in popups where old.style == .banner { removePopup(old.id) }
         }
-        // Keep the scene readable: at most a dozen small labels at once.
-        let small = popups.filter { $0.style == .damage }
-        if style == .damage && small.count >= 8, let oldest = small.first { removePopup(oldest.id) }
+        // Keep the scene readable (and light: every label is a SwiftUI attachment): at most a
+        // few callouts at once, the oldest giving way.
+        let small = popups.filter { $0.style == .callout }
+        if style == .callout && small.count >= Popup.maxCallouts, let oldest = small.first { removePopup(oldest.id) }
         let id = nextPopupID
         nextPopupID += 1
         let anchor = Entity()
@@ -358,7 +358,6 @@ final class GameController {
         let lifetime: Float
         let rise: Float
         switch style {
-        case .damage: lifetime = life ?? 0.8; rise = 0.03
         case .callout: lifetime = life ?? 1.3; rise = 0.02
         case .banner: lifetime = life ?? 1.8; rise = 0.004
         case .hint: lifetime = life ?? 3600; rise = 0
@@ -438,7 +437,8 @@ final class GameController {
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
                 // The Gauntlet's augment draft makes the results taller: lift it clear of the far rail.
                 let draft = phase == .results && gauntlet != nil && result?.won == true
-                entity.position = SIMD3<Float>(0, draft ? 0.3 : 0.27, -Layout.halfDepth - 0.04)
+                // Centred high enough that the tallest (a Gauntlet brief, ~0.5 m) still clears the rim.
+            entity.position = SIMD3<Float>(0, draft ? 0.33 : 0.3, -Layout.halfDepth - 0.04)
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
                 entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)

@@ -12,7 +12,7 @@ enum Art {
     /// optional): the game asks `has(_:)` and falls back.
     static let names = ["Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "ArcherTower", "Archer", "Warden", "Shadow",
-                        "Mech", "Soldier", "Turret", "EnemyCore", "DeckPylon",
+                        "Mech", "Soldier", "Turret", "EnemyCore",
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: supply crates, the sniper's uplink, drop pods.
     static let propNames = ["PropCrate", "PropAntenna", "PropPod"]

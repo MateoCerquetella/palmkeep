@@ -95,100 +95,102 @@ enum Models {
         return pad
     }
 
-    // MARK: - The holo-table
+    // MARK: - The board
 
-    /// The game drawn onto your real table: a smoked-glass film so the neon reads, a fine holo
-    /// grid, glowing edges (your side cyan, theirs red), corner brackets, the magenta midline and
-    /// a projector pylon at each corner. No floor, no roads: the table is the board.
+    /// The board is a physical slab lying on your table: a graphite body with a chamfered edge,
+    /// a brushed-metal rim, deck plates (a baked texture: seams, bolts, wear) tinted cool on your
+    /// half and warm on theirs, and a recessed trench across the middle with a magenta light in
+    /// its floor. Lit by the room (PBR) and casting a shadow onto the table, so it reads as an
+    /// object rather than a projection. Few, opaque parts: no hairline grid, no stacked
+    /// transparent layers (they cost overdraw, and the real table showing through them is what
+    /// went soft when you leaned in).
     static func board() -> Entity {
         let root = Entity()
         root.name = "board"
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
+        let t = Slab.thickness
+        let deckDepth: Float = 0.006
+        let rim = Slab.rim
+        let trench = Slab.trench
 
-        add(root, box(w, 0.0004, d), glow(Palette.deck, opacity: 0.32), at: SIMD3<Float>(0, 0.0002, 0))
-        // Each side's half glows faintly in its colour, strongest at its own edge.
-        for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
-            for k in 0..<4 {
-                let band = d / 2 / 4
-                let z = sign * (d / 2 - (Float(k) + 0.5) * band)
-                add(root, box(w, 0.0003, band), glow(color, opacity: 0.07 - Float(k) * 0.015), at: SIMD3<Float>(0, 0.0004, z))
+        // Body: below the deck plates, out to the rim.
+        let body = add(root, box(w + 2 * rim, t - deckDepth, d + 2 * rim, corner: 0.004), Slab.bodyMaterial,
+                       at: SIMD3<Float>(0, -deckDepth - (t - deckDepth) / 2, 0))
+        body.components.set(GroundingShadowComponent(castsShadow: true))
+
+        // Deck plates, one block per half, the trench between them.
+        let half = Layout.halfDepth - trench / 2
+        for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
+            add(root, box(w, deckDepth, half), Slab.deck(tint: tint, width: w, depth: half),
+                at: SIMD3<Float>(0, -deckDepth / 2, sign * (trench / 2 + half / 2)))
+        }
+        // The trench: a lit floor and faintly lit walls.
+        add(root, box(w, 0.0006, trench), glow(Palette.magenta), at: SIMD3<Float>(0, -deckDepth + 0.0003, 0))
+        for sign: Float in [-1, 1] {
+            add(root, box(w, deckDepth - 0.0008, 0.0006), Slab.trenchWall,
+                at: SIMD3<Float>(0, -deckDepth / 2 - 0.0004, sign * (trench / 2 - 0.0003)))
+        }
+
+        // The rim: brushed metal standing a little proud of the deck, all round.
+        let rimTop = Slab.rimHeight
+        let rimTall = t + rimTop
+        let rimY = rimTop - rimTall / 2
+        for sx: Float in [-1, 1] {
+            add(root, box(rim, rimTall, d + 2 * rim, corner: 0.0015), Slab.rimMaterial,
+                at: SIMD3<Float>(sx * (w / 2 + rim / 2), rimY, 0))
+        }
+        for sz: Float in [-1, 1] {
+            add(root, box(w, rimTall, rim, corner: 0.0015), Slab.rimMaterial,
+                at: SIMD3<Float>(0, rimY, sz * (d / 2 + rim / 2)))
+        }
+        // Each side's colour, once: a light inlaid along the inner lip of its own end.
+        for (sz, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
+            add(root, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
+        }
+
+        // Lanes: a dim line down the middle of each, in each half's colour.
+        for x in Layout.lanes {
+            for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
+                let from = trench / 2 + 0.03
+                let to = Layout.halfDepth - 0.035
+                add(root, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
+                    at: SIMD3<Float>(x, 0.00015, sign * (from + to) / 2))
             }
         }
-        // The holo grid: fine lines every 4 cm, a brighter one every 12.
-        let step: Float = 0.04
-        var i = 0
-        var x = -w / 2 + step
-        while x < w / 2 - 0.005 {
-            add(root, box(0.0006, 0.0003, d), glow(Palette.cyan, opacity: i % 3 == 2 ? 0.16 : 0.07), at: SIMD3<Float>(x, 0.0006, 0))
-            x += step
-            i += 1
-        }
-        i = 0
-        var z = -d / 2 + step
-        while z < d / 2 - 0.005 {
-            let color = z > 0 ? Palette.cyan : Palette.red
-            add(root, box(w, 0.0003, 0.0006), glow(color, opacity: i % 3 == 2 ? 0.16 : 0.07), at: SIMD3<Float>(0, 0.0006, z))
-            z += step
-            i += 1
-        }
-        // Edges: bright on each side's own end, fading toward the middle along the long edges.
-        for (ez, color) in [(d / 2, Palette.cyan), (-d / 2, Palette.red)] {
-            add(root, box(w, 0.0012, 0.0024), glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0008, ez))
-        }
-        for ex in [-w / 2, w / 2] {
-            for k in 0..<6 {
-                let t = (Float(k) + 0.5) / 6
-                let color = t > 0.5 ? Palette.cyan : Palette.red
-                add(root, box(0.0024, 0.0012, d / 6 - 0.003), glow(color, opacity: 0.3 + 0.6 * abs(t - 0.5) * 2),
-                    at: SIMD3<Float>(ex, 0.0008, -d / 2 + t * d))
+        // Pads under each base: a metal plate with a thin light round it in that side's colour.
+        for team in [Team.player, .enemy] {
+            var spots = [Layout.coreSpot(team)]
+            spots += [0, 2].map { Layout.turretSpot(team, lane: $0) }
+            for (k, p) in spots.enumerated() {
+                let size: Float = k == 0 ? 0.085 : 0.062
+                add(root, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
+                    at: SIMD3<Float>(p.x, 0.0002, p.z))
+                add(root, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
             }
         }
-        // Corner brackets.
-        for (cx, cz) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
-            let color = cz > 0 ? Palette.cyan : Palette.red
-            let arm: Float = 0.05
-            add(root, box(arm, 0.002, 0.005), glow(color), at: SIMD3<Float>(cx * (w / 2 - arm / 2), 0.0012, cz * d / 2))
-            add(root, box(0.005, 0.002, arm), glow(color), at: SIMD3<Float>(cx * w / 2, 0.0012, cz * (d / 2 - arm / 2)))
-        }
-        // The midline.
-        add(root, box(w, 0.0005, 0.016), glow(Palette.magenta, opacity: 0.22), at: SIMD3<Float>(0, 0.0007, 0))
-        add(root, box(w, 0.001, 0.0024), glow(Palette.magenta, opacity: 0.95), at: SIMD3<Float>(0, 0.0009, 0))
 
         // Deploy zones, lit while you carry a card.
         let zone = Entity()
         zone.name = "deployZone"
         let depth = Layout.deployBack - Layout.deployFront
-        add(zone, box(w - 0.004, 0.0006, depth), glow(Palette.cyan, opacity: 0.12),
-            at: SIMD3<Float>(0, 0.0012, (Layout.deployBack + Layout.deployFront) / 2))
+        add(zone, box(w - 0.004, 0.0006, depth), glow(Palette.cyan, opacity: 0.14),
+            at: SIMD3<Float>(0, 0.0016, (Layout.deployBack + Layout.deployFront) / 2))
         zone.isEnabled = false
         root.addChild(zone)
         for lane in [0, 2] {
             let push = Entity()
             push.name = "pushZone\(lane)"
             let pd = Layout.deployFront - Layout.pushFront
-            add(push, box(0.11, 0.0006, pd), glow(Palette.cyan, opacity: 0.12),
-                at: SIMD3<Float>(Layout.lanes[lane], 0.0012, (Layout.deployFront + Layout.pushFront) / 2))
+            add(push, box(0.11, 0.0006, pd), glow(Palette.cyan, opacity: 0.14),
+                at: SIMD3<Float>(Layout.lanes[lane], 0.0016, (Layout.deployFront + Layout.pushFront) / 2))
             push.isEnabled = false
             root.addChild(push)
         }
 
-        pylons(root, width: w, depth: d)
         // Taps on the mat (deploys without hand tracking) need a target.
         interactive(root, size: SIMD3<Float>(w, 0.01, d), center: SIMD3<Float>(0, -0.004, 0), hover: false)
         return root
-    }
-
-    /// A slim projector pylon just outside each corner, its light in that end's colour.
-    private static func pylons(_ root: Entity, width w: Float, depth d: Float) {
-        for (x, z) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] as [(Float, Float)] {
-            guard let pylon = Art.instance("DeckPylon") else { return }
-            pylon.position = SIMD3<Float>(x * (w / 2 + 0.018), 0, z * (d / 2 - 0.02))
-            pylon.orientation = yawRotation(x > 0 ? -.pi / 2 : .pi / 2)
-            pylon.scale = SIMD3<Float>(repeating: 0.7)
-            root.addChild(pylon)
-            add(pylon, sphere(0.0035), glow(z > 0 ? Palette.cyan : Palette.red, opacity: 0.95), at: SIMD3<Float>(0, 0.072, 0))
-        }
     }
 
     // MARK: - Board handles

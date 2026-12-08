@@ -125,7 +125,7 @@ extension GameController {
             effects.tracer(from: c.muzzle, to: t.aimPoint, color: Palette.red)
             effects.impact(at: t.aimPoint, color: Palette.red)
             play(.laser, at: c.position)
-            damage(t, c.stats.damage, from: c, label: true)
+            damage(t, c.stats.damage, from: c)
             return
         }
         guard c.cooldown <= 0 else { return }

@@ -99,7 +99,8 @@ extension GameController {
         let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: Tuning.boardScaleRange)
         Layout.halfWidth = fit.halfWidth
         boardSize = fit.scale
-        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift, 0), yaw: fit.yaw)
+        // The slab's underside on the table: its deck (y = 0) sits a slab's thickness up.
+        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift + Slab.thickness * fit.scale, 0), yaw: fit.yaw)
         say("Fitted to your table", for: 2)
     }
 

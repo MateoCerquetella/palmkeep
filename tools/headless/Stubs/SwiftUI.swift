@@ -36,6 +36,7 @@ public protocol ShapeStyle {}
 public struct Color: ShapeStyle, View {
     public typealias Body = Never
     public init(red: Double, green: Double, blue: Double, opacity: Double = 1) {}
+    public init(white: Double, opacity: Double = 1) {}
     init() {}
     public static let green = Color(), red = Color(), cyan = Color(), gray = Color(), orange = Color(), black = Color()
     public static let yellow = Color(), clear = Color(), secondary = Color(), accentColor = Color(), purple = Color()
@@ -77,10 +78,13 @@ public struct ContentShapeKinds { public static let hoverEffect = ContentShapeKi
 extension Shape {
     public func fill<S: ShapeStyle>(_ s: S) -> AnyView { AnyView(EmptyView()) }
     public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> AnyView { AnyView(EmptyView()) }
+    /// Real SwiftUI has this on InsettableShape (RoundedRectangle, Capsule, Circle).
+    public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> AnyView { AnyView(EmptyView()) }
     public func trim(from: CGFloat = 0, to: CGFloat = 1) -> TrimmedShape { TrimmedShape() }
 }
 public struct TrimmedShape: Shape { public typealias Body = Never }
-public struct RoundedRectangle: Shape { public typealias Body = Never; public init(cornerRadius: CGFloat) {} }
+public enum RoundedCornerStyle { case circular, continuous }
+public struct RoundedRectangle: Shape { public typealias Body = Never; public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .circular) {} }
 public struct Capsule: Shape { public typealias Body = Never; public init() {} }
 public struct Circle: Shape { public typealias Body = Never; public init() {} }
 
@@ -90,9 +94,9 @@ public struct GridItem {
 }
 
 public struct Font {
-    public enum Weight { case bold, semibold, regular, black, heavy }
+    public enum Weight { case ultraLight, thin, light, regular, medium, semibold, bold, heavy, black }
     public enum Design { case `default`, rounded, monospaced }
-    public static let extraLargeTitle = Font(), title = Font(), title2 = Font(), title3 = Font()
+    public static let extraLargeTitle = Font(), largeTitle = Font(), title = Font(), title2 = Font(), title3 = Font()
     public static let headline = Font(), body = Font(), callout = Font(), caption = Font(), caption2 = Font(), footnote = Font(), subheadline = Font()
     public static func system(size: CGFloat, weight: Weight = .regular, design: Design = .default) -> Font { Font() }
     public func weight(_ w: Weight) -> Font { self }
@@ -100,7 +104,7 @@ public struct Font {
 }
 
 public enum HorizontalAlignment { case leading, center, trailing }
-public enum VerticalAlignment { case top, center, bottom }
+public enum VerticalAlignment { case top, center, bottom, firstTextBaseline, lastTextBaseline }
 public struct Alignment {
     public static let leading = Alignment(), center = Alignment(), trailing = Alignment(), top = Alignment(), bottom = Alignment(), topLeading = Alignment()
 }
@@ -112,8 +116,18 @@ public struct AnyTransition { public static let opacity = AnyTransition() }
 public struct Animation {
     public static func easeInOut(duration: Double) -> Animation { Animation() }
     public static func easeIn(duration: Double) -> Animation { Animation() }
+    public static func easeOut(duration: Double) -> Animation { Animation() }
     public static func spring(response: Double = 0.5, dampingFraction: Double = 0.8) -> Animation { Animation() }
+    public static func spring(duration: Double = 0.5, bounce: Double = 0, blendDuration: Double = 0) -> Animation { Animation() }
     public func delay(_ d: Double) -> Animation { self }
+}
+public struct ContentTransition {
+    public static let identity = ContentTransition(), opacity = ContentTransition()
+    public static func numericText(countsDown: Bool = false) -> ContentTransition { ContentTransition() }
+}
+public struct AccessibilityTraits: OptionSet {
+    public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let isHeader = AccessibilityTraits(rawValue: 1), isButton = AccessibilityTraits(rawValue: 2)
 }
 @MainActor public func withAnimation<R>(_ a: Animation? = nil, _ body: () throws -> R) rethrows -> R { try body() }
 public enum Visibility { case automatic, visible, hidden }
@@ -130,6 +144,8 @@ public struct ButtonStyleConfiguration {
     @ViewBuilder func makeBody(configuration: Configuration) -> Body
 }
 public struct BorderedProminentButtonStyle: PrimitiveButtonStyle {}
+public struct BorderedButtonStyle: PrimitiveButtonStyle {}
+extension PrimitiveButtonStyle where Self == BorderedButtonStyle { public static var bordered: Self { .init() } }
 public struct PlainButtonStyle: PrimitiveButtonStyle {}
 extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle { public static var borderedProminent: Self { .init() } }
 extension PrimitiveButtonStyle where Self == PlainButtonStyle { public static var plain: Self { .init() } }
@@ -151,7 +167,7 @@ public struct Label: View {
     public typealias Body = Never
 }
 public struct Image: View { public init(systemName: String) {}; public typealias Body = Never }
-public struct Spacer: View { public init() {}; public typealias Body = Never }
+public struct Spacer: View { public init(minLength: CGFloat? = nil) {}; public typealias Body = Never }
 public struct Divider: View { public init() {}; public typealias Body = Never }
 public struct VStack: View {
     public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> AnyView) {}
@@ -188,6 +204,11 @@ public struct Button: View {
     public init(_ title: String, systemImage: String, action: @escaping () -> Void) {}
     public init(_ title: String, systemImage: String, role: ButtonRole?, action: @escaping () -> Void) {}
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> AnyView) {}
+    public typealias Body = Never
+}
+public struct TabView: View {
+    public init<SelectionValue: Hashable>(selection: Binding<SelectionValue>, @ViewBuilder content: () -> AnyView) {}
+    public init(@ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
 public struct ScrollView: View {
@@ -234,6 +255,7 @@ extension View {
     public func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat? = nil,
                       alignment: Alignment = .center) -> AnyView { AnyView(self) }
     public func fixedSize() -> AnyView { AnyView(self) }
+    public func fixedSize(horizontal: Bool, vertical: Bool) -> AnyView { AnyView(self) }
     public func buttonStyle<S: PrimitiveButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
     public func buttonStyle<S: ButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
     public func textCase(_ c: Text.Case?) -> AnyView { AnyView(self) }
@@ -250,6 +272,11 @@ extension View {
     public func background<S: ShapeStyle, Sh: Shape>(_ s: S, in shape: Sh) -> AnyView { AnyView(self) }
     public func background<V: View>(_ v: V) -> AnyView { AnyView(self) }
     public func overlay<V: View>(_ v: V) -> AnyView { AnyView(self) }
+    public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> AnyView { AnyView(self) }
+    public func contentTransition(_ t: ContentTransition) -> AnyView { AnyView(self) }
+    public func accessibilityAddTraits(_ t: AccessibilityTraits) -> AnyView { AnyView(self) }
+    public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> AnyView { AnyView(self) }
+    public func tag<V: Hashable>(_ tag: V) -> AnyView { AnyView(self) }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }

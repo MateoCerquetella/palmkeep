@@ -37,8 +37,9 @@ extension GameController {
             if c.position.y < -0.08 { kill(c, by: nil) }
             return
         }
-        // Still over the real table: it comes down on the tabletop beside the board.
-        let ground = overTable(c.position) ? 0 : room.floorY
+        // Still over the real table: it comes down on the tabletop beside the board (the slab's
+        // underside is a slab's thickness below the deck).
+        let ground = overTable(c.position) ? -Slab.thickness : room.floorY
         guard c.position.y <= ground else { return }
         c.position.y = ground
         if c.toughFall {
