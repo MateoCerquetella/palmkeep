@@ -311,9 +311,14 @@ func battleChecks() {
         check(g.phase == .results && g.result?.won == true, "and the battle is won")
         check(g.result?.stars == 3 && (g.result?.scrap ?? 0) > 0, "results: 3 stars and scrap")
         check(g.progress.stars[2] == 3, "stars are kept")
+        check(g.trophy?.earned == 3 && g.board?.findEntity(named: "trophy") != nil, "the results show three 3D stars")
+        w.idle(GameController.trophyFirst + 3 * GameController.trophyGap + 0.5)
+        let gems = (0..<3).compactMap { g.trophy?.root.findEntity(named: "trophySlot\($0)")?.findEntity(named: "trophyGem") }
+        check(gems.count == 3 && gems.allSatisfy { abs($0.scale.x - 1) < 0.2 }, "and each star has landed")
     }
     g.playNext()
     check(g.phase == .ready && g.levelID == 3, "Next goes to level 3")
+    check(g.trophy == nil && g.board?.findEntity(named: "trophy") == nil, "the stars go with the results")
 }
 
 @MainActor
@@ -343,6 +348,7 @@ func overtimeChecks() {
     l.idle(3)
     check(l.game.result?.won == false && l.game.phase == .results, "losing your core loses")
     check(l.game.progress.stars[2] == nil, "a loss keeps no stars")
+    check(l.game.trophy == nil, "a loss shows no stars")
 }
 
 @MainActor

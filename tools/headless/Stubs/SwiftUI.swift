@@ -292,9 +292,11 @@ extension View {
     public func task(_ action: @escaping @Sendable () async -> Void) -> AnyView { AnyView(self) }
     public func onAppear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
     public func onDisappear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
+    public func id<H: Hashable>(_ id: H) -> AnyView { AnyView(self) }
     public func buttonBorderShape(_ shape: ButtonBorderShape) -> AnyView { AnyView(self) }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> AnyView { AnyView(self) }
     public func accessibilityLabel(_ label: String) -> AnyView { AnyView(self) }
+    public func accessibilityHidden(_ hidden: Bool) -> AnyView { AnyView(self) }
     public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> AnyView { AnyView(self) }
     public func accessibilityHint(_ hint: String) -> AnyView { AnyView(self) }
     public func help(_ text: String) -> AnyView { AnyView(self) }
@@ -444,6 +446,8 @@ public struct RealityView: View {
     public init(make: @escaping @MainActor (inout RealityViewContent, RealityViewAttachments) async -> Void,
                 update: (@MainActor (inout RealityViewContent, RealityViewAttachments) -> Void)? = nil,
                 @AttachmentContentBuilder attachments: () -> [Attachment]) {}
+    public init(make: @escaping @MainActor (inout RealityViewContent) async -> Void,
+                update: (@MainActor (inout RealityViewContent) -> Void)? = nil) {}
     public typealias Body = Never
 }
 

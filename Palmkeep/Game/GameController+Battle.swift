@@ -163,6 +163,7 @@ extension GameController {
         closeBreach(sealed: false)
         clearClosedBreaches()
         cancelSling()
+        clearTrophy()
         clearNest()
         clearPods()
         board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "slingAim"].contains($0.name) }
@@ -553,6 +554,7 @@ extension GameController {
         nextCardEntity?.isEnabled = false
         handles?.isEnabled = true
         layoutPanels()
+        if outcome.gauntletRound == nil && outcome.won { showTrophy(stars: outcome.stars) }
     }
 
     // MARK: - Upgrades

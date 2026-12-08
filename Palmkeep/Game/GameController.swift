@@ -194,6 +194,8 @@ final class GameController {
     @ObservationIgnored var room = Room()
     @ObservationIgnored var roomStats = RoomStats()
     @ObservationIgnored var breach: Breach?
+    /// The results' 3D stars (GameController+Trophy).
+    @ObservationIgnored var trophy: Trophy?
     @ObservationIgnored var closedBreaches: [ClosedBreach] = []
     /// Look at one of their robots, pinch and pull back: the sling being aimed (GameController+Sling).
     @ObservationIgnored var sling: Sling?
@@ -319,6 +321,7 @@ final class GameController {
         } else {
             // Units idle on the board between battles (results screen): keep them animating.
             for unit in combatants { unit.tickVisual(dt: dt) }
+            tickTrophy(dt: realDT)
         }
     }
 

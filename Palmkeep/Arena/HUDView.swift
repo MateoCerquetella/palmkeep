@@ -876,27 +876,26 @@ struct ResultsView: View {
     var body: some View {
         let round = result.gauntletRound
         let rows = rewardRows
+        // A campaign win: the 3D stars (GameController+Trophy) sit on the top edge, so leave them room.
+        let trophy = round == nil && result.won
         VStack(spacing: 20) {
             VStack(spacing: 4) {
-                if let round {
-                    Text(result.won ? "Round \(round) cleared" : "Run over · \(rounds(Gauntlet.cleared(round, won: false)))")
-                        .font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
-                }
+                Text(eyebrow).font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
                 Text(result.won ? "Victory" : "Defeat")
                     .font(.system(size: 60, weight: .heavy, design: .rounded))
                     .foregroundStyle(result.won ? Color.white : Look.red)
-            }
-            if round == nil {
-                HStack(spacing: 14) {
-                    ForEach(0..<3, id: \.self) { i in
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 52, weight: .bold))
-                            .foregroundStyle(i < shownStars ? Look.gold : Color.white.opacity(0.14))
-                            .scaleEffect(i < shownStars ? 1 : 0.82)
-                    }
+                if trophy {
+                    Text(praise)
+                        .font(Look.font(22, .semibold))
+                        .foregroundStyle(Look.gold)
+                        .opacity(rowsIn ? 1 : 0)
+                        .animation(Look.panelIn.delay(0.9), value: rowsIn)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(result.stars) of 3 stars")
+            }
+            if trophy {
+                StarGoals(earned: shownStars)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(result.stars) of 3 stars")
             }
             if !rows.isEmpty {
                 VStack(spacing: 0) {
@@ -921,12 +920,30 @@ struct ResultsView: View {
             }
             buttons(round: round)
         }
-        .padding(28)
+        .padding(.horizontal, 28)
+        .padding(.bottom, 28)
+        .padding(.top, trophy ? 52 : 28)
         .frame(width: 600)
         .plate(radius: 36)
         .panelEntrance()
         .onAppear { rowsIn = true }
         .task { await revealStars() }
+    }
+
+    private var eyebrow: String {
+        if let round = result.gauntletRound {
+            return result.won ? "Round \(round) cleared" : "Run over · \(rounds(Gauntlet.cleared(round, won: false)))"
+        }
+        if game.lab { return "Room Lab" }
+        return "\(game.level.districtName) · Level \(game.level.id)"
+    }
+
+    private var praise: String {
+        switch result.stars {
+        case 3: return "Flawless!"
+        case 2: return "Well done!"
+        default: return "You held on!"
+        }
     }
 
     @ViewBuilder
@@ -1009,14 +1026,43 @@ struct ResultsView: View {
         return parts.joined(separator: " · ")
     }
 
-    /// The stars stamp in one by one, each with a chime.
+    /// The goals light up in step with the 3D stars landing (their chime plays there).
     private func revealStars() async {
-        guard result.gauntletRound == nil else { return }
-        try? await Task.sleep(for: .milliseconds(350))
+        guard result.gauntletRound == nil, result.won else { return }
+        try? await Task.sleep(for: .seconds(Double(GameController.trophyFirst)))
         for i in 0..<result.stars {
-            if i > 0 { try? await Task.sleep(for: .milliseconds(150)) }
+            if i > 0 { try? await Task.sleep(for: .seconds(Double(GameController.trophyGap))) }
             withAnimation(.spring(duration: 0.4, bounce: 0.35)) { shownStars = i + 1 }
-            game.play(.star)
+        }
+    }
+}
+
+/// The three stars' goals, side by side: each lights gold when its star lands.
+struct StarGoals: View {
+    let earned: Int
+    static let goals = ["Win the battle", "Take both towers", "Destroy their core"]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(0..<3, id: \.self) { i in
+                let lit = i < earned
+                VStack(spacing: 6) {
+                    Image(systemName: lit ? "star.fill" : "star")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(lit ? Look.gold : Look.tertiary)
+                        .scaleEffect(lit ? 1 : 0.85)
+                    Text(Self.goals[i])
+                        .font(Look.font(15, .semibold))
+                        .foregroundStyle(lit ? Color.white : Look.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(lit ? Look.gold.opacity(0.12) : Look.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(lit ? Look.gold.opacity(0.35) : Look.hairline, lineWidth: 1))
+            }
         }
     }
 }
