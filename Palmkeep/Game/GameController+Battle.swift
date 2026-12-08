@@ -76,6 +76,7 @@ extension GameController {
         rack.position = SIMD3<Float>(0, -0.05, 0)
         rack.scale = SIMD3<Float>(repeating: 0.001)
         Profile.measure("warmUp") {
+            sounds.preloadAll()
             for (card, team) in cards where card.role == .unit {
                 rack.addChild(Models.unit(card, team: team).root)
             }

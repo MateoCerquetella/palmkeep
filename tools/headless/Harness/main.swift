@@ -2088,6 +2088,7 @@ func main() {
         flickChecks()
         slingChecks()
         feelChecks()
+        soundLoadChecks()
         tutorialChecks()
         aiChecks()
         progressChecks()
@@ -2250,4 +2251,14 @@ func feelChecks() {
         if !robot.isAlive { break }
     }
     check(landed || !robot.isAlive, "a hard landing on the board squashes it flat")
+}
+
+@MainActor
+func soundLoadChecks() {
+    print("Sound loading")
+    let w = World()
+    w.setUp(level: 3)
+    w.game.prepareLevel(3)
+    w.step()
+    check(w.game.sounds.preloaded, "every sound is loaded before the fight, not on its first play")
 }

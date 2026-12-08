@@ -105,6 +105,12 @@ final class SoundBank {
         preloadIndex += 1
     }
 
+    /// Whatever the per-frame preload hasn't reached yet, now (the pre-fight warm-up, already a
+    /// loading moment), so no sound loads mid-fight.
+    func preloadAll() {
+        while !preloaded { preloadStep() }
+    }
+
     /// One file, if it isn't in yet (a sound needed before the preload reached it).
     private func load(_ sound: Sound) {
         guard resources[sound] == nil, !failed.contains(sound) else { return }
