@@ -254,8 +254,8 @@ enum Models {
     static func teamRing(_ team: Team, radius: Float) -> Entity {
         let ring = Entity()
         ring.name = "teamRing"
-        add(ring, cylinder(0.0006, radius), glow(team.color, opacity: 0.32), at: .zero)
-        add(ring, cylinder(0.0004, radius * 0.72), glow(.black, opacity: 0.5), at: SIMD3<Float>(0, 0.0002, 0))
+        // One opaque band in a dimmed team colour: see-through discs under every robot add up.
+        add(ring, teamRingMesh, glow(team.color.dimmed(0.6)), at: .zero, scale: SIMD3<Float>(radius, 1, radius))
         ring.position.y = 0.0008
         return ring
     }
@@ -357,25 +357,12 @@ enum Models {
     static func healthBar(width: Float, team: Team) -> (holder: Entity, fill: Entity) {
         let holder = Entity()
         holder.components.set(BillboardComponent())
-        add(holder, box(width + 0.002, 0.004, 0.0006, corner: 0.0008), glow(.black, opacity: 0.65), at: .zero)
+        add(holder, box(width + 0.002, 0.004, 0.0006, corner: 0.0008), glow(UIColor(red: 0.06, green: 0.06, blue: 0.07, alpha: 1)), at: .zero)
         let pivot = Entity()
         pivot.position = SIMD3<Float>(-width / 2, 0, 0.0005)
         holder.addChild(pivot)
         add(pivot, box(width, 0.0026, 0.0006), glow(team.color), at: SIMD3<Float>(width / 2, 0, 0))
         return (holder, pivot)
-    }
-
-    static func contactShadow(radius: Float) -> Entity {
-        let holder = Entity()
-        holder.name = "shadow"
-        if let art = Art.instance("Shadow", shadows: false) {
-            art.scale = SIMD3<Float>(repeating: radius)
-            holder.addChild(art)
-        } else {
-            add(holder, cylinder(0.0004, radius * 0.8), glow(.black, opacity: 0.25), at: .zero)
-        }
-        holder.position.y = 0.0006
-        return holder
     }
 
     // MARK: - Cards
@@ -433,6 +420,7 @@ enum Models {
     /// A flat ring in the XZ plane, radius 1 and 3% wide, seen from both sides: one mesh (it was
     /// 32 boxes, and shockwaves make a lot of rings).
     static let ringMesh: MeshResource = annulus(inner: 0.985, outer: 1.015, name: "ring")
+    static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
     static func annulus(inner: Float, outer: Float, segments: Int = 48, name: String) -> MeshResource {
         var positions: [SIMD3<Float>] = []
@@ -496,5 +484,14 @@ enum Models {
         add(root, sphere(0.006), glow(.white), at: .zero)
         add(root, sphere(0.011), glow(Palette.gold, opacity: 0.4), at: .zero)
         return root
+    }
+}
+
+extension UIColor {
+    /// The same colour, darker (`k` of its brightness), fully opaque.
+    func dimmed(_ k: CGFloat) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return UIColor(red: r * k, green: g * k, blue: b * k, alpha: 1)
     }
 }

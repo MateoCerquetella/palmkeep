@@ -125,8 +125,10 @@ enum Snapshot {
         tough.velocity = SIMD3(0.1, 0, 0)
         for _ in 0..<Int(20 / dt) {
             w.step()
-            if tough.state == .climbing && tough.position.y > g.room.floorY * 0.45 && tough.position.y < -0.1 { break }
+            // Halfway up its cable.
+            if let hook = tough.hook, hook.phase == .zip, hook.time > hook.zipTime * 0.5 { break }
         }
+        print("    r5-climber: \(tough.state) \(tough.hook.map { "\($0.phase)" } ?? "no hook") at \(tough.position), floor \(g.room.floorY)")
         let at = tough.position
         eye = SIMD3(at.x + 0.42, at.y + 0.32, at.z + 0.42)
         target = SIMD3(at.x - 0.05, at.y + 0.08, at.z)

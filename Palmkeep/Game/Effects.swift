@@ -33,7 +33,7 @@ final class Effects {
     private var pooled: Set<ObjectIdentifier> = []
     private var parked = 0
     /// Keeps the scene light when a lot happens at once.
-    var budget = 260
+    var budget = 160
 
     init() {
         root = Entity()
@@ -59,7 +59,9 @@ final class Effects {
                 }
                 item.entity.position = p
                 let k = item.age / item.life
-                item.entity.scale = lerp(item.scaleFrom, item.scaleTo, k)
+                // Opaque bits that don't fade hold their size, then shrink away.
+                let grow = !item.fade && item.hold > 0 ? max(0, (k - item.hold) / (1 - item.hold)) : k
+                item.entity.scale = lerp(item.scaleFrom, item.scaleTo, grow)
                 if item.spin != 0 {
                     item.entity.orientation = simd_quatf(angle: item.spin * item.age, axis: simd_normalize(SIMD3<Float>(1, 0.6, 0.3)))
                 }
@@ -141,7 +143,7 @@ final class Effects {
             let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
             bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
             spawn(bit, at: p, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
-                  scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.2))
+                  scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.05), fade: false)
         }
     }
 
@@ -163,7 +165,8 @@ final class Effects {
             let s = size * [0.7, 1, 1.3][i % 3]
             let chunk = particle(Models.box(s, s * 0.6, s * 1.2), i % 3 == 0 ? panel : metal)
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
-            spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2, fade: true, hold: 0.6,
+            spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
+                  scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.05), fade: false, hold: 0.6,
                   spin: Float.random(in: 8...18), floor: true)
         }
     }
@@ -177,8 +180,8 @@ final class Effects {
               scaleFrom: SIMD3<Float>(repeating: size * 0.5), scaleTo: SIMD3<Float>(repeating: size * 1.5))
         let core = particle(Models.sphere(1), Models.glow(Palette.gold, opacity: 0.9))
         spawn(core, at: p, life: 0.25, scaleFrom: SIMD3<Float>(repeating: size * 0.3), scaleTo: SIMD3<Float>(repeating: size * 0.9))
-        puff(at: p, color: Palette.smoke, count: 5, size: size * 0.35, speed: size * 2.2, life: 1.1)
-        sparks(at: p, color: Palette.gold, count: 8, speed: size * 9)
+        puff(at: p, color: Palette.smoke, count: 3, size: size * 0.4, speed: size * 2.2, life: 1.1)
+        sparks(at: p, color: Palette.gold, count: 6, speed: size * 9)
         shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: size * 2.4, color: color)
     }
 
@@ -190,15 +193,15 @@ final class Effects {
     }
 
     func muzzle(at p: SIMD3<Float>, color: UIColor) {
-        let flash = particle(Models.sphere(1), Models.glow(color, opacity: 0.85))
-        spawn(flash, at: p, life: 0.07, scaleFrom: SIMD3<Float>(repeating: 0.004), scaleTo: SIMD3<Float>(repeating: 0.0015))
+        let flash = particle(Models.sphere(1), Models.glow(color))
+        spawn(flash, at: p, life: 0.07, scaleFrom: SIMD3<Float>(repeating: 0.004), scaleTo: SIMD3<Float>(repeating: 0.0008), fade: false)
     }
 
     /// Small impact: sparks in the shooter's colour.
     func impact(at p: SIMD3<Float>, color: UIColor) {
         sparks(at: p, color: color, count: 3, speed: 0.1, size: 0.0012)
-        let flash = particle(Models.sphere(1), Models.glow(.white, opacity: 0.8))
-        spawn(flash, at: p, life: 0.06, scaleFrom: SIMD3<Float>(repeating: 0.0035), scaleTo: SIMD3<Float>(repeating: 0.001))
+        let flash = particle(Models.sphere(1), Models.glow(.white))
+        spawn(flash, at: p, life: 0.06, scaleFrom: SIMD3<Float>(repeating: 0.0035), scaleTo: SIMD3<Float>(repeating: 0.0006), fade: false)
     }
 
     func flame(from a: SIMD3<Float>, to b: SIMD3<Float>) {
@@ -265,17 +268,17 @@ final class Effects {
 
     /// A streak left behind a flicked robot.
     func trail(at p: SIMD3<Float>, color: UIColor) {
-        let bit = particle(Models.sphere(0.003), Models.glow(color, opacity: 0.6))
-        spawn(bit, at: p, life: 0.3, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.2))
+        let bit = particle(Models.sphere(0.003), Models.glow(color))
+        spawn(bit, at: p, life: 0.3, scaleFrom: SIMD3<Float>(repeating: 0.8), scaleTo: SIMD3<Float>(repeating: 0.05), fade: false)
     }
 
     /// A shot's trail while it flies.
     func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor) {
         let length = simd_distance(a, b)
         guard length > 1e-4 else { return }
-        let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(color, opacity: 0.5))
+        let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(color))
         line.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
-        spawn(line, at: (a + b) / 2, life: 0.08, scaleFrom: SIMD3<Float>(1, 1, length), scaleTo: SIMD3<Float>(0.3, 0.3, length))
+        spawn(line, at: (a + b) / 2, life: 0.08, scaleFrom: SIMD3<Float>(0.7, 0.7, length), scaleTo: SIMD3<Float>(0.1, 0.1, length), fade: false)
     }
 
     /// Energy orbs flowing from a point toward another (reward feedback).
@@ -284,8 +287,8 @@ final class Effects {
             let orb = particle(Models.sphere(0.003), Models.glow(color))
             let life: Float = 0.55 + Float(k) * 0.05
             let jitter = SIMD3<Float>(Float.random(in: -0.02...0.02), Float.random(in: 0.02...0.05), Float.random(in: -0.02...0.02))
-            spawn(orb, at: a + jitter, life: life, velocity: (b - a - jitter) / life, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.4),
-                  hold: 0.7)
+            spawn(orb, at: a + jitter, life: life, velocity: (b - a - jitter) / life, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.1),
+                  fade: false, hold: 0.7)
         }
     }
 }
