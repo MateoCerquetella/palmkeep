@@ -276,7 +276,7 @@ extension GameController {
     func eliteRingOut(_ c: Combatant, at edge: SIMD3<Float>) {
         stats.elites += 1
         energy = min(Tuning.maxEnergy, energy + Tuning.eliteBounty)
-        popup("ELITE DOWN", at: edge + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.eliteBounty)) ⚡ BOUNTY")
+        popup("ELITE DOWN", at: edge + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.eliteBounty)) energy bounty")
         effects.orbs(from: edge, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.gold, count: 6)
         play(.coin, at: .zero)
         if slowMo.left <= 0 { slowMo = (0.3, 0.35) }

@@ -442,7 +442,7 @@ extension GameController {
         } else {
             if scorer == .player { playerStars += 1 } else { enemyStars += 1 }
             popup(scorer == .player ? "TURRET DOWN" : "TURRET LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
-                  detail: scorer == .player ? "+1 ★" : nil)
+                  detail: scorer == .player ? "+1 star" : nil)
             popup("★", at: at, style: .callout, tone: tone, life: 1.6)
             play(.star, at: c.position)
             slowMo = (0.5, 0.3)

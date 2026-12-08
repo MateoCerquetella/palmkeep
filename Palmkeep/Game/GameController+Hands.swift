@@ -255,10 +255,10 @@ extension GameController {
             // Ring-outs in quick succession pay more, and from the second on give a flick back.
             let step = registerRingOut()
             let reward = Float(min(step, 3))
-            var detail = "+\(Int(reward)) ⚡"
+            var detail = "+\(Int(reward)) energy"
             if step >= 3 && flickCharges < maxFlickCharges {
                 flickCharges += 1
-                detail += " · +1 FLICK"
+                detail += " · +1 flick"
             }
             popup(GameController.comboName(step), at: edge, style: .callout, tone: step >= 3 ? .magenta : .gold, detail: detail)
             if step >= 3 {

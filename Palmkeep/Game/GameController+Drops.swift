@@ -120,7 +120,7 @@ extension GameController {
         supply?.ring = ring
         effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
-              detail: "+\(Int(Tuning.supplyEnergy)) ⚡ · first robot there takes it", life: 3)
+              detail: "+\(Int(Tuning.supplyEnergy)) energy · first robot there takes it", life: 3)
         play(.whoosh, at: spot)
     }
 
@@ -131,12 +131,12 @@ extension GameController {
             energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
             energyShown = Double(energy)
             stats.supplies += 1
-            popup("SUPPLY", at: top, style: .callout, tone: .cyan, detail: "+\(Int(Tuning.supplyEnergy)) ⚡")
+            popup("SUPPLY", at: top, style: .callout, tone: .cyan, detail: "+\(Int(Tuning.supplyEnergy)) energy")
             effects.orbs(from: top, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.cyan, count: 6)
             play(.coin, at: crate.spot)
         } else {
             ai.energy = min(Tuning.maxEnergy, ai.energy + Tuning.supplyEnergy)
-            popup("THEY GOT THE SUPPLY", at: top, style: .callout, tone: .red, detail: "+\(Int(Tuning.supplyEnergy)) ⚡ for them")
+            popup("THEY GOT THE SUPPLY", at: top, style: .callout, tone: .red, detail: "+\(Int(Tuning.supplyEnergy)) energy for them")
             play(.nope, at: crate.spot)
         }
         effects.sparks(at: top, color: team == .player ? Palette.cyan : Palette.red, count: 8)
@@ -158,7 +158,7 @@ extension GameController {
         stats.crateBombs += 1
         energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
         energyShown = Double(energy)
-        popup("CRATE BOMB!", at: at + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.supplyEnergy)) ⚡")
+        popup("CRATE BOMB!", at: at + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.supplyEnergy)) energy")
         removeSupply()
     }
 
