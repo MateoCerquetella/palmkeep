@@ -477,7 +477,7 @@ struct DeckView: View {
                 PageHeader(title: "Deck",
                            subtitle: "\(deck.count) of 8 cards in your deck. Keep at least 5. Upgrades cost scrap.",
                            progress: game.progress)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)], spacing: 16) {
                     ForEach(CardKind.allCases) { card in
                         CardTile(game: game, card: card, inDeck: deck.contains(card))
                     }
@@ -544,6 +544,7 @@ struct CardTile: View {
                             game.upgrade(card)
                         } label: {
                             Label("\(cost)", systemImage: "arrow.up").monospacedDigit()
+                                .lineLimit(1).fixedSize()
                         }
                         .buttonStyle(.bordered)
                         .disabled(game.progress.scrap < cost)

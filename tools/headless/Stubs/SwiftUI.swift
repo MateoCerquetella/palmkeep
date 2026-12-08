@@ -90,7 +90,7 @@ public struct Circle: Shape { public typealias Body = Never; public init() {} }
 
 public struct GridItem {
     public enum Size { case fixed(CGFloat), flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity), adaptive(minimum: CGFloat, maximum: CGFloat = .infinity) }
-    public init(_ size: Size = .flexible(), spacing: CGFloat? = nil) {}
+    public init(_ size: Size = .flexible(), spacing: CGFloat? = nil, alignment: Alignment? = nil) {}
 }
 
 public struct Font {
