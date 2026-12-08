@@ -61,6 +61,9 @@ final class Combatant {
     /// Buildings only: seconds left before it powers down.
     var lifetime: Float?
     var hitFlash: Float = 0
+    /// Seconds left of a landing squash.
+    var squash: Float = 0
+    static let squashTime: Float = 0.32
     var lunge: Float = 0
     var bowled: Set<Int> = []
     /// Set for the boss Overlord.
@@ -173,10 +176,31 @@ final class Combatant {
     func tickVisual(dt: Float) {
         hitFlash = max(0, hitFlash - dt)
         lunge = max(0, lunge - dt)
+        squash = max(0, squash - dt)
         let base = stats.scale
-        var s = base * (1 + hitFlash * 0.9)
-        if state == .spawning { s *= min(1, 0.2 + stateTime * 2.6) }
-        visual.scale = SIMD3<Float>(repeating: s)
+        // Squash and stretch, volume kept: wide and low on a hit or a landing, then back.
+        var wide: Float = 1, tall: Float = 1
+        if hitFlash > 0 {
+            let k = hitFlash / 0.12
+            wide += 0.22 * k
+            tall -= 0.18 * k
+        }
+        if squash > 0 {
+            // A landing: flattened, then a little spring up past normal before settling.
+            let t = 1 - squash / Combatant.squashTime
+            let bounce = t < 0.45 ? -(1 - t / 0.45) : sin((t - 0.45) / 0.55 * .pi) * 0.35
+            wide -= 0.3 * bounce
+            tall += 0.35 * bounce
+        }
+        var s = base
+        if state == .spawning {
+            // Pops in: overshoots, then settles (an ease-out-back).
+            let t = min(1, stateTime / 0.35)
+            let c: Float = 2.2
+            s *= max(0.05, 1 + (c + 1) * pow(t - 1, 3) + c * pow(t - 1, 2))
+            tall *= 1 + 0.25 * (1 - t) * (1 - t)
+        }
+        visual.scale = SIMD3<Float>(s * wide, s * tall, s * wide)
         if role == .unit {
             visual.position.z = 0.006 * base * (lunge / 0.18)
             if isFlying && state != .airborne && state != .falling {

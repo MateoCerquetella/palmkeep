@@ -136,6 +136,7 @@ extension GameController {
         let dir = simd_normalize(board.convert(direction: s.pull, from: nil).flat + SIMD3<Float>(0, 0, 1e-6))
         let power = GameController.slingPower(pull: pull, charged: charged) * (zeroG ? Tuning.zeroGPower : 1)
         launch(c, along: dir, power: power, charged: charged)
+        hitStop(charged ? 0.1 : 0.06)
         effects.sparks(at: c.aimPoint, color: charged ? Palette.magenta : Palette.gold, count: charged ? 12 : 6, speed: 0.2)
         play(.flick, at: c.position)
         if charged { play(.zap, at: c.position) }

@@ -2087,6 +2087,7 @@ func main() {
         overtimeChecks()
         flickChecks()
         slingChecks()
+        feelChecks()
         tutorialChecks()
         aiChecks()
         progressChecks()
@@ -2215,4 +2216,38 @@ func slingChecks() {
     g.handleDragEnded(on: fourth.visual)
     g.handleTap(on: fourth.visual, worldPoint: w.world(fourth.aimPoint))
     check(g.flickCharges == before - 1, "letting go of a sling doesn't fire a tap flick as well (\(before) → \(g.flickCharges))")
+}
+
+@MainActor
+func feelChecks() {
+    print("Game feel")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    let robot = g.spawn(.troopers, team: .enemy, at: SIMD3(0, 0, -0.05), cardLevel: 1, count: 1).first!
+    var peak: Float = 0
+    for _ in 0..<40 {
+        w.step()
+        if robot.state == .spawning { peak = max(peak, robot.visual.scale.x / robot.stats.scale) }
+    }
+    check(peak > 1.05 && abs(robot.visual.scale.x - robot.stats.scale) < 1e-3, "a robot pops in past its size and settles (peak \(peak))")
+    robot.stats.speed = 0
+    robot.shield = false
+    g.damage(robot, 1, from: nil, team: .player)
+    w.step()
+    check(robot.visual.scale.x > robot.visual.scale.y * 1.2, "a hit squashes it wide and low, it doesn't swell")
+    w.idle(0.3)
+    g.flickCharges = 2
+    g.tapFlick(robot)
+    check(g.slowMo.left > 0 && g.slowMo.scale < 0.1, "a flick holds the moment of contact for a beat")
+    var landed = false
+    for _ in 0..<Int(2 / dt) {
+        w.step()
+        if robot.squash > 0 && robot.visual.scale.y < robot.visual.scale.x { landed = true; break }
+        if !robot.isAlive { break }
+    }
+    check(landed || !robot.isAlive, "a hard landing on the board squashes it flat")
 }

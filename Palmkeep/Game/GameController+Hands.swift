@@ -95,6 +95,7 @@ extension GameController {
         let victim = victims.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }!
         let power = GameController.flickPower(speed: speed, charged: charged) * (zeroG ? Tuning.zeroGPower : 1)
         launch(victim, along: dir, power: power, charged: charged)
+        hitStop(charged ? 0.1 : 0.06)
         effects.sparks(at: p, color: charged ? Palette.magenta : Palette.gold, count: charged ? 12 : 6, speed: 0.2)
         effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: charged ? 0.05 : 0.03, color: charged ? Palette.magenta : Palette.gold, life: 0.25)
         play(.flick, at: p)
@@ -116,8 +117,15 @@ extension GameController {
         let side: Float = c.position.x >= 0 ? 1 : -1
         let dir = simd_normalize(SIMD3<Float>(side * 0.9, 0, -0.45))
         launch(c, along: dir, power: 1.9 * (zeroG ? Tuning.zeroGPower : 1))
+        hitStop(0.06)
         effects.sparks(at: c.aimPoint, color: Palette.gold, count: 6, speed: 0.2)
         play(.flick, at: c.position)
+    }
+
+    /// The moment of contact holds for a beat (time almost stops), so a flick lands with weight.
+    func hitStop(_ seconds: Float) {
+        guard slowMo.left <= 0 else { return }
+        slowMo = (seconds, 0.05)
     }
 
     /// Sends a robot flying. Heavy ones only stagger; a shield takes the hit unless the flick is
@@ -221,6 +229,7 @@ extension GameController {
             c.velocity = .zero
             c.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
             c.stun = 0.7
+            c.squash = Combatant.squashTime
             setState(c, .stunned)
             effects.puff(at: c.position + SIMD3<Float>(0, 0.004, 0), color: Palette.smoke, count: 4, size: 0.003, speed: 0.05)
             play(.thud, at: c.position)
