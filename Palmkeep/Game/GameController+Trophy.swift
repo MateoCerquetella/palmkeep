@@ -40,8 +40,8 @@ extension GameController {
                 gem.name = "trophyGem"
                 gem.scale = .zero
                 slot.addChild(gem)
-                let halo = ModelEntity(mesh: Models.annulus(inner: 0.02, outer: 0.044, name: "trophyHalo"),
-                                       materials: [Models.glow(Palette.gold, opacity: 0.35)])
+                let halo = ModelEntity(mesh: Models.annulus(inner: 0.029, outer: 0.033, name: "trophyHalo"),
+                                       materials: [Models.glow(Palette.gold, opacity: 0.8)])
                 halo.name = "trophyHalo"
                 halo.orientation = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(1, 0, 0))
                 halo.position.z = -0.004
@@ -110,9 +110,10 @@ extension GameController {
             let spin = 3 * Float.pi * exp(-local * 4.5)
             let sway = 0.22 * sin(t.age * 1.6 + Float(i) * 0.9) * min(1, local)
             gem.orientation = simd_quatf(angle: spin + sway, axis: SIMD3<Float>(0, 1, 0))
-            // The halo flashes wide on landing, then glows softly behind the star.
-            let flash = exp(-local * 5)
-            halo.scale = SIMD3<Float>(repeating: min(1, local * 6) * (1 + 1.6 * flash))
+            // A thin ring snaps out from the star as it lands and fades away.
+            let ring = min(local * 2.2, 1)
+            halo.scale = SIMD3<Float>(repeating: 0.8 + 0.9 * ring)
+            halo.isEnabled = ring < 1
         }
         trophy = t
     }

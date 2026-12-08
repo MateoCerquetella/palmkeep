@@ -205,7 +205,8 @@ enum Demo {
         if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
             game.damage(core, core.hp + 1, from: nil, team: .player)
         }
-        try? await Task.sleep(for: .seconds(4.5))
+        // The results come up after the slow-motion beat; then the three stars land.
+        try? await Task.sleep(for: .seconds(7))
         await shot("7-victory", game)
         // The Gauntlet: round three's brief, with its protocol.
         game.startGauntlet()

@@ -9,10 +9,12 @@ struct LevelStage: View {
     @State private var motion = Motion()
 
     /// Keeps the frame subscription and the robot's clips alive with the view.
-    final class Motion {
-        var subscription: EventSubscription?
-        var puppet: Puppet?
-        var age: Float = 0
+    @Observable final class Motion {
+        @ObservationIgnored var subscription: EventSubscription?
+        @ObservationIgnored var puppet: Puppet?
+        @ObservationIgnored var age: Float = 0
+        /// Debug showcase only: the frame it was fitted to, drawn on the card.
+        var info = ""
     }
 
     var body: some View {
@@ -21,8 +23,8 @@ struct LevelStage: View {
                 await Art.preload()
                 let (stage, puppet) = LevelStage.build(card)
                 content.add(stage)
-                LevelStage.fit(stage, into: content.convert(proxy.frame(in: .local), from: .local, to: .scene))
                 let motion = self.motion
+                motion.info = LevelStage.fit(stage, into: content.convert(proxy.frame(in: .local), from: .local, to: .scene))
                 motion.puppet = puppet
                 puppet?.loop(.idle)
                 motion.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
@@ -42,6 +44,11 @@ struct LevelStage: View {
                 }
             }
         }
+        #if DEBUG
+        .overlay(alignment: .bottom) {
+            if Demo.isShowcase { Text(motion.info).font(.caption2).foregroundStyle(.secondary) }
+        }
+        #endif
         .id(card)
         .accessibilityHidden(true)
     }
@@ -49,15 +56,20 @@ struct LevelStage: View {
     /// The stage at scale 1: a plinth 10.4 cm across, the robot 9 cm tall on it.
     static let natural = SIMD2<Float>(0.11, 0.1)
 
-    /// Scales the stage to the view's frame (in metres) and stands it on the frame's floor,
-    /// a little in front of the window so it reads as an object, not a picture.
-    @MainActor static func fit(_ stage: Entity, into frame: BoundingBox) {
+    /// Scales the stage to the view's frame (in metres) and stands it on the frame's floor, just
+    /// in front of the frame's middle depth (a window's depth can be unbounded). Returns what it
+    /// measured, for the debug showcase.
+    @MainActor @discardableResult
+    static func fit(_ stage: Entity, into frame: BoundingBox) -> String {
         let size = frame.max - frame.min
-        guard size.x > 0.001, size.y > 0.001 else { return }
-        let s = min(size.x * 0.92 / natural.x, size.y * 0.88 / natural.y)
+        let info = String(format: "%.3f×%.3f×%.3f @ %.3f,%.3f", size.x, size.y, size.z, frame.min.x, frame.min.y)
+        guard size.x.isFinite, size.y.isFinite, size.x > 0.001, size.y > 0.001 else { return "unfitted " + info }
+        let s = min(max(min(size.x * 0.92 / natural.x, size.y * 0.88 / natural.y), 0.2), 3)
         stage.scale = SIMD3<Float>(repeating: s)
         let mid = (frame.min + frame.max) / 2
-        stage.position = SIMD3<Float>(mid.x, frame.min.y + size.y * 0.06 + 0.01 * s, frame.max.z + 0.02 * s)
+        let z = mid.z.isFinite ? mid.z : 0
+        stage.position = SIMD3<Float>(mid.x, frame.min.y + size.y * 0.06 + 0.01 * s, z + 0.02 * s)
+        return String(format: "s %.2f ", s) + info
     }
 
     /// The robot a level is about: its boss, or the biggest robot in their deck.
