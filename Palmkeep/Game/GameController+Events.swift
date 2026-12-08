@@ -21,6 +21,15 @@ enum GridEvent: String, CaseIterable {
         }
     }
 
+    /// The scoreboard's sentence-case name (banners shout the title).
+    var label: String {
+        switch self {
+        case .emp: return "EMP burst"
+        case .zeroG: return "Gravity glitch"
+        case .laser: return "Laser sweep"
+        }
+    }
+
     /// Seconds it lasts once it starts (the laser's includes its warning).
     var length: Float {
         switch self {
@@ -77,7 +86,7 @@ extension GameController {
         activeEvent = event
         if event.kind == .laser { tickLaser(dt: dt) }
         let left = Int((event.kind.length - event.time).rounded(.up))
-        let line = event.kind == .laser && event.time < Tuning.laserWarning ? "\(event.kind.title) IN \(left)" : "\(event.kind.title) · \(left)s"
+        let line = event.kind == .laser && event.time < Tuning.laserWarning ? "\(event.kind.label) in \(left)" : "\(event.kind.label) · \(left)s"
         if line != eventLine { eventLine = line }
         if event.time >= event.kind.length { endEvent() }
     }

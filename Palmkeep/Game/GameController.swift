@@ -177,7 +177,7 @@ final class GameController {
     @ObservationIgnored var lastEvent: GridEvent?
     @ObservationIgnored var nextEvent = Tuning.firstEvent
     @ObservationIgnored var laser: Entity?
-    /// The running event on the scoreboard ("LASER SWEEP IN 2"), nil when there's none.
+    /// The running event on the scoreboard ("Laser sweep in 2"), nil when there's none.
     var eventLine: String?
     /// The bonus goal's live line on the scoreboard, and whether it's met (true), lost (false) or open (nil).
     var challengeLine = ""

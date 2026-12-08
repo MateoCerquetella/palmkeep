@@ -325,7 +325,7 @@ struct Scoreboard: View {
             if let boss = game.bossHealth {
                 HStack(spacing: 12) {
                     Image(systemName: "crown.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Look.red)
-                    Text(game.level.name).font(Look.font(22, .semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text("Boss").font(Look.font(22, .semibold)).foregroundStyle(.white).lineLimit(1)
                     Meter(value: boss, color: Look.red).frame(width: 280, height: 12)
                 }
                 .accessibilityElement(children: .combine)
@@ -790,7 +790,7 @@ struct AugmentDraft: View {
                                 .lineLimit(1).minimumScaleFactor(0.75)
                             Text(a.text)
                                 .font(Look.font(15)).foregroundStyle(Look.secondary)
-                                .multilineTextAlignment(.center).lineLimit(3)
+                                .multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.85)
                             Spacer(minLength: 0)
                             let held = run.count(a)
                             if held > 0 {
@@ -798,7 +798,7 @@ struct AugmentDraft: View {
                             }
                         }
                         .padding(14)
-                        .frame(width: 172, height: 176)
+                        .frame(width: 172, height: 200)
                         .background(Look.fill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Look.hairline, lineWidth: 1))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 20, style: .continuous))
