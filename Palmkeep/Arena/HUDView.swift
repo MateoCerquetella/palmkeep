@@ -633,10 +633,13 @@ struct BriefView: View {
                     Text(eyebrow(level, run)).font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
                 }
                 Text(level.name).font(Look.font(34, .bold)).foregroundStyle(.white)
-                Text(level.brief)
-                    .font(Look.font(18))
-                    .foregroundStyle(Look.secondary)
-                    .multilineTextAlignment(.center)
+                // A Gauntlet round's brief is its protocol, which has its own row below.
+                if run?.twist == nil {
+                    Text(level.brief)
+                        .font(Look.font(18))
+                        .foregroundStyle(Look.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             VStack(spacing: 0) {
                 InfoRow(symbol: "map.fill", label: "Map") {

@@ -247,8 +247,8 @@ extension GameController {
                 popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
                 play(.horn, at: .zero)
                 if let twist = gauntlet?.twist {
-                    popup("PROTOCOL · " + twist.title, at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
-                          tone: twist.helps ? .lime : .magenta, detail: twist.text.uppercased(), life: 2.6)
+                    popup("Protocol · " + twist.title.prefix(1) + twist.title.dropFirst().lowercased(), at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
+                          tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
                     play(twist.helps ? .whoosh : .alarm, at: .zero)
                 }
             }
@@ -332,7 +332,7 @@ extension GameController {
         // It comes through your ceiling in a drop pod (GameController+DropPod).
         let spot = SIMD3<Float>(0, 0, -0.27)
         dropPod(at: spot, boss: true)
-        popup(level.name.uppercased(), at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "BOSS INCOMING", life: 2.4)
+        popup(level.name, at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "Boss incoming", life: 2.4)
         play(.roar, at: spot)
     }
 
