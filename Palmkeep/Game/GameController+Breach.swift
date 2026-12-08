@@ -324,12 +324,13 @@ extension Models {
         // The tunnel, seen from inside (a cylinder turned inside out by its negative scale).
         add(world, cylinder(1, 1), glow(UIColor(red: 0.05, green: 0.035, blue: 0.045, alpha: 1)),
             at: SIMD3<Float>(0, 0, -depth / 2 - 0.0005), scale: SIMD3<Float>(-r * 0.99, depth, r * 0.99), rotation: upright)
-        // Light bands down its length, dimming into the distance.
+        // Glowing ribs down its length, dimming into the distance. Open rings, not capped
+        // cylinders: a cap would be a solid disc that hides everything behind it.
         for k in 1...6 {
             let fade = CGFloat(1 - Float(k) / 7.5)
             let band = UIColor(red: 0.12 + 0.85 * fade, green: 0.03 + 0.3 * fade, blue: 0.02 + 0.06 * fade, alpha: 1)
-            add(world, cylinder(1, 1), glow(band), at: SIMD3<Float>(0, 0, -Float(k) * depth / 7),
-                scale: SIMD3<Float>(-r * 0.97, r * 0.07, r * 0.97), rotation: upright)
+            add(world, portalRib, glow(band), at: SIMD3<Float>(0, 0, -Float(k) * depth / 7),
+                scale: SIMD3<Float>(r * 0.98, 1, r * 0.98), rotation: upright)
         }
         // A walkway along the bottom, and the furnace at the far end.
         add(world, box(1, 1, 1), glow(UIColor(red: 0.09, green: 0.08, blue: 0.09, alpha: 1)),
@@ -361,6 +362,7 @@ extension Models {
     static let portalRimHot = annulus(inner: 0.97, outer: 1.06, name: "portalRimHot")
     static let portalRimRed = annulus(inner: 1.06, outer: 1.16, name: "portalRimRed")
     static let portalHalo = annulus(inner: 1.0, outer: 1.5, name: "portalHeatHalo")
+    static let portalRib = annulus(inner: 0.86, outer: 1.0, name: "portalRib")
     /// A round window of radius 1, facing +Z.
     static let portalDisc: MeshResource = .generatePlane(width: 2, height: 2, cornerRadius: 1)
 }
