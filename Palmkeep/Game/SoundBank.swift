@@ -64,7 +64,7 @@ final class SoundBank {
         stopMusic()
         if musicResources[track] == nil {
             musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).m4a",
-                                                                configuration: .init(shouldLoop: true))
+                                                                configuration: .init(loadingStrategy: .stream, shouldLoop: true))
         }
         guard let resource = musicResources[track] else { return }
         let entity = Entity()
@@ -91,14 +91,15 @@ final class SoundBank {
 
     func preloadStep() {
         guard !preloaded else { return }
+        // The music first (streamed from disk, so only opening the file costs), then the effects.
         let sounds = Sound.allCases
-        if preloadIndex < sounds.count {
-            load(sounds[sounds.index(sounds.startIndex, offsetBy: preloadIndex)])
+        if preloadIndex >= Self.tracks.count {
+            load(sounds[sounds.index(sounds.startIndex, offsetBy: preloadIndex - Self.tracks.count)])
         } else {
-            let track = Self.tracks[preloadIndex - sounds.count]
+            let track = Self.tracks[preloadIndex]
             if musicResources[track] == nil {
                 musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).m4a",
-                                                                    configuration: .init(shouldLoop: true))
+                                                                    configuration: .init(loadingStrategy: .stream, shouldLoop: true))
             }
         }
         preloadIndex += 1

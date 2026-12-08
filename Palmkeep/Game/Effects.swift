@@ -33,7 +33,7 @@ final class Effects {
     private var pooled: Set<ObjectIdentifier> = []
     private var parked = 0
     /// Keeps the scene light when a lot happens at once.
-    var budget = 160
+    var budget = 130
 
     init() {
         root = Entity()

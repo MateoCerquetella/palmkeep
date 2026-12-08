@@ -237,9 +237,14 @@ public final class AudioFileResource {
     public let name: String
     public let loops: Bool
     init(name: String, loops: Bool = false) { self.name = name; self.loops = loops }
+    public enum LoadingStrategy { case preload, stream }
     public struct Configuration {
+        public var loadingStrategy: LoadingStrategy
         public var shouldLoop: Bool
-        public init(shouldLoop: Bool = false) { self.shouldLoop = shouldLoop }
+        public init(loadingStrategy: LoadingStrategy = .preload, shouldLoop: Bool = false) {
+            self.loadingStrategy = loadingStrategy
+            self.shouldLoop = shouldLoop
+        }
     }
     public static func load(named name: String) throws -> AudioFileResource { AudioFileResource(name: name) }
     public static func load(named name: String, configuration: Configuration) throws -> AudioFileResource {

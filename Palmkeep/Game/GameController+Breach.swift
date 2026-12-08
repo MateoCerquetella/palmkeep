@@ -282,8 +282,9 @@ extension Models {
         let upright = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(1, 0, 0))
 
         // Scorch and cracks on the wall.
-        add(hole, cylinder(0.0006, r * 1.4), glow(UIColor(red: 0.05, green: 0.035, blue: 0.03, alpha: 1), opacity: 0.85),
-            at: SIMD3<Float>(0, 0, 0.0006), rotation: upright)
+        // Built from shared unit meshes, scaled: a breach opening mid-fight builds no new mesh.
+        add(hole, cylinder(0.0006, 1), glow(UIColor(red: 0.05, green: 0.035, blue: 0.03, alpha: 1)),
+            at: SIMD3<Float>(0, 0, 0.0006), scale: SIMD3<Float>(r * 1.4, 1, r * 1.4), rotation: upright)
         let cracks = Entity()
         cracks.name = "portalCracks"
         cracks.scale = SIMD3<Float>(repeating: 0.001)
@@ -293,8 +294,9 @@ extension Models {
             let a = Float(k) / 9 * 2 * .pi + Float((seed >> 40) & 0xFF) / 255 * 0.5
             let length = r * (0.45 + Float((seed >> 32) & 0xFF) / 255 * 0.55)
             let mid = SIMD3<Float>(cos(a), sin(a), 0) * (r * 1.05 + length / 2)
-            add(cracks, box(length, r * 0.035, 0.0008), glow(UIColor(red: 0.95, green: 0.38, blue: 0.08, alpha: 1)),
-                at: mid + SIMD3<Float>(0, 0, 0.0012), rotation: simd_quatf(angle: a, axis: SIMD3<Float>(0, 0, 1)))
+            add(cracks, box(1, 1, 0.0008), glow(UIColor(red: 0.95, green: 0.38, blue: 0.08, alpha: 1)),
+                at: mid + SIMD3<Float>(0, 0, 0.0012), scale: SIMD3<Float>(length, r * 0.035, 1),
+                rotation: simd_quatf(angle: a, axis: SIMD3<Float>(0, 0, 1)))
         }
         hole.addChild(cracks)
 
@@ -302,15 +304,15 @@ extension Models {
         let rim = Entity()
         rim.name = "portalRim"
         rim.scale = SIMD3<Float>(repeating: 0.001)
-        add(rim, annulus(inner: 0.97, outer: 1.06, name: "portalRimHot"), glow(UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1)),
+        add(rim, portalRimHot, glow(UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1)),
             at: SIMD3<Float>(0, 0, 0.0016), scale: SIMD3<Float>(r, 1, r), rotation: upright)
-        add(rim, annulus(inner: 1.06, outer: 1.16, name: "portalRimRed"), glow(UIColor(red: 0.75, green: 0.12, blue: 0.08, alpha: 1)),
+        add(rim, portalRimRed, glow(UIColor(red: 0.75, green: 0.12, blue: 0.08, alpha: 1)),
             at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r, 1, r), rotation: upright)
         hole.addChild(rim)
         let heat = Entity()
         heat.name = "portalHeat"
         heat.scale = SIMD3<Float>(repeating: 0.001)
-        add(heat, annulus(inner: 1.0, outer: 1.5, name: "portalHeatHalo"), glow(Palette.orange, opacity: 0.18),
+        add(heat, portalHalo, glow(Palette.orange, opacity: 0.18),
             at: SIMD3<Float>(0, 0, 0.0018), scale: SIMD3<Float>(r, 1, r), rotation: upright)
         hole.addChild(heat)
 
@@ -330,22 +332,35 @@ extension Models {
                 scale: SIMD3<Float>(-r * 0.97, r * 0.07, r * 0.97), rotation: upright)
         }
         // A walkway along the bottom, and the furnace at the far end.
-        add(world, box(r * 0.9, r * 0.05, depth), glow(UIColor(red: 0.09, green: 0.08, blue: 0.09, alpha: 1)),
-            at: SIMD3<Float>(0, -r * 0.6, -depth / 2))
-        add(world, sphere(r * 0.45), glow(UIColor(red: 1, green: 0.42, blue: 0.12, alpha: 1)), at: SIMD3<Float>(0, 0, -depth + r * 0.2))
-        add(world, sphere(r * 0.75), glow(UIColor(red: 0.9, green: 0.18, blue: 0.08, alpha: 1), opacity: 0.35),
-            at: SIMD3<Float>(0, 0, -depth + r * 0.25))
+        add(world, box(1, 1, 1), glow(UIColor(red: 0.09, green: 0.08, blue: 0.09, alpha: 1)),
+            at: SIMD3<Float>(0, -r * 0.6, -depth / 2), scale: SIMD3<Float>(r * 0.9, r * 0.05, depth))
+        add(world, sphere(1), glow(UIColor(red: 1, green: 0.42, blue: 0.12, alpha: 1)),
+            at: SIMD3<Float>(0, 0, -depth + r * 0.2), scale: SIMD3<Float>(repeating: r * 0.45))
+        add(world, sphere(1), glow(UIColor(red: 0.9, green: 0.18, blue: 0.08, alpha: 1), opacity: 0.35),
+            at: SIMD3<Float>(0, 0, -depth + r * 0.25), scale: SIMD3<Float>(repeating: r * 0.75))
         hole.addChild(world)
 
         // The opening: a disc that shows the world behind it, clipped at the wall's plane.
-        let mouth = ModelEntity(mesh: .generatePlane(width: 2 * r, height: 2 * r, cornerRadius: r), materials: [PortalMaterial()])
+        // The holder opens and closes (its scale animates); the disc inside is sized to the hole.
+        let mouth = Entity()
         mouth.name = "portalMouth"
-        var portal = PortalComponent(target: world)
-        portal.clippingMode = .plane(.positiveZ)
-        mouth.components.set(portal)
         mouth.position = SIMD3<Float>(0, 0, 0.002)
         mouth.scale = SIMD3<Float>(0.001, 0.001, 1)
+        let disc = ModelEntity(mesh: portalDisc, materials: [PortalMaterial()])
+        disc.name = "portalDisc"
+        var portal = PortalComponent(target: world)
+        portal.clippingMode = .plane(.positiveZ)
+        disc.components.set(portal)
+        disc.scale = SIMD3<Float>(r, r, 1)
+        mouth.addChild(disc)
         hole.addChild(mouth)
         return hole
     }
+
+    /// Shared by every breach, built once.
+    static let portalRimHot = annulus(inner: 0.97, outer: 1.06, name: "portalRimHot")
+    static let portalRimRed = annulus(inner: 1.06, outer: 1.16, name: "portalRimRed")
+    static let portalHalo = annulus(inner: 1.0, outer: 1.5, name: "portalHeatHalo")
+    /// A round window of radius 1, facing +Z.
+    static let portalDisc: MeshResource = .generatePlane(width: 2, height: 2, cornerRadius: 1)
 }

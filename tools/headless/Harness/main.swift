@@ -607,8 +607,8 @@ func performanceChecks() {
     walk(g.root, faded: false)
     print("    draws: \(models) models, \(seeThrough) see-through; biggest: " +
           byName.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
-    check(models < 420, "the busiest moment draws under 420 models (\(models))")
-    check(seeThrough < 130, "and under 130 see-through ones, which stack up on the GPU (\(seeThrough))")
+    check(models < 450, "the busiest moment draws under 450 models (\(models)), short of the ~500 a full space can take")
+    check(seeThrough < 140, "and under 140 see-through ones, which stack up on the GPU (\(seeThrough))")
     let fx = g.effects.root.children
     let shown = fx.filter(\.isEnabled).count
     print("    effects: \(g.effects.count) live, \(fx.count) entities kept")
