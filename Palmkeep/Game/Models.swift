@@ -174,7 +174,6 @@ enum Models {
         }
 
         pylons(root, width: w, depth: d)
-        dress(root)
         // Taps on the mat (deploys without hand tracking) need a target.
         interactive(root, size: SIMD3<Float>(w, 0.01, d), center: SIMD3<Float>(0, -0.004, 0), hover: false)
         return root
@@ -189,24 +188,6 @@ enum Models {
             pylon.scale = SIMD3<Float>(repeating: 0.7)
             root.addChild(pylon)
             add(pylon, sphere(0.0035), glow(z > 0 ? Palette.cyan : Palette.red, opacity: 0.95), at: SIMD3<Float>(0, 0.072, 0))
-        }
-    }
-
-    /// Props along the long edges, between the outer lanes and the rim, when the art is there.
-    private static func dress(_ root: Entity) {
-        let names = Art.propNames.filter { Art.has($0) }
-        guard !names.isEmpty else { return }
-        let zs: [Float] = [-0.27, -0.19, -0.1, -0.03, 0.05, 0.12, 0.2, 0.28]
-        var n = 0
-        for side: Float in [-1, 1] {
-            for (k, z) in zs.enumerated() where (k + (side > 0 ? 1 : 0)) % 2 == 0 || abs(z) < 0.15 {
-                guard let prop = Art.instance(names[n % names.count]) else { continue }
-                n += 1
-                prop.position = SIMD3<Float>(side * (Layout.halfWidth - 0.022), 0, z)
-                prop.orientation = yawRotation(side > 0 ? -.pi / 2 : .pi / 2 + Float(k) * 0.4)
-                prop.scale = SIMD3<Float>(repeating: 0.75)
-                root.addChild(prop)
-            }
         }
     }
 

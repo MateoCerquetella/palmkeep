@@ -10,12 +10,8 @@ extension Tuning {
 /// Data pits: from the second district, two holes on the midline between the lanes. A robot
 /// flicked into one drops through (a ring-out without reaching the edge); walkers go round.
 extension GameController {
-    /// Pit centres on the board for this level (none in the first district).
-    var pits: [SIMD3<Float>] {
-        guard level.district >= 1 else { return [] }
-        let x = Layout.halfWidth * 0.31
-        return [SIMD3<Float>(-x, 0, 0), SIMD3<Float>(x, 0, 0)]
-    }
+    /// Pit centres on the board for this battle's map (none in the first district).
+    var pits: [SIMD3<Float>] { mapLayout.pits }
 
     func inPit(_ p: SIMD3<Float>) -> Bool {
         pits.contains { simd_distance(SIMD2($0.x, $0.z), SIMD2(p.x, p.z)) < Tuning.pitRadius }

@@ -63,6 +63,8 @@ final class GameController {
     var level: Level { gauntlet?.level ?? Campaign.level(levelID) }
     /// The endless run under way, if you're in the Gauntlet instead of the campaign.
     var gauntlet: GauntletRun?
+    /// This battle's map (see Map.swift).
+    var mapLayout: MapLayout = .open
     var progress = Progress.load()
     /// Your energy, shown on the tray (updated in small steps, not every frame).
     var energyShown: Double = Double(Tuning.startEnergy)

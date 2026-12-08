@@ -124,7 +124,11 @@ enum Demo {
         await shot("1-brief", game)
         game.startBattle()
         let pilot = Task { @MainActor in await autopilot(game) }
-        try? await Task.sleep(for: .seconds(22))
+        try? await Task.sleep(for: .seconds(16))
+        // A ship for each side, so the battle shot shows the air war too.
+        _ = game.spawn(.gunship, team: .player, at: SIMD3<Float>(Layout.lanes[2], 0, 0.12), cardLevel: 1)
+        _ = game.spawn(.gunship, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, -0.14), cardLevel: 1)
+        try? await Task.sleep(for: .seconds(6))
         await shot("2-battle", game)
         // A robot mid-flick (send one in if none is on the board right now).
         if !game.combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {

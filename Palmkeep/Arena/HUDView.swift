@@ -526,6 +526,8 @@ struct BriefView: View {
             Text(level.brief)
                 .font(Look.label(24))
                 .foregroundStyle(.white.opacity(0.75))
+            Label("MAP · \(game.mapLayout.name.uppercased())", systemImage: "map.fill")
+                .font(Look.label(16)).tracking(2).foregroundStyle(Look.magenta)
             if let run {
                 TwistChip(twist: run.twist)
                 if !run.augments.isEmpty { AugmentRow(run: run) }

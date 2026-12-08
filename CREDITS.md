@@ -6,12 +6,14 @@ The cyberpunk cast and buildings are by **Quaternius** ([quaternius.com](https:/
 released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), downloaded from
 [Poly Pizza](https://poly.pizza) as GLB:
 
-- Cyberpunk Game Kit robots: Robot Enemy, Robot Enemy Legs Gun, Robot Enemy Large, Robot Enemy
-  Large Gun, Robot Enemy Flying Gun (the raiders), Turret Teleporter (their spawn pads)
+- Cyberpunk Game Kit robots: [Robot Enemy](https://poly.pizza/m/1gNo5ezvmr),
+  [Robot Enemy Legs Gun](https://poly.pizza/m/lFZfDh2hzP), [Robot Enemy Large](https://poly.pizza/m/mPDR0L5uKx),
+  [Robot Enemy Large Gun](https://poly.pizza/m/mWojM4i2IH),
+  [Robot Enemy Flying Gun](https://poly.pizza/m/UDTM6X1y9a) (the raiders), Turret Teleporter (their spawn pads)
 - Street punks: [Punk](https://poly.pizza/m/BTALZymknF) (the riflemen) and
   [Punk](https://poly.pizza/m/djXoqejw6w) (the tower gunners), holding a
   [Scifi Smg](https://poly.pizza/m/NHYaHnTNIM) and a [Scifi Pistol](https://poly.pizza/m/U0Q1BrKL1y)
-- Toon Shooter: Character Hazmat (the flamer)
+- Toon Shooter: [Character Hazmat](https://poly.pizza/m/z3TSQYx1Kn) (the flamer)
 - Spike Platform (the spike trap)
 - Sci-fi props: Scifi Container (the core), Scifi Pod (the gun tower), Barrier Single (walls),
   Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
@@ -22,12 +24,25 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   panels and corner pylons; the crate, energy cell, terminal, container, pod, laser and shelf props)
 - [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
   (board props)
+- Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
+  [Spaceship](https://poly.pizza/m/uCeLfsdmNP) (ShipEnemy, from Ultimate Spaceships)
+- Street dressing: [Cyberpunk Signs](https://poly.pizza/m/rsZJjigt1X) (neon and holo signs),
+  [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
+  [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),
+  [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),
+  [Trashcan Large](https://poly.pizza/m/eYNKnGlhon) and [TV](https://poly.pizza/m/mBGTVozH1u) (the relay box)
+
+The skyline towers and the parked hover car are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
+Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper](https://poly.pizza/m/JTsKOSB23Y),
+[Skyscraper](https://poly.pizza/m/XST1j6kYsL), [Skyscraper](https://poly.pizza/m/obYD8hWLTZ) and
+[Large Building](https://poly.pizza/m/h7Jaq7bqMq) (recoloured for night), and Space Kit
+[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM) (the hover car).
 
 The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**
 ([kaylousberg.com](https://kaylousberg.com)), also CC0.
 
 `tools/assets/import_kaykit.py` converts them to the USDZ files in `Palmkeep/Resources/Models`
-(rescaled, clips laid out on one timeline). Thank you, Quaternius and Kay.
+(rescaled, clips laid out on one timeline). Thank you, Quaternius, Kenney and Kay.
 
 The neon longbow, the arrow and the kite are Palmkeep's own (`tools/assets/build_assets.py` and
 `Models.swift`).

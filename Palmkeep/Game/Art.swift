@@ -12,9 +12,14 @@ enum Art {
     /// optional): the game asks `has(_:)` and falls back.
     static let names = ["Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "ArcherTower", "Archer", "Warden", "Shadow",
-                        "Mech", "Soldier", "Turret", "EnemyCore", "DeckPylon"] + propNames
+                        "Mech", "Soldier", "Turret", "EnemyCore", "DeckPylon",
+                        "ShipPlayer", "ShipEnemy"] + propNames + skylineNames
     static let propNames = ["PropCrate", "PropCell", "PropTerminal", "PropAntenna", "PropRadar",
-                            "PropContainer", "PropPod", "PropLaser", "PropShelf"]
+                            "PropContainer", "PropPod", "PropLaser", "PropShelf",
+                            "PropNeonSign", "PropHoloSign", "PropStreetLamp", "PropAirCon", "PropDumpster",
+                            "PropDish", "PropBarrel", "PropPipes", "PropTrashcan", "PropRelay", "PropHoverCar"]
+    /// Towers for the skyline behind their base (Map.swift places them).
+    static let skylineNames: [String] = ["Skyline1", "Skyline2", "Skyline3", "Skyline4", "Skyline5"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true
@@ -173,9 +178,12 @@ final class Puppet {
     /// Time left on a one-shot clip. State clips wait for it, except the ones that must cut in.
     private(set) var busy: Float = 0
     private var paused = false
+    /// The walk's ground speed at 1x (m/s at export size), when the importer measured one.
+    let gait: Float?
 
     /// Nil when the model has no animation (procedural fallbacks, a failed load).
     init?(_ model: Entity, name: String) {
+        gait = ArtClips.gait[name].map { Float($0) }
         guard let table = ArtClips.table[name], let target = Puppet.animated(in: model) else {
             if ArtClips.table[name] != nil { print("Palmkeep: \(name) has no animation, using the static model") }
             return nil

@@ -160,11 +160,17 @@ final class Combatant {
         if role == .unit {
             visual.position.z = 0.006 * base * (lunge / 0.18)
             if isFlying && state != .airborne && state != .falling {
-                visual.position.y = 0.012 + sin(age * 3 + walkPhase) * 0.003
+                // Ships (no clips) cruise higher than the drones.
+                visual.position.y = (puppet == nil ? 0.024 : 0.012) + sin(age * 3 + walkPhase) * 0.003
             }
         }
         if state == .airborne || state == .falling {
             visual.orientation = simd_quatf(angle: simd_length(spin) * age, axis: simd_length(spin) > 0 ? simd_normalize(spin) : SIMD3<Float>(1, 0, 0))
+        } else if role == .unit && isFlying && puppet == nil {
+            // A ship with no clips banks and pitches a little as it flies.
+            let roll = sin(age * 1.7 + walkPhase) * 0.12
+            let pitch: Float = state == .moving ? 0.1 : 0.03 * sin(age * 2.3)
+            visual.orientation = simd_quatf(angle: roll, axis: SIMD3<Float>(0, 0, 1)) * simd_quatf(angle: pitch, axis: SIMD3<Float>(1, 0, 0))
         } else if role == .unit {
             visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
         }
@@ -178,7 +184,9 @@ final class Combatant {
         case .spawning, .stunned:
             puppet.loop(.idle)
         case .moving:
-            puppet.loop(isFlying ? .fly : .walk, speed: min(max(stats.speed / 0.03, 0.7), 2.2))
+            // Walk at the pace the feet actually cover, so they don't slide.
+            let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03
+            puppet.loop(isFlying ? .fly : .walk, speed: min(max(pace, 0.1), 2.5))
         case .attacking:
             let length = puppet.length(of: .attack)
             puppet.loop(.attack, speed: max(0.8, length / max(stats.interval, 0.1)))

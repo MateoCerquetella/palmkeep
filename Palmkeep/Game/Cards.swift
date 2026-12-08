@@ -28,7 +28,7 @@ struct UnitStats {
 }
 
 enum CardKind: String, CaseIterable, Identifiable, Codable {
-    case troopers, scrappers, hazmat, drones, crusher, mech, titan, turret, orbital, emp, hack
+    case troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack
 
     var id: String { rawValue }
 
@@ -47,7 +47,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .scrappers: return 2
         case .troopers, .drones, .emp: return 3
         case .hazmat, .turret, .orbital, .hack: return 4
-        case .crusher: return 5
+        case .crusher, .gunship: return 5
         case .mech: return 6
         case .titan: return 8
         }
@@ -59,7 +59,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .troopers, .scrappers, .drones: return .common
         case .hazmat, .turret, .emp: return .rare
-        case .crusher, .orbital, .mech, .hack: return .epic
+        case .crusher, .orbital, .mech, .hack, .gunship: return .epic
         case .titan: return .legendary
         }
     }
@@ -80,6 +80,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.scrappers, _): return "Scrappers"
         case (.hazmat, _): return "Hazmat"
         case (.drones, _): return "Drones"
+        case (.gunship, .player): return "Gunship"
+        case (.gunship, .enemy): return "Raider Ship"
         case (.crusher, _): return "Crusher"
         case (.mech, _): return "Mech"
         case (.titan, .player): return "Titan"
@@ -98,6 +100,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .scrappers: return "Four fast, cheap brawlers."
         case .hazmat: return "Flamer. Melts swarms."
         case .drones: return "Two flying gunners. Only ranged hits them."
+        case .gunship: return "Spaceship. Flies over the fight, strafes ground and air."
         case .crusher: return "Tank. Goes straight for buildings."
         case .mech: return "Walking cannon with splash."
         case .titan: return "Legendary. A fortress on legs."
@@ -114,6 +117,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .scrappers: return "ant.fill"
         case .hazmat: return "flame.fill"
         case .drones: return "airplane"
+        case .gunship: return "airplane.circle.fill"
         case .crusher: return "shield.lefthalf.filled"
         case .mech: return "figure.stand"
         case .titan: return "crown.fill"
@@ -133,6 +137,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.scrappers, _): return "Gnawling"
         case (.hazmat, _): return "Archer"
         case (.drones, _): return "KiteRaider"
+        case (.gunship, .player): return Art.has("ShipPlayer") ? "ShipPlayer" : "KiteRaider"
+        case (.gunship, .enemy): return Art.has("ShipEnemy") ? "ShipEnemy" : "KiteRaider"
         case (.crusher, _): return "Brute"
         case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
         case (.titan, _): return "Warlord"
@@ -146,6 +152,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .troopers: return team == .enemy
         case .hazmat: return false
+        case .gunship: return !Art.has(team == .player ? "ShipPlayer" : "ShipEnemy")
         case .mech: return !Art.has("Mech")
         default: return true
         }
@@ -165,6 +172,9 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .drones:
             return UnitStats(hp: 95, damage: 12, interval: 0.9, range: 0.06, sight: 0.11, speed: 0.042,
                              count: 2, flying: true, targetsAir: true, radius: 0.01)
+        case .gunship:
+            return UnitStats(hp: 560, damage: 34, interval: 1.0, range: 0.07, sight: 0.12, speed: 0.03,
+                             flying: true, targetsAir: true, splash: 0.02, heavy: true, scale: 1.05, radius: 0.016)
         case .crusher:
             return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.008, sight: 0.12, speed: 0.024,
                              buildingsOnly: true, heavy: true, scale: 1.5, radius: 0.017)

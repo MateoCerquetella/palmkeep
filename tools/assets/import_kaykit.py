@@ -9,14 +9,21 @@ into one folder, then run headless (Blender 5.x):
 Optional ONLY=Name,Name builds a subset (its characters' rows are updated in ArtClips.swift, the rest kept).
 
 Characters are exported as one skinned mesh with every clip the game uses laid end to end on a
-single timeline (24 fps). The clip table is written to Palmkeep/Game/ArtClips.swift; the game
-trims the timeline per clip. Props are re-scaled, re-centred and exported static.
+single timeline (24 fps), every bone keyed on every frame (a bone a clip leaves unkeyed holds the file's
+still pose, not the bind T-pose). Each is centred on its idle footprint and grounded: no vertex of any
+frame dips below y = 0 (the lift is baked into the top bones). The clip table and each walk's ground speed
+are written to Palmkeep/Game/ArtClips.swift; the game trims the timeline per clip. Props are re-scaled,
+re-centred and exported static. tools/assets/audit_clips.py checks the result (min y per clip, contact sheets).
 Conventions match build_assets.py: meters, origin at the base, facing RealityKit +Z (Blender -Y).
 """
 import bpy
+import json
 import math
 import os
+import re
+import struct
 import sys
+import tempfile
 from mathutils import Matrix, Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/palmkeep-assets"
@@ -32,6 +39,8 @@ HEX = "KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Asse
 # CC0 models by Quaternius (quaternius.com, Cyberpunk Game Kit, modular punks, Toon Shooter hazmat), saved
 # as quaternius/<Name>.glb: see CREDITS.md for the source of each.
 QUAT = "quaternius"
+# CC0 models by Kenney (kenney.nl), saved as kenney/<Name>.glb: see CREDITS.md.
+KENNEY = "kenney"
 KIT = "quaternius/ScifiKit.glb"  # Quaternius' Scifi Kit: one file holding every piece, picked by name.
 
 # Game clip name -> source action. Every character gets these keys (the game asks by key).
@@ -62,15 +71,16 @@ CHARACTERS = {
     # Raiders: rogue machines.
     "Gnawling": (QUAT, "RobotGrunt", None, [], 0.042, dict(ROBOT, walk="Run")),
     "Brute": (QUAT, "RobotLarge", None, [], 0.05, dict(ROBOT)),
-    "Digger": (QUAT, "RobotGunner", None, [], 0.044, dict(ROBOT, walk="Run")),
+    # The gunners shoot rather than lunge (Digger is the enemy troopers, KiteRaider the drones: both ranged).
+    "Digger": (QUAT, "RobotGunner", None, [], 0.044, dict(ROBOT, walk="Run", attack="Shoot", taunt="Attack")),
     "KiteRaider": (QUAT, "RobotFlyer", None, [], 0.044,
-                   dict(ROBOT, walk="Walk", held="Idle", fly="Run", hit="Shoot", die="Dead", rise="Idle",
-                        cheer="Idle")),
+                   dict(ROBOT, walk="Walk", attack="Shoot", held="Idle", fly="Run", hit="Shoot", die="Dead",
+                        rise="Idle", taunt="Attack", cheer="Idle")),
     "Warlord": (QUAT, "RobotLargeGun", None, [], 0.05, dict(ROBOT, taunt="Shoot")),
     # Allies
     "Archer": (QUAT, "Hazmat", ["Character_Hazmat", "Character_Hazmat_Head", "SMG"], [], 0.048,
                {"idle": "Idle", "walk": "Walk", "attack": "Idle_Shoot", "held": "Jump_Idle", "fly": "Jump_Idle",
-                "hit": "HitReact", "die": "Death", "rise": "Jump_Land", "taunt": "No", "cheer": "Yes"}),
+                "hit": "HitReact", "die": "Death", "rise": "Jump_Land", "taunt": "No", "cheer": "Wave"}),
     # Street punks (Quaternius modular characters) with Quaternius sci-fi guns: the riflemen and the gunners.
     "Soldier": (QUAT, "Punk", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiSmg", 0.85, (-0.03, 0.0))),
     "Warden": (QUAT, "PunkPink", None, [], 0.05, PUNK, lambda arm: hold_gun(arm, "ScifiPistol", 0.5, (-0.05, -0.05))),
@@ -80,6 +90,10 @@ CHARACTERS = {
               "hit": "HitRecieve_1", "die": "Death", "rise": "Jump_Landing", "taunt": "No", "cheer": "Dance"},
              lambda arm: seat_pilot(arm, "Punk", "Idle_Gun", ("Punk_Body", "Punk_Head"))),
 }
+
+SKYLINE = {"tint": {"_defaultMat": (0.07, 0.075, 0.095), "border": (0.035, 0.037, 0.045), "window": (0.1, 0.62, 0.85),
+                    "trim": (0.85, 0.1, 0.62), "roof": (0.05, 0.055, 0.07)},
+           "glow": {"window": 0.9, "trim": 1.6}}
 
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
@@ -112,6 +126,28 @@ PROPS = {
     "PropPod": ([KIT + "#Props_Pod"], ("h", 0.04)),
     "PropContainer": ([KIT + "#Props_ContainerFull"], ("h", 0.03)),
     "PropLaser": ([KIT + "#Props_Laser"], ("h", 0.035)),
+    # Cyberpunk street dressing (Quaternius sci-fi and cyberpunk props, Kenney's speeder as a parked hover car).
+    "PropNeonSign": (["quaternius/CyberpunkSigns.glb#Sign_4"], ("h", 0.05), {"glow": {"Texture_Signs": 1.6}}),
+    "PropHoloSign": (["quaternius/CyberpunkSigns.glb#Sign_1"], ("h", 0.026), {"glow": {"Texture_Signs": 1.6}}),
+    "PropStreetLamp": (["quaternius/StreetLight.glb"], ("h", 0.075), {"free": True, "glow": {"Light": 3.0}}),
+    "PropAirCon": (["quaternius/AirConditioner.glb"], ("h", 0.022)),
+    "PropDumpster": (["quaternius/Dumpster.glb"], ("h", 0.034)),
+    "PropDish": (["quaternius/AntennaDish.glb"], ("h", 0.03), {"free": True}),
+    "PropBarrel": (["quaternius/ExplodingBarrel.glb"], ("h", 0.022)),
+    "PropPipes": (["quaternius/Pipes.glb"], ("h", 0.02)),
+    "PropTrashcan": (["quaternius/TrashcanLarge.glb"], ("h", 0.024)),
+    "PropRelay": (["quaternius/TV.glb"], ("h", 0.045), {"glow": {"Texture_Signs": 1.2}}),
+    "PropHoverCar": (["kenney/CraftSpeeder.glb"], ("h", 0.02), {"free": True}),
+    # Skyline round the board: Kenney City Kit towers at night, dark concrete, lit cyan windows, magenta trim.
+    "Skyline1": (["kenney/SkyscraperA.glb"], ("h", 0.25), SKYLINE),
+    "Skyline2": (["kenney/SkyscraperB.glb"], ("h", 0.21), SKYLINE),
+    "Skyline3": (["kenney/SkyscraperC.glb"], ("h", 0.18), SKYLINE),
+    "Skyline4": (["kenney/SkyscraperD.glb"], ("h", 0.15), SKYLINE),
+    "Skyline5": (["kenney/LargeBuilding.glb"], ("h", 0.12), SKYLINE),
+    # Flying units: spaceships hovering in the air, so centred on their middle; nose to RealityKit +Z, 6 cm long.
+    "ShipPlayer": (["quaternius/SpaceshipFighter.glb"], ("l", 0.06), {"free": True, "center": True}),
+    # The raider's palette texture becomes flat colours so its rust panels take the team colour.
+    "ShipEnemy": (["quaternius/SpaceshipRaider.glb"], ("l", 0.06), {"free": True, "center": True, "flat": True}),
     # The battlefield itself: a deck of Scifi Kit floor tiles in gunmetal and slim pylons at the corners.
     "DeckTile": ([KIT + "#FloorTile_Basic"], ("w", 0.06),
                  {"tint": {"Main": (0.085, 0.095, 0.13), "DarkGrey": (0.045, 0.05, 0.07)}}),
@@ -149,8 +185,8 @@ def import_gltf(path):
 
 
 def asset(path):
-    """Props live in the hexagon pack unless the path names the Quaternius folder."""
-    return path if path.startswith(QUAT + "/") else f"{HEX}/{path}"
+    """Props live in the hexagon pack unless the path names the Quaternius or Kenney folder."""
+    return path if path.startswith((QUAT + "/", KENNEY + "/")) else f"{HEX}/{path}"
 
 
 def world_bounds(objs):
@@ -337,10 +373,146 @@ def hold_gun(arm, path, length, grip, pose="Idle_Gun_Pointing", hand="Wrist.R"):
             bpy.data.objects.remove(p, do_unlink=True)
 
 
+def fcurves_of(action):
+    return [fc for layer in action.layers for strip in layer.strips for bag in strip.channelbags
+            for fc in bag.fcurves]
+
+
+def still_pose(path):
+    """The pose of every bone with no clip playing: the file's node transforms, which is what a glTF viewer
+    shows for a channel a clip doesn't key. The Quaternius files went through FBX2glTF, which drops channels
+    that hold still (the Toon Shooter idle keys no arm at all), so without this those bones fall back to the
+    bind T-pose. Read from a copy of the file with its animations stripped."""
+    data = open(os.path.join(SRC, path), "rb").read()
+    n = struct.unpack("<I", data[12:16])[0]
+    gltf = json.loads(data[20:20 + n])
+    gltf.pop("animations", None)
+    head = json.dumps(gltf).encode()
+    head += b" " * (-len(head) % 4)
+    tail = data[20 + n:]
+    copy = os.path.join(tempfile.mkdtemp(), "still.glb")
+    with open(copy, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 20 + len(head) + len(tail)) + struct.pack("<I4s", len(head), b"JSON")
+                + head + tail)
+    reset()
+    arm = next(o for o in import_gltf(copy) if o.type == "ARMATURE")
+    return {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
+
+
+def bake_timeline(arm, clips, still):
+    """Lay the clips end to end on one action with every bone keyed on every frame. A channel a clip
+    doesn't key holds the still pose (NLA strips would reset it to the bind T-pose)."""
+    base = {}
+    for pb in arm.pose.bones:
+        loc, rot, scale = still[pb.name].decompose()
+        pb.rotation_mode = "QUATERNION"
+        base[pb.name] = {"location": list(loc), "rotation_quaternion": list(rot), "scale": list(scale)}
+    keys = {}  # (bone, property) -> [(frame, values)]
+    table, used, frame = [], {}, 0
+    for key, action_name in clips.items():
+        action = bpy.data.actions.get(action_name) or next(
+            a for a in bpy.data.actions if a.name.split("|")[-1] == action_name)
+        start, end = action.frame_range
+        length = max(1, round(end - start))
+        if action_name not in used:
+            at = frame
+            curves = {}
+            for fc in fcurves_of(action):
+                m = re.match(r'pose\.bones\["(.+)"\]\.(\w+)$', fc.data_path)
+                if m and m.group(1) in base:
+                    curves[(m.group(1), m.group(2), fc.array_index)] = fc
+            for i in range(length + 1):
+                for bone, props in base.items():
+                    for prop, values in props.items():
+                        v = [curves[(bone, prop, k)].evaluate(start + i) if (bone, prop, k) in curves else values[k]
+                             for k in range(len(values))]
+                        keys.setdefault((bone, prop), []).append((at + i, v))
+            used[action_name] = (at, at + length)
+            frame = at + length + 2
+        a, b = used[action_name]
+        table.append((key, a / FPS, b / FPS))
+    ad = arm.animation_data or arm.animation_data_create()
+    for t in list(ad.nla_tracks):
+        ad.nla_tracks.remove(t)
+    timeline = bpy.data.actions.new("Timeline")
+    slot = timeline.slots.new(id_type="OBJECT", name=arm.name)
+    ad.action = timeline
+    ad.action_slot = slot
+    from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
+    bag = action_ensure_channelbag_for_slot(timeline, slot)
+    curves = {}
+    for (bone, prop), samples in keys.items():
+        for k in range(len(samples[0][1])):
+            fc = bag.fcurves.new(f'pose.bones["{bone}"].{prop}', index=k, group_name=bone)
+            fc.keyframe_points.add(len(samples))
+            fc.keyframe_points.foreach_set("co", [c for f, v in samples for c in (f, v[k])])
+            fc.keyframe_points.foreach_set("interpolation", [1] * len(samples))  # LINEAR
+            fc.update()
+            curves[(bone, prop, k)] = fc
+    return table, frame, curves
+
+
+def world_points(obj, frame):
+    import numpy as np
+    bpy.context.scene.frame_set(frame)
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    co = np.empty(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    ev.to_mesh_clear()
+    mw = np.array(ev.matrix_world)
+    return co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3]
+
+
+def ground(name, arm, body, table, curves, frames):
+    """Stand the character on the board: centre its idle footprint on the origin with the lowest point of the
+    idle at y = 0 (some rigs' clips carry the body well away from where the rest pose stands), then lift any
+    frame of any clip that would still dip below the board (a heel strike, a body hitting the floor). The
+    shift is baked into the top bones' location keys, so the USDZ needs no runtime correction."""
+    import numpy as np
+    clips = {k: (round(a * FPS), round(b * FPS)) for k, a, b in table}
+    i0, i1 = clips["idle"]
+    pts = world_points(body, i0)
+    lowz = pts[:, 2].min()
+    feet = pts[pts[:, 2] < lowz + 0.4 * (pts[:, 2].max() - lowz)]
+    cx = (feet[:, 0].min() + feet[:, 0].max()) / 2
+    cy = (feet[:, 1].min() + feet[:, 1].max()) / 2
+    floor = min(world_points(body, f)[:, 2].min() for f in range(i0, i1 + 1))
+    lows = {f: world_points(body, f)[:, 2].min() - floor for f in frames}
+    print(f"GROUND {name}: recentred by ({-cx * 1000:.1f}, {-cy * 1000:.1f}) mm, raised {-floor * 1000:.2f} mm")
+    tops = [pb for pb in arm.pose.bones if pb.parent is None]
+    to_bone = {pb.name: (arm.matrix_world.to_3x3() @ pb.bone.matrix_local.to_3x3()).inverted() for pb in tops}
+    for pb in tops:
+        fcs = [curves[(pb.name, "location", k)] for k in range(3)]
+        for i, kp in enumerate(fcs[0].keyframe_points):
+            f = round(kp.co[0])
+            d = to_bone[pb.name] @ Vector((-cx, -cy, -floor + max(0.0, -lows.get(f, 0.0))))
+            for k in range(3):
+                fcs[k].keyframe_points[i].co[1] += d[k]
+        for fc in fcs:
+            fc.update()
+    # Measure what ships, and how fast the walk's planted feet slide back (the ground speed it was made for).
+    for key, (a, b) in clips.items():
+        lo = min(world_points(body, f)[:, 2].min() for f in range(a, b + 1))
+        print(f"MINY {name} {key:7s} {lo * 1000:7.2f} mm")
+    a, b = clips["walk"]
+    walk = [world_points(body, f) for f in range(a, b + 1)]
+    speeds = []
+    for p, q in zip(walk, walk[1:]):
+        down = (p[:, 2] < 0.0008) & (q[:, 2] < 0.0008)
+        if down.sum():
+            speeds.append(float(np.median(q[down, 1] - p[down, 1])) * FPS)
+    if speeds and np.median(speeds) > 0.002:
+        GAITS[name] = float(np.median(speeds))
+        print(f"GAIT {name} {GAITS[name]:.4f} m/s")
+
+
 def build_character(name, spec):
     pack, file, keep, weapons, height, overrides, prep = (spec + (None,))[:7]
+    path = f"{pack}/{file}.glb" if pack == QUAT else f"{pack}/Characters/gltf/{file}.glb"
+    still = still_pose(path)
     reset()
-    objs = import_gltf(f"{pack}/{file}.glb" if pack == QUAT else f"{pack}/Characters/gltf/{file}.glb")
+    objs = import_gltf(path)
     arm = next(o for o in objs if o.type == "ARMATURE")
     if arm.parent:
         # Quaternius rigs hang under a RootNode empty: bake its transform into the rig.
@@ -350,9 +522,6 @@ def build_character(name, spec):
     for o in [o for o in objs if o.type == "MESH"]:
         if o.name.startswith("Icosphere") or (keep is not None and o.name not in keep):
             bpy.data.objects.remove(o, do_unlink=True)
-    # The glTF's own pose of bones the clips don't key (the Toon Shooter idles leave the off arm out of the
-    # keys): kept so those bones don't snap back to the bind T-pose once the placement below resets the rig.
-    still = {pb.name: pb.matrix_basis.copy() for pb in arm.pose.bones}
     if prep:
         prep(arm)
     flatten_vertex_colors()
@@ -404,38 +573,16 @@ def build_character(name, spec):
     s = height / (hi.z - lo.z)
     arm.scale = (s * arm.scale.x, s * arm.scale.y, s * arm.scale.z)
     arm.location = (0, 0, 0)
-    for pb in arm.pose.bones:
-        pb.matrix_basis = still[pb.name]
     bpy.context.view_layer.update()
 
-    # Lay the clips end to end on one timeline.
+    # Lay the clips end to end on one timeline, then stand it on the board.
     clips = dict(RAIDER_CLIPS)
     clips.update(overrides)
-    ad = arm.animation_data or arm.animation_data_create()
-    ad.action = None
-    for t in list(ad.nla_tracks):
-        ad.nla_tracks.remove(t)
-    table = []
-    frame = 0
-    used = {}
-    for key, action_name in clips.items():
-        action = bpy.data.actions.get(action_name) or next(
-            a for a in bpy.data.actions if a.name.split("|")[-1] == action_name)
-        start, end = action.frame_range
-        length = max(1.0, end - start)
-        if action_name not in used:
-            at = math.ceil(frame)
-            track = ad.nla_tracks.new()
-            track.name = key
-            strip = track.strips.new(key, at, action)
-            strip.extrapolation = "NOTHING"
-            used[action_name] = (at, at + length)
-            frame = at + length + 2
-        a, b = used[action_name]
-        table.append((key, a / FPS, b / FPS))
+    table, frame, curves = bake_timeline(arm, clips, still)
     sc = bpy.context.scene
     sc.frame_start = 0
     sc.frame_end = int(math.ceil(frame))
+    ground(name, arm, body, table, curves, range(sc.frame_start, sc.frame_end + 1))
     export(name, animated=True)
     CLIP_TABLES[name] = table
 
@@ -459,7 +606,7 @@ def build_prop(name, spec):
             continue
         part = import_gltf(asset(path))
         lo, hi = world_bounds(part)
-        if hi.y - lo.y > hi.x - lo.x:  # long side along Blender Y: turn it to run along X
+        if hi.y - lo.y > hi.x - lo.x and not opts.get("free"):  # long side along Blender Y: turn it to run along X
             for o in part:
                 if o.parent is None:
                     o.matrix_world = Matrix.Rotation(math.pi / 2, 4, "Z") @ o.matrix_world
@@ -484,16 +631,79 @@ def build_prop(name, spec):
     bpy.context.scene.collection.objects.link(pivot)
     for o in roots:
         o.parent = pivot
-    extent = (hi.z - lo.z) if mode == "h" else max(hi.x - lo.x, hi.y - lo.y)
+    extent = {"h": hi.z - lo.z, "l": hi.y - lo.y}.get(mode, max(hi.x - lo.x, hi.y - lo.y))
     s = size / extent
-    center = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    center = (lo + hi) / 2
+    if not opts.get("center"):  # stands on its base; "center" keeps it centred on its middle (a hovering ship)
+        center.z = lo.z
     for o in roots:
         o.location -= center
     pivot.scale = (s, s, s)
+    if opts.get("flat"):
+        flatten_atlas(objs)
     tint(opts.get("tint", {}))
+    glow(opts.get("glow", {}))
     apart = {o.name: opts["apart"][o.name] for o in objs if o.name in opts.get("apart", {})}
     join_static(name, apart)
     export(name, animated=False)
+
+
+def flatten_atlas(objs):
+    """Swap a palette-texture material for flat colours, one material per swatch the faces sample (the
+    Ultimate Spaceships atlas): Art.tint can then find the saturated panels and recolour them per team."""
+    for o in objs:
+        if o.type != "MESH" or not o.data.uv_layers:
+            continue
+        me = o.data
+        uv = me.uv_layers.active.data
+        slots = {}
+        for poly in me.polygons:
+            mat = me.materials[poly.material_index] if me.materials else None
+            tex = mat and mat.node_tree and next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"), None)
+            if not tex or not tex.image:
+                continue
+            img = tex.image
+            w, h = img.size
+            px = PIXELS.setdefault(img.name, list(img.pixels))
+            u = sum(uv[i].uv[0] for i in poly.loop_indices) / poly.loop_total
+            v = sum(uv[i].uv[1] for i in poly.loop_indices) / poly.loop_total
+            x, y = int(u % 1.0 * w) % w, int(v % 1.0 * h) % h
+            k = (y * w + x) * 4
+            srgb = px[k:k + 3]
+            lin = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb)
+            key = (mat.name,) + tuple(round(c * 32) for c in lin)
+            if key not in slots:
+                flat = mat.copy()
+                flat.name = f"{mat.name}_{len(slots)}"
+                bsdf = next(n for n in flat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+                for link in list(bsdf.inputs["Base Color"].links):
+                    flat.node_tree.links.remove(link)
+                bsdf.inputs["Base Color"].default_value = (*lin, 1)
+                flat.diffuse_color = (*lin, 1)
+                for n in [n for n in flat.node_tree.nodes if n.type == "TEX_IMAGE"]:
+                    flat.node_tree.nodes.remove(n)
+                me.materials.append(flat)
+                slots[key] = len(me.materials) - 1
+            poly.material_index = slots[key]
+        print(f"FLAT {o.name}: {len(slots)} swatches")
+    PIXELS.clear()
+
+
+PIXELS = {}
+
+
+def glow(materials):
+    """Light up materials by name ({material: strength}): neon signs, lit windows, a lamp's bulb."""
+    for m in bpy.data.materials:
+        k = materials.get(m.name.rsplit(".", 1)[0])
+        bsdf = k and m.node_tree and next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf:
+            base = bsdf.inputs["Base Color"]
+            if base.is_linked:
+                m.node_tree.links.new(base.links[0].from_socket, bsdf.inputs["Emission Color"])
+            else:
+                bsdf.inputs["Emission Color"].default_value = base.default_value
+            bsdf.inputs["Emission Strength"].default_value = k
 
 
 def tint(colors):
@@ -654,18 +864,27 @@ def export(name, animated):
 
 
 CLIP_TABLES = {}
+GAITS = {}  # name -> ground speed (m/s) of the walk clip at 1x, model at its export size
 
 
 def write_clip_swift(merge):
     """Write the clip table. merge (an ONLY= run) keeps the other characters' rows from the current file."""
-    rows = {}
+    rows, gaits = {}, {}
     if merge and os.path.exists(CLIPS_SWIFT):
+        section = None
         for line in open(CLIPS_SWIFT):
-            if line.startswith('        "') and line.rstrip().endswith("],"):
+            if "static let" in line:
+                section = "gait" if "gait" in line else "table"
+            elif line.startswith('        "') and section == "table" and line.rstrip().endswith("],"):
                 rows[line.split('"')[1]] = line.rstrip("\n")
+            elif line.startswith('        "') and section == "gait":
+                gaits[line.split('"')[1]] = line.rstrip("\n")
     for name in CLIP_TABLES:
         entries = ", ".join(f'"{k}": ({a:.4f}, {b:.4f})' for k, a, b in CLIP_TABLES[name])
         rows[name] = f'        "{name}": [{entries}],'
+        gaits.pop(name, None)
+        if name in GAITS:
+            gaits[name] = f'        "{name}": {GAITS[name]:.4f},'
     lines = [
         "// Generated by tools/assets/import_kaykit.py. Do not edit.",
         "// Clip ranges (seconds) on each character's single animation timeline.",
@@ -674,7 +893,17 @@ def write_clip_swift(merge):
         "    static let table: [String: [String: (start: Double, end: Double)]] = [",
     ]
     lines += [rows[name] for name in sorted(rows)]
-    lines += ["    ]", "}", ""]
+    lines += [
+        "    ]",
+        "",
+        "    /// How fast (m/s) the walk clip's planted feet move back at 1x, at the model's export size. Playing",
+        "    /// the walk at speed / (gait * model scale) keeps the feet from sliding. Flyers have none.",
+    ]
+    if gaits:
+        lines += ["    static let gait: [String: Double] = ["] + [gaits[name] for name in sorted(gaits)] + ["    ]"]
+    else:
+        lines += ["    static let gait: [String: Double] = [:]"]
+    lines += ["}", ""]
     with open(CLIPS_SWIFT, "w") as f:
         f.write("\n".join(lines))
     print("WROTE", os.path.normpath(CLIPS_SWIFT))

@@ -1340,6 +1340,42 @@ func grabChecks() {
 }
 
 @MainActor
+func mapChecks() {
+    print("Random maps")
+    GameController.randomMaps = true
+    defer { GameController.randomMaps = false }
+    let w = World()
+    w.setUp(level: 6)
+    let g = w.game
+    var seen = Set<String>()
+    for _ in 0..<24 {
+        g.prepareLevel(6)
+        seen.insert(g.mapLayout.name)
+        check(g.board!.children.filter { $0.name == "dressing" }.count == 1, "one city per battle, the old one cleared")
+        check(g.board!.children.filter { $0.name == "pit" }.count == g.mapLayout.pits.count, "the pits drawn match the map")
+        for pit in g.pits {
+            check(abs(pit.z) + Tuning.pitRadius < Layout.deployFront && abs(pit.x) + Tuning.pitRadius < Layout.halfWidth,
+                  "pits stay on the board and out of the deploy zones")
+            for lane in [0, 2] where Layout.lanes[lane] != 0 {
+                check(abs(pit.x - Layout.lanes[lane]) > Tuning.pitRadius, "and off the outer lanes")
+            }
+        }
+    }
+    check(seen.count >= 3, "the map changes from battle to battle (\(seen.sorted()))")
+    check(!g.board!.findEntity(named: "dressing")!.children.filter { $0.name == "sign" }.isEmpty, "neon signs around the board")
+    g.prepareLevel(1)
+    check(g.mapLayout == .open && g.pits.isEmpty, "the first district stays open")
+    // A Gauntlet round rolls from the run's seed: the same round, the same map.
+    g.progress.stars[Gauntlet.unlockLevel] = 1
+    g.startGauntlet()
+    check(g.gauntlet != nil, "(a run is on)")
+    let first = g.mapLayout
+    let firstSigns = g.board!.findEntity(named: "dressing")!.children.count
+    g.prepareLevel(g.levelID)
+    check(g.mapLayout == first && g.board!.findEntity(named: "dressing")!.children.count == firstSigns, "a Gauntlet round's map is set by its seed")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -1401,7 +1437,15 @@ func artChecks() {
     for kind in CardKind.allCases where kind.role == .unit {
         let mine = g.spawn(kind, team: .player, at: SIMD3(0, 0, 0.25), cardLevel: 1)
         let theirs = g.spawn(kind, team: .enemy, at: SIMD3(0, 0, -0.25), cardLevel: 1)
-        check(mine.allSatisfy { $0.puppet != nil } && theirs.allSatisfy { $0.puppet != nil }, "\(kind.title()) animates on both sides")
+        if kind == .gunship {
+            // The ships are rigid models: they bank and bob instead.
+            check(mine[0].visual !== theirs[0].visual && Art.has("ShipPlayer") && Art.has("ShipEnemy"), "each side flies its own ship")
+            let before = mine[0].visual.orientation
+            w.idle(0.4)
+            check(mine[0].visual.orientation != before && mine[0].visual.position.y > 0.02, "a ship banks as it cruises above the fight")
+        } else {
+            check(mine.allSatisfy { $0.puppet != nil } && theirs.allSatisfy { $0.puppet != nil }, "\(kind.title()) animates on both sides")
+        }
         (mine + theirs).forEach { g.kill($0, by: nil) }
     }
     let soundDir = URL(fileURLWithPath: "/src/Palmkeep/Resources/Sounds")
@@ -1611,6 +1655,7 @@ func gauntletReport(runs: Int) {
 func main() {
     GameController.persistsProgress = false
     GameController.autoPlaces = false
+    GameController.randomMaps = false
     if ProcessInfo.processInfo.environment["NO_ART"] != "1" { FakeArt.install() }
     let env = ProcessInfo.processInfo.environment
     let runs = Int(env["RUNS"] ?? "") ?? 4
@@ -1641,6 +1686,7 @@ func main() {
         bossChecks()
         pitChecks()
         grabChecks()
+        mapChecks()
         warmUpChecks()
         performanceChecks()
         artChecks()

@@ -43,6 +43,7 @@ extension GameController {
         tutorialStep = nil
         for team in [Team.player, .enemy] { buildBase(team) }
         applyBulwark()
+        rollMap(seed: nextMapSeed)
         buildPits()
         ai = EnemyAI(level: level)
         phase = .ready
