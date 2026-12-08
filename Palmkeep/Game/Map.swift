@@ -105,13 +105,6 @@ extension Models {
             sign.orientation = yawRotation(-side * Float.random(in: 0.35...0.7, using: &rng))
             root.addChild(sign)
         }
-        // A big one behind their base.
-        let title = neonSign(["SECTOR \(Int.random(in: 2...9, using: &rng))", "NULL CITY", "GRIDLOCK", "LOW TOWN"].randomElement(using: &rng)!,
-                             color: Palette.magenta, height: 0.12, size: 0.02)
-        // Off to one side, clear of the scoreboard over the middle.
-        title.position = SIMD3<Float>((Bool.random(using: &rng) ? 1 : -1) * w * 0.8, 0, -d - 0.07)
-        root.addChild(title)
-
         // The skyline: towers in a ragged row behind their base, tallest in the middle.
         let towers = Art.skylineNames.filter { Art.has($0) }
         if !towers.isEmpty {
