@@ -450,15 +450,15 @@ enum Models {
 
     static func bolt(_ color: UIColor) -> Entity {
         let root = Entity()
-        add(root, box(0.0014, 0.0014, 0.014), glow(color), at: .zero)
-        add(root, box(0.0028, 0.0028, 0.008), glow(color, opacity: 0.35), at: SIMD3<Float>(0, 0, -0.002))
+        // One opaque streak: a see-through halo on every shot in the air is overdraw for nothing.
+        add(root, box(0.0018, 0.0018, 0.014), glow(color), at: .zero)
         return root
     }
 
     static func shell(_ color: UIColor) -> Entity {
         let root = Entity()
-        add(root, sphere(0.0032), glow(.white), at: .zero)
-        add(root, sphere(0.0055), glow(color, opacity: 0.45), at: .zero)
+        add(root, sphere(0.0045), glow(color), at: .zero)
+        add(root, sphere(0.0028), glow(.white), at: SIMD3<Float>(0, 0, 0.0025))
         return root
     }
 

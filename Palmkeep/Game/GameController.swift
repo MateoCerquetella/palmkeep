@@ -284,6 +284,7 @@ final class GameController {
         tickToast(dt: realDT)
         Profile.measure("sound") {
             sounds.update(dt: realDT)
+            if phase != .battle || paused { sounds.preloadStep() }
             sounds.music(musicForPhase, in: root)
         }
         Profile.measure("popups") { tickPopups(dt: realDT) }

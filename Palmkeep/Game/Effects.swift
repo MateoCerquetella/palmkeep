@@ -139,20 +139,21 @@ final class Effects {
     /// Glowing bits that burst out and fall.
     func sparks(at p: SIMD3<Float>, color: UIColor, count: Int = 6, speed: Float = 0.16, size: Float = 0.0016) {
         for _ in 0..<count where live.count < budget {
-            let bit = particle(Models.box(size, size, size * 3), Models.glow(color))
+            // One shared mesh scaled to size: a new size would be a new mesh to build mid-fight.
+            let bit = particle(Models.box(1, 1, 3), Models.glow(color))
             let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
             bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
             spawn(bit, at: p, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
-                  scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.05), fade: false)
+                  scaleFrom: SIMD3<Float>(repeating: size), scaleTo: SIMD3<Float>(repeating: size * 0.05), fade: false)
         }
     }
 
     func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 6, size: Float = 0.004, speed: Float = 0.08, life: Float = 0.6) {
         for _ in 0..<count where live.count < budget {
-            let bit = particle(Models.sphere(size), Models.glow(color, opacity: 0.55))
+            let bit = particle(Models.sphere(1), Models.glow(color, opacity: 0.55))
             let v = SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.3...1), Float.random(in: -1...1)) * speed
             spawn(bit, at: p, life: life * Float.random(in: 0.7...1.2), velocity: v, gravity: -0.02,
-                  scaleFrom: SIMD3<Float>(repeating: 0.6), scaleTo: SIMD3<Float>(repeating: 2.2))
+                  scaleFrom: SIMD3<Float>(repeating: size * 0.6), scaleTo: SIMD3<Float>(repeating: size * 2.2))
         }
     }
 
@@ -161,12 +162,12 @@ final class Effects {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(color, roughness: 0.4)
         for i in 0..<count where live.count < budget {
-            // Three sizes, not a random one: each distinct size is a new mesh to build.
+            // One shared mesh, scaled: each distinct size would be a new mesh to build.
             let s = size * [0.7, 1, 1.3][i % 3]
-            let chunk = particle(Models.box(s, s * 0.6, s * 1.2), i % 3 == 0 ? panel : metal)
+            let chunk = particle(Models.box(1, 0.6, 1.2), i % 3 == 0 ? panel : metal)
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
             spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
-                  scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.05), fade: false, hold: 0.6,
+                  scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), fade: false, hold: 0.6,
                   spin: Float.random(in: 8...18), floor: true)
         }
     }

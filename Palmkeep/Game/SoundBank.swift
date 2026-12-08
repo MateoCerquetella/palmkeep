@@ -32,7 +32,6 @@ enum Sound: String, CaseIterable {
 @MainActor
 final class SoundBank {
     private var resources: [Sound: AudioFileResource] = [:]
-    private var loaded = false
     private var lastPlayed: [Sound: Double] = [:]
     private var emitters: [(entity: Entity, expires: Double)] = []
     private var clock: Double = 0
@@ -84,20 +83,42 @@ final class SoundBank {
         emitters.append((entity: current.entity, expires: clock + 0.9))
     }
 
-    private func loadIfNeeded() {
-        guard !loaded else { return }
-        loaded = true
-        for sound in Sound.allCases {
-            if let resource = try? AudioFileResource.load(named: "\(sound.rawValue).wav") {
-                resources[sound] = resource
+    /// Loading a sound file blocks the frame (all of them at once was a quarter-second stall on the
+    /// first sound of a fight), so they load one a frame while you're in the menus.
+    private var preloadIndex = 0
+    private static let tracks: [Music] = [.menu, .battle, .overtime]
+    var preloaded: Bool { preloadIndex >= Sound.allCases.count + Self.tracks.count }
+
+    func preloadStep() {
+        guard !preloaded else { return }
+        let sounds = Sound.allCases
+        if preloadIndex < sounds.count {
+            load(sounds[sounds.index(sounds.startIndex, offsetBy: preloadIndex)])
+        } else {
+            let track = Self.tracks[preloadIndex - sounds.count]
+            if musicResources[track] == nil {
+                musicResources[track] = try? AudioFileResource.load(named: "\(track.rawValue).m4a",
+                                                                    configuration: .init(shouldLoop: true))
             }
         }
+        preloadIndex += 1
     }
+
+    /// One file, if it isn't in yet (a sound needed before the preload reached it).
+    private func load(_ sound: Sound) {
+        guard resources[sound] == nil, !failed.contains(sound) else { return }
+        if let resource = try? AudioFileResource.load(named: "\(sound.rawValue).wav") {
+            resources[sound] = resource
+        } else {
+            failed.insert(sound)
+        }
+    }
+    private var failed: Set<Sound> = []
 
     /// Plays `sound` at `position`, in the coordinate space of `parent`.
     func play(_ sound: Sound, at position: SIMD3<Float>, in parent: Entity?) {
         guard effectsOn, let parent else { return }
-        loadIfNeeded()
+        load(sound)
         guard let resource = resources[sound] else { return }
         if let last = lastPlayed[sound], clock - last < sound.spacing { return }
         lastPlayed[sound] = clock

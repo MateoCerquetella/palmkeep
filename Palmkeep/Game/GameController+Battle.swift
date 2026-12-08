@@ -98,6 +98,19 @@ extension GameController {
                 rack.addChild(hook)
             }
             Models.add(rack, Models.sphere(0.0028), Models.glow(Palette.gold), at: .zero)
+            // Every mesh the effects use, so the first explosion or spell builds nothing.
+            let fxMeshes: [MeshResource] = [Models.sphere(1), Models.box(1, 1, 3), Models.box(1, 0.6, 1.2), Models.sphere(0.004),
+                                            Models.sphere(0.006), Models.sphere(0.003), Models.cylinder(0.0004, 1),
+                                            Models.box(0.0008, 0.0008, 1), Models.cylinder(0.0006, 1), Models.ringMesh]
+            for mesh in fxMeshes {
+                Models.add(rack, mesh, Models.glow(Palette.orange, opacity: 0.5), at: .zero)
+                Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
+            }
+            rack.addChild(Models.beam(Palette.gold, opacity: 0.5))
+            for team in [Team.player, .enemy] {
+                rack.addChild(Models.bolt(team.color))
+                rack.addChild(Models.shell(team.color))
+            }
         }
         board?.addChild(rack)
         warmRack = rack
