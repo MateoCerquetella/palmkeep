@@ -115,6 +115,12 @@ extension GameController {
         }
         board?.addChild(rack)
         warmRack = rack
+        // The first label of a fight is a SwiftUI view built from scratch (79 ms in the simulator,
+        // right as the countdown starts): build one of each kind now, invisible, and let it expire.
+        for style in [Popup.Style.callout, .banner] {
+            let id = popup("Ready", at: SIMD3<Float>(0, -0.2, 0), style: style, detail: "warm-up", life: 0.3)
+            popupAnchors[id]?.entity.components.set(OpacityComponent(opacity: 0))
+        }
     }
 
     func buildBase(_ team: Team) {
