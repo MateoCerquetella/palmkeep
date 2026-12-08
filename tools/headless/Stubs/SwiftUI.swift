@@ -4,6 +4,7 @@
 // between the UI files and the game code on Linux. Modifiers erase to AnyView.
 @_exported import RealityKit
 @_exported import Observation
+@_exported import UIKit
 
 // MARK: - Core
 
@@ -87,6 +88,11 @@ public enum RoundedCornerStyle { case circular, continuous }
 public struct RoundedRectangle: Shape { public typealias Body = Never; public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .circular) {} }
 public struct Capsule: Shape { public typealias Body = Never; public init() {} }
 public struct Circle: Shape { public typealias Body = Never; public init() {} }
+public struct Ellipse: Shape { public typealias Body = Never; public init() {} }
+public struct RadialGradient: ShapeStyle, View {
+    public typealias Body = Never
+    public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {}
+}
 
 public struct GridItem {
     public enum Size { case fixed(CGFloat), flexible(minimum: CGFloat = 10, maximum: CGFloat = .infinity), adaptive(minimum: CGFloat, maximum: CGFloat = .infinity) }
@@ -166,7 +172,12 @@ public struct Label: View {
     public init(_ title: String, systemImage: String) {}
     public typealias Body = Never
 }
-public struct Image: View { public init(systemName: String) {}; public typealias Body = Never }
+public struct Image: View {
+    public init(systemName: String) {}
+    public init(uiImage: UIImage) {}
+    public func resizable() -> Image { self }
+    public typealias Body = Never
+}
 public struct Spacer: View { public init(minLength: CGFloat? = nil) {}; public typealias Body = Never }
 public struct Divider: View { public init() {}; public typealias Body = Never }
 public struct VStack: View {
@@ -279,6 +290,8 @@ extension View {
     public func tag<V: Hashable>(_ tag: V) -> AnyView { AnyView(self) }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
+    public func scaledToFit() -> AnyView { AnyView(self) }
+    public func saturation(_ s: Double) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
     public func rotationEffect(_ a: Angle) -> AnyView { AnyView(self) }
     public func allowsHitTesting(_ on: Bool) -> AnyView { AnyView(self) }

@@ -302,6 +302,8 @@ struct DistrictSection: View {
     }
 }
 
+/// A level as a little stage: its number badge, the robot it's about standing in a pool of light,
+/// its name and the stars you've taken.
 struct LevelTile: View {
     let game: GameController
     let level: Level
@@ -313,51 +315,103 @@ struct LevelTile: View {
         let bonus = game.progress.challenges.contains(level.id)
         let current = game.gauntlet == nil && !game.lab && game.levelID == level.id
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let accent = level.isBoss ? Look.red : (stars == 3 ? Look.gold : Look.cyan)
         Button {
             game.choose(level: level.id)
             if game.board == nil { play() }
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text("\(level.id)")
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if level.isBoss { Image(systemName: "crown.fill").foregroundStyle(Look.red) }
-                    if bonus { Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.gold) }
-                    if !open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
+            VStack(spacing: 6) {
+                ZStack(alignment: .top) {
+                    // The pool of light it stands in.
+                    Ellipse()
+                        .fill(RadialGradient(colors: [accent.opacity(open ? 0.55 : 0.15), accent.opacity(0)],
+                                             center: .center, startRadius: 2, endRadius: 60))
+                        .frame(width: 130, height: 34)
+                        .padding(.top, 82)
+                    if let portrait = Portrait.image(LevelStage.headline(of: level)) {
+                        Image(uiImage: portrait)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 104)
+                            .saturation(open ? 1 : 0)
+                            .opacity(open ? 1 : 0.35)
+                            .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+                    }
+                    HStack(alignment: .top) {
+                        Text("\(level.id)")
+                            .font(.system(size: 17, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(open ? accent.opacity(0.85) : Color.white.opacity(0.14), in: Circle())
+                        Spacer()
+                        VStack(spacing: 6) {
+                            if level.isBoss { Image(systemName: "crown.fill").foregroundStyle(Look.red).accessibilityLabel("Boss") }
+                            if bonus { Image(systemName: "checkmark.seal.fill").foregroundStyle(Look.gold) }
+                            if !open { Image(systemName: "lock.fill").foregroundStyle(.secondary) }
+                            if let card = level.unlocks, stars == 0, open {
+                                Image(systemName: card.symbol)
+                                    .foregroundStyle(Look.rarity(card))
+                                    .accessibilityLabel("Unlocks \(card.title())")
+                            }
+                        }
+                        .font(.system(size: 16, weight: .semibold))
+                    }
                 }
-                .font(.callout)
+                .frame(height: 112)
                 Text(level.name)
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { i in
                         Image(systemName: "star.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(i < stars ? Look.gold : Color.white.opacity(0.18))
-                    }
-                    Spacer(minLength: 4)
-                    if let card = level.unlocks, stars == 0 {
-                        Image(systemName: card.symbol)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Look.rarity(card))
-                            .accessibilityLabel("Unlocks \(card.title())")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(i < stars ? Look.gold : Color.white.opacity(0.16))
                     }
                 }
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
+            .padding(14)
+            .frame(maxWidth: .infinity)
             .tile(radius: 24, highlighted: current && open)
-            .opacity(open ? 1 : 0.45)
+            .opacity(open ? 1 : 0.6)
             .contentShape(.hoverEffect, shape)
             .hoverEffect()
         }
         .buttonStyle(.plain)
         .disabled(!open)
         .accessibilityLabel("Level \(level.id), \(level.name), \(stars) stars\(bonus ? ", bonus done" : "")\(open ? "" : ", locked")")
+    }
+}
+
+/// Rendered portraits of their robots (tools: a Blender render of each model, tinted for their
+/// side as in the game), for the level tiles.
+@MainActor
+enum Portrait {
+    private static var cache: [String: UIImage] = [:]
+
+    static func image(_ card: CardKind) -> UIImage? {
+        guard let name = model(card) else { return nil }
+        if let hit = cache[name] { return hit }
+        let image = UIImage(named: "portrait-" + name)
+        if let image { cache[name] = image }
+        return image
+    }
+
+    /// Fixed names: the launcher draws before the 3D models load, so it can't ask `Art`.
+    static func model(_ card: CardKind) -> String? {
+        switch card {
+        case .troopers: return "Digger"
+        case .scrappers: return "Gnawling"
+        case .hazmat: return "Archer"
+        case .drones: return "KiteRaider"
+        case .gunship: return "ShipEnemy"
+        case .crusher: return "Brute"
+        case .mech: return "Mech"
+        case .titan: return "Warlord"
+        case .turret: return "Turret"
+        case .orbital, .emp, .hack: return nil
+        }
     }
 }
 
