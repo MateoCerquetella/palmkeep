@@ -649,6 +649,10 @@ struct SettingsView: View {
                     Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
                         .settingsRow()
                 }
+                SettingsGroup("Board", footer: "Off, the robots fight straight on your table: just the lanes, the bases and a thin outline.") {
+                    Toggle("Show the board", isOn: Binding(get: { game.boardSlabOn }, set: { game.boardSlabOn = $0 }))
+                        .settingsRow()
+                }
                 SettingsGroup("Hands", footer: "Glowing gloves outline your hands while you play.") {
                     Toggle("Glowing gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
                         .settingsRow()

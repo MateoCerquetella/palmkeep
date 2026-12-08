@@ -76,7 +76,7 @@ extension GameController {
         }
         // Still over the real table: it comes down on the tabletop beside the board (the slab's
         // underside is a slab's thickness below the deck).
-        let ground = overTable(c.position) ? -Slab.thickness : room.floorY
+        let ground = overTable(c.position) ? -deckLift : room.floorY
         guard c.position.y <= ground else { return }
         c.position.y = ground
         if c.toughFall {
@@ -169,7 +169,7 @@ extension GameController {
 
 extension GameController {
     /// The height robots climb to: the real tabletop beside the board, or the board's own deck.
-    var lipY: Float { room.table != nil ? -Slab.thickness : 0 }
+    var lipY: Float { room.table != nil ? -deckLift : 0 }
 
     /// The robot squares up to the edge and winds up the throw.
     func throwHook(_ c: Combatant) {

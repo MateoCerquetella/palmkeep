@@ -104,9 +104,15 @@ enum Models {
     /// object rather than a projection. Few, opaque parts: no hairline grid, no stacked
     /// transparent layers (they cost overdraw, and the real table showing through them is what
     /// went soft when you leaned in).
+    /// The slab (body, deck plates, trench, rim) is one child, "slab", so a setting can take it
+    /// away and leave the fight on your bare table; "bareEdge" (an outline and a midline) stands
+    /// in for it then.
     static func board() -> Entity {
-        let root = Entity()
-        root.name = "board"
+        let board = Entity()
+        board.name = "board"
+        let slab = Entity()
+        slab.name = "slab"
+        board.addChild(slab)
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
         let t = Slab.thickness
@@ -115,20 +121,20 @@ enum Models {
         let trench = Slab.trench
 
         // Body: below the deck plates, out to the rim.
-        let body = add(root, box(w + 2 * rim, t - deckDepth, d + 2 * rim, corner: 0.004), Slab.bodyMaterial,
+        let body = add(slab, box(w + 2 * rim, t - deckDepth, d + 2 * rim, corner: 0.004), Slab.bodyMaterial,
                        at: SIMD3<Float>(0, -deckDepth - (t - deckDepth) / 2, 0))
         body.components.set(GroundingShadowComponent(castsShadow: true))
 
         // Deck plates, one block per half, the trench between them.
         let half = Layout.halfDepth - trench / 2
         for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
-            add(root, box(w, deckDepth, half), Slab.deck(tint: tint, width: w, depth: half),
+            add(slab, box(w, deckDepth, half), Slab.deck(tint: tint, width: w, depth: half),
                 at: SIMD3<Float>(0, -deckDepth / 2, sign * (trench / 2 + half / 2)))
         }
         // The trench: a lit floor and faintly lit walls.
-        add(root, box(w, 0.0006, trench), glow(Palette.magenta), at: SIMD3<Float>(0, -deckDepth + 0.0003, 0))
+        add(slab, box(w, 0.0006, trench), glow(Palette.magenta), at: SIMD3<Float>(0, -deckDepth + 0.0003, 0))
         for sign: Float in [-1, 1] {
-            add(root, box(w, deckDepth - 0.0008, 0.0006), Slab.trenchWall,
+            add(slab, box(w, deckDepth - 0.0008, 0.0006), Slab.trenchWall,
                 at: SIMD3<Float>(0, -deckDepth / 2 - 0.0004, sign * (trench / 2 - 0.0003)))
         }
 
@@ -137,18 +143,32 @@ enum Models {
         let rimTall = t + rimTop
         let rimY = rimTop - rimTall / 2
         for sx: Float in [-1, 1] {
-            add(root, box(rim, rimTall, d + 2 * rim, corner: 0.0015), Slab.rimMaterial,
+            add(slab, box(rim, rimTall, d + 2 * rim, corner: 0.0015), Slab.rimMaterial,
                 at: SIMD3<Float>(sx * (w / 2 + rim / 2), rimY, 0))
         }
         for sz: Float in [-1, 1] {
-            add(root, box(w, rimTall, rim, corner: 0.0015), Slab.rimMaterial,
+            add(slab, box(w, rimTall, rim, corner: 0.0015), Slab.rimMaterial,
                 at: SIMD3<Float>(0, rimY, sz * (d / 2 + rim / 2)))
         }
         // Each side's colour, once: a light inlaid along the inner lip of its own end.
         for (sz, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
-            add(root, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
+            add(slab, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
         }
 
+        // Without the slab: where the board ends and the middle line, drawn on your table.
+        let bare = Entity()
+        bare.name = "bareEdge"
+        bare.isEnabled = false
+        for sx: Float in [-1, 1] {
+            add(bare, box(0.003, 0.0004, d), glow(Palette.white), at: SIMD3<Float>(sx * (w / 2 - 0.0015), 0.0002, 0))
+        }
+        for (sz, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
+            add(bare, box(w, 0.0004, 0.003), glow(color), at: SIMD3<Float>(0, 0.0002, sz * (d / 2 - 0.0015)))
+        }
+        add(bare, box(w, 0.0004, 0.004), glow(Palette.magenta), at: SIMD3<Float>(0, 0.0002, 0))
+        board.addChild(bare)
+
+        let root = board
         // Lanes: a dim line down the middle of each, in each half's colour.
         for x in Layout.lanes {
             for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {

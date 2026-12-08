@@ -110,6 +110,13 @@ final class GameController {
     var handGlowOn = Prefs.bool(Prefs.handGlow, default: false) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
+    /// The board's slab (body, plates, rim). Off, the fight plays straight on your table.
+    var boardSlabOn = Prefs.bool(Prefs.boardSlab, default: true) {
+        didSet {
+            UserDefaults.standard.set(boardSlabOn, forKey: Prefs.boardSlab)
+            if boardSlabOn != oldValue { applyBoardSlab(lifting: boardSlabOn ? 1 : -1) }
+        }
+    }
     /// The board's size, set with the corner handles or the menu; kept for next time.
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }

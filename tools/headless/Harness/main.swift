@@ -773,6 +773,20 @@ func tableFitChecks() {
     check(towers.allSatisfy { Layout.inBounds($0.position) } && towers.contains { abs(abs($0.position.x) - Layout.halfWidth * 0.625) < 0.001 },
           "the side lanes and turrets spread with the width")
     check(g.board?.findEntity(named: "handle-corner-0") != nil, "the corners can still resize it")
+
+    // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
+    let onTable = g.board!.position.y
+    g.boardSlabOn = false
+    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
+          "turning the board off hides the slab and draws an outline on the table")
+    check(abs(g.board!.position.y - (onTable - Slab.thickness * g.boardScale)) < 1e-5 && g.deckLift == 0 && g.lipY == 0,
+          "and the deck comes down onto the table, so robots stand on it")
+    g.placeOnTable(table, near: table.center)
+    check(g.board?.findEntity(named: "slab")?.isEnabled == false && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
+          "a board placed again stays off and sits on the table")
+    g.boardSlabOn = true
+    check(g.board?.findEntity(named: "slab")?.isEnabled == true && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
+          && abs(g.board!.position.y - onTable) < 1e-5, "and turning it back on brings the slab back at its height")
     w.fight()
     w.idle(3)
     check(g.combatants.filter { $0.isAlive && $0.role == .unit }.allSatisfy { Layout.inBounds($0.position, margin: 0.01) }, "units stay on the wider board")

@@ -187,6 +187,11 @@ enum Demo {
             try? await Task.sleep(for: .seconds(2.5))
             await shot("4e-sniper", game)
         }
+        // The same fight with the board turned off in Settings: straight on the table.
+        game.boardSlabOn = false
+        try? await Task.sleep(for: .seconds(0.5))
+        await shot("4f-no-board", game)
+        game.boardSlabOn = true
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)

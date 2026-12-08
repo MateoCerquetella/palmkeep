@@ -100,7 +100,7 @@ extension GameController {
         Layout.halfWidth = fit.halfWidth
         boardSize = fit.scale
         // The slab's underside on the table: its deck (y = 0) sits a slab's thickness up.
-        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift + Slab.thickness * fit.scale, 0), yaw: fit.yaw)
+        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift + deckLift * fit.scale, 0), yaw: fit.yaw)
         say("Fitted to your table", for: 2)
     }
 
@@ -174,6 +174,20 @@ extension GameController {
 
     // MARK: - The board
 
+    /// How far the deck (y = 0) sits above the table: the slab's thickness, or nothing without it.
+    var deckLift: Float { boardSlabOn ? Slab.thickness : 0 }
+
+    /// Shows or hides the slab, and (`lifting` ±1) raises or lowers the board by its thickness
+    /// so the robots stay standing on whatever is under them.
+    func applyBoardSlab(lifting: Float) {
+        guard let board else { return }
+        board.findEntity(named: "slab")?.isEnabled = boardSlabOn
+        board.findEntity(named: "bareEdge")?.isEnabled = !boardSlabOn
+        if lifting != 0 {
+            board.position.y += lifting * Slab.thickness * board.scale.y
+        }
+    }
+
     func placeBoard(at point: SIMD3<Float>, yaw fixedYaw: Float? = nil) {
         clearHighlights()
         touch.ring?.isEnabled = false
@@ -184,6 +198,7 @@ extension GameController {
         newBoard.scale = SIMD3<Float>(repeating: boardSize)
         root.addChild(newBoard)
         board = newBoard
+        applyBoardSlab(lifting: 0)
         newBoard.addChild(effects.root)
         let grips = Models.handles()
         newBoard.addChild(grips)

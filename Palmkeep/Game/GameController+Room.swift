@@ -156,7 +156,7 @@ extension GameController {
             // No furniture near: crates on your table beside the board, on their half, when the
             // table has room there.
             for side: Float in [-1, 1] {
-                let base = SIMD3<Float>(side * (Layout.halfWidth + Slab.rim + 0.055), -Slab.thickness, -0.17)
+                let base = SIMD3<Float>(side * (Layout.halfWidth + Slab.rim + 0.055), -deckLift, -0.17)
                 let clear = [SIMD3<Float>(0.03, 0, 0.03), SIMD3<Float>(-0.03, 0, -0.03), SIMD3<Float>(0.03, 0, -0.03), SIMD3<Float>(-0.03, 0, 0.03)]
                 if clear.allSatisfy({ Room.inside(t, base + $0) }) {
                     room.perches.append(Room.Perch(spot: base + SIMD3<Float>(0, Tuning.crateStack, 0), furniture: false,
