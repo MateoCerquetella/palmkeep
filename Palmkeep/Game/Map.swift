@@ -121,7 +121,8 @@ extension Models {
                 let mid = 1 - min(1, abs(x) / (w + 0.1))
                 tower.position = SIMD3<Float>(x, 0, -d - 0.12 - Float.random(in: 0...0.08, using: &rng))
                 tower.orientation = yawRotation(Float(Int.random(in: 0...3, using: &rng)) * .pi / 2)
-                tower.scale = SIMD3<Float>(repeating: Float.random(in: 0.8...1.1, using: &rng) * (0.6 + 0.35 * mid))
+                // Kept under the scoreboard that floats over their end (towers are 12-25 cm at 1x).
+                tower.scale = SIMD3<Float>(repeating: Float.random(in: 0.85...1.05, using: &rng) * (0.32 + 0.2 * mid))
                 root.addChild(tower)
                 x += Float.random(in: 0.05...0.08, using: &rng)
             }
