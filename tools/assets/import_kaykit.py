@@ -118,6 +118,9 @@ PROPS = {
                    (KIT + "#Props_Vessel_Tall", (-0.8, 0.45, 0.3)), (KIT + "#Props_Vessel_Tall", (0.8, 0.45, 0.3))],
                   ("h", 0.11), {"tint": {"Main": (0.16, 0.17, 0.19), "DarkGrey": (0.06, 0.06, 0.07),
                                          "Accent": (0.75, 0.06, 0.04)}}),
+    # The launcher's level map: Quaternius' floating cyberpunk platforms, one per level.
+    "IslandA": (["quaternius/CyberpunkPlatformA.glb"], ("w", 0.08)),
+    "IslandB": (["quaternius/CyberpunkPlatformB.glb"], ("w", 0.08)),
     # Board dressing.
     "PropCrate": ([KIT + "#Props_CrateLong"], ("h", 0.02)),
     "PropCell": ([KIT + "#Props_Capsule"], ("h", 0.03)),

@@ -14,8 +14,8 @@ enum Art {
                         "ArcherTower", "Archer", "Warden", "Shadow",
                         "Mech", "Soldier", "Turret", "EnemyCore",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: supply crates, the sniper's uplink, drop pods.
-    static let propNames = ["PropCrate", "PropAntenna", "PropPod"]
+    /// Props the game uses: supply crates, the sniper's uplink, drop pods, the launcher map's platforms.
+    static let propNames = ["PropCrate", "PropAntenna", "PropPod", "IslandA", "IslandB"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true

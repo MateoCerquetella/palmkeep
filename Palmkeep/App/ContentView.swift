@@ -224,7 +224,7 @@ struct SessionBar: View {
     }
 }
 
-/// The one big button: carry on with the campaign.
+/// The one big button, carry on with the campaign, over the district you're in as a 3D map.
 struct HeroCard: View {
     let game: GameController
     var play: () -> Void
@@ -233,33 +233,35 @@ struct HeroCard: View {
         let next = Campaign.level(game.progress.nextLevel)
         let started = game.progress.totalStars > 0
         let replay = (game.progress.stars[next.id] ?? 0) > 0
-        HStack(alignment: .center, spacing: 24) {
-            LevelStage(card: LevelStage.headline(of: next))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(started ? "Next up" : "Start here")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                HStack(spacing: 10) {
-                    Text(next.name).font(.title.weight(.bold))
-                    if next.isBoss {
-                        Image(systemName: "crown.fill").font(.title3).foregroundStyle(Look.red)
-                            .accessibilityLabel("Boss")
+        VStack(spacing: 20) {
+            HStack(alignment: .center, spacing: 24) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(started ? "Next up" : "Start here")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Text(next.name).font(.title.weight(.bold))
+                        if next.isBoss {
+                            Image(systemName: "crown.fill").font(.title3).foregroundStyle(Look.red)
+                                .accessibilityLabel("Boss")
+                        }
                     }
+                    Text("\(next.districtName) · Level \(next.id) · \(next.brief)")
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Text("\(next.districtName) · Level \(next.id) · \(next.brief)")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                Spacer(minLength: 16)
+                Button {
+                    game.choose(level: next.id)
+                    if game.board == nil { play() }
+                } label: {
+                    Label(replay ? "Play again" : (started ? "Continue · Level \(next.id)" : "Play"), systemImage: "play.fill")
+                        .font(.title3.weight(.semibold))
+                        .padding(.horizontal, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.extraLarge)
+                .tint(Look.cyan)
             }
-            Spacer(minLength: 16)
-            Button {
-                game.choose(level: next.id)
-                if game.board == nil { play() }
-            } label: {
-                Label(replay ? "Play again" : (started ? "Continue · Level \(next.id)" : "Play"), systemImage: "play.fill")
-                    .font(.title3.weight(.semibold))
-                    .padding(.horizontal, 12)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.extraLarge)
-            .tint(Look.cyan)
+            DistrictMap(game: game, district: next.district, play: play)
         }
         .padding(28)
         .background(LinearGradient(colors: [Look.cyan.opacity(0.2), Look.cyan.opacity(0.04)], startPoint: .top, endPoint: .bottom),
@@ -327,7 +329,7 @@ struct LevelTile: View {
                                              center: .center, startRadius: 2, endRadius: 60))
                         .frame(width: 130, height: 34)
                         .padding(.top, 82)
-                    if let portrait = Portrait.image(LevelStage.headline(of: level)) {
+                    if let portrait = Portrait.image(MapStage.headline(of: level)) {
                         Image(uiImage: portrait)
                             .resizable()
                             .scaledToFit()
