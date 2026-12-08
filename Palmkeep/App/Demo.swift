@@ -173,6 +173,20 @@ enum Demo {
         game.startEvent(.laser)
         try? await Task.sleep(for: .seconds(Double(Tuning.laserWarning + Tuning.laserSweep * 0.45)))
         await shot("4c-laser", game)
+        // A wall breach on the wall behind their base, caught as it finishes opening, with its
+        // robots coming up the tunnel: the portal in the real renderer.
+        if game.breach == nil {
+            if let back = game.room.walls.first(where: { $0.normal.z > 0.9 }) { game.room.walls = [back] }
+            game.openBreach()
+            try? await Task.sleep(for: .seconds(Double(Tuning.breachWarning * 0.35 + Tuning.portalOpen + 0.5)))
+            await shot("4d-breach", game)
+        }
+        // A sniper on its perch (furniture ARKit found, or crates beside the board), aiming.
+        if game.nest == nil {
+            game.placeNest()
+            try? await Task.sleep(for: .seconds(2.5))
+            await shot("4e-sniper", game)
+        }
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)
