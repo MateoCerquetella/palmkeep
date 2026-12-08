@@ -39,6 +39,13 @@ jobs:
           app=$(find ~/Library/Developer/Xcode/DerivedData -name Palmkeep.app -path "*Release-xros/*" | head -1)
           rm -rf Payload && mkdir Payload && cp -R "$app" Payload/
           zip -qry Palmkeep-unsigned.ipa Payload && ls -la Palmkeep-unsigned.ipa
+      # The IPA on its own, right away, so it's downloadable ~4 min after a push
+      # (the simulator steps below take another 20-30 min).
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ipa
+          path: Palmkeep-unsigned.ipa
+          if-no-files-found: error
       - name: Play it in the Apple Vision Pro simulator (demo autopilot) and take screenshots
         run: |
           set -x
