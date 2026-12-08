@@ -8,16 +8,20 @@ extension GameController {
 
     /// Puts a card's units (or turret) on the board around `p`. Returns what it made.
     @discardableResult
-    func spawn(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float = 1, count: Int? = nil) -> [Combatant] {
+    /// `fromRoom`: it comes in from your room (a breach, a nest), not beamed onto the board: no
+    /// beam, and none of the extras (shields, bombs, elite).
+    func spawn(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float = 1, count: Int? = nil,
+               fromRoom: Bool = false) -> [Combatant] {
         Profile.measure("spawn \(card.rawValue)") {
-            makeUnits(card, team: team, at: p, cardLevel: cardLevel, toughness: toughness, count: count)
+            makeUnits(card, team: team, at: p, cardLevel: cardLevel, toughness: toughness, count: count, fromRoom: fromRoom)
         }
     }
 
     /// Share of their light robots that arrive shielded: none in the first district.
     var shieldChance: Float { gauntlet?.twist == .blackIce ? 0.7 : [0, 0.3, 0.45][min(level.district, 2)] }
 
-    private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?) -> [Combatant] {
+    private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?,
+                           fromRoom: Bool) -> [Combatant] {
         guard let board else { return [] }
         var stats = card.stats
         let boost = Tuning.levelBoost(cardLevel) * toughness
@@ -72,7 +76,7 @@ extension GameController {
             model.root.addChild(bar.holder)
             c.healthBar = bar
             c.visual.scale = SIMD3<Float>(repeating: 0.01)
-            if team == .enemy && !stats.heavy && tutorialStep == nil {
+            if team == .enemy && !stats.heavy && tutorialStep == nil && !fromRoom {
                 let roll = Float.random(in: 0..<1)
                 if roll < shieldChance {
                     addShield(c)
@@ -85,6 +89,7 @@ extension GameController {
             combatants.append(c)
             made.append(c)
         }
+        guard !fromRoom else { return made }
         effects.beamIn(at: SIMD3<Float>(p.x, 0, p.z), color: team.color, radius: 0.012 + 0.004 * Float(n) + stats.radius,
                        height: 0.1 * max(1, stats.scale * 0.8))
         play(.deploy, at: p)
@@ -101,18 +106,34 @@ extension GameController {
             if c.hackedFrom != nil && c.isAlive { tickHack(c, dt: dt) }
             switch c.state {
             case .spawning:
-                if c.stateTime > 0.55 { setState(c, c.isStructure ? .attacking : .moving) }
+                if c.inbound != nil {
+                    tickInbound(c, dt: dt)
+                } else if c.stateTime > 0.55 {
+                    setState(c, c.isStructure ? .attacking : .moving)
+                }
             case .stunned:
                 c.stun -= dt
                 // A little burst five times a second (once per tick of a 0.2 s beat, not every frame of it).
                 if Int(c.age * 5) != Int((c.age - dt) * 5) {
                     effects.stunSparks(at: c.aimPoint + SIMD3<Float>(0, 0.02 * c.stats.scale, 0))
                 }
-                if c.stun <= 0 { setState(c, c.isStructure ? .attacking : .moving) }
+                // A climber stunned on the way up carries on climbing.
+                if c.stun <= 0 { setState(c, c.isStructure ? .attacking : (c.climbTo != nil ? .climbing : .moving)) }
             case .airborne, .falling:
                 updateAirborne(c, dt: dt)
+            case .climbing:
+                updateClimber(c, dt: dt)
+            case .carried:
+                // The palm carries it (GameController+Lift).
+                break
             case .moving, .attacking:
-                if c.isStructure { thinkStructure(c, dt: dt) } else { thinkUnit(c, dt: dt) }
+                if c.isStructure {
+                    thinkStructure(c, dt: dt)
+                } else if c.perched {
+                    thinkSniper(c, dt: dt)
+                } else {
+                    thinkUnit(c, dt: dt)
+                }
                 if c.bomb { tickBomb(c) }
             case .dead:
                 break
@@ -253,7 +274,7 @@ extension GameController {
 
     /// Pushes friends apart so squads spread out instead of stacking.
     private func separate(dt: Float) {
-        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying }
+        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying && !$0.inRoom }
         for i in units.indices {
             for j in units.indices where j > i {
                 let a = units[i], b = units[j]

@@ -60,7 +60,11 @@ final class GameController {
 
     var phase: GamePhase = .placing
     var levelID = 1
-    var level: Level { gauntlet?.level ?? Campaign.level(levelID) }
+    var level: Level { gauntlet?.level ?? (lab ? Campaign.lab : Campaign.level(levelID)) }
+    /// The Room Lab sandbox (GameController+Lab), its Rogue AI switch, and whether fallen robots climb back.
+    var lab = false
+    var labAI = false
+    var labClimbBack = true
     /// The endless run under way, if you're in the Gauntlet instead of the campaign.
     var gauntlet: GauntletRun?
     /// This battle's map (see Map.swift).
@@ -90,6 +94,9 @@ final class GameController {
     var boardVersion = 0
     var tutorialStep: Int?
     var bossHealth: Double?
+    /// The palm lift (GameController+Lift): ready, or how far it has recharged (0...1).
+    var liftReady = true
+    var liftRefill: Double = 0
 
     // MARK: - Settings (persisted)
 
@@ -179,6 +186,18 @@ final class GameController {
     var challengeLine = ""
     var challengeState: Bool?
     @ObservationIgnored var bossSpawned = false
+    /// The room around the table (GameController+Room) and what's going on out there.
+    @ObservationIgnored var room = Room()
+    @ObservationIgnored var roomStats = RoomStats()
+    @ObservationIgnored var breach: Breach?
+    @ObservationIgnored var nextBreach = Tuning.firstBreach
+    @ObservationIgnored var nest: Nest?
+    @ObservationIgnored var nextNest = Tuning.firstNest
+    @ObservationIgnored var pods: [DropPod] = []
+    @ObservationIgnored var nextPod = Tuning.firstPod
+    @ObservationIgnored var palmLift: PalmLift?
+    @ObservationIgnored var liftTimer: Float = 0
+    @ObservationIgnored var liftHold: [Float] = [0, 0]
     /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
     @ObservationIgnored var lastAlarm: Double = -10
@@ -214,6 +233,8 @@ final class GameController {
     func resume() {
         guard paused else { return }
         paused = false
+        // The board may have moved while paused.
+        room = scanRoom()
         setPuppetsPaused(false)
         handles?.isEnabled = false
     }
@@ -430,6 +451,11 @@ final class GameController {
                 entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)
                 entity.orientation = tilt
                 entity.isEnabled = phase == .battle
+            case "lab":
+                // The Room Lab's buttons, standing off your left-hand edge, turned toward you.
+                entity.position = SIMD3<Float>(-Layout.halfWidth - 0.13, 0.09, Layout.halfDepth - 0.08)
+                entity.orientation = yawRotation(0.55) * simd_quatf(angle: -0.25, axis: SIMD3<Float>(1, 0, 0))
+                entity.isEnabled = lab && phase == .battle && !paused
             default:
                 if id.hasPrefix("hp-"), let k = Int(id.dropFirst(3)) {
                     let team: Team = k < 3 ? .player : .enemy

@@ -13,7 +13,9 @@ enum Snapshot {
     static let dir = URL(fileURLWithPath: "/src/tools/headless/out/shots")
     /// Where the harness puts the player's eyes: "Place it in front of me" drops the board 0.6 m
     /// ahead and 0.5 m below the head, facing it.
-    static let eye = SIMD3<Float>(0, 0.5, 0.6)
+    static var eye = SIMD3<Float>(0, 0.5, 0.6)
+    /// Where the camera looks (board space); a shot can move both.
+    static var target = SIMD3<Float>(0, 0.05, -0.1)
 
     private static var pending: [(name: String, at: Double)] = []
 
@@ -35,6 +37,118 @@ enum Snapshot {
         w.setUp(level: 8)
         take("01-brief", w)
         _ = play(level: 8, style: .skilled, shots: true)
+    }
+
+    /// The room features, staged in the renderer's stand-in room (a side wall 1.7 m left, a back
+    /// wall 1.6 m behind the far edge, the floor 0.775 m down). SHOTS=1 SHOT_SET=room.
+    static func room() {
+        let w = World()
+        w.setUp(level: 6)
+        let g = w.game
+        let origin = w.world(.zero)
+        w.tracking.injectRoom(
+            walls: [WallSurface(center: origin + SIMD3(-1.675, 0.7, 1), normal: SIMD3(1, 0, 0), width: 6, height: 3),
+                    WallSurface(center: origin + SIMD3(0, 0.7, -1.575), normal: SIMD3(0, 0, 1), width: 6, height: 3)],
+            floor: origin.y - 0.775)
+        // The renderer's wooden table: 1.5 m by 0.95 m, its centre 5 cm toward the far edge.
+        w.tracking.injectTable(TableSurface(center: origin + SIMD3(0, 0, -0.05), yaw: 0, width: 1.5, depth: 0.95))
+        g.prepareLevel(6)
+        w.step()
+        g.ai.enabled = false
+        w.fight()
+        for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+        func clear() {
+            for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
+            g.combatants.removeAll { $0.role == .unit }
+            g.closeBreach(sealed: false)
+            g.clearNest()
+            g.clearPods()
+            for p in g.popups { g.removePopup(p.id) }
+        }
+        func troops(_ at: [SIMD3<Float>]) -> [Combatant] {
+            at.flatMap { g.spawn(.troopers, team: .player, at: $0, cardLevel: 1, count: 1) }.map { c in
+                c.stats.speed = 0
+                c.stats.damage = 0
+                c.hp = 5000
+                c.maxHP = 5000
+                return c
+            }
+        }
+
+        // 1. A breach in the side wall, robots crossing the room.
+        _ = troops([SIMD3(-0.1, 0, 0.18), SIMD3(0.05, 0, 0.22)])
+        g.room.walls = g.room.walls.filter { $0.normal.x > 0.5 }  // the side wall
+        g.ai.energy = 10
+        g.openBreach()
+        w.idle(Tuning.breachWarning + 0.55)
+        eye = SIMD3(0.3, 0.5, 0.7)
+        target = SIMD3(-0.75, 0.18, -0.15)
+        take("r1-breach", w, note: "wall breach")
+
+        // 2. A sniper on its hover perch, laser on one of your troops.
+        clear()
+        _ = troops([SIMD3(-0.08, 0, 0.12), SIMD3(0.08, 0, 0.16), SIMD3(0, 0, 0.24)])
+        g.placeNest()
+        for _ in 0..<Int(6 / dt) {
+            w.step()
+            if g.nest?.aim.map({ $0 < Tuning.sniperAim * 0.5 }) ?? false { break }
+        }
+        let perch = g.nest?.sniper.position ?? .zero
+        eye = SIMD3(-perch.x * 0.15, 0.3, 0.42)
+        target = SIMD3(perch.x * 0.7, 0.04, -0.1)
+        take("r2-sniper", w, note: "sniper nest")
+
+        // 3. The boss's pod coming through the ceiling.
+        clear()
+        _ = troops([SIMD3(-0.06, 0, -0.2), SIMD3(0.07, 0, -0.18), SIMD3(0, 0, 0.1)])
+        g.dropPod(at: SIMD3(0, 0, -0.22), boss: true)
+        w.idle(Tuning.podWarning + Tuning.podFall * 0.55)
+        eye = SIMD3(0.1, 0.25, 0.6)
+        target = SIMD3(0, 0.85, -0.22)
+        take("r3-pod", w, note: "boss drop pod")
+        w.idle(Tuning.podFall * 0.45 + 0.35)
+        eye = SIMD3(0.12, 0.3, 0.2)
+        target = SIMD3(0, 0.04, -0.24)
+        take("r4-boss-lands", w, note: "the pod lands, the boss steps out")
+
+        // 4. A tough robot climbing back up the side of the table.
+        clear()
+        let tough = g.spawn(.troopers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.05), cardLevel: 1, count: 1).first!
+        tough.elite = true
+        g.addElite(tough)
+        w.idle(0.7)
+        g.breakShield(tough)
+        tough.bomb = false
+        g.launch(tough, along: SIMD3(1, 0, 0.1), power: 2.4)
+        // Carried past the table's edge in flight, so it comes down on the floor.
+        tough.position = SIMD3(0.85, 0.05, -0.05)
+        tough.velocity = SIMD3(0.1, 0, 0)
+        for _ in 0..<Int(20 / dt) {
+            w.step()
+            if tough.state == .climbing && tough.position.y > g.room.floorY * 0.45 && tough.position.y < -0.1 { break }
+        }
+        let at = tough.position
+        eye = SIMD3(at.x + 0.42, at.y + 0.32, at.z + 0.42)
+        target = SIMD3(at.x - 0.05, at.y + 0.08, at.z)
+        take("r5-climber", w, note: "climbing back up the table")
+
+        // 5. Your troops riding your palm across the board.
+        clear()
+        let squad = troops([SIMD3(0.02, 0, 0.2)])
+        _ = squad
+        _ = g.spawn(.troopers, team: .player, at: SIMD3(0.02, 0, 0.2), cardLevel: 1, count: 2)
+        w.idle(0.8)
+        g.liftReady = true
+        for _ in 0..<Int(0.45 / dt) { w.step(right: HandPose(palmAt: SIMD3(0.02, 0.015, 0.2), up: true, in: w)) }
+        for k in 1...30 {
+            let p = lerp(SIMD3(0.02, 0.015, 0.2), SIMD3(-0.06, 0.09, -0.02), Float(k) / 30)
+            w.step(right: HandPose(palmAt: p, up: true, in: w))
+        }
+        eye = SIMD3(0.2, 0.3, 0.38)
+        target = SIMD3(-0.06, 0.07, -0.02)
+        take("r6-lift", w, note: "palm lift")
+        eye = SIMD3(0, 0.5, 0.6)
+        target = SIMD3(0, 0.05, -0.1)
     }
 
     static func take(_ name: String, _ w: World, note: String = "") {
@@ -71,7 +185,7 @@ enum Snapshot {
         ]
         let doc: [String: Any] = [
             "name": name, "note": note, "time": w.time,
-            "camera": ["eye": arr(eye), "target": arr(SIMD3<Float>(0, 0.05, -0.1))],
+            "camera": ["eye": arr(eye), "target": arr(target)],
             "assets": assets, "prims": prims, "hands": hands, "state": state,
         ]
         if let data = try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys]) {

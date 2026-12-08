@@ -1,0 +1,183 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+/// A sniper nest on your furniture: one of their gunbots sets up on a seat, a shelf or a side
+/// table (or a hovering platform beside the board when ARKit found none) and picks off your
+/// troops with an aimed shot. A red laser shows who it's aiming at. Flick it off its perch, or
+/// look at it and pinch.
+@MainActor
+final class Nest {
+    let sniper: Combatant
+    /// The platform or antenna that marks the nest.
+    let props: Entity
+    /// The aiming laser, while it aims.
+    var sight: Entity?
+    var aim: Float?
+
+    init(sniper: Combatant, props: Entity) {
+        self.sniper = sniper
+        self.props = props
+    }
+}
+
+extension Tuning {
+    static let firstNest: Float = 50
+    /// After a nest is cleared, the next one sets up this long later.
+    static let nestEvery: Float = 30
+    static let sniperHP: Float = 150
+    static let sniperDamage: Float = 75
+    /// Aims this long (the laser on its target) before it fires.
+    static let sniperAim: Float = 1.2
+    static let sniperInterval: Float = 3.4
+    /// What a nest costs the Rogue AI.
+    static let nestCost: Float = 3
+}
+
+extension GameController {
+    /// Nests from the second district (the Gauntlet's too); never in the tutorial.
+    var nestsOn: Bool { tutorialStep == nil && level.district >= 1 }
+
+    func tickNests(dt: Float) {
+        guard nestsOn, board != nil else { return }
+        if let nest {
+            guard nest.sniper.perched, nest.sniper.isAlive else {
+                clearNest()
+                return
+            }
+            return
+        }
+        if battleTime >= nextNest {
+            if aiAfford(Tuning.nestCost) { placeNest() } else { nextNest = battleTime + 3 }
+        }
+    }
+
+    func placeNest() {
+        guard let board, let perch = room.perches.randomElement() else { return }
+        let land = edgePoint(near: perch.spot)
+        guard let sniper = spawn(.troopers, team: .enemy, at: land, cardLevel: 1, toughness: level.toughness,
+                                 count: 1, fromRoom: true).first else { return }
+        let toughness = level.toughness
+        sniper.perched = true
+        sniper.position = perch.spot
+        sniper.hp = Tuning.sniperHP * toughness
+        sniper.maxHP = sniper.hp
+        sniper.stats.speed = 0
+        sniper.stats.damage = Tuning.sniperDamage * toughness
+        sniper.stats.interval = Tuning.sniperInterval
+        sniper.stats.range = 4
+        sniper.stats.sight = 4
+        sniper.stats.targetsAir = false
+        sniper.cooldown = 1.5
+        face(sniper, toward: SIMD3<Float>(0, 0, 0.2))
+
+        let props = Entity()
+        props.name = "nest"
+        props.position = perch.spot
+        if perch.hover {
+            // A crate on a hover beam: there's nothing real to stand on there.
+            if let crate = Art.instance("PropCrate") {
+                Art.tint(crate, to: Palette.red)
+                crate.scale = SIMD3<Float>(repeating: 1.6)
+                crate.position = SIMD3<Float>(0, -0.03, 0)
+                props.addChild(crate)
+            } else {
+                Models.add(props, Models.box(0.035, 0.03, 0.035, corner: 0.003), Models.metal(Palette.steel), at: SIMD3<Float>(0, -0.015, 0))
+            }
+            let beam = Models.beam(Palette.red, opacity: 0.25)
+            beam.scale = SIMD3<Float>(0.006, perch.spot.y, 0.006)
+            beam.position = SIMD3<Float>(0, -perch.spot.y, 0)
+            props.addChild(beam)
+        } else if let antenna = Art.instance("PropAntenna") {
+            // An uplink beside it on your furniture.
+            Art.tint(antenna, to: Palette.red)
+            antenna.position = SIMD3<Float>(0.03, 0, 0)
+            props.addChild(antenna)
+        }
+        board.addChild(props)
+        nest = Nest(sniper: sniper, props: props)
+        roomStats.nests += 1
+        effects.beamIn(at: perch.spot, color: Palette.red, radius: 0.018, height: 0.12)
+        popup("SNIPER NEST", at: perch.spot + SIMD3<Float>(0, 0.07, 0), style: .callout, tone: .red,
+              detail: "FLICK IT OFF · OR PINCH IT", life: 3)
+        play(.alarm, at: perch.spot)
+    }
+
+    /// The perched sniper's turn: pick one of your troops, hold the laser on it, fire.
+    func thinkSniper(_ c: Combatant, dt: Float) {
+        guard let nest, nest.sniper === c else { return }
+        setState(c, .attacking)
+        c.puppet?.loop(.idle)
+        if let left = nest.aim {
+            guard let t = c.target, t.isTargetable, t.team != c.team else {
+                endAim(nest)
+                return
+            }
+            face(c, toward: t.position, rate: 10 * dt)
+            showSight(nest, from: c.muzzle, to: t.aimPoint)
+            nest.aim = left - dt
+            guard left - dt <= 0 else { return }
+            endAim(nest)
+            c.cooldown = c.stats.interval
+            c.puppet?.once(.attack, speed: 1.6)
+            effects.muzzle(at: c.muzzle, color: Palette.red)
+            effects.tracer(from: c.muzzle, to: t.aimPoint, color: Palette.red)
+            effects.impact(at: t.aimPoint, color: Palette.red)
+            play(.laser, at: c.position)
+            damage(t, c.stats.damage, from: c, label: true)
+            return
+        }
+        guard c.cooldown <= 0 else { return }
+        // Your troops on the board; the nearest one it can see.
+        let foes = combatants.filter { $0.team != c.team && $0.role == .unit && $0.isTargetable && !$0.inRoom && !$0.isFlying }
+        guard let t = foes.min(by: { simd_distance($0.position, c.position) < simd_distance($1.position, c.position) }) else { return }
+        c.target = t
+        nest.aim = Tuning.sniperAim
+        play(.click, at: c.position)
+    }
+
+    private func showSight(_ nest: Nest, from a: SIMD3<Float>, to b: SIMD3<Float>) {
+        let length = simd_distance(a, b)
+        guard length > 1e-4, let board else { return }
+        let sight: Entity
+        if let existing = nest.sight {
+            sight = existing
+        } else {
+            sight = Entity()
+            sight.name = "sniperSight"
+            Models.add(sight, Models.box(0.0007, 0.0007, 1), Models.glow(Palette.red, opacity: 0.85), at: .zero)
+            board.addChild(sight)
+            nest.sight = sight
+        }
+        sight.position = (a + b) / 2
+        sight.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
+        sight.scale = SIMD3<Float>(1, 1, length)
+    }
+
+    private func endAim(_ nest: Nest) {
+        nest.aim = nil
+        nest.sight?.removeFromParent()
+        nest.sight = nil
+    }
+
+    /// Flicked or pinched off its perch: it falls, and the nest is done.
+    func knockOffPerch(_ c: Combatant) {
+        guard c.perched else { return }
+        c.perched = false
+        // A sniper never climbs back (it would bring its rifle's reach onto the board).
+        c.survivedFall = true
+        roomStats.snipers += 1
+        popup("SNIPER DOWN", at: c.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, life: 1.6)
+        if let nest, nest.sniper === c { clearNest() }
+    }
+
+    func clearNest() {
+        guard let nest else { return }
+        endAim(nest)
+        effects.puff(at: nest.props.position, color: Palette.smoke, count: 5, size: 0.006, speed: 0.05)
+        nest.props.removeFromParent()
+        self.nest = nil
+        nextNest = battleTime + Tuning.nestEvery
+    }
+}

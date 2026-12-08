@@ -23,6 +23,10 @@ final class Combatant {
         case airborne
         /// Off the edge, falling into your room.
         case falling
+        /// Survived the fall (GameController+Scrapyard): crossing your floor and climbing back up.
+        case climbing
+        /// Riding on your open palm (GameController+Lift).
+        case carried
         case dead
     }
 
@@ -86,6 +90,20 @@ final class Combatant {
     /// In the air from a charged flick: stuns robots where it lands.
     var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)
+    /// Coming in from your room (a wall breach): flies or leaps from `from` to its spot on the board.
+    var inbound: (from: SIMD3<Float>, to: SIMD3<Float>, time: Float, duration: Float, arc: Float)?
+    /// A sniper on a perch in your room (GameController+Snipers): it never walks.
+    var perched = false
+    /// Rolled as it goes over the edge: lands on your floor alive and climbs back.
+    var toughFall = false
+    /// Already climbed back once: the next fall finishes it.
+    var survivedFall = false
+    /// Dropped through a data pit: there's no floor down there.
+    var pitDrop = false
+    /// Climbing back: the foot of the table edge it's heading for.
+    var climbTo: SIMD3<Float>?
+    /// Carried: where it sits on the palm, from the palm's centre.
+    var seat = SIMD3<Float>.zero
 
     init(team: Team, role: Role, card: CardKind?, stats: UnitStats, lane: Int, entity: Entity, visual: Entity) {
         id = Combatant.nextID
@@ -111,7 +129,9 @@ final class Combatant {
     }
     var isFlying: Bool { stats.flying }
     /// Can't be targeted: in the air after a flick, or falling off the table.
-    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning }
+    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning && state != .carried }
+    /// Off the board, out in your room (or on your hand), right now.
+    var inRoom: Bool { perched || inbound != nil || climbTo != nil || state == .climbing || state == .carried }
     var position: SIMD3<Float> {
         get { entity.position }
         set { entity.position = newValue }
@@ -181,8 +201,10 @@ final class Combatant {
         guard let puppet else { return }
         puppet.tick(dt: dt)
         switch state {
-        case .spawning, .stunned:
-            puppet.loop(.idle)
+        case .spawning, .stunned, .carried:
+            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : .idle)
+        case .climbing:
+            puppet.loop(.walk, speed: 1.4)
         case .moving:
             // Walk at the pace the feet actually cover, so they don't slide.
             let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03
