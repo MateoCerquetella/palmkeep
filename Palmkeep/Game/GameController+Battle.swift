@@ -83,6 +83,21 @@ extension GameController {
                 Art.tint(pod, to: Palette.red)
                 rack.addChild(pod)
             }
+            // The room's pieces: a breach's portal (its material is the costliest to prepare),
+            // a sniper's crates, a climber's hook, and the sling's aim dots.
+            // Renamed, so nothing looking up the live ones finds these.
+            if breachesOn {
+                let portal = Models.breachPortal(radius: 0.05)
+                portal.name = "warmPortal"
+                rack.addChild(portal)
+            }
+            if nestsOn, let crate = Art.instance("PropCrate") { rack.addChild(crate) }
+            if level.district >= 1 || lab {
+                let hook = Models.climbHook().root
+                hook.name = "warmHook"
+                rack.addChild(hook)
+            }
+            Models.add(rack, Models.sphere(0.0028), Models.glow(Palette.gold), at: .zero)
         }
         board?.addChild(rack)
         warmRack = rack
