@@ -297,7 +297,7 @@ struct Scoreboard: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 24) {
-                StarRow(count: game.playerStars, color: Look.cyan, size: 30)
+                SideStars(label: "You", count: game.playerStars, color: Look.cyan)
                     .accessibilityLabel("You: \(game.playerStars) stars")
                 VStack(spacing: 0) {
                     Text(clock)
@@ -312,7 +312,7 @@ struct Scoreboard: View {
                         .lineLimit(1)
                 }
                 .frame(minWidth: 200)
-                StarRow(count: game.enemyStars, color: Look.red, size: 30)
+                SideStars(label: "Them", count: game.enemyStars, color: Look.red)
                     .accessibilityLabel("Them: \(game.enemyStars) stars")
                 Button {
                     if game.paused { game.resume() } else { game.pause() }
@@ -350,6 +350,21 @@ struct Scoreboard: View {
     }
 }
 
+/// One side's stars on the scoreboard, named underneath.
+struct SideStars: View {
+    let label: String
+    let count: Int
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 4) {
+            StarRow(count: count, color: color, size: 30)
+            Text(label).font(Look.font(15, .bold)).foregroundStyle(color.opacity(0.85)).lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+    }
+}
+
 struct StarRow: View {
     let count: Int
     let color: Color
@@ -360,7 +375,8 @@ struct StarRow: View {
             ForEach(0..<3, id: \.self) { i in
                 Image(systemName: "star.fill")
                     .font(.system(size: size, weight: .bold))
-                    .foregroundStyle(i < count ? color : Color.white.opacity(0.16))
+                    // Empty slots keep a hint of the side's colour, so you can tell whose row it is.
+                    .foregroundStyle(i < count ? color : color.opacity(0.22))
                     .scaleEffect(i < count ? 1 : 0.86)
             }
         }
