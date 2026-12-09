@@ -36,6 +36,8 @@ final class Ghost {
     var radius: Float = 0.02
     /// A laser from the carried card straight down to where it will land.
     var beam: ModelEntity?
+    /// The Buzzsaw's path, out ahead of the ring.
+    var path: Entity?
 
     init(root: Entity, ring: Entity) {
         self.root = root
@@ -65,7 +67,7 @@ extension GameController {
         cards[i]?.root.removeFromParent()
         cards[i] = nil
         guard let tray, let kind = hand[i] else { return }
-        let made = Models.card(kind)
+        let made = Models.card(kind, modded: progress.level(of: kind) >= CardKind.modLevel)
         made.root.name = "card-\(i)"
         let home = GameController.cardHome(i)
         made.root.position = home + SIMD3<Float>(0, -0.03, 0.04)
@@ -291,6 +293,21 @@ extension GameController {
         }
         ghost.root.isEnabled = true
         ghost.root.position = SIMD3<Float>(p.x, 0.0015, p.z)
+        if kind == .buzzsaw {
+            if ghost.path == nil {
+                let path = Models.add(ghost.root, Models.box(1, 0.0006, 1), Models.glow(Palette.orange, opacity: 0.22), at: .zero)
+                ghost.path = path
+            }
+            let modded = progress.level(of: kind) >= CardKind.modLevel
+            let width = 2 * kind.spell.radius * (modded ? Tuning.serratedWidth : 1)
+            // As far as it rolls, or to the far edge.
+            let reach = min(Tuning.sawRange * (modded ? Tuning.serratedRange : 1), p.z + Layout.halfDepth)
+            ghost.path?.isEnabled = valid
+            ghost.path?.scale = SIMD3<Float>(width, 1, max(reach, 0.001))
+            ghost.path?.position = SIMD3<Float>(0, 0, Team.player.forward * reach / 2)
+        } else {
+            ghost.path?.isEnabled = false
+        }
         let pulse = 1 + sin(Float(clock) * 8) * 0.04
         ghost.ring.scale = SIMD3<Float>(radius * pulse, 1, radius * pulse)
     }

@@ -28,11 +28,16 @@ extension GameController {
         stats.hp *= boost
         stats.damage *= boost
         let lane = Layout.nearestLane(p.x)
+        let modded = cardLevel >= CardKind.modLevel
         if card.role == .building {
+            if modded { stats.interval /= 1.3 }
             let made = Models.turret(team)
             let c = Combatant(team: team, role: .building, card: card, stats: stats, lane: lane, entity: made.root, visual: made.root)
             c.head = made.head
-            c.lifetime = CardKind.turretLifetime
+            c.cardLevel = cardLevel
+            c.modded = modded
+            if modded { made.root.addChild(Models.modRing(radius: stats.radius * 1.5)) }
+            c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
             c.position = SIMD3<Float>(p.x, 0, p.z)
             c.head?.orientation = yawRotation(team == .player ? .pi : 0)
             let bar = Models.healthBar(width: 0.03, team: team)
@@ -46,7 +51,7 @@ extension GameController {
             return [c]
         }
         var made: [Combatant] = []
-        let n = count ?? stats.count
+        let n = count ?? stats.count + (modded && card == .troopers ? 1 : 0)
         for k in 0..<n {
             let offset: SIMD3<Float>
             if n == 1 {
@@ -58,12 +63,15 @@ extension GameController {
             let model = takeUnitModel(card, team: team)
             let c = Combatant(team: team, role: .unit, card: card, stats: stats, lane: lane, entity: model.root, visual: model.visual)
             c.puppet = model.puppet
+            c.cardLevel = cardLevel
+            c.modded = modded
             var spot = p + offset
             spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
             spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
             c.position = SIMD3<Float>(spot.x, 0, spot.z)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
-            model.root.addChild(Models.teamRing(team, radius: stats.radius * 1.15))
+            // A modded robot's ring is gold instead (only your cards have mods): no extra model.
+            model.root.addChild(modded ? Models.modRing(radius: stats.radius * 1.3) : Models.teamRing(team, radius: stats.radius * 1.15))
             if team == .enemy {
                 // Look at a robot and pinch to flick it (no hand tracking needed).
                 let h: Float = (stats.flying ? 0.07 : 0.05) * stats.scale
@@ -135,9 +143,10 @@ extension GameController {
             case .dead:
                 break
             }
+            if c.burn > 0 && c.isAlive { tickBurn(c, dt: dt) }
             if let life = c.lifetime, c.isAlive {
                 c.lifetime = life - dt
-                c.hp -= c.maxHP / CardKind.turretLifetime * dt
+                c.hp -= c.maxHP / (CardKind.turretLifetime + (c.modded ? Tuning.overclockTime : 0)) * dt
                 if c.hp <= 0 { kill(c, by: nil) }
             }
             Profile.measure("unitVisuals") {
@@ -228,7 +237,8 @@ extension GameController {
         var p = c.position + dir * min(length, c.stats.speed * dt)
         p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
         p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
-        if !c.stats.flying { p = avoidPits(p, radius: c.stats.radius) }
+        // On the Grinder's belt the belt decides where it goes.
+        if !c.stats.flying && !onBelt(p) { p = avoidPits(p, radius: c.stats.radius) }
         c.position = SIMD3<Float>(p.x, 0, p.z)
         face(c, toward: dest, rate: 8 * dt)
     }
@@ -314,11 +324,22 @@ extension GameController {
     private func attack(_ c: Combatant, _ t: Combatant) {
         let color = c.team.color
         let card = c.card
+        c.attacks += 1
         if c.role == .unit && !c.stats.ranged {
             // Melee: a lunge and a clank.
             c.lunge = 0.18
             c.puppet?.once(.attack, speed: 1.6)
-            damage(t, c.stats.damage, from: c)
+            var hit = c.stats.damage
+            if c.modded && card == .crusher && t.isStructure && !c.rammed.contains(t.id) {
+                // Battering Ram: the first blow on each building.
+                c.rammed.insert(t.id)
+                hit *= Tuning.ramMultiplier
+                modFlash(at: t.position, radius: 0.035)
+                effects.debris(at: t.aimPoint, color: Palette.gold, count: 6)
+                play(.bigExplode, at: t.position)
+            }
+            if c.modded && card == .titan && c.attacks % 3 == 0 { quake(c) }
+            damage(t, hit, from: c)
             if c.stats.splash > 0 { splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.6, team: c.team, except: t, airToo: false) }
             effects.impact(at: t.aimPoint, color: color)
             play(.punch, at: t.position)
@@ -326,11 +347,30 @@ extension GameController {
         }
         if card == .hazmat {
             effects.flame(from: c.muzzle, to: t.aimPoint)
+            if c.modded && !t.isStructure {
+                // Napalm: it keeps burning.
+                t.burn = Tuning.napalmTime
+                t.burnDPS = max(t.burnDPS, c.stats.damage * Tuning.napalmShare)
+            }
             damage(t, c.stats.damage, from: c)
             splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.8, team: c.team, except: t, airToo: false)
             play(.flame, at: c.position)
             return
         }
+        fire(c, at: t)
+        if c.modded && card == .gunship && c.attacks % 3 == 0 {
+            // Salvo: two more bolts at whatever else is in range.
+            let others = combatants.filter { $0 !== t && c.canTarget($0) && c.distance(to: $0) <= c.stats.range }
+                .sorted { c.distance(to: $0) < c.distance(to: $1) }
+            for other in others.prefix(2) { fire(c, at: other) }
+            if !others.isEmpty { modFlash(at: c.position, radius: 0.02) }
+        }
+    }
+
+    /// A bolt or shell from `c` at `t`.
+    private func fire(_ c: Combatant, at t: Combatant) {
+        let color = c.team.color
+        let card = c.card
         let heavy = c.role == .core || card == .mech || card == .titan
         let kind: Projectile.Kind = heavy ? .shell : .bolt
         let entity = takeShot(heavy: heavy, team: c.team)
@@ -453,6 +493,7 @@ extension GameController {
                 return
             }
             let p = c.position
+            if c.modded { lastWords(c) }
             let isRobot = c.card?.isRobot(for: c.team) ?? true
             if isRobot {
                 effects.explosion(at: c.aimPoint, size: 0.008 * c.stats.scale, color: c.team.color)
@@ -463,7 +504,7 @@ extension GameController {
                 c.puppet?.once(.die, blend: 0.05)
                 effects.puff(at: c.aimPoint, color: Palette.smoke, count: 4, size: 0.003)
                 play(.explode, at: p)
-                c.entity.children.filter { $0.name == "teamRing" }.forEach { $0.removeFromParent() }
+                c.entity.children.filter { $0.name == "teamRing" || $0.name == "modRing" }.forEach { $0.removeFromParent() }
                 c.entity.removeFromParent()
                 effects.corpse(c.entity, at: p, orientation: c.entity.orientation, scale: c.entity.scale)
             }
@@ -500,10 +541,12 @@ extension GameController {
         switch card {
         case .orbital:
             effects.orbitalWarning(at: p, radius: spell.radius, delay: 0.75)
-            pendingSpells.append((card, team, p, 0.75, cardLevel))
+            pendingSpells.append((card, team, p, 0.75, cardLevel, false))
             play(.orbitalCharge, at: p)
         case .emp, .hack:
-            pendingSpells.append((card, team, p, 0, cardLevel))
+            pendingSpells.append((card, team, p, 0, cardLevel, false))
+        case .buzzsaw:
+            launchSaw(team: team, at: p, cardLevel: cardLevel)
         default:
             break
         }
@@ -515,17 +558,25 @@ extension GameController {
             pendingSpells[i].delay -= dt
             if pendingSpells[i].delay <= 0 {
                 let s = pendingSpells.remove(at: i)
-                resolve(s.card, team: s.team, at: s.at, cardLevel: s.level)
+                resolve(s.card, team: s.team, at: s.at, cardLevel: s.level, echo: s.echo)
             }
             i -= 1
         }
     }
 
-    private func resolve(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int) {
-        let spell = card.spell
-        let boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : playerSpellBoost)
+    private func resolve(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, echo: Bool) {
+        var spell = card.spell
+        var boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : playerSpellBoost)
+        let modded = cardLevel >= CardKind.modLevel
         switch card {
         case .orbital:
+            if echo {
+                boost *= Tuning.aftershockShare
+            } else if modded {
+                // Aftershock: a second beam on the same spot.
+                effects.orbitalWarning(at: p, radius: spell.radius, delay: Tuning.aftershockDelay)
+                pendingSpells.append((card, team, p, Tuning.aftershockDelay, cardLevel, true))
+            }
             effects.orbitalHit(at: p, radius: spell.radius)
             play(.orbitalBoom, at: p)
             for other in combatants where other.team != team && other.isTargetable {
@@ -544,6 +595,11 @@ extension GameController {
         case .hack:
             hack(at: p, radius: spell.radius, for: team, cardLevel: cardLevel)
         case .emp:
+            if modded {
+                // Overload.
+                spell.radius *= Tuning.overloadRadius
+                spell.stun += Tuning.overloadStun
+            }
             effects.empBurst(at: p, radius: spell.radius)
             play(.zap, at: p)
             for other in combatants where other.team != team && other.isTargetable {

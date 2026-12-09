@@ -617,7 +617,12 @@ struct BriefView: View {
             }
             VStack(spacing: 0) {
                 InfoRow(symbol: "map.fill", label: "Map") {
-                    Text(game.mapLayout.name.sentenceCased).font(Look.font(18, .semibold)).foregroundStyle(.white)
+                    HStack(spacing: 8) {
+                        Text(game.mapLayout.name.sentenceCased).font(Look.font(18, .semibold)).foregroundStyle(.white)
+                        if let note = game.mapLayout.note {
+                            Text(note).font(Look.font(16)).foregroundStyle(Look.secondary)
+                        }
+                    }
                 }
                 if let run {
                     RowDivider()

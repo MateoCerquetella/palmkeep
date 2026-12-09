@@ -413,7 +413,7 @@ enum Portrait {
         case .mech: return "Mech"
         case .titan: return "Warlord"
         case .turret: return "Turret"
-        case .orbital, .emp, .hack: return nil
+        case .orbital, .emp, .hack, .buzzsaw: return nil
         }
     }
 }
@@ -534,8 +534,9 @@ struct DeckView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 PageHeader(title: "Deck",
-                           subtitle: "\(deck.count) of 8 cards in your deck. Keep at least 5. Upgrades cost scrap.",
+                           subtitle: "\(deck.count) of 8 cards in your deck. Keep at least 5. Upgrades cost scrap; level \(CardKind.modLevel) turns on a card's mod.",
                            progress: game.progress)
+                if let card = game.modUnlocked { ModUnlockedBanner(card: card) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 16, alignment: .top)], spacing: 16) {
                     ForEach(CardKind.allCases) { card in
                         CardTile(game: game, card: card, inDeck: deck.contains(card))
@@ -544,6 +545,7 @@ struct DeckView: View {
             }
             .padding(32)
         }
+        .onDisappear { game.modUnlocked = nil }
     }
 }
 
@@ -611,6 +613,7 @@ struct CardTile: View {
                 .font(.callout).foregroundStyle(.secondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+            ModRow(card: card, level: unlocked ? level : 0)
             if unlocked {
                 HStack(spacing: 10) {
                     if inDeck {
@@ -655,6 +658,61 @@ struct CardTile: View {
     private var lockedText: String {
         if let level = Campaign.levels.first(where: { $0.unlocks == card }) { return "Beat level \(level.id) to unlock." }
         return "Locked."
+    }
+}
+
+/// After the upgrade that switches a mod on.
+struct ModUnlockedBanner: View {
+    let card: CardKind
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "bolt.shield.fill")
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(Look.plate)
+                .frame(width: 52, height: 52)
+                .background(Look.gold, in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Mod unlocked · \(card.title())").font(Look.font(16, .semibold)).foregroundStyle(Look.gold)
+                Text(card.mod.name).font(Look.font(26, .bold)).foregroundStyle(.white)
+                Text(card.mod.text).font(Look.font(16)).foregroundStyle(Look.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(18)
+        .background(Look.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Look.gold.opacity(0.6), lineWidth: 1.5))
+    }
+}
+
+/// A card's mod: gold once its level reaches it, otherwise the level it needs.
+struct ModRow: View {
+    let card: CardKind
+    /// The card's level (0 while it's locked).
+    let level: Int
+
+    var body: some View {
+        let on = level >= CardKind.modLevel
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: on ? "bolt.shield.fill" : "lock.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(on ? Look.plate : Color.white.opacity(0.6))
+                .frame(width: 30, height: 30)
+                .background(on ? Look.gold : Color.white.opacity(0.1), in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(card.mod.name).font(.subheadline.weight(.bold))
+                        .foregroundStyle(on ? Look.gold : Color.white.opacity(0.75))
+                    Text(on ? "Mod on" : "Mod at level \(CardKind.modLevel)")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                Text(card.mod.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background((on ? Look.gold.opacity(0.1) : Color.white.opacity(0.04)), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
     }
 }
 

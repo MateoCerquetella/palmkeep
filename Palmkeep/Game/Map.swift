@@ -14,6 +14,10 @@ enum MapLayout: CaseIterable, Equatable {
     case gutters
     /// One pit in the middle lane and one by each rim.
     case sinkholeRow
+    /// Three blast-door pits on the midline: the middle one and the outer two take turns open.
+    case shutters
+    /// A conveyor across the midline that carries robots toward a pit at each end, and reverses.
+    case grinder
 
     var name: String {
         switch self {
@@ -21,6 +25,17 @@ enum MapLayout: CaseIterable, Equatable {
         case .twinShafts: "Twin Shafts"
         case .gutters: "The Gutters"
         case .sinkholeRow: "Sinkhole Row"
+        case .shutters: "Shutter Row"
+        case .grinder: "The Grinder"
+        }
+    }
+
+    /// What moves on a map that changes during the fight (nil for the still ones).
+    var note: String? {
+        switch self {
+        case .shutters: "The holes swap every \(Int(Tuning.shutterHalf)) s"
+        case .grinder: "The belt reverses every \(Int(Tuning.beltHalf)) s"
+        default: nil
         }
     }
 
@@ -32,8 +47,13 @@ enum MapLayout: CaseIterable, Equatable {
         case .twinShafts: return [SIMD3(-w * 0.31, 0, 0), SIMD3(w * 0.31, 0, 0)]
         case .gutters: return [SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
         case .sinkholeRow: return [SIMD3(0, 0, 0), SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
+        case .shutters: return [SIMD3(0, 0, 0), SIMD3(-w * 0.34, 0, 0), SIMD3(w * 0.34, 0, 0)]
+        case .grinder: return [SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
         }
     }
+
+    /// Shutter Row: which turn each pit opens on (the middle first, then the outer two).
+    func shutterGroup(_ i: Int) -> Int { self == .shutters && i > 0 ? 1 : 0 }
 }
 
 extension GameController {
@@ -46,7 +66,10 @@ extension GameController {
         if level.district < 1 {
             mapLayout = .open
         } else if Self.randomMaps {
-            mapLayout = [.twinShafts, .gutters, .sinkholeRow].randomElement(using: &rng)!
+            // The moving maps come in with the second district; the Grinder with the third.
+            var pool: [MapLayout] = [.twinShafts, .gutters, .sinkholeRow, .shutters]
+            if level.district >= 2 || gauntlet != nil { pool.append(.grinder) }
+            mapLayout = pool.randomElement(using: &rng)!
         } else {
             mapLayout = .twinShafts
         }

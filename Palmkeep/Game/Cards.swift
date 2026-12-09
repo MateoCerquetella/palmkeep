@@ -28,7 +28,7 @@ struct UnitStats {
 }
 
 enum CardKind: String, CaseIterable, Identifiable, Codable {
-    case troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack
+    case troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack, buzzsaw
 
     var id: String { rawValue }
 
@@ -37,14 +37,14 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
     var role: Role {
         switch self {
         case .turret: return .building
-        case .orbital, .emp, .hack: return .spell
+        case .orbital, .emp, .hack, .buzzsaw: return .spell
         default: return .unit
         }
     }
 
     var cost: Int {
         switch self {
-        case .scrappers: return 2
+        case .scrappers, .buzzsaw: return 2
         case .troopers, .drones, .emp: return 3
         case .hazmat, .turret, .orbital, .hack: return 4
         case .crusher, .gunship: return 5
@@ -58,7 +58,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
     var rarity: Rarity {
         switch self {
         case .troopers, .scrappers, .drones: return .common
-        case .hazmat, .turret, .emp: return .rare
+        case .hazmat, .turret, .emp, .buzzsaw: return .rare
         case .crusher, .orbital, .mech, .hack, .gunship: return .epic
         case .titan: return .legendary
         }
@@ -90,6 +90,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.orbital, _): return "Orbital"
         case (.emp, _): return "EMP"
         case (.hack, _): return "Hack"
+        case (.buzzsaw, _): return "Buzzsaw"
         }
     }
 
@@ -108,6 +109,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .orbital: return "Beam from orbit. Big area damage."
         case .emp: return "Stuns everything in range."
         case .hack: return "Takes over their biggest robot in range."
+        case .buzzsaw: return "A saw blade rolls down the board. Knocks robots back."
         }
     }
 
@@ -125,6 +127,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .orbital: return "sun.max.fill"
         case .emp: return "bolt.circle.fill"
         case .hack: return "antenna.radiowaves.left.and.right"
+        case .buzzsaw: return "gearshape.fill"
         }
     }
 
@@ -143,7 +146,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
         case (.titan, _): return "Warlord"
         case (.turret, _): return Art.has("Turret") ? "Turret" : "ArcherTower"
-        case (.orbital, _), (.emp, _), (.hack, _): return ""
+        case (.orbital, _), (.emp, _), (.hack, _), (.buzzsaw, _): return ""
         }
     }
 
@@ -187,7 +190,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .turret:
             return UnitStats(hp: 520, damage: 20, interval: 0.6, range: 0.11, sight: 0.11, speed: 0,
                              targetsAir: true, heavy: true, scale: 1, radius: 0.016)
-        case .orbital, .emp, .hack:
+        case .orbital, .emp, .hack, .buzzsaw:
             return UnitStats(hp: 1, damage: 0, interval: 1, range: 0, sight: 0, speed: 0)
         }
     }
@@ -199,6 +202,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .emp: return (0.065, 45, 2.6)
         // Radius; the hack's seconds are Tuning.hackTime.
         case .hack: return (0.06, 0, 0)
+        // Half the width of the path it rolls; it doesn't stun.
+        case .buzzsaw: return (0.018, 120, 0)
         default: return (0, 0, 0)
         }
     }
@@ -206,6 +211,36 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
     static let turretLifetime: Float = 35
     /// Structures take this share of spell damage.
     static let spellStructureShare: Float = 0.4
+}
+
+/// What a card gains at `CardKind.modLevel`: something it does, not just bigger numbers, so an
+/// upgrade shows on the board.
+struct CardMod {
+    let name: String
+    let text: String
+}
+
+extension CardKind {
+    /// The card level that switches its mod on.
+    static let modLevel = 3
+
+    var mod: CardMod {
+        switch self {
+        case .troopers: return CardMod(name: "Fourth Man", text: "Four riflemen instead of three.")
+        case .scrappers: return CardMod(name: "Scrap Bombs", text: "Each one bursts when it's destroyed.")
+        case .hazmat: return CardMod(name: "Napalm", text: "What it hits keeps burning.")
+        case .drones: return CardMod(name: "Payload", text: "Drops a bomb when it's shot down.")
+        case .gunship: return CardMod(name: "Salvo", text: "Every third volley fires at two more targets.")
+        case .crusher: return CardMod(name: "Battering Ram", text: "Its first hit on each building does triple damage.")
+        case .mech: return CardMod(name: "Eject", text: "Its pilot jumps out and fights on when it falls.")
+        case .titan: return CardMod(name: "Quake", text: "Every third blow stuns robots around it.")
+        case .turret: return CardMod(name: "Overclock", text: "Fires faster and lasts 15 s longer.")
+        case .orbital: return CardMod(name: "Aftershock", text: "A second beam hits the same spot.")
+        case .emp: return CardMod(name: "Overload", text: "Wider, and stuns a second longer.")
+        case .hack: return CardMod(name: "Rewire", text: "The hacked robot hits harder and stays yours longer.")
+        case .buzzsaw: return CardMod(name: "Serrated", text: "A wider blade that rolls further.")
+        }
+    }
 }
 
 /// A side's base buildings.

@@ -125,6 +125,12 @@ extension GameController {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))
             }
+            if progress.activeDeck.contains(.buzzsaw) || level.enemyDeck.contains(.buzzsaw) {
+                rack.addChild(Models.buzzsaw(.player, radius: Tuning.sawBlade).root)
+            }
+            if progress.activeDeck.contains(where: { progress.level(of: $0) >= CardKind.modLevel }) {
+                rack.addChild(Models.modRing(radius: 0.02))
+            }
         }
         board?.addChild(rack)
         warmRack = rack
@@ -173,13 +179,14 @@ extension GameController {
         for p in projectiles { p.entity.removeFromParent() }
         projectiles.removeAll()
         pendingSpells.removeAll()
+        clearSaws()
         closeBreach(sealed: false)
         clearClosedBreaches()
         cancelSling()
         clearTrophy()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "slingAim"].contains($0.name) }
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "slingAim", "belt"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
@@ -330,13 +337,17 @@ extension GameController {
             updateSling(dt: dt)
         }
         Profile.measure("combat") { updateCombat(dt: dt) }
+        Profile.measure("map") { tickMap(dt: dt) }
         Profile.measure("structureHP") { syncStructureHealth() }
     }
 
     func updateCombat(dt: Float) {
         Profile.measure("units") { updateCombatants(dt: dt) }
         Profile.measure("projectiles") { updateProjectiles(dt: dt) }
-        Profile.measure("spells") { updateSpells(dt: dt) }
+        Profile.measure("spells") {
+            updateSpells(dt: dt)
+            updateSaws(dt: dt)
+        }
     }
 
     private func tickBoss() {
@@ -585,6 +596,10 @@ extension GameController {
         progress = p
         if GameController.persistsProgress { p.save() }
         play(.coin, at: .zero)
+        if p.level(of: card) == CardKind.modLevel {
+            modUnlocked = card
+            play(.star, at: .zero)
+        }
     }
 
     func toggleDeck(_ card: CardKind) {

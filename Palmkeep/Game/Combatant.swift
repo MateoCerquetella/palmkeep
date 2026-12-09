@@ -107,6 +107,18 @@ final class Combatant {
     var hook: ClimbHook?
     /// Seconds into its hop from the tabletop up onto the board.
     var hop: Float?
+    /// Its card's level, and whether that's high enough for the card's mod (CardKind.mod).
+    var cardLevel = 1
+    var modded = false
+    /// Attacks made so far (mods that fire every third one).
+    var attacks = 0
+    /// Buildings its Battering Ram has already hit.
+    var rammed: Set<Int> = []
+    /// Napalm: seconds left burning, and damage per second.
+    var burn: Float = 0
+    var burnDPS: Float = 0
+    /// Rewire: how much harder a hacked robot hits while it's yours.
+    var hackBoost: Float = 1
 
     init(team: Team, role: Role, card: CardKind?, stats: UnitStats, lane: Int, entity: Entity, visual: Entity) {
         id = Combatant.nextID

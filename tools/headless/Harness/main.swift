@@ -2144,6 +2144,9 @@ func main() {
         pitChecks()
         grabChecks()
         mapChecks()
+        movingMapChecks()
+        modChecks()
+        sawChecks()
         roomChecks()
         breachChecks()
         scrapyardChecks()
@@ -2332,4 +2335,202 @@ func landingChecks() {
     w.idle(0.6)
     check(g.cards.compactMap { $0 }.contains { $0.face.components.has(OpacityComponent.self) },
           "cards you can't afford dim")
+}
+
+/// A quiet board for checking one thing: no AI, both bases switched off.
+@MainActor
+func quietFight(level: Int) -> World {
+    let w = World()
+    w.setUp(level: level)
+    w.game.ai.enabled = false
+    w.fight()
+    for c in w.game.combatants where c.isStructure { c.stun = 1000; w.game.setState(c, .stunned) }
+    return w
+}
+
+@MainActor
+func modChecks() {
+    print("Card mods")
+    var w = quietFight(level: 5)
+    var g = w.game
+    let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
+    let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
+    check(plain.count == 3 && !plain[0].modded && plain[0].entity.findEntity(named: "modRing") == nil,
+          "below level 3 a card has no mod")
+    check(squad.count == 4 && squad.allSatisfy { $0.modded && $0.entity.findEntity(named: "modRing") != nil },
+          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots stand on a gold ring")
+    for c in plain + squad { c.stats.speed = 0 }
+
+    // Battering Ram: the crusher's first blow on a building does triple damage.
+    let tower = g.combatants.first { $0.team == .enemy && $0.role == .tower(lane: 0) }!
+    let ram = g.spawn(.crusher, team: .player, at: Layout.turretSpot(.enemy, lane: 0) + SIMD3(0, 0, 0.05), cardLevel: 3).first!
+    var before = tower.hp
+    var first: Float = 0
+    for _ in 0..<Int(4 / dt) {
+        w.step()
+        if tower.hp < before { first = before - tower.hp; break }
+    }
+    before = tower.hp
+    var second: Float = 0
+    for _ in 0..<Int(3 / dt) {
+        w.step()
+        if tower.hp < before { second = before - tower.hp; break }
+    }
+    check(first > 0 && abs(first - ram.stats.damage * Tuning.ramMultiplier) < 1 && abs(second - ram.stats.damage) < 1,
+          "Battering Ram: the first blow on a building does triple, the next ones don't (\(Int(first)), \(Int(second)))")
+    ram.entity.removeFromParent()
+    g.combatants.removeAll { $0 === ram }
+
+    // Scrap Bombs: a modded scrapper bursts as it's destroyed.
+    let victims = g.spawn(.troopers, team: .enemy, at: SIMD3(0.1, 0, 0.05), cardLevel: 1, count: 2)
+    for v in victims { v.stats.speed = 0; g.breakShield(v); v.bomb = false }
+    let scrapper = g.spawn(.scrappers, team: .player, at: SIMD3(0.1, 0, 0.05), cardLevel: 3, count: 1).first!
+    w.idle(0.7)
+    let hpBefore = victims.map(\.hp)
+    g.kill(scrapper, by: nil)
+    check(zip(victims, hpBefore).contains { $0.hp < $1 - 1 }, "Scrap Bombs: a modded scrapper bursts when it's destroyed")
+
+    // Eject: the mech's pilot jumps out.
+    let mech = g.spawn(.mech, team: .player, at: SIMD3(-0.12, 0, 0.18), cardLevel: 3).first!
+    w.idle(0.7)
+    let troopersBefore = g.combatants.filter { $0.team == .player && $0.card == .troopers && $0.isAlive }.count
+    g.kill(mech, by: nil)
+    let pilots = g.combatants.filter { $0.team == .player && $0.card == .troopers && $0.isAlive }.count - troopersBefore
+    check(pilots == 1, "Eject: a modded mech's pilot jumps out and fights on")
+
+    // Overclock: a modded turret lasts longer.
+    let turret = g.spawn(.turret, team: .player, at: SIMD3(0.05, 0, 0.2), cardLevel: 3).first!
+    check(turret.lifetime == CardKind.turretLifetime + Tuning.overclockTime && turret.stats.interval < CardKind.turret.stats.interval,
+          "Overclock: a modded turret fires faster and lasts \(Int(Tuning.overclockTime)) s longer")
+
+    // Aftershock: a second beam on the same spot.
+    w = quietFight(level: 5)
+    g = w.game
+    let dummy = g.spawn(.crusher, team: .enemy, at: SIMD3(0, 0, -0.05), cardLevel: 1).first!
+    dummy.stats.speed = 0
+    w.idle(0.7)
+    let full = dummy.hp
+    g.cast(.orbital, team: .player, at: dummy.position, cardLevel: 2)
+    w.idle(1.6)
+    let single = full - dummy.hp
+    let dummy2 = g.spawn(.crusher, team: .enemy, at: SIMD3(0.1, 0, -0.05), cardLevel: 1).first!
+    dummy2.stats.speed = 0
+    w.idle(0.7)
+    let full2 = dummy2.hp
+    g.cast(.orbital, team: .player, at: dummy2.position, cardLevel: 3)
+    w.idle(1.6)
+    let double = full2 - dummy2.hp
+    check(single > 0 && double > single * 1.4, "Aftershock: a modded orbital's second beam hits the same spot (\(Int(single)) then \(Int(double)))")
+
+    // Rewire: a hacked robot hits harder while it's yours, then goes back to normal.
+    let hacked = g.spawn(.crusher, team: .enemy, at: SIMD3(-0.1, 0, -0.05), cardLevel: 1).first!
+    w.idle(0.7)
+    let normal = hacked.stats.damage
+    g.hack(at: hacked.position, radius: 0.06, for: .player, cardLevel: 3)
+    check(hacked.team == .player && abs(hacked.stats.damage - normal * Tuning.rewireBoost) < 0.01
+          && hacked.hackTime > Tuning.hackTime + 2 - 0.01, "Rewire: the hacked robot hits harder and stays yours longer")
+    hacked.hackTime = 0.01
+    w.step()
+    check(hacked.team == .enemy && abs(hacked.stats.damage - normal) < 0.01, "and hits as before once it reboots")
+
+    // Napalm: what a modded hazmat hits keeps burning.
+    let target = g.spawn(.crusher, team: .enemy, at: SIMD3(0.1, 0, 0.12), cardLevel: 1).first!
+    target.stats.speed = 0
+    let flamer = g.spawn(.hazmat, team: .player, at: SIMD3(0.1, 0, 0.15), cardLevel: 3).first!
+    flamer.stats.speed = 0
+    var burned = false
+    for _ in 0..<Int(3 / dt) {
+        w.step()
+        if target.burn > 0 { burned = true; break }
+    }
+    check(burned, "Napalm: what a modded hazmat hits keeps burning")
+    check(CardKind.allCases.allSatisfy { !$0.mod.name.isEmpty && !$0.mod.text.isEmpty }, "every card has a mod")
+}
+
+@MainActor
+func sawChecks() {
+    print("Buzzsaw")
+    let w = quietFight(level: 5)
+    let g = w.game
+    check(Campaign.levels.contains { $0.unlocks == .buzzsaw } && CardKind.buzzsaw.role == .spell && CardKind.buzzsaw.cost == 2,
+          "the Buzzsaw is a 2-energy spell a level unlocks")
+    let walker = g.spawn(.crusher, team: .enemy, at: SIMD3(0, 0, 0.1), cardLevel: 1).first!
+    let flyer = g.spawn(.drones, team: .enemy, at: SIMD3(0.003, 0, 0.06), cardLevel: 1, count: 1).first!
+    let aside = g.spawn(.crusher, team: .enemy, at: SIMD3(0.12, 0, 0.1), cardLevel: 1).first!
+    for c in [walker, flyer, aside] { c.stats.speed = 0; g.breakShield(c); c.bomb = false }
+    w.idle(0.7)
+    let start = walker.position.z
+    g.cast(.buzzsaw, team: .player, at: SIMD3(0, 0, 0.2), cardLevel: 1)
+    check(g.saws.count == 1 && g.board?.findEntity(named: "buzzsaw") != nil, "it rolls out where it's dropped")
+    w.idle(1.2)
+    let cut = walker.maxHP - walker.hp
+    check(abs(cut - CardKind.buzzsaw.spell.damage) < 1, "it cuts a robot in its path once (\(Int(cut)))")
+    check(walker.position.z < start - Tuning.sawKnock * 0.4, "and shoves it back toward their side")
+    check(flyer.hp == flyer.maxHP && aside.hp == aside.maxHP, "flyers and robots beside its path are left alone")
+    w.idle(0.8)
+    check(g.saws.isEmpty && g.board?.findEntity(named: "buzzsaw") == nil, "it's gone once it has rolled its distance")
+    // Dropped near their edge, it runs off the board and drops.
+    g.cast(.buzzsaw, team: .player, at: SIMD3(-0.05, 0, -0.25), cardLevel: 3)
+    var dropped = false
+    for _ in 0..<Int(1 / dt) {
+        w.step()
+        if g.saws.first?.drop != nil { dropped = true }
+    }
+    check(dropped, "past the far edge it drops off the table")
+    w.idle(2)
+    check(g.saws.isEmpty, "and is cleared away")
+}
+
+@MainActor
+func movingMapChecks() {
+    print("Moving maps")
+    var w = quietFight(level: 9)
+    var g = w.game
+    func use(_ layout: MapLayout) {
+        g.board?.children.filter { $0.name == "pit" || $0.name == "belt" }.forEach { $0.removeFromParent() }
+        g.mapLayout = layout
+        g.buildPits()
+    }
+    use(.shutters)
+    check(g.pits.count == 3 && g.pitDoors.count == 3 && g.openPits.count == 1 && g.openPits[0] == g.pits[0],
+          "Shutter Row: three hatches, the middle one open first")
+    let side = g.pits[1]
+    check(g.onSolidGround(side) && !g.onSolidGround(g.pits[0]), "a shut hatch is solid ground")
+    let rider = g.spawn(.crusher, team: .enemy, at: side, cardLevel: 1).first!
+    rider.stats.speed = 0
+    w.idle(0.7)
+    check(rider.isAlive, "a robot can stand on a shut hatch")
+    g.mapClock = Tuning.shutterHalf - 0.2
+    w.idle(0.6)
+    check(!rider.isAlive && rider.pitDrop, "when it opens, whatever stands on it drops through")
+    check(g.openPits.count == 2 && g.onSolidGround(g.pits[0]), "and the middle one has shut")
+    w.idle(0.5)
+    check(g.pitDoors[1].open == 1 && !g.pitDoors[1].left.isEnabled && g.pitDoors[0].open == 0 && g.pitDoors[0].left.isEnabled,
+          "the doors slide back and shut again")
+
+    w = quietFight(level: 9)
+    g = w.game
+    use(.grinder)
+    check(g.pits.count == 2 && g.board?.findEntity(named: "belt") != nil, "the Grinder: a belt across the middle, a pit at each end")
+    check(g.beltDirection == 1, "it starts running one way")
+    g.mapClock = Tuning.beltHalf - 0.5
+    check(g.beltDirection == 0, "stops to turn")
+    g.mapClock = Tuning.beltHalf + 0.5
+    check(g.beltDirection == -1, "and runs back")
+    g.mapClock = 0
+    let pit = g.pits[1]
+    let rider2 = g.spawn(.crusher, team: .enemy, at: pit + SIMD3(-0.05, 0, 0), cardLevel: 1).first!
+    rider2.stats.speed = 0
+    w.idle(0.7)
+    let x0 = rider2.position.x
+    w.idle(1)
+    check(rider2.position.x > x0 + 0.01 || !rider2.isAlive, "it carries what stands on it")
+    w.idle(3)
+    check(!rider2.isAlive && rider2.pitDrop, "into the pit at the end")
+    let off = g.spawn(.crusher, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 1).first!
+    off.stats.speed = 0
+    w.idle(0.7)
+    let x1 = off.position.x
+    w.idle(1)
+    check(abs(off.position.x - x1) < 0.002, "off the belt nothing moves")
 }

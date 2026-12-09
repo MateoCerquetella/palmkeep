@@ -69,7 +69,7 @@ enum Demo {
         GameController.persistsProgress = false
         var p = game.progress
         p.unlocked = CardKind.allCases
-        p.deck = [.troopers, .hazmat, .crusher, .drones, .orbital, .emp, .turret, .titan]
+        p.deck = [.troopers, .hazmat, .crusher, .drones, .orbital, .buzzsaw, .turret, .titan]
         p.tutorialDone = true
         p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
         p.scrap = 640
@@ -77,7 +77,7 @@ enum Demo {
         p.counters = ["ringOuts": 64, "strikes": 7, "bombTosses": 5, "hacks": 3, "elites": 4, "supplies": 6, "wins": 11, "bestCombo": 4]
         _ = p.claimFeats()
         p.scrap = 640
-        p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2]
+        p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2, .buzzsaw: 3]
         game.progress = p
     }
 
@@ -195,6 +195,21 @@ enum Demo {
         try? await Task.sleep(for: .seconds(0.5))
         await shot("4g-no-board", game)
         game.boardLook = .board
+        // A buzzsaw rolling into their robots.
+        _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.02), cardLevel: 1, count: 3)
+        try? await Task.sleep(for: .seconds(0.7))
+        game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(Layout.lanes[1], 0, 0.1), cardLevel: 3)
+        try? await Task.sleep(for: .seconds(0.38))
+        await shot("4h-buzzsaw", game)
+        // The moving maps: Shutter Row mid-swap, then the Grinder's belt.
+        for (layout, name, clock) in [(MapLayout.shutters, "4i-shutters", Tuning.shutterHalf - 0.2), (.grinder, "4j-grinder", 2)] {
+            game.board?.children.filter { $0.name == "pit" || $0.name == "belt" }.forEach { $0.removeFromParent() }
+            game.mapLayout = layout
+            game.buildPits()
+            game.mapClock = clock
+            try? await Task.sleep(for: .seconds(0.4))
+            await shot(name, game)
+        }
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)

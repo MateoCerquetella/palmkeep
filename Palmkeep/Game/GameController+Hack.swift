@@ -27,6 +27,12 @@ extension GameController {
         victim.hackedFrom = victim.team
         victim.team = team
         victim.hackTime = Tuning.hackTime + Float(max(cardLevel - 1, 0))
+        if cardLevel >= CardKind.modLevel {
+            // Rewire: longer, and it hits harder while it's yours.
+            victim.hackTime += Tuning.rewireTime
+            victim.hackBoost = Tuning.rewireBoost
+            victim.stats.damage *= Tuning.rewireBoost
+        }
         victim.target = nil
         if victim.state == .attacking { setState(victim, .moving) }
         // A magenta crown of light so you can see whose it is now.
@@ -54,6 +60,8 @@ extension GameController {
         guard c.hackTime <= 0, let home = c.hackedFrom else { return }
         c.team = home
         c.hackedFrom = nil
+        c.stats.damage /= c.hackBoost
+        c.hackBoost = 1
         c.target = nil
         c.hackGlow?.removeFromParent()
         c.hackGlow = nil

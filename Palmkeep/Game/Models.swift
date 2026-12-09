@@ -392,7 +392,7 @@ enum Models {
     // MARK: - Cards
 
     /// A card in your hand: a dark glass tile with a rarity rim and a miniature on top.
-    static func card(_ kind: CardKind) -> (root: Entity, face: Entity, figure: Entity, puppet: Puppet?) {
+    static func card(_ kind: CardKind, modded: Bool = false) -> (root: Entity, face: Entity, figure: Entity, puppet: Puppet?) {
         let root = Entity()
         let face = Entity()
         face.name = "cardFace"
@@ -420,11 +420,20 @@ enum Models {
             let made = turret(.player)
             made.root.scale = SIMD3<Float>(repeating: 0.8)
             figure.addChild(made.root)
+        case .spell where kind == .buzzsaw:
+            let saw = buzzsaw(.player, radius: 0.011)
+            saw.root.position.y = 0.004
+            figure.addChild(saw.root)
         case .spell:
             let color = kind == .emp ? Palette.cyan : kind == .hack ? Palette.magenta : Palette.orange
             add(figure, sphere(0.009), glow(color, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
             add(figure, cylinder(0.03, 0.0025), glow(.white, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
             add(figure, cylinder(0.001, 0.016), glow(color, opacity: 0.45), at: SIMD3<Float>(0, 0.001, 0))
+        }
+        if modded {
+            // Its mod is on: a gold diamond in the far corner.
+            let gem = add(face, box(0.0075, 0.0016, 0.0075), glow(Palette.gold), at: SIMD3<Float>(0.019, 0.0028, -0.027))
+            gem.orientation = simd_quatf(angle: .pi / 4, axis: SIMD3<Float>(0, 1, 0))
         }
         // Pinch it directly, or look at it and pinch: both start a drag.
         interactive(root, size: SIMD3<Float>(0.06, 0.05, 0.076), center: SIMD3<Float>(0, 0.02, 0))

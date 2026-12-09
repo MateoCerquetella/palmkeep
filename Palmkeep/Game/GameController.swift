@@ -178,7 +178,7 @@ final class GameController {
     /// Landed shots, hidden and kept for the next (GameController+Combat): one bolt per shot fired
     /// was a stream of entities made and torn down all fight long.
     @ObservationIgnored var spareShots: [String: [Entity]] = [:]
-    @ObservationIgnored var pendingSpells: [(card: CardKind, team: Team, at: SIMD3<Float>, delay: Float, level: Int)] = []
+    @ObservationIgnored var pendingSpells: [(card: CardKind, team: Team, at: SIMD3<Float>, delay: Float, level: Int, echo: Bool)] = []
     @ObservationIgnored var hands: [HandRuntime] = [HandRuntime(), HandRuntime()]
     @ObservationIgnored var clock: Double = 0
     @ObservationIgnored var battleTime: Float = 0
@@ -202,6 +202,8 @@ final class GameController {
     @ObservationIgnored var laser: Entity?
     /// The running event on the scoreboard ("Laser sweep in 2"), nil when there's none.
     var eventLine: String?
+    /// The card whose mod an upgrade just switched on (the deck screen celebrates it).
+    var modUnlocked: CardKind?
     /// The bonus goal's live line on the scoreboard, and whether it's met (true), lost (false) or open (nil).
     var challengeLine = ""
     var challengeState: Bool?
@@ -227,6 +229,12 @@ final class GameController {
     /// cloning three or four in the frame a card lands was a hitch (GameController+Combat).
     /// The fight's first breach portal, built during the brief at the size this board needs.
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
+    /// Buzzsaws rolling down the board.
+    @ObservationIgnored var saws: [Buzzsaw] = []
+    /// Moving maps: seconds into the fight, the shutters' doors, the Grinder's belt.
+    @ObservationIgnored var mapClock: Float = 0
+    @ObservationIgnored var pitDoors: [PitDoors] = []
+    @ObservationIgnored var belt: (root: Entity, chevrons: [Entity], offset: Float)?
     @ObservationIgnored var unitStock: [String: [(root: Entity, visual: Entity, puppet: Puppet?)]] = [:]
     @ObservationIgnored var lastAlarm: Double = -10
     @ObservationIgnored var countdownTimer: Float = 0

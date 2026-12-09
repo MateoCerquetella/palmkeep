@@ -113,7 +113,7 @@ enum Campaign {
               unlocks: .crusher, brief: "They dig in behind turrets."),
         Level(id: 4, name: "The Foreman", district: 0, enemyDeck: [.scrappers, .troopers, .crusher],
               ai: AIProfile(style: .balanced, income: 0.78, reaction: 1.6, pushAt: 7), toughness: 0.82,
-              bossAt: 50, brief: "Boss. The Overlord's foreman walks the docks."),
+              bossAt: 50, unlocks: .buzzsaw, brief: "Boss. The Overlord's foreman walks the docks."),
 
         Level(id: 5, name: "Skyline", district: 1, enemyDeck: [.scrappers, .drones, .crusher, .emp],
               ai: AIProfile(style: .rusher, income: 0.95, reaction: 1.4, pushAt: 5),
