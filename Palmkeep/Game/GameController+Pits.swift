@@ -189,7 +189,8 @@ extension GameController {
             // Never drawn over the pits at the ends.
             let show = abs(x) < keepOut
             if chevron.isEnabled != show { chevron.isEnabled = show }
-            let facing: Float = direction < 0 ? .pi : 0
+            // The arms open toward -x, so turn them round for a belt running to +x.
+            let facing: Float = direction > 0 ? .pi : 0
             chevron.orientation = simd_quatf(angle: facing, axis: SIMD3<Float>(0, 1, 0))
         }
     }

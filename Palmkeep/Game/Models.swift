@@ -421,7 +421,7 @@ enum Models {
             made.root.scale = SIMD3<Float>(repeating: 0.8)
             figure.addChild(made.root)
         case .spell where kind == .buzzsaw:
-            let saw = buzzsaw(.player, radius: 0.011)
+            let saw = buzzsaw(.player, radius: 0.01, halfWidth: 0.012)
             saw.root.position.y = 0.004
             figure.addChild(saw.root)
         case .spell:

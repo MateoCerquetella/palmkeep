@@ -5,7 +5,7 @@ import simd
 
 extension Tuning {
     /// The saw blade's radius (it rolls on its edge), how far it rolls and how fast.
-    static let sawBlade: Float = 0.014
+    static let sawBlade: Float = 0.016
     static let sawRange: Float = 0.26
     static let sawSpeed: Float = 0.3
     /// How far it shoves a light robot (heavy ones move half as far).
@@ -52,13 +52,14 @@ extension GameController {
         let spell = CardKind.buzzsaw.spell
         let modded = cardLevel >= CardKind.modLevel
         let boost = Tuning.levelBoost(cardLevel) * (team == .enemy ? level.toughness : playerSpellBoost)
-        let size: Float = modded ? 1.25 : 1
-        let made = Models.buzzsaw(team, radius: Tuning.sawBlade * size)
+        let size: Float = modded ? 1.15 : 1
+        let halfWidth = spell.radius * (modded ? Tuning.serratedWidth : 1)
+        let made = Models.buzzsaw(team, radius: Tuning.sawBlade * size, halfWidth: halfWidth)
         let start = SIMD3<Float>(p.x, 0, p.z)
         made.root.position = start
         board.addChild(made.root)
         saws.append(Buzzsaw(team: team, root: made.root, spinner: made.spinner, start: start,
-                            halfWidth: spell.radius * (modded ? Tuning.serratedWidth : 1),
+                            halfWidth: halfWidth,
                             range: Tuning.sawRange * (modded ? Tuning.serratedRange : 1),
                             damage: spell.damage * boost, size: size))
         effects.beamIn(at: start, color: team.color, radius: 0.016, height: 0.06)
@@ -147,24 +148,31 @@ extension GameController {
 }
 
 extension Models {
-    /// A saw blade standing on its edge (it rolls along z, spinning about x), a hub in the team's
-    /// colour and a hot rim.
-    static func buzzsaw(_ team: Team, radius r: Float) -> (root: Entity, spinner: Entity) {
+    /// A shredder drum as wide as its path: three saw blades standing on their edges on an axle in
+    /// the team's colour (it rolls along z, spinning about x), the outer two with a hot rim. It
+    /// rolls away from you, so it's built to read from behind, like a log, not edge-on.
+    static func buzzsaw(_ team: Team, radius r: Float, halfWidth: Float) -> (root: Entity, spinner: Entity) {
         let root = Entity()
         root.name = "buzzsaw"
         let spinner = Entity()
         spinner.position = SIMD3<Float>(0, r, 0)
         root.addChild(spinner)
-        add(spinner, sawBladeMesh, sawSteel, at: .zero, scale: SIMD3<Float>(repeating: r))
-        // The hub: a short cylinder along x.
-        let hub = add(spinner, cylinder(0.0042, 0.32), glow(team.color), at: .zero, scale: SIMD3<Float>(r, 1, r))
-        hub.orientation = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(0, 0, 1))
-        // The hot edge: a thin band just inside the teeth, on both faces.
-        for side in [Float(1), -1] {
-            let rim = add(spinner, teamRingMesh, glow(Palette.orange, opacity: 0.85),
-                          at: SIMD3<Float>(side * (0.08 * r + 0.0002), 0, 0), scale: SIMD3<Float>(r * 0.78, 1, r * 0.78))
-            rim.orientation = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(0, 0, 1))
+        let spread = max(halfWidth - 0.002, 0.004)
+        let sideways = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(0, 0, 1))
+        for k in [Float(-1), 0, 1] {
+            let blade = add(spinner, sawBladeMesh, sawSteel, at: SIMD3<Float>(k * spread, 0, 0), scale: SIMD3<Float>(repeating: r))
+            // Each blade a little turned, so the teeth don't line up.
+            blade.orientation = simd_quatf(angle: k * 0.15, axis: SIMD3<Float>(1, 0, 0))
+            if k != 0 {
+                let rim = add(spinner, teamRingMesh, glow(Palette.orange, opacity: 0.85),
+                              at: SIMD3<Float>(k * (spread + 0.08 * r + 0.0002), 0, 0), scale: SIMD3<Float>(r * 0.78, 1, r * 0.78))
+                rim.orientation = sideways
+            }
         }
+        // The axle: a glowing bar along x, through all three.
+        let axle = add(spinner, cylinder(1, 0.3), glow(team.color), at: .zero,
+                       scale: SIMD3<Float>(r, 2 * spread + 0.006, r))
+        axle.orientation = sideways
         return (root, spinner)
     }
 
