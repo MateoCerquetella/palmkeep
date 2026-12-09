@@ -82,15 +82,16 @@ extension String {
 
 // MARK: - Plates and buttons
 
-/// The frame every in-world panel shares: a near-opaque dark plate with a 1 pt inner edge.
-/// Opaque on purpose: glass would blur the board behind it.
+/// The frame every in-world panel shares: a solid dark plate with a 1 pt inner edge.
+/// Solid on purpose: glass would blur the board behind it, and even 90% let the room show
+/// through the scoreboard over their end.
 struct Plate: ViewModifier {
     var radius: CGFloat = 24
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(Look.plate.opacity(0.9), in: shape)
+            .background(Look.plate, in: shape)
             .overlay(shape.strokeBorder(Look.hairline, lineWidth: 1))
     }
 }
