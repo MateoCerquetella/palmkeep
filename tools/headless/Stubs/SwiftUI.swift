@@ -311,6 +311,7 @@ extension View {
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> AnyView { AnyView(self) }
     public func accessibilityLabel(_ label: String) -> AnyView { AnyView(self) }
     public func accessibilityHidden(_ hidden: Bool) -> AnyView { AnyView(self) }
+    public func badge(_ count: Int) -> AnyView { AnyView(self) }
     public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> AnyView { AnyView(self) }
     public func accessibilityHint(_ hint: String) -> AnyView { AnyView(self) }
     public func help(_ text: String) -> AnyView { AnyView(self) }

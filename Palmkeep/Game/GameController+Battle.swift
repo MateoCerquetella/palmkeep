@@ -588,6 +588,16 @@ extension GameController {
         return Tuning.upgradeCost(toLevel: level + 1)
     }
 
+    /// Cards in your deck you have the scrap to upgrade right now.
+    var upgradesReady: [CardKind] {
+        progress.activeDeck.filter { card in upgradeCost(card).map { progress.scrap >= $0 } ?? false }
+    }
+
+    /// A card in your deck one affordable upgrade short of its mod.
+    var modReady: CardKind? {
+        upgradesReady.first { progress.level(of: $0) == CardKind.modLevel - 1 }
+    }
+
     func upgrade(_ card: CardKind) {
         guard let cost = upgradeCost(card), progress.scrap >= cost, progress.unlocked.contains(card) else { return }
         var p = progress

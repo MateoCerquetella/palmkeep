@@ -15,6 +15,7 @@ struct ContentView: View {
                 .tag(AppModel.LauncherTab.play)
             DeckView(game: game)
                 .tabItem { Label("Deck", systemImage: "rectangle.stack.fill") }
+                .badge(game.upgradesReady.count)
                 .tag(AppModel.LauncherTab.deck)
             FeatsView(game: game)
                 .tabItem { Label("Feats", systemImage: "trophy.fill") }

@@ -1026,6 +1026,16 @@ struct ResultsView: View {
             rows.append(RewardRow(symbol: "trophy.fill", title: "\(result.feats.count - 2) more feats",
                                   value: "+\(result.feats.dropFirst(2).map(\.reward).reduce(0, +))"))
         }
+        // What the scrap can buy now: the next mod in reach, or how many upgrades are waiting.
+        if !game.lab {
+            if let card = game.modReady {
+                rows.append(RewardRow(symbol: "bolt.shield.fill", title: "Mod ready · \(card.title()): \(card.mod.name)", value: "Upgrade"))
+            } else if !game.upgradesReady.isEmpty {
+                let n = game.upgradesReady.count
+                rows.append(RewardRow(symbol: "arrow.up.circle.fill", title: n == 1 ? "1 upgrade ready" : "\(n) upgrades ready",
+                                      value: "Deck", tint: Look.cyan))
+            }
+        }
         if result.gauntletRound != nil {
             rows.append(result.newBest
                         ? RewardRow(symbol: "trophy.fill", title: "New best run", value: rounds(game.progress.gauntletBest))

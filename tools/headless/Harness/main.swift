@@ -2445,6 +2445,18 @@ func modChecks() {
     }
     check(burned, "Napalm: what a modded hazmat hits keeps burning")
     check(CardKind.allCases.allSatisfy { !$0.mod.name.isEmpty && !$0.mod.text.isEmpty }, "every card has a mod")
+    // What your scrap can buy shows: a mod one upgrade away, or how many upgrades are waiting.
+    var p = g.progress
+    p.deck = [.troopers, .scrappers, .hazmat, .turret, .orbital]
+    p.cardLevels = [.troopers: 2]
+    p.scrap = 0
+    g.progress = p
+    check(g.upgradesReady.isEmpty && g.modReady == nil, "with no scrap nothing is ready")
+    p.scrap = Tuning.upgradeCost(toLevel: 3)
+    g.progress = p
+    check(g.modReady == .troopers && g.upgradesReady.contains(.scrappers), "with enough, the next mod in reach is named")
+    g.upgrade(.troopers)
+    check(g.progress.level(of: .troopers) == 3 && g.modUnlocked == .troopers, "and the upgrade that turns it on is celebrated")
 }
 
 @MainActor
