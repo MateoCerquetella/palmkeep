@@ -10,7 +10,7 @@ struct ArenaView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
-    static let panelIDs = ["scoreboard", "panel", "tray", "lab", "hp-0", "hp-1", "hp-2", "hp-3", "hp-4", "hp-5",
+    static let panelIDs = ["scoreboard", "panel", "tray", "lab",
                            "cost-0", "cost-1", "cost-2", "cost-3"]
 
     var body: some View {
@@ -40,12 +40,6 @@ struct ArenaView: View {
             Attachment(id: "panel") { CenterPanel(game: game, quit: quitToLevels) }
             Attachment(id: "tray") { TrayBar(game: game) }
             Attachment(id: "lab") { LabPanel(game: game) }
-            Attachment(id: "hp-0") { StructureBar(game: game, index: 0) }
-            Attachment(id: "hp-1") { StructureBar(game: game, index: 1) }
-            Attachment(id: "hp-2") { StructureBar(game: game, index: 2) }
-            Attachment(id: "hp-3") { StructureBar(game: game, index: 3) }
-            Attachment(id: "hp-4") { StructureBar(game: game, index: 4) }
-            Attachment(id: "hp-5") { StructureBar(game: game, index: 5) }
             Attachment(id: "cost-0") { CardLabel(game: game, slot: 0) }
             Attachment(id: "cost-1") { CardLabel(game: game, slot: 1) }
             Attachment(id: "cost-2") { CardLabel(game: game, slot: 2) }

@@ -169,12 +169,16 @@ enum Models {
         board.addChild(bare)
 
         let root = board
+        // The lanes and the bases' pads: drawn with or without the slab, gone in the None look.
+        let markings = Entity()
+        markings.name = "markings"
+        board.addChild(markings)
         // Lanes: a dim line down the middle of each, in each half's colour.
         for x in Layout.lanes {
             for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
                 let from = trench / 2 + 0.03
                 let to = Layout.halfDepth - 0.035
-                add(root, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
+                add(markings, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
                     at: SIMD3<Float>(x, 0.00015, sign * (from + to) / 2))
             }
         }
@@ -184,9 +188,9 @@ enum Models {
             spots += [0, 2].map { Layout.turretSpot(team, lane: $0) }
             for (k, p) in spots.enumerated() {
                 let size: Float = k == 0 ? 0.085 : 0.062
-                add(root, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
+                add(markings, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
                     at: SIMD3<Float>(p.x, 0.0002, p.z))
-                add(root, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
+                add(markings, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
             }
         }
 

@@ -33,7 +33,10 @@ enum Sound: String, CaseIterable {
 final class SoundBank {
     private var resources: [Sound: AudioFileResource] = [:]
     private var lastPlayed: [Sound: Double] = [:]
-    private var emitters: [(entity: Entity, expires: Double)] = []
+    private var emitters: [(entity: Entity, expires: Double, reuse: Bool)] = []
+    /// Finished one-shot emitters, kept for the next sound: a new entity for every laser and punch
+    /// was a steady stream of entities made and torn down mid-fight.
+    private var spare: [Entity] = []
     private var clock: Double = 0
 
     var effectsOn = true
@@ -80,7 +83,8 @@ final class SoundBank {
         guard let current = musicPlayer else { return }
         musicPlayer = nil
         current.controller.fade(to: -60, duration: 0.8)
-        emitters.append((entity: current.entity, expires: clock + 0.9))
+        // A looping track only stops when its entity goes: this one isn't reused.
+        emitters.append((entity: current.entity, expires: clock + 0.9, reuse: false))
     }
 
     /// Loading a sound file blocks the frame (all of them at once was a quarter-second stall on the
@@ -130,12 +134,12 @@ final class SoundBank {
         if let last = lastPlayed[sound], clock - last < sound.spacing { return }
         lastPlayed[sound] = clock
 
-        let emitter = Entity()
+        let emitter = spare.popLast() ?? Entity()
+        if emitter.parent !== parent { parent.addChild(emitter) }
         emitter.position = position
-        parent.addChild(emitter)
         let controller = emitter.playAudio(resource)
         controller.gain = sound.gain
-        emitters.append((entity: emitter, expires: clock + 2.5))
+        emitters.append((entity: emitter, expires: clock + 2.5, reuse: true))
     }
 
     func update(dt: Float) {
@@ -143,17 +147,21 @@ final class SoundBank {
         let now = clock
         guard emitters.contains(where: { $0.expires <= now }) else { return }
         emitters.removeAll { item in
-            if item.expires <= now {
+            guard item.expires <= now else { return false }
+            if item.reuse && spare.count < 32 {
+                spare.append(item.entity)
+            } else {
                 item.entity.removeFromParent()
-                return true
             }
-            return false
+            return true
         }
     }
 
     func stopAll() {
         emitters.forEach { $0.entity.removeFromParent() }
         emitters.removeAll()
+        spare.forEach { $0.removeFromParent() }
+        spare.removeAll()
         musicPlayer?.entity.removeFromParent()
         musicPlayer = nil
     }

@@ -782,15 +782,20 @@ func tableFitChecks() {
 
     // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
     let onTable = g.board!.position.y
-    g.boardSlabOn = false
-    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
-          "turning the board off hides the slab and draws an outline on the table")
+    g.boardLook = .lanes
+    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true
+          && g.board?.findEntity(named: "markings")?.isEnabled == true,
+          "the Lanes look hides the slab and draws the lanes and an outline on the table")
     check(abs(g.board!.position.y - (onTable - Slab.thickness * g.boardScale)) < 1e-5 && g.deckLift == 0 && g.lipY == 0,
           "and the deck comes down onto the table, so robots stand on it")
     g.placeOnTable(table, near: table.center)
     check(g.board?.findEntity(named: "slab")?.isEnabled == false && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
           "a board placed again stays off and sits on the table")
-    g.boardSlabOn = true
+    g.boardLook = .none
+    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
+          && g.board?.findEntity(named: "markings")?.isEnabled == false && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
+          "the None look draws nothing and the deck stays on the table")
+    g.boardLook = .board
     check(g.board?.findEntity(named: "slab")?.isEnabled == true && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
           && abs(g.board!.position.y - onTable) < 1e-5, "and turning it back on brings the slab back at its height")
     w.fight()

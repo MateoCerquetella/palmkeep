@@ -173,6 +173,8 @@ final class Combatant {
 
     // MARK: - Look
 
+    static let upright = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+
     func tickVisual(dt: Float) {
         hitFlash = max(0, hitFlash - dt)
         lunge = max(0, lunge - dt)
@@ -200,9 +202,13 @@ final class Combatant {
             s *= max(0.05, 1 + (c + 1) * pow(t - 1, 3) + c * pow(t - 1, 2))
             tall *= 1 + 0.25 * (1 - t) * (1 - t)
         }
-        visual.scale = SIMD3<Float>(s * wide, s * tall, s * wide)
+        // Written only when they change: every write marks the entity for the renderer, and most
+        // robots and all the buildings stand still most frames.
+        let scale = SIMD3<Float>(s * wide, s * tall, s * wide)
+        if visual.scale != scale { visual.scale = scale }
         if role == .unit {
-            visual.position.z = 0.006 * base * (lunge / 0.18)
+            let z = 0.006 * base * (lunge / 0.18)
+            if visual.position.z != z { visual.position.z = z }
             if isFlying && state != .airborne && state != .falling {
                 // Ships (no clips) cruise higher than the drones.
                 visual.position.y = (puppet == nil ? 0.024 : 0.012) + sin(age * 3 + walkPhase) * 0.003
@@ -215,8 +221,8 @@ final class Combatant {
             let roll = sin(age * 1.7 + walkPhase) * 0.12
             let pitch: Float = state == .moving ? 0.1 : 0.03 * sin(age * 2.3)
             visual.orientation = simd_quatf(angle: roll, axis: SIMD3<Float>(0, 0, 1)) * simd_quatf(angle: pitch, axis: SIMD3<Float>(1, 0, 0))
-        } else if role == .unit {
-            visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
+        } else if role == .unit && visual.orientation.vector != Combatant.upright.vector {
+            visual.orientation = Combatant.upright
         }
         animate(dt: dt)
     }
@@ -251,8 +257,11 @@ final class Combatant {
     func setHealthBar(visible: Bool) {
         guard let bar = healthBar else { return }
         let share = max(0, min(1, hp / maxHP))
-        bar.holder.isEnabled = visible && share < 0.999 && isAlive
-        bar.fill.scale = SIMD3<Float>(max(share, 0.001), 1, 1)
+        let shown = visible && share < 0.999 && isAlive
+        if bar.holder.isEnabled != shown { bar.holder.isEnabled = shown }
+        guard shown else { return }
+        let fill = SIMD3<Float>(max(share, 0.001), 1, 1)
+        if bar.fill.scale != fill { bar.fill.scale = fill }
     }
 }
 

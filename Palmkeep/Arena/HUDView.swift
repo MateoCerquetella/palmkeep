@@ -393,7 +393,7 @@ struct TrayBar: View {
     let game: GameController
 
     var body: some View {
-        let energy = Int(game.energyShown)
+        let energy = game.energyWhole
         HStack(spacing: 20) {
             // Pause within reach, on the tray in front of you (the scoreboard is across the board).
             Button {
@@ -518,7 +518,7 @@ struct CardLabel: View {
 
     var body: some View {
         if let card = game.hand[slot] {
-            let affordable = game.energyShown >= Double(card.cost) - 0.001
+            let affordable = game.energyWhole >= card.cost
             let level = game.progress.level(of: card)
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
@@ -558,32 +558,6 @@ struct CardLabel: View {
             .frame(width: 72, height: 94)
             .allowsHitTesting(false)
         }
-    }
-}
-
-// MARK: - Structure health
-
-struct StructureBar: View {
-    let game: GameController
-    let index: Int
-
-    var body: some View {
-        let value = game.structureHealth[index]
-        let color = index < 3 ? Look.cyan : Look.red
-        Group {
-            if value > 0 {
-                Meter(value: value, color: color)
-                    .frame(width: index % 3 == 1 ? 120 : 84, height: 12)
-                    .overlay(Capsule().strokeBorder(Color.black.opacity(0.6), lineWidth: 1.5))
-            } else {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(color.opacity(0.8))
-                    .frame(width: 30, height: 30)
-                    .background(Look.plate.opacity(0.85), in: Circle())
-            }
-        }
-        .allowsHitTesting(false)
     }
 }
 
@@ -843,12 +817,43 @@ struct AugmentRow: View {
     }
 }
 
-/// The board's size and turn, as buttons (the corner handles do the same by hand).
+/// Board, Lanes or None: how much of the board is drawn on your table.
+struct BoardLookPicker: View {
+    let game: GameController
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(BoardLook.allCases) { look in segment(look) }
+        }
+        .padding(4)
+        .background(Look.fill, in: Capsule())
+    }
+
+    private func segment(_ look: BoardLook) -> some View {
+        let on = game.boardLook == look
+        return Button {
+            game.boardLook = look
+        } label: {
+            Text(look.title)
+                .font(Look.font(16, .semibold))
+                .foregroundStyle(on ? Look.plate : Color.white)
+                .frame(minWidth: 84, minHeight: 36)
+                .background(on ? Look.cyan : Color.clear, in: Capsule())
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(look.title + (on ? ", selected" : ""))
+    }
+}
+
+/// The board's look, size and turn, as buttons (the corner handles do the size by hand).
 struct BoardControls: View {
     let game: GameController
 
     var body: some View {
         VStack(spacing: 8) {
+            BoardLookPicker(game: game)
             HStack(spacing: 16) {
                 Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
                     .buttonStyle(.hud(.icon))

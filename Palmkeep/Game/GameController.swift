@@ -70,7 +70,15 @@ final class GameController {
     var mapLayout: MapLayout = .open
     var progress = Progress.load()
     /// Your energy, shown on the tray (updated in small steps, not every frame).
-    var energyShown: Double = Double(Tuning.startEnergy)
+    /// The energy the tray shows, in quarter steps (a finer step re-rendered the tray for nothing).
+    var energyShown: Double = Double(Tuning.startEnergy) {
+        didSet {
+            let whole = Int(energyShown + 0.001)
+            if whole != energyWhole { energyWhole = whole }
+        }
+    }
+    /// Whole energy: what the cards' cost badges and the tray's number need, changing once a point.
+    var energyWhole = Int(Tuning.startEnergy)
     var hand: [CardKind?] = [nil, nil, nil, nil]
     var nextCard: CardKind?
     var secondsLeft = Int(Tuning.battleLength)
@@ -80,7 +88,9 @@ final class GameController {
     var playerStars = 0
     var enemyStars = 0
     /// 0...1 per base building: player left, core, right; enemy left, core, right.
-    var structureHealth: [Double] = Array(repeating: 1, count: 6)
+    /// Read by the 3D health bars each frame, not by SwiftUI: no need to observe it.
+    @ObservationIgnored var structureHealth: [Double] = Array(repeating: 1, count: 6)
+    @ObservationIgnored var healthBars: [Entity] = []
     var flickCharges = Tuning.flickCharges
     var flickRefill: Double = 0
     var popups: [Popup] = []
@@ -110,13 +120,16 @@ final class GameController {
     var handGlowOn = Prefs.bool(Prefs.handGlow, default: false) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
-    /// The board's slab (body, plates, rim). Off, the fight plays straight on your table.
-    var boardSlabOn = Prefs.bool(Prefs.boardSlab, default: true) {
+    /// How much of the board is drawn: the slab, just the lanes, or nothing (the bare table).
+    var boardLook = Prefs.savedBoardLook() {
         didSet {
-            UserDefaults.standard.set(boardSlabOn, forKey: Prefs.boardSlab)
-            if boardSlabOn != oldValue { applyBoardSlab(lifting: boardSlabOn ? 1 : -1) }
+            UserDefaults.standard.set(boardLook.rawValue, forKey: Prefs.boardLook)
+            let was = oldValue == .board
+            applyBoardLook(lifting: boardSlabOn == was ? 0 : (boardSlabOn ? 1 : -1))
         }
     }
+    /// Whether the slab is out (the deck sits its thickness above the table).
+    var boardSlabOn: Bool { boardLook == .board }
     /// The board's size, set with the corner handles or the menu; kept for next time.
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
@@ -162,6 +175,9 @@ final class GameController {
 
     @ObservationIgnored var combatants: [Combatant] = []
     @ObservationIgnored var projectiles: [Projectile] = []
+    /// Landed shots, hidden and kept for the next (GameController+Combat): one bolt per shot fired
+    /// was a stream of entities made and torn down all fight long.
+    @ObservationIgnored var spareShots: [String: [Entity]] = [:]
     @ObservationIgnored var pendingSpells: [(card: CardKind, team: Team, at: SIMD3<Float>, delay: Float, level: Int)] = []
     @ObservationIgnored var hands: [HandRuntime] = [HandRuntime(), HandRuntime()]
     @ObservationIgnored var clock: Double = 0
@@ -468,16 +484,10 @@ final class GameController {
                 entity.orientation = yawRotation(0.55) * simd_quatf(angle: -0.25, axis: SIMD3<Float>(1, 0, 0))
                 entity.isEnabled = lab && phase == .battle && !paused
             default:
-                if id.hasPrefix("hp-"), let k = Int(id.dropFirst(3)) {
-                    let team: Team = k < 3 ? .player : .enemy
-                    let slot = k % 3
-                    let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
-                    entity.position = spot + SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0)
-                    if !entity.components.has(BillboardComponent.self) { entity.components.set(BillboardComponent()) }
-                    entity.isEnabled = phase == .battle || phase == .results
-                }
+                break
             }
         }
+        layoutHealthBars()
     }
 }
 

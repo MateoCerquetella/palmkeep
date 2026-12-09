@@ -734,9 +734,13 @@ struct SettingsView: View {
                     Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
                         .settingsRow()
                 }
-                SettingsGroup("Board", footer: "Off, the robots fight straight on your table: just the lanes, the bases and a thin outline.") {
-                    Toggle("Show the board", isOn: Binding(get: { game.boardSlabOn }, set: { game.boardSlabOn = $0 }))
-                        .settingsRow()
+                SettingsGroup("Board", footer: "Lanes: no slab, just the lanes and the bases drawn on your table. None: nothing drawn, only the robots and the buildings on your table. Also on the brief and the pause panel.") {
+                    HStack {
+                        Text("Look")
+                        Spacer()
+                        BoardLookPicker(game: game)
+                    }
+                    .settingsRow()
                 }
                 SettingsGroup("Hands", footer: "Glowing gloves outline your hands while you play.") {
                     Toggle("Glowing gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))

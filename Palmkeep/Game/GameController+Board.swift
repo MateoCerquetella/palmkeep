@@ -177,12 +177,13 @@ extension GameController {
     /// How far the deck (y = 0) sits above the table: the slab's thickness, or nothing without it.
     var deckLift: Float { boardSlabOn ? Slab.thickness : 0 }
 
-    /// Shows or hides the slab, and (`lifting` ±1) raises or lowers the board by its thickness
-    /// so the robots stay standing on whatever is under them.
-    func applyBoardSlab(lifting: Float) {
+    /// Shows the parts of the board its look asks for, and (`lifting` ±1) raises or lowers the
+    /// board by the slab's thickness so the robots stay standing on whatever is under them.
+    func applyBoardLook(lifting: Float) {
         guard let board else { return }
-        board.findEntity(named: "slab")?.isEnabled = boardSlabOn
-        board.findEntity(named: "bareEdge")?.isEnabled = !boardSlabOn
+        board.findEntity(named: "slab")?.isEnabled = boardLook == .board
+        board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
+        board.findEntity(named: "markings")?.isEnabled = boardLook != .none
         if lifting != 0 {
             board.position.y += lifting * Slab.thickness * board.scale.y
         }
@@ -198,7 +199,7 @@ extension GameController {
         newBoard.scale = SIMD3<Float>(repeating: boardSize)
         root.addChild(newBoard)
         board = newBoard
-        applyBoardSlab(lifting: 0)
+        applyBoardLook(lifting: 0)
         newBoard.addChild(effects.root)
         let grips = Models.handles()
         newBoard.addChild(grips)

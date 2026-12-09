@@ -333,18 +333,40 @@ extension GameController {
         }
         let heavy = c.role == .core || card == .mech || card == .titan
         let kind: Projectile.Kind = heavy ? .shell : .bolt
-        let entity = heavy ? Models.shell(color) : Models.bolt(color)
+        let entity = takeShot(heavy: heavy, team: c.team)
         let from = c.muzzle
         let to = t.aimPoint
         entity.position = from
         entity.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: simd_normalize(to - from + SIMD3<Float>(0, 1e-4, 0)))
-        board?.addChild(entity)
+        if entity.parent !== board { board?.addChild(entity) }
         let shot = Projectile(kind: kind, team: c.team, entity: entity, from: from, to: to, target: t,
                               damage: c.stats.damage, splash: heavy ? max(c.stats.splash, 0.025) : 0,
                               targetsAir: c.stats.targetsAir, speed: heavy ? 0.55 : 1.1, source: card)
         projectiles.append(shot)
         effects.muzzle(at: from, color: color)
         play(heavy ? .cannon : .laser, at: from)
+    }
+
+    /// A bolt or shell in its side's colour, from the spares if one is free.
+    func takeShot(heavy: Bool, team: Team) -> Entity {
+        let key = (heavy ? "shell-" : "bolt-") + "\(team.rawValue)"
+        if let entity = spareShots[key]?.popLast() {
+            entity.isEnabled = true
+            return entity
+        }
+        let entity = heavy ? Models.shell(team.color) : Models.bolt(team.color)
+        entity.name = key
+        return entity
+    }
+
+    /// Hides a landed shot and keeps it for the next one.
+    func retireShot(_ entity: Entity) {
+        guard spareShots[entity.name, default: []].count < 40 else {
+            entity.removeFromParent()
+            return
+        }
+        entity.isEnabled = false
+        spareShots[entity.name, default: []].append(entity)
     }
 
     func updateProjectiles(dt: Float) {
@@ -364,7 +386,7 @@ extension GameController {
             }
             if k >= 1 {
                 land(shot)
-                shot.entity.removeFromParent()
+                retireShot(shot.entity)
                 projectiles.remove(at: i)
             }
             i -= 1

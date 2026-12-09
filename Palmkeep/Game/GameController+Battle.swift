@@ -299,9 +299,8 @@ extension GameController {
         } else {
             energy = max(energy, 6)
         }
-        if abs(Double(energy) - energyShown) >= 0.05 || (energy >= Tuning.maxEnergy && energyShown < Double(Tuning.maxEnergy)) {
-            energyShown = Double(energy)
-        }
+        let quarter = (Double(energy) * 4).rounded(.down) / 4
+        if quarter != energyShown { energyShown = quarter }
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
         tickBossAbilities(dt: dt)
