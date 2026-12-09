@@ -703,8 +703,12 @@ struct ModRow: View {
                 HStack(spacing: 6) {
                     Text(card.mod.name).font(.subheadline.weight(.bold))
                         .foregroundStyle(on ? Look.gold : Color.white.opacity(0.75))
-                    Text(on ? "Mod on" : "Mod at level \(CardKind.modLevel)")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(on ? "ON" : "LV \(CardKind.modLevel)")
+                        .font(.caption2.weight(.heavy)).foregroundStyle(on ? Look.plate : Color.white.opacity(0.7))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(on ? Look.gold : Color.white.opacity(0.12), in: Capsule())
+                        .fixedSize()
+                        .accessibilityLabel(on ? "Mod on" : "Mod at level \(CardKind.modLevel)")
                 }
                 Text(card.mod.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
