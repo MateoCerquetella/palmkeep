@@ -78,8 +78,9 @@ extension GameController {
     }
 
     /// A robot on the deck that the map drops: a hatch opened under it, or the belt carried it in.
+    /// Not a boss: it keeps its footing (walking, it steps back off the rim).
     func dropIntoPit(_ c: Combatant) {
-        guard c.isAlive, c.role == .unit, !c.isFlying, c.state != .airborne, !c.inRoom else { return }
+        guard c.isAlive, c.role == .unit, !c.isFlying, !c.isBoss, c.state != .airborne, !c.inRoom else { return }
         c.pitDrop = true
         c.toughFall = false
         c.velocity = SIMD3<Float>(0, -0.2, 0)
@@ -236,7 +237,7 @@ extension GameController {
             .truncatingRemainder(dividingBy: 2 * Layout.halfWidth)
         self.belt = belt
         placeChevrons(direction: direction)
-        for c in combatants where c.role == .unit && !c.isFlying && c.isTargetable && !c.inRoom
+        for c in combatants where c.role == .unit && !c.isFlying && !c.isBoss && c.isTargetable && !c.inRoom
             && onBelt(c.position) {
             var p = c.position
             p.x = min(max(p.x + direction * Tuning.beltSpeed * dt, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)

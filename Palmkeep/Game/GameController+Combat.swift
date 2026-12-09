@@ -238,7 +238,7 @@ extension GameController {
         p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
         p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
         // On the Grinder's belt the belt decides where it goes.
-        if !c.stats.flying && !onBelt(p) { p = avoidPits(p, radius: c.stats.radius) }
+        if !c.stats.flying && (!onBelt(p) || c.isBoss) { p = avoidPits(p, radius: c.stats.radius) }
         c.position = SIMD3<Float>(p.x, 0, p.z)
         face(c, toward: dest, rate: 8 * dt)
     }

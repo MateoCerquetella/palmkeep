@@ -2533,4 +2533,9 @@ func movingMapChecks() {
     let x1 = off.position.x
     w.idle(1)
     check(abs(off.position.x - x1) < 0.002, "off the belt nothing moves")
+    let boss = g.spawn(.titan, team: .enemy, at: pit + SIMD3(-0.04, 0, 0), cardLevel: 1).first!
+    boss.isBoss = true
+    boss.stats.speed = 0
+    w.idle(4)
+    check(boss.isAlive && !boss.pitDrop, "a boss keeps its footing: the map never drops it")
 }
