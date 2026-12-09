@@ -223,6 +223,11 @@ final class GameController {
     @ObservationIgnored var nextPod = Tuning.firstPod
     /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
+    /// Robot models built during the brief, a few per card, for the fight's first deploys:
+    /// cloning three or four in the frame a card lands was a hitch (GameController+Combat).
+    /// The fight's first breach portal, built during the brief at the size this board needs.
+    @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
+    @ObservationIgnored var unitStock: [String: [(root: Entity, visual: Entity, puppet: Puppet?)]] = [:]
     @ObservationIgnored var lastAlarm: Double = -10
     @ObservationIgnored var countdownTimer: Float = 0
     @ObservationIgnored var endTimer: Float?

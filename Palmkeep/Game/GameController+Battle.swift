@@ -77,8 +77,14 @@ extension GameController {
         rack.scale = SIMD3<Float>(repeating: 0.001)
         Profile.measure("warmUp") {
             sounds.preloadAll()
+            // A few of each robot, built now and kept for the first deploys (up to a card's
+            // squad, at most three); they sit in the rack so RealityKit prepares them too.
             for (card, team) in cards where card.role == .unit {
-                rack.addChild(Models.unit(card, team: team).root)
+                let key = Self.stockKey(card, team)
+                var stock = unitStock[key] ?? []
+                while stock.count < min(max(card.stats.count, 1), 3) { stock.append(Models.unit(card, team: team)) }
+                for model in stock { rack.addChild(model.root) }
+                unitStock[key] = stock
             }
             if (level.isBoss || podsOn), let pod = Art.instance("PropPod") {
                 Art.tint(pod, to: Palette.red)
@@ -87,8 +93,12 @@ extension GameController {
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
             // a sniper's crates, a climber's hook, and the sling's aim dots.
             // Renamed, so nothing looking up the live ones finds these.
+            // The portal is built at this board's breach size and kept: the first breach of the
+            // fight opens with it instead of building one in that frame.
             if breachesOn {
-                let portal = Models.breachPortal(radius: 0.05)
+                let r = Tuning.breachSize / 2 / max(boardScale, 0.01)
+                let portal = Models.breachPortal(radius: r)
+                sparePortal = (portal, r, portal.name)
                 portal.name = "warmPortal"
                 rack.addChild(portal)
             }
@@ -108,6 +118,9 @@ extension GameController {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
             rack.addChild(Models.beam(Palette.gold, opacity: 0.5))
+            // And the particles themselves, ready in the pool: sparks, puffs and flashes most.
+            effects.stock([(Models.sphere(1), 40), (Models.box(1, 1, 3), 36), (Models.box(1, 0.6, 1.2), 16),
+                           (Models.sphere(0.003), 12), (Models.sphere(0.004), 8), (Models.sphere(0.006), 6)])
             for team in [Team.player, .enemy] {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))

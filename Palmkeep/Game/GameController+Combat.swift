@@ -55,7 +55,7 @@ extension GameController {
                 let a = Float(k) / Float(n) * 2 * .pi + 0.4
                 offset = SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n))
             }
-            let model = Models.unit(card, team: team)
+            let model = takeUnitModel(card, team: team)
             let c = Combatant(team: team, role: .unit, card: card, stats: stats, lane: lane, entity: model.root, visual: model.visual)
             c.puppet = model.puppet
             var spot = p + offset
@@ -345,6 +345,13 @@ extension GameController {
         projectiles.append(shot)
         effects.muzzle(at: from, color: color)
         play(heavy ? .cannon : .laser, at: from)
+    }
+
+    static func stockKey(_ card: CardKind, _ team: Team) -> String { "\(card.rawValue)|\(team.rawValue)" }
+
+    /// A robot's model: one built during the brief if any are left, else a fresh one.
+    func takeUnitModel(_ card: CardKind, team: Team) -> (root: Entity, visual: Entity, puppet: Puppet?) {
+        unitStock[Self.stockKey(card, team)]?.popLast() ?? Models.unit(card, team: team)
     }
 
     /// A bolt or shell in its side's colour, from the spares if one is free.

@@ -82,6 +82,23 @@ final class Effects {
         live.removeAll()
     }
 
+    /// Fills the pool before a fight, parked and hidden: the first big explosion used to make a
+    /// few dozen entities in one frame (an 18 ms frame in the simulator).
+    func stock(_ wanted: [(mesh: MeshResource, count: Int)]) {
+        let material = Models.glow(.white)
+        for (mesh, count) in wanted {
+            let have = pool[ObjectIdentifier(mesh)]?.count ?? 0
+            for _ in 0..<max(0, count - have) where parked < budget {
+                let made = ModelEntity(mesh: mesh, materials: [material])
+                pooled.insert(ObjectIdentifier(made))
+                made.isEnabled = false
+                root.addChild(made)
+                pool[ObjectIdentifier(mesh), default: []].append(made)
+                parked += 1
+            }
+        }
+    }
+
     /// A glowing bit from the pool, or a new one. Making entities is what effects cost most.
     func particle(_ mesh: MeshResource, _ material: any RealityKit.Material) -> ModelEntity {
         if let reused = pool[ObjectIdentifier(mesh)]?.popLast() {

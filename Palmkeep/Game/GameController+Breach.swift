@@ -79,7 +79,14 @@ extension GameController {
         nextBreach = battleTime + Tuning.breachEvery + Float.random(in: -5...5)
         let s = max(boardScale, 0.01)
         let r = Tuning.breachSize / 2 / s
-        let hole = Models.breachPortal(radius: r)
+        let hole: Entity
+        if let spare = sparePortal, abs(spare.radius - r) < 1e-5 {
+            hole = spare.entity
+            hole.name = spare.name
+            sparePortal = nil
+        } else {
+            hole = Models.breachPortal(radius: r)
+        }
         hole.position = wall.spot
         hole.orientation = wallFrame(wall.normal)
         // Look at it and pinch, or touch it, to seal it.
