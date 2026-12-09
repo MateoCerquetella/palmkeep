@@ -531,12 +531,17 @@ struct CardLabel: View {
                         .animation(.easeOut(duration: 0.2), value: affordable)
                     Spacer(minLength: 0)
                     if level > 1 {
+                        // Gold once the card's mod is on.
+                        let modded = level >= CardKind.modLevel
                         Text("Lv\(level)")
-                            .font(Look.font(13, .bold))
-                            .foregroundStyle(.white)
+                            .font(Look.font(13, .heavy))
+                            .foregroundStyle(modded ? Look.plate : .white)
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(Look.plate.opacity(0.8), in: Capsule())
+                            .background(modded ? Look.gold : Look.plate.opacity(0.8), in: Capsule())
+                            .accessibilityLabel(modded ? "Level \(level), mod on" : "Level \(level)")
                     }
                 }
                 Spacer(minLength: 0)

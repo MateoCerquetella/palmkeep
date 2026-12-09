@@ -67,7 +67,7 @@ extension GameController {
         cards[i]?.root.removeFromParent()
         cards[i] = nil
         guard let tray, let kind = hand[i] else { return }
-        let made = Models.card(kind, modded: progress.level(of: kind) >= CardKind.modLevel)
+        let made = Models.card(kind)
         made.root.name = "card-\(i)"
         let home = GameController.cardHome(i)
         made.root.position = home + SIMD3<Float>(0, -0.03, 0.04)
@@ -106,7 +106,8 @@ extension GameController {
             slot.puppet?.tick(dt: dt)
             slot.pop = min(1, slot.pop + dt * 4)
             let affordable = energy >= Float(slot.kind.cost) - 0.001
-            let targetDim: Float = affordable ? 1 : 0.45
+            // Dimmed, not ghosted: a see-through card at low energy turned the whole tray to mud.
+            let targetDim: Float = affordable ? 1 : 0.62
             slot.dim += (targetDim - slot.dim) * min(1, dt * 8)
             // Only when it visibly changes, and none at all once fully lit: an opacity component
             // makes the card see-through, and setting one every frame re-dirties it.
