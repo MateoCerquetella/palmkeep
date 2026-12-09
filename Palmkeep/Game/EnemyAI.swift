@@ -44,8 +44,11 @@ final class EnemyAI {
 
         // 1. A spell on a clump, anywhere on the board.
         if let spell = hand.first(where: { $0.role == .spell && energy >= Float($0.cost) }),
-           let (center, worth) = bestCluster(theirs, radius: spell.spell.radius), worth >= (spell == .emp ? 3 : 4) {
-            play(spell, at: center, game)
+           let (center, worth) = bestCluster(theirs.filter { spell != .buzzsaw || !$0.isFlying }, radius: spell.spell.radius * (spell == .buzzsaw ? 1.6 : 1)),
+           worth >= (spell == .emp || spell == .buzzsaw ? 3 : 4) {
+            // The saw starts a little short of the clump (on its own side of it) and rolls through.
+            let at = spell == .buzzsaw ? center - SIMD3<Float>(0, 0, Team.enemy.forward * 0.04) : center
+            play(spell, at: at, game)
             return
         }
 
