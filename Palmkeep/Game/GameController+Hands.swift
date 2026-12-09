@@ -18,8 +18,9 @@ extension GameController {
                 flickTimer = 0
                 flickCharges += 1
             }
-            let refill = Double(flickTimer / flickRechargeTime)
-            if abs(refill - flickRefill) > 0.05 { flickRefill = refill }
+            // In eighths: each change redraws the scoreboard's texture.
+            let refill = (Double(flickTimer / flickRechargeTime) * 8).rounded(.down) / 8
+            if refill != flickRefill { flickRefill = refill }
         } else if flickRefill != 0 {
             flickRefill = 0
         }
