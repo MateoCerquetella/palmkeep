@@ -7,6 +7,7 @@ enum Prefs {
     static let handGlow = "handGlow"
     static let cardsOnArm = "cardsOnArm"
     static let city = "city"
+    static let cityThroughWalls = "cityThroughWalls"
     static let boardSlab = "boardSlab"
     static let boardLook = "boardLook"
     static let boardSize = "boardSize"

@@ -21,6 +21,22 @@ struct WallSurface {
     var height: Float
 }
 
+extension WallSurface {
+    /// A vertical plane ARKit found, if it's a wall (or big enough to be one).
+    init?(_ anchor: PlaneAnchor) {
+        let extent = anchor.geometry.extent
+        guard anchor.alignment == .vertical, anchor.classification == .wall || extent.width > 0.6 else { return nil }
+        let transform = anchor.originFromAnchorTransform * extent.anchorFromExtentTransform
+        // The plane's normal is whichever of the anchor's other two axes lies flat.
+        let a = SIMD3<Float>(transform.columns.1.x, transform.columns.1.y, transform.columns.1.z)
+        let b = SIMD3<Float>(transform.columns.2.x, transform.columns.2.y, transform.columns.2.z)
+        var normal = abs(a.y) < abs(b.y) ? a : b
+        normal.y = 0
+        guard simd_length(normal) > 1e-3 else { return nil }
+        self.init(center: transform.translation, normal: simd_normalize(normal), width: extent.width, height: extent.height)
+    }
+}
+
 /// Owns the ARKit session: hands, planes (tables and walls) and the head pose.
 @MainActor
 @Observable
@@ -241,17 +257,9 @@ final class TrackingService {
                 tables[anchor.id] = nil
             }
         } else if anchor.alignment == .vertical {
-            if anchor.classification == .wall || extent.width > 0.6 {
+            if let wall = WallSurface(anchor) {
                 wallPoints[anchor.id] = center
-                // The plane's normal is whichever of the anchor's other two axes lies flat.
-                let a = SIMD3<Float>(transform.columns.1.x, transform.columns.1.y, transform.columns.1.z)
-                let b = SIMD3<Float>(transform.columns.2.x, transform.columns.2.y, transform.columns.2.z)
-                var normal = abs(a.y) < abs(b.y) ? a : b
-                normal.y = 0
-                if simd_length(normal) > 1e-3 {
-                    walls[anchor.id] = WallSurface(center: center, normal: simd_normalize(normal),
-                                                   width: extent.width, height: extent.height)
-                }
+                walls[anchor.id] = wall
             } else {
                 walls[anchor.id] = nil
             }

@@ -21,7 +21,13 @@ final class AppModel {
     var cityOn = Prefs.bool(Prefs.city, default: true) {
         didSet { UserDefaults.standard.set(cityOn, forKey: Prefs.city) }
     }
+    /// Neon City through your walls (windows in your real room), or all round you on a rooftop.
+    var cityThroughWalls = Prefs.bool(Prefs.cityThroughWalls, default: true) {
+        didSet { UserDefaults.standard.set(cityThroughWalls, forKey: Prefs.cityThroughWalls) }
+    }
     let city = City()
+    /// Your walls, while the city shows through them.
+    let roomWalls = RoomWalls()
     /// Whether the launcher window is on screen, so we never open a second copy of it.
     var launcherOpen = false
     /// The launcher's tab. Leaving a battle for the levels sets it to `.play`.

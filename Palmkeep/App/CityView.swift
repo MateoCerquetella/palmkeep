@@ -2,17 +2,21 @@ import SwiftUI
 import RealityKit
 
 /// Neon City (City.swift) as an immersive space, with the menu music and, on device, rain.
+/// Through your walls, it looks for them and keeps a window in each.
 struct CityView: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
         let city = appModel.city
         let game = appModel.game
+        let roomWalls = appModel.roomWalls
+        let throughWalls = appModel.cityThroughWalls
         RealityView { content in
             await Art.preload()
             print("Palmkeep: building Neon City")
             city.build()
             print("Palmkeep: Neon City built")
+            city.show(throughWalls: throughWalls)
             city.root.removeFromParent()
             content.add(city.root)
             #if os(visionOS) && !targetEnvironment(simulator)
@@ -23,7 +27,7 @@ struct CityView: View {
                 var emitter = ParticleEmitterComponent.Presets.rain
                 emitter.emitterShapeSize = SIMD3<Float>(14, 1, 14)
                 rain.components.set(emitter)
-                city.root.addChild(rain)
+                city.world.addChild(rain)
             }
             #endif
             if game.musicOn, city.root.findEntity(named: "cityMusic") == nil,
@@ -38,10 +42,17 @@ struct CityView: View {
             }
             city.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
-                MainActor.assumeIsolated { city.update(dt: dt) }
+                MainActor.assumeIsolated {
+                    city.update(dt: dt)
+                    if throughWalls { city.follow(roomWalls) }
+                }
             }
         }
+        .task {
+            if throughWalls { await roomWalls.start() }
+        }
         .onDisappear {
+            roomWalls.stop()
             // The music stops with the space; the next visit starts it again.
             city.root.findEntity(named: "cityMusic")?.removeFromParent()
         }

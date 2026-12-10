@@ -38,6 +38,14 @@ struct ContentView: View {
         .onChange(of: appModel.cityOn) { _, on in
             Task { if on { await openCity() } else if appModel.cityOpen { await dismissImmersiveSpace() } }
         }
+        // Through the walls or all round you: open it again the other way.
+        .onChange(of: appModel.cityThroughWalls) { _, _ in
+            Task {
+                guard appModel.cityOpen else { return }
+                await dismissImmersiveSpace()
+                await openCity()
+            }
+        }
         #if DEBUG
         .task { await enterForDemo() }
         #endif
@@ -922,9 +930,6 @@ struct SettingsView: View {
                     Toggle("Cards on your arm", isOn: Binding(get: { game.cardsOnArm }, set: { game.cardsOnArm = $0 }))
                         .settingsRow()
                     RowDivider(inset: 20)
-                    Toggle("Neon City round the menu", isOn: Binding(get: { appModel.cityOn }, set: { appModel.cityOn = $0 }))
-                        .settingsRow()
-                    RowDivider(inset: 20)
                     Toggle("Glowing gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
                         .settingsRow()
                     RowDivider(inset: 20)
@@ -946,13 +951,20 @@ struct SettingsView: View {
                     }
                     .settingsRow()
                 }
+                SettingsGroup("Advanced", footer: "Through your walls: you stay in your room, and the walls Palmkeep finds become windows looking out on Neon City. Off, the city is all round you and you stand on a rooftop.") {
+                    Toggle("Neon City round the menu", isOn: Binding(get: { appModel.cityOn }, set: { appModel.cityOn = $0 }))
+                        .settingsRow()
+                    RowDivider(inset: 20)
+                    Toggle("City through your walls", isOn: Binding(get: { appModel.cityThroughWalls }, set: { appModel.cityThroughWalls = $0 }))
+                        .settingsRow()
+                        .disabled(!appModel.cityOn)
+                }
                 SettingsGroup("How to play") {
                     HowTo(symbol: "hand.draw.fill", title: "Drag a card", detail: "Pinch a card (or look at it and pinch) and drop it on your half.")
                     RowDivider(inset: 64)
                     HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table means gone, and +1 energy.")
                     RowDivider(inset: 64)
                     HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
-                    RowDivider(inset: 64)
                     RowDivider(inset: 64)
                     HowTo(symbol: "hand.raised.fill", title: "Grip", detail: "Their robots hold on harder every level. The brief tells you how much.")
                     RowDivider(inset: 64)

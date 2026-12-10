@@ -1936,7 +1936,7 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
-    let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
+    let towers = city.world.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
     check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
     check(city.cars.count == 8, "hover cars circle between them")
     let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
@@ -1944,7 +1944,7 @@ func cityChecks() {
         return simd_length(SIMD2(t.position.x, t.position.z)) - max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5
     }
     check((walls.min() ?? 0) > 15, "the nearest tower wall is well off your roof (\(walls.min() ?? 0) m)")
-    let roof = city.root.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
+    let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
     let before = city.cars[0].pivot.orientation
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
@@ -1954,6 +1954,43 @@ func cityChecks() {
     check(models < 160, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
+
+    // Through your walls: no rooftop, the city a portal world, windows in the walls.
+    city.show(throughWalls: true)
+    check(city.world.components.has(WorldComponent.self) && !city.roof.isEnabled && city.windows.isEnabled,
+          "through your walls: the city is a world seen through windows, and no rooftop")
+    check(city.windowFrames.count == 1 && simd_distance(city.windowFrames[0].position, City.fallbackWindow.center) < 1e-4,
+          "before any wall is found: one window ahead of you")
+    let pane = city.windowFrames[0].findEntity(named: "pane")
+    check((pane?.components[PortalComponent.self]?.target).map { $0 === city.world } ?? false,
+          "the window is a portal onto the city")
+    // A room: a wall 2 m ahead (its normal found facing away from you), one 1.8 m to your left,
+    // the same front wall found twice, a strip too narrow for a window, and one behind you.
+    let room = [
+        WallSurface(center: SIMD3(0.2, 1.3, -2), normal: SIMD3(0, 0, -1), width: 3.5, height: 2.6),
+        WallSurface(center: SIMD3(-1.8, 1.3, 0), normal: SIMD3(1, 0, 0), width: 2.5, height: 2.6),
+        WallSurface(center: SIMD3(0.4, 1.3, -2.02), normal: SIMD3(0, 0, 1), width: 2.8, height: 2.6),
+        WallSurface(center: SIMD3(1.5, 1.3, 1.5), normal: SIMD3(0, 0, -1), width: 0.5, height: 2.6),
+        WallSurface(center: SIMD3(0, 1.3, 2.5), normal: SIMD3(0, 0, -1), width: 4, height: 1.0),
+    ]
+    let plan = City.windowPlan(for: room)
+    check(plan.count == 3, "one window per wall big enough, the same wall only once (\(plan.count))")
+    check(plan.allSatisfy { simd_dot($0.facing, -SIMD3($0.center.x, 0, $0.center.z)) > 0 }, "every window faces into the room")
+    let front = plan.first { $0.center.z < -1 }
+    check(front.map { $0.width <= 3.2 && abs($0.center.y - 1.45) < 1e-3 && abs($0.center.z + 1.99) < 1e-3 } ?? false,
+          "a window sits on its wall at eye height, framed in from the edges")
+    let low = plan.first { $0.center.z > 1 }
+    check(low.map { $0.height <= 0.6 + 1e-4 && $0.center.y + $0.height / 2 <= 1.3 + 0.5 - 0.2 + 1e-4 } ?? false,
+          "a short wall gets a short window, inside it")
+    check(City.windowPlan(for: []) == [City.fallbackWindow], "no walls: the window ahead")
+    city.placeWindows(plan)
+    check(city.windowFrames.count == 3 && city.windowFrames.allSatisfy { $0.findEntity(named: "pane")?.components.has(PortalComponent.self) ?? false },
+          "the windows follow the walls")
+    city.placeWindows([City.fallbackWindow])
+    check(city.windowFrames.count == 1, "and go when the walls do")
+    city.show(throughWalls: false)
+    check(!city.world.components.has(WorldComponent.self) && city.roof.isEnabled && !city.windows.isEnabled,
+          "all round you: the city replaces the room, and you're on the rooftop")
 }
 
 @MainActor
