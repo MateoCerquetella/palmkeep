@@ -91,7 +91,7 @@ extension GameController {
                 rack.addChild(pod)
             }
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
-            // a sniper's crates, a climber's hook, and the sling's aim dots.
+            // a sniper's crates and a climber's hook.
             // Renamed, so nothing looking up the live ones finds these.
             // The portal is built at this board's breach size and kept: the first breach of the
             // fight opens with it instead of building one in that frame.
@@ -182,11 +182,10 @@ extension GameController {
         clearSaws()
         closeBreach(sealed: false)
         clearClosedBreaches()
-        cancelSling()
         clearTrophy()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "slingAim", "belt"].contains($0.name) }
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "belt"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
@@ -208,6 +207,7 @@ extension GameController {
         warmRack?.removeFromParent()
         warmRack = nil
         phase = .battle
+        fightsPlayed += 1
         handles?.isEnabled = false
         // ARKit may have found more of the room since the board went down.
         room = scanRoom()
@@ -334,7 +334,6 @@ extension GameController {
         tickTutorial(dt: dt)
         Profile.measure("flicks") {
             updateFlicks(dt: dt)
-            updateSling(dt: dt)
         }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("map") { tickMap(dt: dt) }
@@ -605,11 +604,8 @@ extension GameController {
         p.cardLevels[card] = p.level(of: card) + 1
         progress = p
         if GameController.persistsProgress { p.save() }
-        play(.coin, at: .zero)
-        if p.level(of: card) == CardKind.modLevel {
-            modUnlocked = card
-            play(.star, at: .zero)
-        }
+        // The sound is the deck screen's (UISounds): the board may not exist between fights.
+        if p.level(of: card) == CardKind.modLevel { modUnlocked = card }
     }
 
     func toggleDeck(_ card: CardKind) {

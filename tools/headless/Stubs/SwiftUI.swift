@@ -107,6 +107,9 @@ public struct Font {
     public static func system(size: CGFloat, weight: Weight = .regular, design: Design = .default) -> Font { Font() }
     public func weight(_ w: Weight) -> Font { self }
     public static func custom(_ name: String, size: CGFloat) -> Font { Font() }
+    public enum TextStyle { case extraLargeTitle, largeTitle, title, title2, title3, headline, body, callout, subheadline, footnote, caption, caption2 }
+    public static func custom(_ name: String, size: CGFloat, relativeTo: TextStyle) -> Font { Font() }
+    public static func custom(_ name: String, fixedSize: CGFloat) -> Font { Font() }
 }
 
 public enum HorizontalAlignment { case leading, center, trailing }
@@ -291,6 +294,7 @@ extension View {
     public func tag<V: Hashable>(_ tag: V) -> AnyView { AnyView(self) }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
+    public func scaleEffect(_ s: CGFloat, anchor: UnitPoint) -> AnyView { AnyView(self) }
     public func scaledToFit() -> AnyView { AnyView(self) }
     public func saturation(_ s: Double) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }

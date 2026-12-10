@@ -5,7 +5,7 @@ import RealityKit
 enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
-    case victory, defeat, coin, whoosh, click, drill, build, roar
+    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade
 
     /// Per-sound loudness trim, in decibels.
     var gain: Double {
@@ -46,12 +46,16 @@ final class SoundBank {
 
     // MARK: Music
 
-    enum Music: String {
-        case menu = "music_menu"
-        case battle = "music_battle"
-        case overtime = "music_overtime"
+    enum Music: String, CaseIterable {
+        case menu = "music_menu", menu2 = "music_menu2"
+        case battle = "music_battle", battle2 = "music_battle2", battle3 = "music_battle3", battle4 = "music_battle4"
+        case overtime = "music_overtime", overtime2 = "music_overtime2"
 
-        var gain: Double { self == .menu ? -16 : -13 }
+        var gain: Double { self == .menu || self == .menu2 ? -16 : -13 }
+
+        static let menus: [Music] = [.menu, .menu2]
+        static let battles: [Music] = [.battle, .battle2, .battle3, .battle4]
+        static let overtimes: [Music] = [.overtime, .overtime2]
     }
 
     private var musicResources: [Music: AudioFileResource] = [:]
@@ -90,7 +94,7 @@ final class SoundBank {
     /// Loading a sound file blocks the frame (all of them at once was a quarter-second stall on the
     /// first sound of a fight), so they load one a frame while you're in the menus.
     private var preloadIndex = 0
-    private static let tracks: [Music] = [.menu, .battle, .overtime]
+    private static let tracks: [Music] = Music.allCases
     var preloaded: Bool { preloadIndex >= Sound.allCases.count + Self.tracks.count }
 
     func preloadStep() {

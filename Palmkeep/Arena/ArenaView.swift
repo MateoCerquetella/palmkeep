@@ -37,9 +37,9 @@ struct ArenaView: View {
             }
         } attachments: {
             Attachment(id: "scoreboard") { Scoreboard(game: game) }
-            Attachment(id: "panel") { CenterPanel(game: game, quit: quitToLevels) }
+            Attachment(id: "panel") { CenterPanel(game: game, quit: quitToLevels).font(Look.font(18)) }
             Attachment(id: "tray") { TrayBar(game: game) }
-            Attachment(id: "lab") { LabPanel(game: game) }
+            Attachment(id: "lab") { LabPanel(game: game).font(Look.font(18)) }
             Attachment(id: "cost-0") { CardLabel(game: game, slot: 0) }
             Attachment(id: "cost-1") { CardLabel(game: game, slot: 1) }
             Attachment(id: "cost-2") { CardLabel(game: game, slot: 2) }

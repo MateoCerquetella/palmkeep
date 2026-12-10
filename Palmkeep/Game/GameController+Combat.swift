@@ -73,10 +73,11 @@ extension GameController {
             // A modded robot's ring is gold instead (only your cards have mods): no extra model.
             model.root.addChild(modded ? Models.modRing(radius: stats.radius * 1.3) : Models.teamRing(team, radius: stats.radius * 1.15))
             if team == .enemy {
-                // Look at a robot and pinch to flick it (no hand tracking needed).
+                // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
+                // glow: on the board they're flicked, not pinched.
                 let h: Float = (stats.flying ? 0.07 : 0.05) * stats.scale
                 Models.interactive(model.root, size: SIMD3<Float>(stats.radius * 2.6, h, stats.radius * 2.6),
-                                   center: SIMD3<Float>(0, h / 2, 0))
+                                   center: SIMD3<Float>(0, h / 2, 0), hover: false)
             }
             let bar = Models.healthBar(width: min(0.035, 0.014 + stats.radius * 0.9), team: team)
             bar.holder.position = SIMD3<Float>(0, (stats.flying ? 0.07 : 0.056) * stats.scale + 0.004, 0)

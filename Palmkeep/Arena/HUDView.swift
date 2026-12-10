@@ -52,12 +52,44 @@ enum Look {
         }
     }
 
-    /// SF Pro at a fixed size (attachments don't follow Dynamic Type's window sizes).
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .system(size: size, weight: weight) }
-    /// Scoreboard and counter digits: SF Pro Rounded Heavy. Pair with `.monospacedDigit()`.
-    static func digits(_ size: CGFloat) -> Font { .system(size: size, weight: .heavy, design: .rounded) }
-    /// The logo only (Chakra Petch Bold, SIL OFL, Resources/Fonts).
-    static func logo(_ size: CGFloat) -> Font { .custom("ChakraPetch-Bold", size: size) }
+    // Type: Chakra Petch (squared, techno) for everything you read, Orbitron (wide, all-caps
+    // display) for titles and numbers. Both SIL OFL, in Resources/Fonts.
+
+    /// The Chakra Petch face for a weight (it has four).
+    static func face(_ weight: Font.Weight) -> String {
+        switch weight {
+        case .ultraLight, .thin, .light, .regular: return "ChakraPetch-Regular"
+        case .medium: return "ChakraPetch-Medium"
+        case .semibold: return "ChakraPetch-SemiBold"
+        default: return "ChakraPetch-Bold"
+        }
+    }
+
+    /// Chakra Petch at a fixed size (attachments don't follow Dynamic Type's window sizes).
+    static func font(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .custom(face(weight), fixedSize: size) }
+    /// Scoreboard and counter digits: Orbitron Bold. Pair with `.monospacedDigit()`.
+    static func digits(_ size: CGFloat) -> Font { .custom("Orbitron-Bold", fixedSize: size) }
+    /// The logo and the biggest headings: Orbitron Black.
+    static func logo(_ size: CGFloat) -> Font { .custom("Orbitron-Black", fixedSize: size) }
+
+    /// A window's text style in the game's type: Chakra Petch, a touch bigger than SF (it sets
+    /// small), following Dynamic Type. Titles are Orbitron.
+    static func text(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        switch style {
+        case .extraLargeTitle: return .custom("Orbitron-Black", size: 50, relativeTo: style)
+        case .largeTitle: return .custom("Orbitron-Black", size: 40, relativeTo: style)
+        case .title: return .custom("Orbitron-Bold", size: 30, relativeTo: style)
+        case .title2: return .custom("Orbitron-Bold", size: 24, relativeTo: style)
+        case .title3: return .custom(face(weight == .regular ? .semibold : weight), size: 23, relativeTo: style)
+        case .headline: return .custom(face(weight == .regular ? .bold : weight), size: 19, relativeTo: style)
+        case .body: return .custom(face(weight), size: 19, relativeTo: style)
+        case .callout: return .custom(face(weight), size: 17, relativeTo: style)
+        case .subheadline: return .custom(face(weight), size: 16, relativeTo: style)
+        case .footnote: return .custom(face(weight), size: 14, relativeTo: style)
+        case .caption: return .custom(face(weight == .regular ? .medium : weight), size: 13, relativeTo: style)
+        default: return .custom(face(weight == .regular ? .medium : weight), size: 12, relativeTo: style)
+        }
+    }
 
     /// Panels in: a small settle. Out: quick.
     static let panelIn = Animation.spring(duration: 0.35, bounce: 0.15)
@@ -139,7 +171,7 @@ private struct HUDButtonBody: View {
         Group {
             if kind == .icon {
                 label
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(Look.font(24, .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 60, height: 60)
                     .background(Color.white.opacity(0.12), in: Circle())
@@ -191,7 +223,7 @@ struct InfoRow<Value: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(Look.font(18, .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 26)
             Text(label)
@@ -263,7 +295,7 @@ struct PopupView: View {
         case .banner:
             VStack(spacing: 4) {
                 Text(popup.text.sentenceCased)
-                    .font(.system(size: 88, weight: .heavy, design: .rounded))
+                    .font(Look.digits(88))
                     .foregroundStyle(color)
                 if let detail = popup.detail {
                     Text(detail.sentenceCased).font(Look.font(30, .semibold)).foregroundStyle(.white)
@@ -325,7 +357,7 @@ struct Scoreboard: View {
             }
             if let boss = game.bossHealth {
                 HStack(spacing: 12) {
-                    Image(systemName: "crown.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(Look.red)
+                    Image(systemName: "crown.fill").font(Look.font(22, .semibold)).foregroundStyle(Look.red)
                     Text("Boss").font(Look.font(22, .semibold)).foregroundStyle(.white).lineLimit(1)
                     Meter(value: boss, color: Look.red).frame(width: 280, height: 12)
                 }
@@ -375,7 +407,7 @@ struct StarRow: View {
         HStack(spacing: size * 0.15) {
             ForEach(0..<3, id: \.self) { i in
                 Image(systemName: "star.fill")
-                    .font(.system(size: size, weight: .bold))
+                    .font(Look.font(size, .bold))
                     // Empty slots keep a hint of the side's colour, so you can tell whose row it is.
                     .foregroundStyle(i < count ? color : color.opacity(0.22))
                     .scaleEffect(i < count ? 1 : 0.86)
@@ -421,7 +453,7 @@ struct TrayBar: View {
             .buttonStyle(.hud(.icon))
             .accessibilityLabel("Pause")
             HStack(spacing: 6) {
-                Image(systemName: "bolt.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(Look.cyan)
+                Image(systemName: "bolt.fill").font(Look.font(26, .semibold)).foregroundStyle(Look.cyan)
                 Text("\(energy)")
                     .font(Look.digits(44))
                     .monospacedDigit()
@@ -474,7 +506,7 @@ struct FlickGauge: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "hand.point.up.left.fill")
-                .font(.system(size: 24, weight: .semibold))
+                .font(Look.font(24, .semibold))
                 .foregroundStyle(charges > 0 ? Color.white : Look.tertiary)
             ForEach(0..<total, id: \.self) { i in
                 ZStack {
@@ -679,7 +711,7 @@ struct BriefView: View {
                                     Image(uiImage: portrait).resizable().scaledToFit().padding(2)
                                 } else {
                                     Image(systemName: card.symbol)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(Look.font(15, .semibold))
                                         .foregroundStyle(Look.red)
                                 }
                             }
@@ -756,7 +788,7 @@ struct TwistRow: View {
         let color = twist.map { $0.helps ? Look.green : Look.violet } ?? Look.secondary
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: twist?.symbol ?? "flag.checkered")
-                .font(.system(size: 18, weight: .semibold))
+                .font(Look.font(18, .semibold))
                 .foregroundStyle(color)
                 .frame(width: 26)
                 .padding(.top, 2)
@@ -792,7 +824,7 @@ struct AugmentDraft: View {
                     } label: {
                         VStack(spacing: 6) {
                             Image(systemName: a.symbol)
-                                .font(.system(size: 28, weight: .semibold))
+                                .font(Look.font(28, .semibold))
                                 .foregroundStyle(Look.green)
                                 .frame(height: 36)
                             Text(a.title.sentenceCased)
@@ -833,7 +865,7 @@ struct AugmentRow: View {
                     Image(systemName: a.symbol)
                     if run.count(a) > 1 { Text("×\(run.count(a))").font(Look.font(15, .semibold)) }
                 }
-                .font(.system(size: 16, weight: .semibold))
+                .font(Look.font(16, .semibold))
                 .foregroundStyle(Look.green)
                 .padding(.horizontal, 10)
                 .frame(height: 32)
@@ -920,7 +952,7 @@ struct ResultsView: View {
             VStack(spacing: 4) {
                 Text(eyebrow).font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
                 Text(result.won ? "Victory" : "Defeat")
-                    .font(.system(size: 60, weight: .heavy, design: .rounded))
+                    .font(Look.digits(60))
                     .foregroundStyle(result.won ? Color.white : Look.red)
                 if trophy {
                     Text(praise)
@@ -1096,7 +1128,7 @@ struct StarGoals: View {
                 let lit = i < earned
                 VStack(spacing: 6) {
                     Image(systemName: lit ? "star.fill" : "star")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(Look.font(22, .bold))
                         .foregroundStyle(lit ? Look.gold : Look.tertiary)
                         .scaleEffect(lit ? 1 : 0.85)
                     Text(Self.goals[i])
@@ -1121,7 +1153,7 @@ struct RewardRowView: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: row.symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(Look.font(18, .semibold))
                 .foregroundStyle(row.tint)
                 .frame(width: 26)
             Text(row.title)

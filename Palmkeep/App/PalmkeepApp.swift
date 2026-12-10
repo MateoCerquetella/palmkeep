@@ -8,6 +8,7 @@ struct PalmkeepApp: App {
         WindowGroup(id: AppModel.launcherID) {
             ContentView()
                 .environment(appModel)
+                .font(Look.text(.body))
         }
         .defaultSize(width: 880, height: 780)
         .windowResizability(.contentMinSize)

@@ -337,9 +337,12 @@ extension GameController {
             sealBreach()
             return
         }
-        if let unit = combatant(owning: entity), unit.team == .enemy, unit.role == .unit, activeSlot == nil {
-            // The pinch that just let go of a sling isn't a tap as well.
-            guard clock - lastSling > 0.35 else { return }
+        // Robots on the board are flicked with your finger, never pinched. Out in your room (a
+        // sniper on its perch, a climber on the floor) they're out of reach, so a pinch knocks them.
+        // Without hand tracking there's no finger to flick with: then a pinch is the flick.
+        let reachable = tracking.handTrackingAvailable
+        if let unit = combatant(owning: entity), unit.team == .enemy, unit.role == .unit,
+           unit.inRoom || unit.hook != nil || !reachable, activeSlot == nil {
             tapFlick(unit)
             return
         }
@@ -368,15 +371,10 @@ extension GameController {
         combatants.first { isEntity(entity, inside: $0.entity) }
     }
 
-    /// Routes a drag from the view: cards, board handles, a sling on one of their robots.
+    /// Routes a drag from the view: cards and the board's handles.
     func handleDrag(on entity: Entity, to world: SIMD3<Float>) {
         if let slot = cardIndex(of: entity) {
             dragCard(slot, to: world)
-            return
-        }
-        if sling != nil || (activeSlot == nil && combatant(owning: entity).map { $0.team == .enemy && $0.role == .unit } == true) {
-            if sling == nil, let unit = combatant(owning: entity) { startSling(unit, at: world) }
-            pullSling(to: world)
             return
         }
         var e: Entity? = entity
@@ -390,10 +388,6 @@ extension GameController {
     }
 
     func handleDragEnded(on entity: Entity) {
-        if sling != nil {
-            releaseSling()
-            return
-        }
         if let slot = cardIndex(of: entity) {
             dropCard(slot)
             return

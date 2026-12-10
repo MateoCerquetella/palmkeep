@@ -470,6 +470,25 @@ def s_coin():
     return finish(reverb(x, wet=0.15, size=0.3, decay=0.7, tail=0.05), D, loud=-13, fade=0.03)
 
 
+def s_upgrade():
+    """Scrap spent, the card powers up: two scrap clinks, a rising synth arpeggio and a bright lock-in."""
+    D = 0.85
+    layers = [(metal(2300, 0.12, decay=0.025), 0.35), (metal(2900, 0.12, decay=0.02), 0.3, 0.05)]
+    for k, m in enumerate([64, 68, 71, 76, 80]):          # E4 major, climbing
+        dur = 0.16
+        tone = mix((osc(hz(m), dur, "square"), 0.45), (osc(hz(m) * 1.004, dur, "saw"), 0.55))
+        tone = svf(tone, seg([(0, 8000), (0.08, 1800)], dur, "exp"), 1.6)
+        layers.append((norm(mul(tone, perc(dur, 0.001, 0.05))), 0.32 + 0.05 * k, 0.1 + k * 0.05))
+    rise = mul(sweep_noise(0.34, [(0, 600), (0.32, 9000)], q=3.0), seg([(0, 0), (0.3, 1), (0.34, 0)], 0.34))
+    layers.append((rise, 0.22, 0.06))
+    lock = 0.38
+    layers.append((thump(150, 55, 0.22, glide=0.03, decay=0.05, click=0.35), 0.8, lock))
+    layers.append((bell(hz(88), 0.45, decay=0.16, ratio=3.5, index=1.6, bright=0.3), 0.6, lock))
+    layers.append((bell(hz(95), 0.4, decay=0.2, ratio=3.5, index=1.4, bright=0.3), 0.45, lock + 0.06))
+    x = mix(*layers)
+    return finish(reverb(x, wet=0.22, size=0.5, decay=0.78, tail=0.2), D, loud=-11, sat=1.2, fade=0.08)
+
+
 def s_whoosh():
     D = 0.3
     air = mul(sweep_noise(D, [(0, 500), (0.15, 2600), (D, 800)], q=1.3), seg([(0, 0), (0.13, 1), (D, 0)], D))
@@ -543,7 +562,7 @@ SOUNDS = {
     "punch": s_punch, "flick": s_flick, "fall": s_fall, "thud": s_thud, "star": s_star, "horn": s_horn,
     "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
-    "build": s_build, "roar": s_roar,
+    "build": s_build, "roar": s_roar, "upgrade": s_upgrade,
 }
 
 if __name__ == "__main__":

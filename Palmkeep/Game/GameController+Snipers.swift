@@ -54,12 +54,15 @@ extension GameController {
     }
 
     func placeNest() {
-        guard let board, let perch = room.perches.randomElement() else { return }
+        let ahead = room.perches.filter { inFront($0.spot, within: 80) }
+        guard let board, let perch = (ahead.isEmpty ? room.perches : ahead).randomElement() else { return }
         let land = edgePoint(near: perch.spot)
         guard let sniper = spawn(.troopers, team: .enemy, at: land, cardLevel: 1, toughness: level.toughness,
                                  count: 1, fromRoom: true).first else { return }
         let toughness = level.toughness
         sniper.perched = true
+        // Out of a finger's reach: it glows when you look at it, so you know a pinch knocks it off.
+        sniper.entity.components.set(HoverEffectComponent())
         sniper.position = perch.spot
         sniper.hp = Tuning.sniperHP * toughness
         sniper.maxHP = sniper.hp

@@ -411,9 +411,14 @@ func flickChecks() {
     check(scrap.state != .airborne, "no charges, no flick")
     w.idle(Tuning.flickRecharge + 0.1)
     check(g.flickCharges == 1, "charges refill")
-    // Look-and-pinch fallback.
-    g.tapFlick(scrap)
-    check(scrap.state == .airborne, "look at a robot and pinch flicks it (no hand tracking)")
+    // Board robots are flicked, never pinched: a look and a pinch does nothing...
+    w.tracking.injectHandsAuthorized(true)
+    g.handleTap(on: scrap.visual, worldPoint: w.world(scrap.aimPoint))
+    check(scrap.state != .airborne && g.flickCharges == 1, "with hand tracking, a pinch on a board robot doesn't flick it")
+    // ...unless hand tracking is off: then there's no finger to flick with, and a pinch is the flick.
+    w.tracking.injectHandsAuthorized(false)
+    g.handleTap(on: scrap.visual, worldPoint: w.world(scrap.aimPoint))
+    check(scrap.state == .airborne, "without hand tracking, a pinch flicks it")
 }
 
 @MainActor
@@ -1380,6 +1385,23 @@ func roomChecks() {
           "with nothing scanned, the room gets three stand-in walls and two crate-stack perches, standing on something")
     check(g.room.perches.allSatisfy { simd_length($0.spot.flat) < 0.6 }, "and they're near the board")
     check(abs(g.room.floorY + Tuning.tableHeight / g.boardScale) < 0.01 && g.room.ceilingY > 1, "and a floor a table's height down, a ceiling overhead")
+    let s = g.boardScale
+    check(g.room.walls.allSatisfy { g.inFront($0.spot) } && g.room.perches.allSatisfy { g.inFront($0.spot, within: 80) },
+          "every stand-in wall and perch is in front of you")
+    check(!g.inFront(SIMD3(0, 0.3, Layout.halfDepth + 2 / s)) && !g.inFront(SIMD3(-1.5 / s, 0.3, Layout.halfDepth + 0.45 / s)),
+          "a wall behind you or square to your side isn't")
+    // A breach only opens in front: walls behind and beside you never get one.
+    g.room.walls = [Room.Wall(spot: SIMD3(0, 0.3, Layout.halfDepth + 2 / s), normal: SIMD3(0, 0, -1)),
+                    Room.Wall(spot: SIMD3(1.5 / s, 0.3, Layout.halfDepth + 0.45 / s), normal: SIMD3(-1, 0, 0)),
+                    Room.Wall(spot: SIMD3(0.3 / s, 0.3, -1.2 / s), normal: SIMD3(0, 0, 1))]
+    g.ai.enabled = false
+    w.fight()
+    var spots: [SIMD3<Float>] = []
+    for _ in 0..<12 {
+        g.openBreach()
+        if let b = g.breach { spots.append(b.wall.spot); g.closeBreach(sealed: false) }
+    }
+    check(spots.count == 12 && spots.allSatisfy { $0.z < 0 }, "breaches open only on the wall ahead (\(spots.count) of 12)")
 
     // A scanned room: a wall 1.5 m to the board's left, a floor, a couch.
     let origin = w.world(.zero)
@@ -1887,9 +1909,16 @@ func artChecks() {
     for sound in Sound.allCases {
         check(FileManager.default.fileExists(atPath: soundDir.appendingPathComponent("\(sound.rawValue).wav").path), "\(sound.rawValue).wav exists")
     }
-    for track in [SoundBank.Music.menu, .battle, .overtime] {
+    for track in SoundBank.Music.allCases {
         check(FileManager.default.fileExists(atPath: soundDir.appendingPathComponent("\(track.rawValue).m4a").path), "\(track.rawValue).m4a exists")
     }
+    let mw = World()
+    mw.setUp(level: 2)
+    mw.fight()
+    let first = mw.game.musicForPhase
+    mw.game.fightsPlayed += 1
+    check(first.map { SoundBank.Music.battles.contains($0) } == true && first != mw.game.musicForPhase,
+          "each fight plays the next battle track")
 }
 
 // MARK: - Bots and balance
@@ -2124,7 +2153,7 @@ func main() {
         battleChecks()
         overtimeChecks()
         flickChecks()
-        slingChecks()
+        gripChecks()
         feelChecks()
         soundLoadChecks()
         landingChecks()
@@ -2171,8 +2200,8 @@ func main() {
 MainActor.assumeIsolated { main() }
 
 @MainActor
-func slingChecks() {
-    print("Grip and the sling")
+func gripChecks() {
+    print("Grip")
     let grips = Campaign.levels.map(\.grip)
     let steps = zip(grips.dropFirst(), grips).map { $0 - $1 }
     check(grips.first == 1 && abs(grips.last! - 1.605) < 0.001 && steps.allSatisfy { abs($0 - steps[0]) < 1e-5 },
@@ -2193,72 +2222,6 @@ func slingChecks() {
     let hard = g.launchVelocity(late, along: SIMD3(1, 0, 0), power: 2).x
     check(abs(hard / easy - Campaign.level(2).grip / Campaign.level(12).grip) < 0.001,
           "the same flick throws a last-level robot \(Int((hard / easy * 100).rounded()))% as hard as a level-2 one")
-    check(abs(GameController.slingPower(pull: Tuning.slingFull, charged: false) - GameController.flickPower(speed: 9, charged: false)) < 1e-4
-          && abs(GameController.slingPower(pull: 0, charged: false) - GameController.flickPower(speed: 0, charged: false)) < 1e-4,
-          "a sling spans the same strength as a flick, from a lazy one to a sharp snap")
-
-    w.setUp(level: 2)
-    g.ai.enabled = false
-    w.fight()
-    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.12, 0, 0.1), cardLevel: 1).first!
-    w.idle(0.7)
-    robot.stats.speed = 0
-    robot.shield = false
-    let start = w.world(robot.aimPoint)
-    let away = w.board.convert(direction: SIMD3(-1, 0, 0), to: nil)
-    // A twitch of the hand isn't a sling: nothing flies, no charge spent.
-    let charges = g.flickCharges
-    g.handleDrag(on: robot.visual, to: start)
-    g.handleDrag(on: robot.visual, to: start + away * 0.01)
-    w.idle(0.1)
-    g.handleDragEnded(on: robot.visual)
-    check(robot.state != .airborne && g.flickCharges == charges && g.board?.findEntity(named: "slingAim") == nil,
-          "a pinch that barely moves doesn't sling")
-    // Pull back to the left: an arc of dots shows it flying right.
-    g.handleDrag(on: robot.visual, to: start)
-    g.handleDrag(on: robot.visual, to: start + away * 0.06)
-    w.idle(0.1)
-    let aim = g.board?.findEntity(named: "slingAim")
-    let dots = aim?.children.filter(\.isEnabled) ?? []
-    check(aim?.isEnabled == true && dots.count >= 3 && dots.last!.position.x > robot.position.x + 0.02,
-          "pulling back shows where it will fly (\(dots.count) dots)")
-    g.handleDragEnded(on: robot.visual)
-    check(robot.state == .airborne && robot.velocity.x > 0 && g.flickCharges == charges - 1 && g.board?.findEntity(named: "slingAim") == nil,
-          "letting go slings it the other way and spends a flick charge")
-    w.idle(2.5)
-    check(!robot.isAlive && g.stats.ringOuts >= 1, "a good sling rings it out")
-    // A full pull held as long as a loaded finger: a charged throw.
-    g.flickCharges = 2
-    let other = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, 0.1), cardLevel: 1).first!
-    w.idle(0.7)
-    other.stats.speed = 0
-    other.shield = false
-    let from = w.world(other.aimPoint)
-    g.handleDrag(on: other.visual, to: from)
-    g.handleDrag(on: other.visual, to: from + w.board.convert(direction: SIMD3(0, 0, 1), to: nil) * (Tuning.slingFull + 0.01))
-    w.idle(Tuning.flickChargeTime + 0.1)
-    g.handleDragEnded(on: other.visual)
-    check(other.state == .airborne && other.chargedFlight && other.velocity.z < 0, "holding a full pull charges it, like a held flick")
-    // The pinch that lets go of a sling isn't also a tap; a pinch that barely moved still is.
-    g.flickCharges = 2
-    let third = g.spawn(.scrappers, team: .enemy, at: SIMD3(-0.1, 0, 0.1), cardLevel: 1).first!
-    w.idle(0.7)
-    third.shield = false
-    g.handleDrag(on: third.visual, to: w.world(third.aimPoint))
-    g.handleDrag(on: third.visual, to: w.world(third.aimPoint) + away * 0.005)
-    g.handleDragEnded(on: third.visual)
-    g.handleTap(on: third.visual, worldPoint: w.world(third.aimPoint))
-    check(third.state == .airborne && g.flickCharges == 1, "a jittery pinch on a robot still tap-flicks it")
-    let fourth = g.spawn(.scrappers, team: .enemy, at: SIMD3(-0.1, 0, -0.1), cardLevel: 1).first!
-    w.idle(0.7)
-    fourth.shield = false
-    let before = g.flickCharges
-    g.handleDrag(on: fourth.visual, to: w.world(fourth.aimPoint))
-    g.handleDrag(on: fourth.visual, to: w.world(fourth.aimPoint) + away * 0.05)
-    g.handleDragEnded(on: fourth.visual)
-    g.handleTap(on: fourth.visual, worldPoint: w.world(fourth.aimPoint))
-    check(g.flickCharges == before - 1, "letting go of a sling doesn't fire a tap flick as well (\(before) → \(g.flickCharges))")
 }
 
 @MainActor

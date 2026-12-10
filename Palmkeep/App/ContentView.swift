@@ -76,13 +76,18 @@ struct PageHeader: View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 if logo {
-                    Text(title).font(Look.logo(44)).foregroundStyle(.white)
+                    Text(title.uppercased()).font(Look.logo(42)).tracking(3).foregroundStyle(.white)
+                        .shadow(color: Look.cyan.opacity(0.7), radius: 10)
+                        .accessibilityLabel(title)
                         .accessibilityAddTraits(.isHeader)
                 } else {
-                    Text(title).font(.largeTitle).accessibilityAddTraits(.isHeader)
+                    Text(title.uppercased()).font(Look.text(.largeTitle)).tracking(2)
+                        .shadow(color: Look.cyan.opacity(0.45), radius: 8)
+                        .accessibilityLabel(title)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 if let subtitle {
-                    Text(subtitle).font(.body).foregroundStyle(.secondary)
+                    Text(subtitle).font(Look.text(.body)).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 16)
@@ -106,7 +111,7 @@ struct Wallet: View {
                 Text("\(progress.scrap)").monospacedDigit()
             }
         }
-        .font(.title3.weight(.semibold))
+        .font(Look.text(.title3, .semibold))
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(progress.totalStars) stars, \(progress.scrap) scrap")
@@ -146,11 +151,11 @@ struct SettingsGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline).foregroundStyle(.secondary).padding(.leading, 20)
+            Text(title).font(Look.text(.headline)).foregroundStyle(.secondary).padding(.leading, 20)
             VStack(alignment: .leading, spacing: 0) { content }
                 .tile(radius: 24)
             if let footer {
-                Text(footer).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 20)
+                Text(footer).font(Look.text(.footnote)).foregroundStyle(.secondary).padding(.horizontal, 20)
             }
         }
     }
@@ -198,14 +203,14 @@ struct SessionBar: View {
         HStack(spacing: 16) {
             if state == .inTransition {
                 ProgressView()
-                Text("Opening the arena…").font(.headline)
+                Text("Opening the arena…").font(Look.text(.headline))
                 Spacer()
             } else if game.phase == .placing {
-                Image(systemName: "viewfinder").font(.title2).foregroundStyle(.secondary)
+                Image(systemName: "viewfinder").font(Look.text(.title2)).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Looking for a table").font(.headline)
+                    Text("Looking for a table").font(Look.text(.headline))
                     Text("The board lands in front of you by itself, or look at a table and pinch.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Look.text(.callout)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 16)
                 Button("Put it in front of me", systemImage: "arrow.down.to.line") { game.placeInFront() }
@@ -213,8 +218,8 @@ struct SessionBar: View {
                 Button("Leave", systemImage: "xmark", action: leave)
                     .buttonStyle(.bordered)
             } else {
-                Image(systemName: "cube.transparent").font(.title2).foregroundStyle(.secondary)
-                Text("The board is out.").font(.headline)
+                Image(systemName: "cube.transparent").font(Look.text(.title2)).foregroundStyle(.secondary)
+                Text("The board is out.").font(Look.text(.headline))
                 Spacer()
                 Button("Leave", systemImage: "xmark", action: leave)
                     .buttonStyle(.bordered)
@@ -238,16 +243,16 @@ struct HeroCard: View {
             HStack(alignment: .center, spacing: 24) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(started ? "Next up" : "Start here")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(Look.text(.subheadline, .semibold)).foregroundStyle(.secondary)
                     HStack(spacing: 10) {
-                        Text(next.name).font(.title.weight(.bold))
+                        Text(next.name).font(Look.text(.title, .bold))
                         if next.isBoss {
-                            Image(systemName: "crown.fill").font(.title3).foregroundStyle(Look.red)
+                            Image(systemName: "crown.fill").font(Look.text(.title3)).foregroundStyle(Look.red)
                                 .accessibilityLabel("Boss")
                         }
                     }
                     Text("\(next.districtName) · Level \(next.id) · \(next.brief)")
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        .font(Look.text(.callout)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 16)
                 Button {
@@ -255,7 +260,7 @@ struct HeroCard: View {
                     if game.board == nil { play() }
                 } label: {
                     Label(replay ? "Play again" : (started ? "Continue · Level \(next.id)" : "Play"), systemImage: "play.fill")
-                        .font(.title3.weight(.semibold))
+                        .font(Look.text(.title3, .semibold))
                         .padding(.horizontal, 12)
                 }
                 .buttonStyle(.borderedProminent)
@@ -284,15 +289,15 @@ struct DistrictSection: View {
         let earned = levels.reduce(0) { $0 + (game.progress.stars[$1.id] ?? 0) }
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(Campaign.districts[district]).font(.title2.weight(.bold))
+                Text(Campaign.districts[district]).font(Look.text(.title2, .bold))
                     .foregroundStyle(open ? Color.white : Color.white.opacity(0.5))
                 Spacer()
                 if open {
                     Label("\(earned) of \(levels.count * 3)", systemImage: "star.fill")
-                        .font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                        .font(Look.text(.callout, .semibold)).monospacedDigit().foregroundStyle(.secondary)
                 } else {
                     Label("Collect \(gate) stars to open", systemImage: "lock.fill")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Look.text(.callout)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 16) {
@@ -341,7 +346,7 @@ struct LevelTile: View {
                     }
                     HStack(alignment: .top) {
                         Text("\(level.id)")
-                            .font(.system(size: 17, weight: .heavy, design: .rounded))
+                            .font(Look.digits(17))
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
@@ -357,18 +362,18 @@ struct LevelTile: View {
                                     .accessibilityLabel("Unlocks \(card.title())")
                             }
                         }
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(Look.font(16, .semibold))
                     }
                 }
                 .frame(height: 112)
                 Text(level.name)
-                    .font(.headline)
+                    .font(Look.text(.headline))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { i in
                         Image(systemName: "star.fill")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(Look.font(16, .bold))
                             .foregroundStyle(i < stars ? Look.gold : Color.white.opacity(0.16))
                     }
                 }
@@ -430,11 +435,11 @@ struct ModesSection: View {
         let running = game.gauntlet
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("More ways to play").font(.title2.weight(.bold))
+                Text("More ways to play").font(Look.text(.title2, .bold))
                 Spacer()
                 if !open {
                     Label("Beat level \(Gauntlet.unlockLevel) to open", systemImage: "lock.fill")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Look.text(.callout)).foregroundStyle(.secondary)
                 }
             }
             HStack(alignment: .top, spacing: 16) {
@@ -472,16 +477,16 @@ struct ModeTile: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: open ? symbol : "lock.fill")
-                    .font(.title2.weight(.semibold))
+                    .font(Look.text(.title2, .semibold))
                     .foregroundStyle(open ? Look.cyan : Color.white.opacity(0.5))
                     .frame(width: 32)
-                Text(title).font(.title3.weight(.bold))
+                Text(title).font(Look.text(.title3, .bold))
                 Spacer()
                 if open {
-                    Text(stat).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(Look.gold)
+                    Text(stat).font(Look.text(.callout, .semibold)).monospacedDigit().foregroundStyle(Look.gold)
                 }
             }
-            Text(text).font(.callout).foregroundStyle(.secondary)
+            Text(text).font(Look.text(.callout)).foregroundStyle(.secondary)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -504,11 +509,11 @@ struct LabRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: "flask.fill").font(.title2).foregroundStyle(.secondary).frame(width: 32)
+            Image(systemName: "flask.fill").font(Look.text(.title2)).foregroundStyle(.secondary).frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Room Lab").font(.headline)
+                Text("Room Lab").font(Look.text(.headline))
                 Text("Breaches, snipers, drop pods and climbers on demand. No clock, nothing saved.")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    .font(Look.text(.callout)).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 16)
             Button("Open lab") {
@@ -571,7 +576,7 @@ struct CardArt: View {
                     .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
             } else {
                 Image(systemName: card.symbol)
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(Look.font(30, .semibold))
                     .foregroundStyle(unlocked ? Color.white : Color.white.opacity(0.4))
             }
         }
@@ -584,6 +589,10 @@ struct CardTile: View {
     let game: GameController
     let card: CardKind
     let inDeck: Bool
+    /// The scrap just spent, floating up off the button.
+    @State private var spent: Int?
+    @State private var spentRise = false
+    @State private var levelPop = false
 
     var body: some View {
         let unlocked = game.progress.unlocked.contains(card)
@@ -594,7 +603,7 @@ struct CardTile: View {
                 CardArt(card: card, unlocked: unlocked, rarity: color)
                 Spacer()
                 Text("\(card.cost)")
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(Look.digits(20))
                     .monospacedDigit()
                     .foregroundStyle(Look.plate)
                     .frame(width: 36, height: 36)
@@ -602,16 +611,18 @@ struct CardTile: View {
                     .accessibilityLabel("Costs \(card.cost) energy")
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(card.title()).font(.title3.weight(.bold))
+                Text(card.title()).font(Look.text(.title3, .bold))
                     .foregroundStyle(unlocked ? Color.white : Color.white.opacity(0.5))
                 HStack(spacing: 6) {
                     Circle().fill(color).frame(width: 8, height: 8)
                     Text(Look.rarityName(card) + (unlocked ? " · Level \(level)" : ""))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(Look.text(.subheadline, .semibold))
+                        .foregroundStyle(levelPop ? Look.gold : Color.secondary)
+                        .scaleEffect(levelPop ? 1.15 : 1, anchor: .leading)
                 }
             }
             Text(unlocked ? card.blurb : lockedText)
-                .font(.callout).foregroundStyle(.secondary)
+                .font(Look.text(.callout)).foregroundStyle(.secondary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
             ModRow(card: card, level: unlocked ? level : 0)
@@ -629,21 +640,48 @@ struct CardTile: View {
                     }
                     Spacer(minLength: 0)
                     if let cost = game.upgradeCost(card) {
-                        Button {
-                            game.upgrade(card)
-                        } label: {
-                            Label("\(cost)", systemImage: "arrow.up").monospacedDigit()
+                        let short = cost - game.progress.scrap
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Button {
+                                buy(cost)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "arrow.up.circle.fill")
+                                    Text("Upgrade")
+                                    Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 18)
+                                    Image(systemName: "gearshape.2.fill")
+                                    Text("\(cost)").font(Look.digits(17)).monospacedDigit()
+                                }
+                                .font(Look.text(.callout, .bold))
                                 .lineLimit(1).fixedSize()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(short <= 0 ? Look.gold.opacity(0.85) : Color.white.opacity(0.15))
+                            .foregroundStyle(short <= 0 ? Look.plate : Color.white.opacity(0.6))
+                            .disabled(short > 0)
+                            .accessibilityLabel("Upgrade to level \(level + 1) for \(cost) scrap")
+                            if short > 0 {
+                                Text("\(short) more scrap").font(Look.text(.caption)).foregroundStyle(.secondary)
+                            }
                         }
-                        .buttonStyle(.bordered)
-                        .disabled(game.progress.scrap < cost)
-                        .accessibilityLabel("Upgrade for \(cost) scrap")
+                        .overlay(alignment: .top) {
+                            if let spent {
+                                Label("-\(spent)", systemImage: "gearshape.2.fill")
+                                    .font(Look.digits(20)).monospacedDigit()
+                                    .foregroundStyle(Look.gold)
+                                    .shadow(color: Look.gold.opacity(0.8), radius: 6)
+                                    .fixedSize()
+                                    .offset(y: spentRise ? -46 : -8)
+                                    .opacity(spentRise ? 0 : 1)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                     } else {
-                        Text("Max level").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Text("Max level").font(Look.text(.subheadline, .semibold)).foregroundStyle(.secondary)
                     }
                 }
             } else {
-                Label("Locked", systemImage: "lock.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Label("Locked", systemImage: "lock.fill").font(Look.text(.subheadline, .semibold)).foregroundStyle(.secondary)
                     .frame(minHeight: 44)
             }
         }
@@ -654,6 +692,26 @@ struct CardTile: View {
             Capsule().fill(color.opacity(unlocked ? 1 : 0.35)).frame(height: 3).padding(.horizontal, 28)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Pays, plays the upgrade sound (the mod-on chime too at level \(CardKind.modLevel)) and
+    /// floats the price off the button.
+    private func buy(_ cost: Int) {
+        let before = game.progress.level(of: card)
+        game.upgrade(card)
+        guard game.progress.level(of: card) > before else { return }
+        UISounds.play(.upgrade)
+        if game.progress.level(of: card) == CardKind.modLevel { UISounds.play(.star, after: 0.45) }
+        spent = cost
+        spentRise = false
+        withAnimation(.easeOut(duration: 1.1)) { spentRise = true }
+        withAnimation(.spring(duration: 0.3, bounce: 0.5)) { levelPop = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.5))
+            withAnimation(.easeOut(duration: 0.4)) { levelPop = false }
+            try? await Task.sleep(for: .seconds(0.7))
+            spent = nil
+        }
     }
 
     private var lockedText: String {
@@ -669,7 +727,7 @@ struct ModUnlockedBanner: View {
     var body: some View {
         HStack(spacing: 16) {
             Image(systemName: "bolt.shield.fill")
-                .font(.system(size: 26, weight: .bold))
+                .font(Look.font(26, .bold))
                 .foregroundStyle(Look.plate)
                 .frame(width: 52, height: 52)
                 .background(Look.gold, in: Circle())
@@ -696,22 +754,22 @@ struct ModRow: View {
         let on = level >= CardKind.modLevel
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: on ? "bolt.shield.fill" : "lock.fill")
-                .font(.system(size: 15, weight: .bold))
+                .font(Look.font(15, .bold))
                 .foregroundStyle(on ? Look.plate : Color.white.opacity(0.6))
                 .frame(width: 30, height: 30)
                 .background(on ? Look.gold : Color.white.opacity(0.1), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(card.mod.name).font(.subheadline.weight(.bold))
+                    Text(card.mod.name).font(Look.text(.subheadline, .bold))
                         .foregroundStyle(on ? Look.gold : Color.white.opacity(0.75))
                     Text(on ? "ON" : "LV \(CardKind.modLevel)")
-                        .font(.caption2.weight(.heavy)).foregroundStyle(on ? Look.plate : Color.white.opacity(0.7))
+                        .font(Look.text(.caption2, .heavy)).foregroundStyle(on ? Look.plate : Color.white.opacity(0.7))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(on ? Look.gold : Color.white.opacity(0.12), in: Capsule())
                         .fixedSize()
                         .accessibilityLabel(on ? "Mod on" : "Mod at level \(CardKind.modLevel)")
                 }
-                Text(card.mod.text).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(card.mod.text).font(Look.text(.caption)).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
         }
@@ -754,24 +812,24 @@ struct FeatTile: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 Image(systemName: feat.symbol)
-                    .font(.title3.weight(.semibold))
+                    .font(Look.text(.title3, .semibold))
                     .foregroundStyle(done ? Look.gold : Color.white.opacity(0.8))
                     .frame(width: 44, height: 44)
                     .background(done ? Look.gold.opacity(0.16) : Color.white.opacity(0.08), in: Circle())
                 Spacer()
                 if done {
-                    Label("Done", systemImage: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(Look.gold)
+                    Label("Done", systemImage: "checkmark").font(Look.text(.subheadline, .semibold)).foregroundStyle(Look.gold)
                 } else {
-                    Text("+\(feat.reward)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Look.gold)
+                    Text("+\(feat.reward)").font(Look.text(.subheadline, .semibold)).monospacedDigit().foregroundStyle(Look.gold)
                 }
             }
-            Text(feat.title.sentenceCased).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-            Text(feat.text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            Text(feat.title.sentenceCased).font(Look.text(.headline)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(feat.text).font(Look.text(.callout)).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
             HStack(spacing: 10) {
                 ProgressView(value: k).tint(done ? Look.gold : Look.cyan)
                 Text("\(min(progress.lifetime(feat.goal.stat), feat.goal.target)) of \(feat.goal.target)")
-                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    .font(Look.text(.footnote)).monospacedDigit().foregroundStyle(.secondary)
                     .fixedSize()
             }
         }
@@ -834,7 +892,6 @@ struct SettingsView: View {
                     RowDivider(inset: 64)
                     HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
                     RowDivider(inset: 64)
-                    HowTo(symbol: "scope", title: "Sling", detail: "Or look at a robot, pinch, pull your hand back and let go: as strong as a flick, and the dots show where it lands. Hold a full pull to charge it.")
                     RowDivider(inset: 64)
                     HowTo(symbol: "hand.raised.fill", title: "Grip", detail: "Their robots hold on harder every level. The brief tells you how much.")
                     RowDivider(inset: 64)
@@ -859,10 +916,10 @@ struct HowTo: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Look.cyan).frame(width: 28)
+            Image(systemName: symbol).font(Look.text(.title3)).foregroundStyle(Look.cyan).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(title).font(Look.text(.headline))
+                Text(detail).font(Look.text(.callout)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

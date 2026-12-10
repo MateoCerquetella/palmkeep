@@ -193,3 +193,15 @@ extension GameController {
         return t.center + yawRotation(t.yaw).act(clamped)
     }
 }
+
+extension GameController {
+    /// Whether a room spot (board space) is in front of you: within `within` degrees of straight
+    /// ahead, seen from where you sit, a little behind the board's near edge.
+    func inFront(_ spot: SIMD3<Float>, within degrees: Float = 65) -> Bool {
+        let seat = SIMD3<Float>(0, 0, Layout.halfDepth + 0.45 / max(boardScale, 0.01))
+        let d = SIMD2<Float>(spot.x - seat.x, spot.z - seat.z)
+        let length = simd_length(d)
+        guard length > 1e-4 else { return false }
+        return -d.y / length >= cos(degrees * .pi / 180)
+    }
+}

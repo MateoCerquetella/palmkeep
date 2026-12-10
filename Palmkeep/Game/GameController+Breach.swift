@@ -75,7 +75,13 @@ extension GameController {
     }
 
     func openBreach() {
-        guard let board, let wall = room.walls.randomElement() else { return }
+        // Only a wall you can see from your seat: a portal behind you or off at your shoulder is
+        // one you'd miss, and turning round mid-fight is no fun.
+        let ahead = room.walls.filter { inFront($0.spot) }
+        guard let board, let wall = (ahead.isEmpty ? room.walls.filter { inFront($0.spot, within: 89) } : ahead).randomElement() else {
+            nextBreach = battleTime + Tuning.breachEvery
+            return
+        }
         nextBreach = battleTime + Tuning.breachEvery + Float.random(in: -5...5)
         let s = max(boardScale, 0.01)
         let r = Tuning.breachSize / 2 / s

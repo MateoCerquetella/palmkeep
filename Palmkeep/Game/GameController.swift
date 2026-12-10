@@ -215,9 +215,6 @@ final class GameController {
     /// The results' 3D stars (GameController+Trophy).
     @ObservationIgnored var trophy: Trophy?
     @ObservationIgnored var closedBreaches: [ClosedBreach] = []
-    /// Look at one of their robots, pinch and pull back: the sling being aimed (GameController+Sling).
-    @ObservationIgnored var sling: Sling?
-    @ObservationIgnored var lastSling: Double = -10
     @ObservationIgnored var nextBreach = Tuning.firstBreach
     @ObservationIgnored var nest: Nest?
     @ObservationIgnored var nextNest = Tuning.firstNest
@@ -284,11 +281,17 @@ final class GameController {
         sounds.play(sound, at: local, in: board)
     }
 
-    private var musicForPhase: SoundBank.Music? {
+    /// Fights started this session: each one gets the next battle track, and the menu and
+    /// overtime tracks take turns, so the music doesn't repeat fight after fight.
+    @ObservationIgnored var fightsPlayed = 0
+
+    var musicForPhase: SoundBank.Music? {
+        let m = SoundBank.Music.self
         switch phase {
         case .placing: return nil
-        case .ready, .results: return .menu
-        case .battle: return overtime ? .overtime : .battle
+        case .ready, .results: return m.menus[fightsPlayed % m.menus.count]
+        case .battle: return overtime ? m.overtimes[fightsPlayed % m.overtimes.count]
+                                      : m.battles[fightsPlayed % m.battles.count]
         }
     }
 

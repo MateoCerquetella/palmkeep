@@ -16,8 +16,12 @@ anything that doesn't match is a bug to report.
 | 10 | Climbing back | Flick a robot off the table (level 5 on) | Some survive, throw a grappling hook at the table edge, reel up and hop back on |
 | 11 | Blur near their side | Lean toward their base | The board stays sharp; the scoreboard is solid, not frosted glass |
 | 12 | Flicks harder evenly | Compare level 1 and level 12 | Their grip rises the same step each level (shown on the brief: Loose, Firm, Strong, Iron) |
-| 13 | Pinch works like a flick | Look at one of their robots and pinch; pinch and pull back on one | A pinch flicks it; pinch-and-pull slings it as hard as a flick can |
+| 13 | Flick only | Look at one of their robots on the board and pinch | Nothing happens (no glow either): board robots are flicked. A sniper on its perch still glows and a pinch knocks it off |
 | 14 | Menu | Open the launcher | Next up card with floating platforms, level tiles with robot portraits, Deck tab badge when an upgrade is affordable |
 
-New in this build: card mods at level 3 (gold ring under modded robots), the Buzzsaw (beat level 4),
+New in this build: wall breaches only open on a wall in front of you; an upgrade in the Deck
+tab plays a sound and floats the scrap it cost off the button; Chakra Petch and Orbitron type
+everywhere; five more music tracks (each fight plays the next battle track).
+
+Earlier: card mods at level 3 (gold ring under modded robots), the Buzzsaw (beat level 4),
 Shutter Row and The Grinder maps (second and third districts).

@@ -58,22 +58,22 @@ struct IslandLabel: View {
             VStack(spacing: 4) {
                 HStack(spacing: 6) {
                     Text("\(level.id)")
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .font(Look.digits(14))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .frame(width: 26, height: 26)
                         .background(open ? accent.opacity(next ? 1 : 0.6) : Color.white.opacity(0.14), in: Circle())
                     Text(level.name)
-                        .font(.subheadline.weight(.semibold))
+                        .font(Look.text(.subheadline, .semibold))
                         .foregroundStyle(open ? Color.white : Color.white.opacity(0.5))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    if !open { Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary) }
+                    if !open { Image(systemName: "lock.fill").font(Look.text(.caption)).foregroundStyle(.secondary) }
                 }
                 HStack(spacing: 3) {
                     ForEach(0..<3, id: \.self) { i in
                         Image(systemName: "star.fill")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(Look.font(12, .bold))
                             .foregroundStyle(i < stars ? Look.gold : Color.white.opacity(0.16))
                     }
                 }

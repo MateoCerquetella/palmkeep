@@ -148,6 +148,11 @@ final class TrackingService {
         rightHand = right
     }
 
+    /// Test hook: as if you'd allowed (or refused) hand tracking.
+    func injectHandsAuthorized(_ on: Bool) {
+        handsAuthorized = on
+    }
+
     /// Test hook: a table as if ARKit had found it.
     func injectTable(_ table: TableSurface?, id: UUID = UUID()) {
         if let table { tables[id] = table } else { tables.removeAll() }
