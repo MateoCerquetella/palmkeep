@@ -42,6 +42,8 @@ final class City {
     ]
     /// How much of its share of the ring a building may fill (the rest is the street between).
     static let packing: Float = 0.94
+    /// The city's glow on the horizon: this many 8 m rings, from the streets up.
+    static let hazeBands = 10
 
     init() { root.name = "city" }
 
@@ -56,16 +58,19 @@ final class City {
         // a magenta glow on the horizon all round: the city's light on the clouds.
         let r: Float = 260
         let night = Models.glow(UIColor(red: 0.075, green: 0.035, blue: 0.17, alpha: 1))
-        let haze = Models.glow(UIColor(red: 0.75, green: 0.15, blue: 0.6, alpha: 1), opacity: 0.22)
         for k in 0..<4 {
             let turn = yawRotation(Float(k) * .pi / 2)
             let wall = Models.add(root, .generatePlane(width: 2 * r, height: 2 * r), night, at: turn.act(SIMD3<Float>(0, 0, -r)))
             wall.orientation = turn
-            for (height, y) in [(Float(90), Float(20)), (Float(40), Float(4))] {
-                let glow = Models.add(root, .generatePlane(width: 2 * r, height: height), haze,
-                                      at: turn.act(SIMD3<Float>(0, y, -r + 2)))
-                glow.orientation = turn
-            }
+        }
+        // The glow fades upward in thin rings (each fainter than the one below), so it has no edge.
+        for j in 0..<Self.hazeBands {
+            let k = Float(j) / Float(Self.hazeBands)
+            let band = Models.add(root, Models.band(radius: r - 20, bottom: -Self.street + 8 * Float(j), top: -Self.street + 8 * Float(j + 1),
+                                                    segments: 64, name: "cityHaze\(j)"),
+                                  Models.glow(UIColor(red: 0.75, green: 0.15, blue: 0.6, alpha: 1), opacity: 0.3 * (1 - k) * (1 - k)),
+                                  at: .zero)
+            band.name = "haze"
         }
         let top = Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
         top.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
@@ -140,10 +145,11 @@ final class City {
                 }
                 guard k == 0 else { continue }
                 // Neon on the near ones: a sign on the front, and a strip up one front corner.
-                let front = tower.position + toYou * (kind.depth * scale / 2 + 0.3)
+                // Out in front of the facade's trim (cornices and sills stand proud of it).
+                let front = tower.position + toYou * (kind.depth * scale / 2 + 1.2)
                 let side = SIMD3<Float>(toYou.z, 0, -toYou.x)
                 if let sign = Art.instance(Self.signNames[i % 2], shadows: false) {
-                    fit(sign, height: rand(5...7))
+                    fit(sign, height: rand(9...12))
                     sign.position = front + side * (i % 4 < 2 ? -1 : 1) * kind.width * scale * 0.22
                         + SIMD3<Float>(0, -Self.street + kind.height * scale * rand(0.45...0.7), 0)
                     sign.orientation = tower.orientation

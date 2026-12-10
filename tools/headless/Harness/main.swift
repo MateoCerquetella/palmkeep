@@ -1973,6 +1973,16 @@ func cityChecks() {
           "their roofs rise above your eye, the far ones higher (\(tops.min() ?? 0)...\(tops.max() ?? 0) m)")
     let signs = city.root.children.filter { $0.name == "sign" }
     check(signs.count >= 4, "neon signs on the nearer buildings (\(signs.count))")
+    // Each sign hangs in front of the nearest building's facade (between you and it), not inside it.
+    let fronts = city.towers.filter { $0.ring == 0 }.map { t in
+        simd_length(SIMD2(t.entity.position.x, t.entity.position.z)) - City.buildings[t.kind].depth * t.entity.scale.x / 2
+    }
+    check(signs.allSatisfy { simd_length(SIMD2($0.position.x, $0.position.z)) < (fronts.max() ?? 0) - 0.5 },
+          "the signs hang in front of the facades")
+    let haze = city.root.children.filter { $0.name == "haze" }.compactMap { ($0 as? ModelEntity)?.model?.materials.first as? UnlitMaterial }
+    func opacity(_ m: UnlitMaterial) -> Float { if case .transparent(let o) = m.blending { return o.scale }; return 1 }
+    let fades = zip(haze, haze.dropFirst()).allSatisfy { opacity($0) > opacity($1) } && opacity(haze.last ?? UnlitMaterial()) < 0.01
+    check(haze.count == City.hazeBands && fades, "the horizon glow fades upward with no hard edge")
     check(city.cars.count == 8, "hover cars circle overhead")
     check(city.cars.allSatisfy { $0.pivot.position.y > City.parapet + 1 }, "above the parapet, where you can see them")
     check(city.root.findEntity(named: "parapet") != nil, "a parapet runs round the roof")
