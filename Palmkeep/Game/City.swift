@@ -30,17 +30,20 @@ final class City {
         func rand(_ r: ClosedRange<Float>) -> Float { Float.random(in: r, using: &rng) }
 
         // The sky: a night-violet box seen from inside (one colour, so its edges never show), and
-        // a magenta haze low on every side, over the streets.
+        // a magenta glow on the horizon all round: the city's light on the clouds.
         let r: Float = 260
-        let night = Models.glow(UIColor(red: 0.04, green: 0.022, blue: 0.1, alpha: 1))
-        let haze = Models.glow(UIColor(red: 0.6, green: 0.12, blue: 0.5, alpha: 1), opacity: 0.28)
+        let night = Models.glow(UIColor(red: 0.075, green: 0.035, blue: 0.17, alpha: 1))
+        let haze = Models.glow(UIColor(red: 0.75, green: 0.15, blue: 0.6, alpha: 1), opacity: 0.22)
         for k in 0..<4 {
             let turn = yawRotation(Float(k) * .pi / 2)
             let wall = Models.add(root, .generatePlane(width: 2 * r, height: 2 * r), night, at: turn.act(SIMD3<Float>(0, 0, -r)))
             wall.orientation = turn
-            let glow = Models.add(root, .generatePlane(width: 2 * r, height: 70), haze,
-                                  at: turn.act(SIMD3<Float>(0, -Self.street + 20, -r + 2)))
-            glow.orientation = turn
+            // Two overlapping bands, so the glow is brightest at the horizon and fades upward.
+            for (height, y) in [(Float(90), Float(20)), (Float(40), Float(4))] {
+                let glow = Models.add(root, .generatePlane(width: 2 * r, height: height), haze,
+                                      at: turn.act(SIMD3<Float>(0, y, -r + 2)))
+                glow.orientation = turn
+            }
         }
         let top = Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
         top.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
@@ -102,6 +105,15 @@ final class City {
                 Models.add(root, Models.box(1, 1, 1), Models.glow(color),
                            at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
             }
+        }
+
+        // A few stars overhead, where the city's glow doesn't reach.
+        for _ in 0..<28 {
+            let yaw = rand(0...(2 * .pi))
+            let up = rand(0.55...1.35)
+            let dir = SIMD3<Float>(cos(up) * sin(yaw), sin(up), cos(up) * cos(yaw))
+            Models.add(root, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.95, blue: 1, alpha: 1), opacity: rand(0.5...0.95)),
+                       at: dir * (r - 8), scale: SIMD3<Float>(repeating: rand(0.35...0.7)))
         }
 
         // Hover cars on circuits between the towers, each with a light trail.
