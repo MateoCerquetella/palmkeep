@@ -62,20 +62,11 @@ extension GameController {
             armDeck.gauntlet?.isEnabled = false
             return
         }
-        let head = tracking.devicePose()
-        let eye = head?.translation ?? seatEye
+        let (eye, look) = viewer()
         let hand = simd_normalize(pose.middleKnuckle - pose.wrist)
         let elbow = pose.forearm ?? (pose.wrist - hand * 0.24)
         let mid = (pose.wrist + elbow) * 0.5
-        // Looking where? The head's forward if ARKit has it, else from your seat to the board.
         let tableCenter = board.convert(position: .zero, to: nil)
-        let look: SIMD3<Float>
-        if let head {
-            let z = SIMD3<Float>(head.columns.2.x, head.columns.2.y, head.columns.2.z)
-            look = -simd_normalize(z)
-        } else {
-            look = simd_normalize(tableCenter - eye)
-        }
         let toArm = mid - eye
         let distance = simd_length(toArm)
         let inView = distance > 0.1 && simd_dot(toArm / distance, look) > cos(Tuning.armViewAngle * .pi / 180)
@@ -101,6 +92,18 @@ extension GameController {
         armDeck.eye = eye
         armDeck.center = mid + SIMD3<Float>(0, Tuning.armLift, 0) + toEye * 0.03
         drawGauntlet(wrist: pose.wrist, elbow: elbow, eye: eye)
+    }
+
+    /// Your eye and where you're looking (world): the head pose if ARKit has it, else from your
+    /// seat toward the board.
+    func viewer() -> (eye: SIMD3<Float>, look: SIMD3<Float>) {
+        if let head = tracking.devicePose() {
+            let z = SIMD3<Float>(head.columns.2.x, head.columns.2.y, head.columns.2.z)
+            return (head.translation, -simd_normalize(z))
+        }
+        let eye = seatEye
+        let center = board?.convert(position: .zero, to: nil) ?? .zero
+        return (eye, simd_normalize(center - eye))
     }
 
     /// Slot `i`'s spot on the arm and its turn to face you (board space), or nil off the arm.

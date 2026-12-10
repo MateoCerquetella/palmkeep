@@ -155,10 +155,11 @@ enum Demo {
             game.tracking.injectHands(left: nil, right: nil)
             // Your cards on your arm: lend it a left forearm, raised in front of you.
             game.tracking.injectHandsAuthorized(true)
-            let eye = game.seatEye
-            let look = simd_normalize(board.convert(position: .zero, to: nil) - eye)
-            let right = board.convert(direction: SIMD3<Float>(1, 0, 0), to: nil)
-            let mid = eye + look * 0.42
+            let (eye, look) = game.viewer()
+            var right = simd_cross(look, SIMD3<Float>(0, 1, 0))
+            right = simd_length(right) > 1e-4 ? simd_normalize(right) : SIMD3<Float>(1, 0, 0)
+            // Low in your view and a little left, like a forearm raised to read it.
+            let mid = eye + look * 0.45 - right * 0.06 - SIMD3<Float>(0, 0.1, 0)
             var arm = HandPose(demoAt: mid + right * 0.16, loaded: false)
             arm.wrist = mid + right * 0.11
             arm.forearm = mid - right * 0.11
