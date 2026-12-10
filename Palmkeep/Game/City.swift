@@ -29,23 +29,43 @@ final class City {
         var rng = SplitMix(seed: 2077)
         func rand(_ r: ClosedRange<Float>) -> Float { Float.random(in: r, using: &rng) }
 
-        // The sky: a dark violet dome, and a magenta haze low on the horizon.
-        Models.add(root, Models.sphere(1), Models.glow(UIColor(red: 0.035, green: 0.02, blue: 0.09, alpha: 1)),
-                   at: .zero, scale: SIMD3<Float>(-320, 320, 320))
-        Models.add(root, Models.cylinder(1, 1), Models.glow(UIColor(red: 0.55, green: 0.1, blue: 0.45, alpha: 1), opacity: 0.22),
-                   at: SIMD3<Float>(0, -Self.street + 18, 0), scale: SIMD3<Float>(-240, 50, 240))
+        // The sky: a night-violet box seen from inside (one colour, so its edges never show), and
+        // a magenta haze low on every side, over the streets.
+        let r: Float = 260
+        let night = Models.glow(UIColor(red: 0.04, green: 0.022, blue: 0.1, alpha: 1))
+        let haze = Models.glow(UIColor(red: 0.6, green: 0.12, blue: 0.5, alpha: 1), opacity: 0.28)
+        for k in 0..<4 {
+            let turn = yawRotation(Float(k) * .pi / 2)
+            let wall = Models.add(root, .generatePlane(width: 2 * r, height: 2 * r), night, at: turn.act(SIMD3<Float>(0, 0, -r)))
+            wall.orientation = turn
+            let glow = Models.add(root, .generatePlane(width: 2 * r, height: 70), haze,
+                                  at: turn.act(SIMD3<Float>(0, -Self.street + 20, -r + 2)))
+            glow.orientation = turn
+        }
+        let top = Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
+        top.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
+        Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), Models.glow(UIColor(red: 0.08, green: 0.03, blue: 0.1, alpha: 1)),
+                   at: SIMD3<Float>(0, -Self.street - 1, 0))
 
-        // Your rooftop: the cyberpunk platform, its top at your floor.
-        if let deck = Art.instance("IslandA") {
-            fit(deck, width: 7.5)
-            let b = deck.visualBounds(relativeTo: root)
-            deck.position.y -= b.max.y + 0.02
-            root.addChild(deck)
+        // Your rooftop: a dark steel deck with a neon edge, and roof clutter behind you.
+        Models.add(root, Models.cylinder(0.3, 1), Models.metal(UIColor(red: 0.07, green: 0.075, blue: 0.09, alpha: 1), roughness: 0.55, metallic: 0.5),
+                   at: SIMD3<Float>(0, -0.16, 0), scale: SIMD3<Float>(5, 1, 5))
+        Models.add(root, Models.annulus(inner: 0.97, outer: 1.0, name: "cityRim"), Models.glow(Palette.cyan),
+                   at: SIMD3<Float>(0, 0.005, 0), scale: SIMD3<Float>(5, 1, 5))
+        Models.add(root, Models.annulus(inner: 0.6, outer: 0.61, name: "cityRing"), Models.glow(Palette.magenta, opacity: 0.6),
+                   at: SIMD3<Float>(0, 0.004, 0), scale: SIMD3<Float>(5, 1, 5))
+        for (name, angle, size) in [("PropAirCon", Float(2.2), Float(1.1)), ("PropAirCon", 2.6, 1.0), ("PropPipes", 3.6, 1.4),
+                                    ("PropAntenna", 4.1, 2.6), ("PropStreetLamp", 1.4, 2.4), ("PropStreetLamp", 4.9, 2.4)] {
+            guard let prop = Art.instance(name, shadows: false) else { continue }
+            fit(prop, height: size)
+            prop.position = SIMD3<Float>(sin(angle) * 4.2, 0, cos(angle) * 4.2)
+            prop.orientation = yawRotation(angle + .pi)
+            root.addChild(prop)
         }
 
         // Three rings of towers, taller the further out, standing on the streets below.
         let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>)] = [
-            (16...22, 11, 30...52), (30...40, 15, 45...80), (55...75, 20, 60...115),
+            (28...36, 11, 40...62), (48...62, 15, 55...92), (85...120, 20, 70...130),
         ]
         var near: [Entity] = []
         for (k, ring) in rings.enumerated() {
@@ -62,22 +82,21 @@ final class City {
             }
         }
 
-        // Neon signs on the nearest towers, hung facing you.
-        for (i, tower) in near.enumerated() where i % 2 == 0 {
-            guard let sign = Art.instance(Self.signNames[i / 2 % 2], shadows: false) else { continue }
-            fit(sign, height: rand(5...8))
+        // Neon signs on the faces of the nearest towers, turned to you, and tall neon strips.
+        for (i, tower) in near.enumerated() {
             let toYou = simd_normalize(SIMD3<Float>(-tower.position.x, 0, -tower.position.z))
-            sign.position = tower.position + toYou * 4 + SIMD3<Float>(0, Self.street + rand(-6...6), 0)
-            sign.orientation = yawRotation(atan2(toYou.x, toYou.z))
-            root.addChild(sign)
-        }
-
-        // Neon strips: a few tall glowing lines on the near towers, cyan and magenta.
-        for (i, tower) in near.enumerated() where i % 3 == 1 {
-            let toYou = simd_normalize(SIMD3<Float>(-tower.position.x, 0, -tower.position.z))
-            let color = i % 2 == 0 ? Palette.cyan : Palette.magenta
-            Models.add(root, Models.box(1, 1, 1), Models.glow(color),
-                       at: tower.position + toYou * 3.2 + SIMD3<Float>(0, Self.street - 4, 0), scale: SIMD3<Float>(0.35, 22, 0.35))
+            let b = tower.visualBounds(relativeTo: root)
+            let face = max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5 + 0.4
+            if i % 2 == 0, let sign = Art.instance(Self.signNames[i / 2 % 2], shadows: false) {
+                fit(sign, height: rand(3...4.5))
+                sign.position = tower.position + toYou * face + SIMD3<Float>(0, Self.street + rand(-2...9), 0)
+                sign.orientation = yawRotation(atan2(toYou.x, toYou.z))
+                root.addChild(sign)
+            } else {
+                let color = i % 4 == 1 ? Palette.cyan : Palette.magenta
+                Models.add(root, Models.box(1, 1, 1), Models.glow(color),
+                           at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.3, 26, 0.3))
+            }
         }
 
         // Hover cars on circuits between the towers, each with a light trail.

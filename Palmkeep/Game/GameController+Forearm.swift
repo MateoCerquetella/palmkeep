@@ -26,15 +26,17 @@ final class ArmDeck {
 
 extension Tuning {
     /// Metres between cards on the arm, and how high the row stands above the forearm.
-    static let armCardSpacing: Float = 0.056
-    static let armLift: Float = 0.085
+    static let armCardSpacing: Float = 0.068
+    static let armLift: Float = 0.095
     /// The arm has to be up this long to bring the cards out, and down this long to fold them.
     static let armShowDelay: Float = 0.12
     static let armHideDelay: Float = 0.45
     /// How far off where you're looking the arm can be (degrees), and still count as raised.
     static let armViewAngle: Float = 50
     /// A card's size on the arm, in metres across, whatever the board's scale.
-    static let armCardWorldScale: Float = 0.8
+    static let armCardWorldScale: Float = 1.0
+    /// The energy bar on the arm, as a share of its size by the board (it's a hand's width there).
+    static let armTrayWorldScale: Float = 0.42
 }
 
 extension GameController {
@@ -111,7 +113,7 @@ extension GameController {
         guard cardsUpOnArm else { return nil }
         let world = armDeck.center + armDeck.along * (Float(i) - 1.5) * Tuning.armCardSpacing
         let p = local(world)
-        return (p, turnToward(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale / max(boardScale, 0.01))
+        return (p, cardFacing(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale / max(boardScale, 0.01))
     }
 
     /// The next card, smaller, past the wrist end of the row.
@@ -119,7 +121,7 @@ extension GameController {
         guard cardsUpOnArm else { return nil }
         let world = armDeck.center + armDeck.along * 2.35 * Tuning.armCardSpacing - SIMD3<Float>(0, 0.012, 0)
         let p = local(world)
-        return (p, turnToward(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale * 0.58 / max(boardScale, 0.01))
+        return (p, cardFacing(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale * 0.58 / max(boardScale, 0.01))
     }
 
     /// Where the energy bar sits on the arm (board space): under the row, facing you.
@@ -127,10 +129,23 @@ extension GameController {
         guard cardsUpOnArm else { return nil }
         let world = armDeck.center - SIMD3<Float>(0, 0.052, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01
         let p = local(world)
-        return (p, turnToward(from: p, eye: local(armDeck.eye)), 0.85 / max(boardScale, 0.01))
+        return (p, turnToward(from: p, eye: local(armDeck.eye)), Tuning.armTrayWorldScale / max(boardScale, 0.01))
     }
 
-    /// The turn that points a card's face (+z) at `eye`, kept upright.
+    /// The turn that shows a card (its face is +y, its top edge -z) to `eye`, top edge up.
+    func cardFacing(from p: SIMD3<Float>, eye: SIMD3<Float>) -> simd_quatf {
+        var y = eye - p
+        guard simd_length(y) > 1e-4 else { return GameController.cardTilt }
+        y = simd_normalize(y)
+        var top = SIMD3<Float>(0, 1, 0) - y * y.y
+        if simd_length(top) < 1e-4 { top = SIMD3<Float>(0, 0, -1) }
+        top = simd_normalize(top)
+        let z = -top
+        let x = simd_cross(y, z)
+        return basisRotation(x: x, y: y, z: z)
+    }
+
+    /// The turn that points a panel's face (+z) at `eye`, kept upright.
     func turnToward(from p: SIMD3<Float>, eye: SIMD3<Float>) -> simd_quatf {
         var z = eye - p
         guard simd_length(z) > 1e-4 else { return simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)) }
