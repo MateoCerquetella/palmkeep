@@ -40,7 +40,7 @@ Neon City's hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also 
 The night skyline on Neon City's horizon is cut from **Shanghai Bund** by **Greg Zaal** on
 **Poly Haven** ([polyhaven.com/a/shanghai_bund](https://polyhaven.com/a/shanghai_bund)), CC0: the
 Pudong skyline strip from the 16k HDR, tone-mapped for night, its sky darkened to the city's violet,
-once round the horizon
+at one and a half times life size round the horizon (its ends mirrored behind you)
 (`tools/assets/make_city_skyline.sh` rebuilds `Resources/Textures/city_skyline.jpg`).
 
 The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**
