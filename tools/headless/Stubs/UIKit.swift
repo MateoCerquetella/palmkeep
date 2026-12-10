@@ -39,7 +39,7 @@ public final class UIImage {
     public let cgImage: CGImage?
     /// Finds `<name>.png` among the app's textures (the harness runs from the repo root).
     public init?(named name: String) {
-        let path = "Palmkeep/Resources/Textures/\(name).png"
+        let path = "Palmkeep/Resources/Textures/" + (name.contains(".") ? name : "\(name).png")
         guard FileManager.default.fileExists(atPath: path) else { return nil }
         cgImage = CGImage(path: path)
     }

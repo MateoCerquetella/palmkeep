@@ -96,6 +96,7 @@ public struct BoundingBox {
 public enum MeshBuffers {
     public struct Positions { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
     public struct Normals { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
+    public struct TextureCoordinates { public let elements: [SIMD2<Float>]; public init(_ e: [SIMD2<Float>]) { elements = e } }
 }
 
 public struct MeshDescriptor {
@@ -103,6 +104,7 @@ public struct MeshDescriptor {
     public var name: String
     public var positions = MeshBuffers.Positions([])
     public var normals: MeshBuffers.Normals?
+    public var textureCoordinates: MeshBuffers.TextureCoordinates?
     public var primitives: Primitives?
     public init(name: String = "") { self.name = name }
 }
@@ -228,9 +230,10 @@ public final class TextureResource {
 
 public struct UnlitMaterial: Material {
     public typealias Blending = PhysicallyBasedMaterial.Blending
-    public var color: UIColor
+    public typealias BaseColor = PhysicallyBasedMaterial.BaseColor
+    public var color: BaseColor
     public var blending: Blending = .opaque
-    public init(color: UIColor) { self.color = color }
+    public init(color: UIColor = .white) { self.color = BaseColor(tint: color) }
 }
 
 public final class AudioFileResource {

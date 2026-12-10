@@ -232,7 +232,8 @@ enum Snapshot {
                 if let t = pbr.roughness.texture { look["roughMap"] = t.resource.path }
                 item["pbr"] = look
             } else if let unlit = model.materials.first as? UnlitMaterial {
-                var c = rgba(unlit.color)
+                var c = rgba(unlit.color.tint)
+                if let t = unlit.color.texture { item["texture"] = t.resource.path }
                 if case .transparent(let o) = unlit.blending { c[3] *= o.scale }
                 item["color"] = c
                 item["unlit"] = true

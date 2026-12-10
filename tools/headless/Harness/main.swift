@@ -1951,7 +1951,18 @@ func cityChecks() {
     let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
     check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
     let models = count(city.root)
-    check(models < 160, "it stays light: \(models) models")
+    check(models < 200, "it stays light: \(models) models")
+    let skyTexture = ((city.skyline as? ModelEntity)?.model?.materials.first as? UnlitMaterial)?.color.texture?.resource.path ?? ""
+    check(skyTexture.hasSuffix("city_skyline.jpg"), "a real night skyline rings the horizon (\(skyTexture))")
+    check(city.lanes.count >= 4 && city.beacons.count >= 30, "traffic streams between the towers, warning lights on their roofs (\(city.lanes.count), \(city.beacons.count))")
+    let lane = city.lanes[0].ring.orientation.act(SIMD3<Float>(1, 0, 0))
+    var lit: [Int] = []
+    for _ in 0..<100 {
+        city.update(dt: 1.0 / 60)
+        lit.append(city.beacons.filter(\.isEnabled).count)
+    }
+    check(simd_distance(lane, city.lanes[0].ring.orientation.act(SIMD3<Float>(1, 0, 0))) > 0.01, "the traffic moves")
+    check(Set(lit).count > 1 && lit.allSatisfy { $0 < city.beacons.count }, "the warning lights blink, never all at once")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
 }
