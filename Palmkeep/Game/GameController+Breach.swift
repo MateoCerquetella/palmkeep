@@ -106,7 +106,7 @@ extension GameController {
         roomStats.breaches += 1
         effects.shockwave(at: wall.spot, radius: r * 1.6, color: Palette.magenta, life: 0.5)
         popup("WALL BREACH", at: SIMD3<Float>(0, 0.09, -0.05), style: .banner, tone: .magenta,
-              detail: "PINCH IT TO SEAL · 1 FLICK", life: 2.2)
+              detail: "LOOK AT IT AND TAP TO SEAL · 1 FLICK", life: 2.2)
         popup("BREACH", at: wall.spot + wall.normal * 0.02 + SIMD3<Float>(0, r + 0.02, 0), style: .callout, tone: .magenta, life: 2.5)
         play(.alarm, at: wall.spot)
         play(.zap, at: wall.spot)

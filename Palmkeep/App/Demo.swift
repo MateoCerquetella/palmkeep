@@ -209,6 +209,19 @@ enum Demo {
             try? await Task.sleep(for: .seconds(2.5))
             await shot("4e-sniper", game)
         }
+        // A tough robot knocked off the table's right edge climbs back on its grappling hook:
+        // caught reeling up the cable, with the hook bitten into the lip.
+        if let tough = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.halfWidth - 0.02, 0, 0.05), cardLevel: 1, count: 1).first {
+            tough.elite = true
+            tough.bomb = false
+            game.breakShield(tough)
+            try? await Task.sleep(for: .seconds(0.5))
+            game.launch(tough, along: SIMD3<Float>(1, 0, 0), power: 2.4)
+            for _ in 0..<160 where tough.isAlive && tough.hook?.phase != .zip { try? await Task.sleep(for: .seconds(0.1)) }
+            try? await Task.sleep(for: .seconds(0.25))
+            print("Palmkeep: climb \(tough.hook.map { "\($0.phase)" } ?? "none") at \(tough.position)")
+            await shot("4m-climb", game)
+        }
         // The same fight with just the lanes, then with nothing drawn: straight on the table.
         game.boardLook = .lanes
         try? await Task.sleep(for: .seconds(0.5))

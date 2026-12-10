@@ -61,7 +61,7 @@ extension GameController {
                                  count: 1, fromRoom: true).first else { return }
         let toughness = level.toughness
         sniper.perched = true
-        // Out of a finger's reach: it glows when you look at it, so you know a pinch knocks it off.
+        // It glows when you look at it: on furniture it's out of a finger's reach, so a look and a tap knock it off.
         sniper.entity.components.set(HoverEffectComponent())
         sniper.position = perch.spot
         sniper.hp = Tuning.sniperHP * toughness
@@ -105,7 +105,7 @@ extension GameController {
         roomStats.nests += 1
         effects.beamIn(at: perch.spot, color: Palette.red, radius: 0.018, height: 0.12)
         popup("SNIPER NEST", at: perch.spot + SIMD3<Float>(0, 0.07, 0), style: .callout, tone: .red,
-              detail: "FLICK IT OFF · OR PINCH IT", life: 3)
+              detail: perch.furniture || !tracking.handTrackingAvailable ? "LOOK AT IT AND TAP TO KNOCK IT OFF" : "FLICK IT OFF ITS CRATES", life: 3)
         play(.alarm, at: perch.spot)
     }
 

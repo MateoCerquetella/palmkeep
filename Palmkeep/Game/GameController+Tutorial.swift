@@ -47,9 +47,9 @@ extension GameController {
                 board?.addChild(cue)
                 tutorialProps = [cue]
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[2], 0, -0.1), cardLevel: 1, count: 2)
-                popup(tracking.handTrackingAvailable ? "FLICK THEM!" : "LOOK + PINCH TO FLICK",
+                popup(tracking.handTrackingAvailable ? "FLICK THEM!" : "LOOK AND TAP TO FLICK",
                       at: SIMD3<Float>(Layout.lanes[2], 0.08, 0.02), style: .hint, tone: .gold,
-                      detail: tracking.handTrackingAvailable ? "middle finger on thumb, then snap it out" : "look at one and pinch")
+                      detail: tracking.handTrackingAvailable ? "middle finger on thumb, then snap it out" : "look at one and tap your fingers")
             }
         case 1:
             let robots = combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isTargetable }
