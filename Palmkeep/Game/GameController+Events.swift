@@ -12,12 +12,15 @@ enum GridEvent: String, CaseIterable {
     case zeroG
     /// After a warning, a laser wall sweeps across the board and fries every robot on the ground, both sides'.
     case laser
+    /// Hover cars cut across the board in lit lanes and knock off whatever's in the way (GameController+Traffic).
+    case traffic
 
     var title: String {
         switch self {
         case .emp: return "EMP BURST"
         case .zeroG: return "GRAVITY GLITCH"
         case .laser: return "LASER SWEEP"
+        case .traffic: return "HOVER TRAFFIC"
         }
     }
 
@@ -27,22 +30,36 @@ enum GridEvent: String, CaseIterable {
         case .emp: return "EMP burst"
         case .zeroG: return "Gravity glitch"
         case .laser: return "Laser sweep"
+        case .traffic: return "Hover traffic"
         }
     }
 
-    /// Seconds it lasts once it starts (the laser's includes its warning).
+    /// Seconds it lasts once it starts (the laser's includes its warning; traffic's is per level,
+    /// GameController.eventLength).
     var length: Float {
         switch self {
         case .emp: return Tuning.empLength
         case .zeroG: return Tuning.zeroGLength
         case .laser: return Tuning.laserWarning + Tuning.laserSweep
+        case .traffic: return Tuning.trafficWarning + Tuning.trafficCross + Tuning.trafficStagger
         }
     }
 
-    /// The events a level can roll: none before level 3, the laser from the second district.
+    /// The events a level can roll, one more kind every district or so: none before level 3,
+    /// hover traffic from Skyline (level 5), the laser from level 6.
     static func pool(for level: Level) -> [GridEvent] {
         guard level.id >= 3 else { return [] }
-        return level.district == 0 ? [.emp, .zeroG] : allCases
+        if level.district == 0 { return [.emp, .zeroG] }
+        return level.id >= 6 ? allCases : [.emp, .zeroG, .traffic]
+    }
+
+    /// The first campaign level that rolls this event (the brief marks it new there).
+    var firstLevel: Int? { Campaign.levels.first { GridEvent.pool(for: $0).contains(self) }?.id }
+
+    /// Seconds between events: 36 on level 3, a second and a half less every level after, so the
+    /// city gets busier as you go (24 by the Overlord).
+    static func gap(for level: Level) -> Float {
+        max(22, Tuning.eventEvery - 1.5 * Float(max(level.id - 3, 0)))
     }
 }
 
@@ -85,17 +102,19 @@ extension GameController {
         event.time += dt
         activeEvent = event
         if event.kind == .laser { tickLaser(dt: dt) }
-        let left = Int((event.kind.length - event.time).rounded(.up))
+        if event.kind == .traffic { tickTraffic(time: event.time) }
+        let length = eventLength(event.kind)
+        let left = Int((length - event.time).rounded(.up))
         let line = event.kind == .laser && event.time < Tuning.laserWarning ? "\(event.kind.label) in \(left)" : "\(event.kind.label) · \(left)s"
         if line != eventLine { eventLine = line }
-        if event.time >= event.kind.length { endEvent() }
+        if event.time >= length { endEvent() }
     }
 
     func startEvent(_ kind: GridEvent) {
         lastEvent = kind
         activeEvent = ActiveEvent(kind: kind)
-        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : Tuning.eventEvery + Float.random(in: -4...4)
-        nextEvent = battleTime + kind.length + gap
+        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : GridEvent.gap(for: level) + Float.random(in: -4...4)
+        nextEvent = battleTime + eventLength(kind) + gap
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {
         case .emp:
@@ -117,14 +136,22 @@ extension GameController {
             popup(kind.title, at: at, style: .banner, tone: .red, detail: "KEEP YOUR ROBOTS BACK", life: 2)
             showLaser()
             play(.alarm)
+        case .traffic:
+            popup(kind.title, at: at, style: .banner, tone: .gold, detail: "CLEAR THE LIT LANES", life: 2)
+            startTraffic()
+            play(.horn)
         }
     }
+
+    /// How long an event runs on this level.
+    func eventLength(_ kind: GridEvent) -> Float { kind == .traffic ? trafficLength : kind.length }
 
     func endEvent() {
         guard activeEvent != nil else { return }
         activeEvent = nil
         laser?.removeFromParent()
         laser = nil
+        endTraffic()
         eventLine = nil
     }
 

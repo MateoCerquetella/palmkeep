@@ -39,8 +39,12 @@ final class City {
         var height: Float
     }
 
-    /// Before any wall is found (or without permission to look): one window ahead of you.
-    static let fallbackWindow = Window(center: SIMD3<Float>(0, 1.45, -2.6), facing: SIMD3<Float>(0, 0, 1), width: 2.4, height: 1.5)
+    /// Before any wall is found (or without permission to look): one wide window ahead of you,
+    /// a backdrop round the menu.
+    static let fallbackWindow = Window(center: SIMD3<Float>(0, 1.6, -2.8), facing: SIMD3<Float>(0, 0, 1), width: 3.2, height: 1.8)
+    /// Through the walls, your room is a penthouse: the city sits this much lower, so the windows
+    /// look out over the near rooftops at the skyline instead of into the next tower's wall.
+    static let penthouseDrop: Float = 28
     /// At most this many windows, the nearest walls first.
     static let maxWindows = 6
 
@@ -55,6 +59,7 @@ final class City {
     /// Through your walls, or all round you.
     func show(throughWalls on: Bool) {
         throughWalls = on
+        world.position.y = on ? -Self.penthouseDrop : 0
         if on {
             world.components.set(WorldComponent())
         } else {

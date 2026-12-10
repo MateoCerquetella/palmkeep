@@ -32,6 +32,7 @@ extension GameController {
         removeSupply()
         nextSupply = Tuning.firstSupply
         endEvent()
+        clearSkyway()
         lastEvent = nil
         nextEvent = gauntlet?.twist == .storm ? Tuning.stormFirst : Tuning.firstEvent
         updateChallenge()
@@ -331,6 +332,7 @@ extension GameController {
         tickBossAbilities(dt: dt)
         tickSupply(dt: dt)
         tickEvents(dt: dt)
+        tickSkyway(dt: dt)
         Profile.measure("room") {
             tickBreach(dt: dt)
             tickNests(dt: dt)

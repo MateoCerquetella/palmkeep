@@ -688,6 +688,27 @@ struct BriefView: View {
                 } else {
                     RowDivider()
                     BonusLine(game: game, level: level)
+                    let hazards = GridEvent.pool(for: level)
+                    if !hazards.isEmpty {
+                        RowDivider()
+                        InfoRow(symbol: "bolt.trianglebadge.exclamationmark.fill", label: "Grid events", tint: Look.gold) {
+                            HStack(spacing: 8) {
+                                ForEach(hazards, id: \.self) { event in
+                                    HStack(spacing: 5) {
+                                        Text(event.label).font(Look.font(16, .semibold)).foregroundStyle(.white)
+                                        if event.firstLevel == level.id {
+                                            Text("New").font(Look.font(13, .bold)).foregroundStyle(Look.gold)
+                                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                                .background(Look.gold.opacity(0.18), in: Capsule())
+                                        }
+                                    }
+                                }
+                                Text("every \(Int(GridEvent.gap(for: level))) s").font(Look.font(15)).foregroundStyle(Look.secondary)
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                        }
+                    }
                 }
                 RowDivider()
                 InfoRow(symbol: "dial.medium.fill", label: "Difficulty", tint: Look.secondary) {

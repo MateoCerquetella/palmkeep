@@ -212,6 +212,11 @@ final class GameController {
     @ObservationIgnored var lastEvent: GridEvent?
     @ObservationIgnored var nextEvent = Tuning.firstEvent
     @ObservationIgnored var laser: Entity?
+    /// Hover traffic's cars and their lanes, while it runs (GameController+Traffic).
+    @ObservationIgnored var traffic: [TrafficRun] = []
+    /// Skyway flybys overhead (scenery), and the seconds to the next.
+    @ObservationIgnored var flybys: [Flyby] = []
+    @ObservationIgnored var nextFlyby: Float = 3
     /// The running event on the scoreboard ("Laser sweep in 2"), nil when there's none.
     var eventLine: String?
     /// The card whose mod an upgrade just switched on (the deck screen celebrates it).

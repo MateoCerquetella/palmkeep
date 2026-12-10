@@ -914,6 +914,11 @@ func eventChecks() {
           "levels 1 and 2 have no grid events")
     check(!GridEvent.pool(for: Campaign.levels[2]).contains(.laser) && Campaign.levels.contains { GridEvent.pool(for: $0).contains(.laser) },
           "the laser waits for the second district")
+    check(!GridEvent.pool(for: Campaign.levels[3]).contains(.traffic) && GridEvent.pool(for: Campaign.levels[4]) == [.emp, .zeroG, .traffic]
+          && GridEvent.pool(for: Campaign.levels[5]).contains(.laser),
+          "each district adds hazards: hover traffic on Skyline, the laser after it")
+    let gaps = Campaign.levels.dropFirst(2).map { GridEvent.gap(for: $0) }
+    check(zip(gaps, gaps.dropFirst()).allSatisfy { $0 > $1 }, "and events come quicker every level (\(Int(gaps.first!)) s to \(Int(gaps.last!)) s)")
 
     let w = World()
     w.setUp(level: 6)
@@ -969,6 +974,43 @@ func eventChecks() {
           "the sweep burns a robot of each side exactly once (\(burnt))")
     check(flyer.hp == hp.2, "and flies under nothing: drones are above it")
     check(g.laser == nil && g.activeEvent == nil, "then the wall is gone")
+
+    // Hover traffic: a lane blinks, then a car knocks off what's in it, theirs and yours; only
+    // theirs pay energy. Robots out of the lane are left alone.
+    for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
+    g.combatants.removeAll { $0.role == .unit }
+    w.idle(0.7)
+    let laneZ: Float = 0.05
+    let runner = g.spawn(.troopers, team: .enemy, at: SIMD3(0.02, 0, laneZ), cardLevel: 1, count: 1).first!
+    let yours = g.spawn(.troopers, team: .player, at: SIMD3(-0.06, 0, laneZ), cardLevel: 1, count: 1).first!
+    let clear = g.spawn(.troopers, team: .enemy, at: SIMD3(0, 0, laneZ + 0.12), cardLevel: 1, count: 1).first!
+    w.idle(0.5)
+    // Everything held still (turrets too), so only the car touches them.
+    for c in g.combatants where c.isStructure || [runner, yours, clear].contains(where: { $0 === c }) {
+        if c.role == .unit { g.breakShield(c) }
+        c.stun = 100
+        g.setState(c, .stunned)
+    }
+    let ringOuts = g.stats.ringOuts
+    g.startEvent(.traffic)
+    check(g.traffic.count == GridEvent.trafficCars(district: g.level.district), "traffic sends \(g.traffic.count) cars")
+    g.traffic = [TrafficRun(z: laneZ, way: 1, start: 0)]
+    w.idle(Tuning.trafficWarning - 0.3)
+    check(g.board.map { $0.findEntity(named: "trafficLane") != nil } ?? false && runner.state == .stunned && yours.state == .stunned,
+          "its lane lights up before the car comes")
+    w.idle(Tuning.trafficCross + 0.1)
+    check(g.board.map { $0.findEntity(named: "trafficCar") != nil } ?? false || ![runner, yours].allSatisfy { $0.state == .stunned },
+          "then a car crosses")
+    w.idle(0.8)
+    // (Checked as they go over: a tough one of theirs may survive the fall and climb back.)
+    check([runner, yours].allSatisfy { !$0.isAlive || (abs($0.position.x) > Layout.halfWidth && ($0.state == .falling || $0.state == .airborne)) },
+          "and knocks both sides' robots in its lane off the table")
+    w.idle(1.2)
+    check(clear.isAlive && clear.state == .stunned, "robots out of the lane are left alone")
+    check(g.stats.ringOuts == ringOuts + 1, "only theirs count as ring-outs and pay energy (\(g.stats.ringOuts - ringOuts))")
+    w.idle(1)
+    check(g.activeEvent == nil && g.traffic.isEmpty && g.board.map { $0.findEntity(named: "trafficLane") == nil && $0.findEntity(named: "trafficCar") == nil } ?? true,
+          "then the road is clear")
 
     g.startEvent(.laser)
     g.prepareLevel(6)
@@ -1959,6 +2001,9 @@ func cityChecks() {
     city.show(throughWalls: true)
     check(city.world.components.has(WorldComponent.self) && !city.roof.isEnabled && city.windows.isEnabled,
           "through your walls: the city is a world seen through windows, and no rooftop")
+    let nearTops = city.world.children.filter { e in City.towerNames.contains { e.name.contains($0) } }
+        .map { $0.visualBounds(relativeTo: city.root) }.filter { simd_length(SIMD2(($0.min.x + $0.max.x) / 2, ($0.min.z + $0.max.z) / 2)) < 60 }
+    check(!nearTops.isEmpty && nearTops.allSatisfy { $0.max.y < 1.5 }, "from your penthouse, the nearest towers' roofs are below your eyes")
     check(city.windowFrames.count == 1 && simd_distance(city.windowFrames[0].position, City.fallbackWindow.center) < 1e-4,
           "before any wall is found: one window ahead of you")
     let pane = city.windowFrames[0].findEntity(named: "pane")
@@ -1991,6 +2036,7 @@ func cityChecks() {
     city.show(throughWalls: false)
     check(!city.world.components.has(WorldComponent.self) && city.roof.isEnabled && !city.windows.isEnabled,
           "all round you: the city replaces the room, and you're on the rooftop")
+    check(city.world.position.y == 0, "at the rooftop's height")
 }
 
 @MainActor

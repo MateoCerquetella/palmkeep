@@ -149,13 +149,13 @@ extension GameController {
         }
         if c.stats.heavy {
             if interruptStomp(c) {
-                damage(c, flickDamage, from: nil, team: .player)
+                damage(c, flickDamage, from: nil, team: c.team.opponent)
                 return
             }
             c.position += dir * 0.015
             c.stun = 0.6
             setState(c, .stunned)
-            damage(c, flickDamage, from: nil, team: .player)
+            damage(c, flickDamage, from: nil, team: c.team.opponent)
             popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
             return
         }
@@ -201,13 +201,13 @@ extension GameController {
             guard d < c.stats.radius + other.stats.radius + 0.004, c.position.y < (other.isStructure ? 0.08 : 0.04) else { continue }
             c.bowled.insert(other.id)
             let hit: Float = other.isStructure ? 70 : 30
-            damage(other, hit, from: nil, team: .player)
+            damage(other, hit, from: nil, team: c.team.opponent)
             effects.impact(at: other.aimPoint, color: Palette.gold)
             play(.punch, at: other.position)
             if other.role == .unit && !other.stats.heavy && other.isAlive {
                 launch(other, along: simd_normalize(c.velocity.flat + SIMD3<Float>(0, 0, 1e-4)), power: 0.9)
             }
-            if c.bowled.count == 2 {
+            if c.bowled.count == 2 && c.team == .enemy {
                 stats.strikes += 1
                 popup("STRIKE!", at: other.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold)
             }
@@ -234,7 +234,7 @@ extension GameController {
             setState(c, .stunned)
             effects.puff(at: c.position + SIMD3<Float>(0, 0.004, 0), color: Palette.smoke, count: 4, size: 0.003, speed: 0.05)
             play(.thud, at: c.position)
-            damage(c, hurt, from: nil, team: .player)
+            damage(c, hurt, from: nil, team: c.team.opponent)
         } else {
             // Over the edge, or down a pit.
             c.toughFall = survivesFall(c)
@@ -247,6 +247,12 @@ extension GameController {
             }
             setState(c, .falling)
             c.healthBar?.holder.isEnabled = false
+            if c.team == .player {
+                // One of yours, run over by the traffic: lost, and nothing for it.
+                popup("RUN OVER", at: c.position + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .red, life: 1)
+                play(.fall, at: c.position)
+                return
+            }
             stats.ringOuts += 1
             // Where the label goes: the edge it went over, or right there if it was out in the room.
             let edge = Layout.inBounds(c.position, margin: 0.05)
