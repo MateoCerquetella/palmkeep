@@ -52,6 +52,8 @@ struct ContentView: View {
         appModel.cityOpening = true
         defer { appModel.cityOpening = false }
         _ = await openImmersiveSpace(id: AppModel.cityID)
+        // A fight was asked for while the city was opening: make way for it.
+        if appModel.immersiveState != .closed { await dismissImmersiveSpace() }
     }
 
     #if DEBUG
@@ -78,8 +80,13 @@ struct ContentView: View {
     private func play() async {
         guard appModel.immersiveState == .closed else { return }
         appModel.immersiveState = .inTransition
-        // One space at a time: the city goes, then your room comes back with the board.
-        if appModel.cityOpen || appModel.cityOpening { await dismissImmersiveSpace() }
+        // One space at a time: the city goes (once it has finished opening, if it was), then your
+        // room comes back with the board.
+        for _ in 0..<40 where appModel.cityOpening { try? await Task.sleep(for: .seconds(0.1)) }
+        if appModel.cityOpen {
+            await dismissImmersiveSpace()
+            for _ in 0..<30 where appModel.cityOpen { try? await Task.sleep(for: .seconds(0.1)) }
+        }
         switch await openImmersiveSpace(id: AppModel.arenaID) {
         case .opened: break
         default: appModel.immersiveState = .closed
