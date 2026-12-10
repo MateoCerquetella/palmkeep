@@ -650,15 +650,13 @@ struct CardTile: View {
                         Button {
                             buy(cost)
                         } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "arrow.up.circle.fill")
-                                Text(short > 0 ? "Lv \(level + 1)" : "Upgrade to Lv \(level + 1)")
-                                Spacer(minLength: 4)
-                                if short > 0 {
-                                    Text("need \(short)").foregroundStyle(Look.red)
-                                }
+                            // Short words, fixed: a tile is narrow and a truncated "Upgra…" reads as broken.
+                            HStack(spacing: 6) {
+                                Text(short > 0 ? "Need \(short)" : "Upgrade").fixedSize()
+                                    .foregroundStyle(short > 0 ? Look.red : Look.plate)
+                                Spacer(minLength: 0)
                                 Image(systemName: "gearshape.2.fill")
-                                Text("\(cost)").font(Look.digits(16)).monospacedDigit()
+                                Text("\(cost)").font(Look.digits(15)).monospacedDigit().fixedSize()
                             }
                             .font(Look.text(.callout, .bold))
                             .lineLimit(1)
