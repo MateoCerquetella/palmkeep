@@ -77,7 +77,10 @@ struct ArenaView: View {
             await appModel.tracking.start()
         }
         #if DEBUG
-        .task { await Demo.run(game) }
+        .task {
+            Demo.finishInCity = { quitToLevels() }
+            await Demo.run(game)
+        }
         #endif
         .onChange(of: game.phase) { old, new in
             // Once the board is down, the launcher steps aside; the menu button brings it back.

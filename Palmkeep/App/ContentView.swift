@@ -46,12 +46,15 @@ struct ContentView: View {
     /// Neon City round the launcher, if it's on and no fight is open.
     private func openCity() async {
         #if DEBUG
-        if Demo.enabled && !Demo.isShowcase { return }
+        // The demo runs straight into fights; the showcase opens the city only for its last shot.
+        if Demo.enabled && !Demo.cityPending { return }
         #endif
         guard appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
         appModel.cityOpening = true
         defer { appModel.cityOpening = false }
-        _ = await openImmersiveSpace(id: AppModel.cityID)
+        print("Palmkeep: opening Neon City")
+        let result = await openImmersiveSpace(id: AppModel.cityID)
+        print("Palmkeep: Neon City \(result == .opened ? "open" : "didn't open")")
         // A fight was asked for while the city was opening: make way for it.
         if appModel.immersiveState != .closed { await dismissImmersiveSpace() }
     }
@@ -59,10 +62,20 @@ struct ContentView: View {
     #if DEBUG
     private func enterForDemo() async {
         guard Demo.enabled else { return }
+        if Demo.cityPending {
+            // Back from the last fight: Neon City behind the launcher, then done.
+            for _ in 0..<100 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }
+            await openCity()
+            try? await Task.sleep(for: .seconds(6))
+            await Demo.shot("0-city", appModel.game)
+            print("PALMKEEP_SHOT done")
+            return
+        }
+        guard !Demo.launcherShotsTaken else { return }
+        Demo.launcherShotsTaken = true
         if Demo.isShowcase {
             // The launcher's own App Store shots: the level grid, then the other tabs, in Neon City.
             Demo.fillProgress(appModel.game)
-            await openCity()
             try? await Task.sleep(for: .seconds(4))
             await Demo.shot("0-launcher", appModel.game)
             let shots: [(AppModel.LauncherTab, String)] = [(.deck, "0-deck"), (.feats, "0-feats"), (.settings, "0-settings")]

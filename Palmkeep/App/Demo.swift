@@ -11,6 +11,10 @@ import simd
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     static var isShowcase: Bool { enabled && stage == "showcase" }
+    /// The showcase's last shot is Neon City: it closes the fight (this) and the launcher takes it.
+    static var finishInCity: (() -> Void)?
+    static var cityPending = false
+    static var launcherShotsTaken = false
     private static var stage: String {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
@@ -261,7 +265,13 @@ enum Demo {
         }
         try? await Task.sleep(for: .seconds(4.5))
         await shot("9-augments", game)
-        print("PALMKEEP_SHOT done")
+        // Last, Neon City round the launcher (ContentView takes that shot and says done).
+        if let finish = finishInCity {
+            cityPending = true
+            finish()
+        } else {
+            print("PALMKEEP_SHOT done")
+        }
     }
 }
 

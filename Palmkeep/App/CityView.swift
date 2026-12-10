@@ -10,10 +10,12 @@ struct CityView: View {
         let game = appModel.game
         RealityView { content in
             await Art.preload()
+            print("Palmkeep: building Neon City")
             city.build()
+            print("Palmkeep: Neon City built")
             city.root.removeFromParent()
             content.add(city.root)
-            #if os(visionOS)
+            #if os(visionOS) && !targetEnvironment(simulator)
             if city.root.findEntity(named: "rain") == nil {
                 let rain = Entity()
                 rain.name = "rain"
