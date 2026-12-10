@@ -476,62 +476,6 @@ enum Models {
         return (try? MeshResource.generate(from: [d])) ?? cylinder(0.0016, outer)
     }
 
-    /// An open ring of wall, seen from inside: a panorama band round the viewer. `u` runs once
-    /// round (left to right as you turn right), `v` from the bottom edge (0) to the top (1).
-    static func band(radius: Float, bottom: Float, top: Float, segments: Int = 96, name: String) -> MeshResource {
-        var positions: [SIMD3<Float>] = []
-        var normals: [SIMD3<Float>] = []
-        var uvs: [SIMD2<Float>] = []
-        var indices: [UInt32] = []
-        for i in 0...segments {
-            let k = Float(i) / Float(segments)
-            let a = k * 2 * .pi
-            let out = SIMD3<Float>(sin(a), 0, cos(a))
-            for (y, v) in [(bottom, Float(0)), (top, Float(1))] {
-                positions.append(out * radius + SIMD3<Float>(0, y, 0))
-                normals.append(-out)
-                uvs.append(SIMD2<Float>(1 - k, v))
-            }
-        }
-        for i in 0..<segments {
-            let b0 = UInt32(2 * i), t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3
-            // Both windings: it's seen from inside whichever way the renderer culls.
-            indices += [b0, t0, b1, b1, t0, t1, b0, b1, t0, b1, t1, t0]
-        }
-        var d = MeshDescriptor(name: name)
-        d.positions = MeshBuffers.Positions(positions)
-        d.normals = MeshBuffers.Normals(normals)
-        d.textureCoordinates = MeshBuffers.TextureCoordinates(uvs)
-        d.primitives = .triangles(indices)
-        return (try? MeshResource.generate(from: [d])) ?? cylinder(top - bottom, radius)
-    }
-
-    /// A traffic lane: `count` short dashes of light spaced round a circle, each a small upright
-    /// quad facing the middle (seen from both sides). One mesh, so a whole lane is one entity.
-    static func dashRing(radius: Float, count: Int, length: Float, thickness: Float, name: String) -> MeshResource {
-        var positions: [SIMD3<Float>] = []
-        var normals: [SIMD3<Float>] = []
-        var indices: [UInt32] = []
-        for i in 0..<count {
-            let a = Float(i) / Float(count) * 2 * .pi
-            let half = length / radius / 2
-            let p0 = SIMD3<Float>(sin(a - half), 0, cos(a - half)) * radius
-            let p1 = SIMD3<Float>(sin(a + half), 0, cos(a + half)) * radius
-            let up = SIMD3<Float>(0, thickness / 2, 0)
-            let base = UInt32(positions.count)
-            positions += [p0 - up, p0 + up, p1 - up, p1 + up]
-            let n = -SIMD3<Float>(sin(a), 0, cos(a))
-            normals += [n, n, n, n]
-            indices += [base, base + 1, base + 2, base + 2, base + 1, base + 3,
-                        base, base + 2, base + 1, base + 2, base + 3, base + 1]
-        }
-        var d = MeshDescriptor(name: name)
-        d.positions = MeshBuffers.Positions(positions)
-        d.normals = MeshBuffers.Normals(normals)
-        d.primitives = .triangles(indices)
-        return (try? MeshResource.generate(from: [d])) ?? box(length, thickness, thickness)
-    }
-
     static func bolt(_ color: UIColor) -> Entity {
         let root = Entity()
         // One opaque streak: a see-through halo on every shot in the air is overdraw for nothing.

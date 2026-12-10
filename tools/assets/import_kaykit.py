@@ -91,14 +91,9 @@ CHARACTERS = {
              lambda arm: seat_pilot(arm, "Punk", "Idle_Gun", ("Punk_Body", "Punk_Head"))),
 }
 
-
-# Night city buildings: glass dropped (it's a dark see-through sheet over the lit rooms: costly to
-# draw and it dims them), the street slab dropped, the lit rooms glowing, every other texture
-# darkened for night and shrunk, and the window-frame detail halved.
-DOWNTOWN = {"free": True, "drop": ["MI_Glass", "MI_Asphalt"], "night": 0.32, "decimate": 0.5,
-            "glow": {"MI_FakeInterior_1": 1.4, "MI_FakeInterior_2": 1.2, "MI_FakeInterior_3": 0.45,
-                     "MI_FakeInterior_4": 0.25}}
-DOWNTOWN_FAR = {**DOWNTOWN, "decimate": 0.15, "texture": 512}
+SKYLINE = {"tint": {"_defaultMat": (0.07, 0.075, 0.095), "border": (0.035, 0.037, 0.045), "window": (0.1, 0.62, 0.85),
+                    "trim": (0.85, 0.1, 0.62), "roof": (0.05, 0.055, 0.07)},
+           "glow": {"window": 0.9, "trim": 1.6}}
 
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
@@ -137,6 +132,8 @@ PROPS = {
     "PropContainer": ([KIT + "#Props_ContainerFull"], ("h", 0.03)),
     "PropLaser": ([KIT + "#Props_Laser"], ("h", 0.035)),
     # Cyberpunk street dressing (Quaternius sci-fi and cyberpunk props, Kenney's speeder as a parked hover car).
+    "PropNeonSign": (["quaternius/CyberpunkSigns.glb#Sign_4"], ("h", 0.05), {"glow": {"Texture_Signs": 1.6}}),
+    "PropHoloSign": (["quaternius/CyberpunkSigns.glb#Sign_1"], ("h", 0.026), {"glow": {"Texture_Signs": 1.6}}),
     "PropStreetLamp": (["quaternius/StreetLight.glb"], ("h", 0.075), {"free": True, "glow": {"Light": 3.0}}),
     "PropAirCon": (["quaternius/AirConditioner.glb"], ("h", 0.022)),
     "PropDumpster": (["quaternius/Dumpster.glb"], ("h", 0.034)),
@@ -146,18 +143,12 @@ PROPS = {
     "PropTrashcan": (["quaternius/TrashcanLarge.glb"], ("h", 0.024)),
     "PropRelay": (["quaternius/TV.glb"], ("h", 0.045), {"glow": {"Texture_Signs": 1.2}}),
     "PropHoverCar": (["kenney/CraftSpeeder.glb"], ("h", 0.02), {"free": True}),
-    "PropNeonSign": (["quaternius/CyberpunkSigns.glb#Sign_4"], ("h", 0.05), {"glow": {"Texture_Signs": 1.6}}),
-    "PropHoloSign": (["quaternius/CyberpunkSigns.glb#Sign_1"], ("h", 0.026), {"glow": {"Texture_Signs": 1.6}}),
-    # Neon City's buildings: Quaternius' Downtown City MegaKit (standard, CC0), its three whole
-    # buildings at night (their fake-interior windows lit, the rest darkened), saved as
-    # quaternius/downtown/<Name>.gltf with the kit's textures beside them. Real size (m).
-    "CityTowerA": (["quaternius/downtown/Building_Large_2.gltf"], ("h", 28.0), DOWNTOWN),
-    "CityTowerB": (["quaternius/downtown/Building_Medium_2_001.gltf"], ("h", 25.0), DOWNTOWN),
-    "CityTowerC": (["quaternius/downtown/Building_Small_1.gltf"], ("h", 17.0), DOWNTOWN),
-    # The same three for the far rings: a sixth of the triangles, smaller textures.
-    "CityTowerAFar": (["quaternius/downtown/Building_Large_2.gltf"], ("h", 28.0), DOWNTOWN_FAR),
-    "CityTowerBFar": (["quaternius/downtown/Building_Medium_2_001.gltf"], ("h", 25.0), DOWNTOWN_FAR),
-    "CityTowerCFar": (["quaternius/downtown/Building_Small_1.gltf"], ("h", 17.0), DOWNTOWN_FAR),
+    # Skyline round the board: Kenney City Kit towers at night, dark concrete, lit cyan windows, magenta trim.
+    "Skyline1": (["kenney/SkyscraperA.glb"], ("h", 0.25), SKYLINE),
+    "Skyline2": (["kenney/SkyscraperB.glb"], ("h", 0.21), SKYLINE),
+    "Skyline3": (["kenney/SkyscraperC.glb"], ("h", 0.18), SKYLINE),
+    "Skyline4": (["kenney/SkyscraperD.glb"], ("h", 0.15), SKYLINE),
+    "Skyline5": (["kenney/LargeBuilding.glb"], ("h", 0.12), SKYLINE),
     # Flying units: spaceships hovering in the air, so centred on their middle; nose to RealityKit +Z, 6 cm long.
     "ShipPlayer": (["quaternius/SpaceshipFighter.glb"], ("l", 0.06), {"free": True, "center": True}),
     # The raider's palette texture becomes flat colours so its rust panels take the team colour.
@@ -655,16 +646,11 @@ def build_prop(name, spec):
     pivot.scale = (s, s, s)
     if opts.get("flat"):
         flatten_atlas(objs)
-    drop_faces(objs, opts.get("drop", []))
-    if opts.get("night"):
-        night(opts["night"], keep=set(opts.get("glow", {})), size=opts.get("texture", 1024))
     split_dark(opts.get("split_dark", {}))
     tint(opts.get("tint", {}))
     glow(opts.get("glow", {}))
     apart = {o.name: opts["apart"][o.name] for o in objs if o.name in opts.get("apart", {})}
     join_static(name, apart)
-    if opts.get("decimate"):
-        decimate(name + "Mesh", opts["decimate"])
     export(name, animated=False)
 
 
@@ -710,85 +696,6 @@ def flatten_atlas(objs):
 
 
 PIXELS = {}
-
-
-def drop_faces(objs, materials):
-    """Delete the faces drawn with these materials (by name)."""
-    if not materials:
-        return
-    import bmesh
-    for o in objs:
-        if o.type != "MESH":
-            continue
-        slots = {i for i, m in enumerate(o.data.materials) if m and m.name.rsplit(".", 1)[0] in materials}
-        if not slots:
-            continue
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in slots], context="FACES")
-        bm.to_mesh(o.data)
-        bm.free()
-
-
-def night(k, keep=(), size=1024):
-    """Night colours: every base-colour texture (but those of the materials in keep, which glow)
-    darkened by k and shrunk to at most size px; normal and roughness maps unhooked (too fine to see
-    from across a street, and a lot of texture memory)."""
-    import numpy as np
-    lit = set()
-    for m in bpy.data.materials:
-        if m.name.rsplit(".", 1)[0] in keep and m.node_tree:
-            lit |= {n.image.name for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image}
-    for m in bpy.data.materials:
-        bsdf = m.node_tree and next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if not bsdf:
-            continue
-        # The kit tints its textures by vertex colour through a Mix node, which USD's preview
-        # surface can't carry (the texture would be lost): wire the texture straight in.
-        base = bsdf.inputs["Base Color"]
-        if base.is_linked and base.links[0].from_node.type == "MIX":
-            tex = next((l.from_node for i in base.links[0].from_node.inputs for l in i.links
-                        if l.from_node.type == "TEX_IMAGE"), None)
-            if tex:
-                m.node_tree.links.new(tex.outputs["Color"], base)
-        for socket in ("Normal", "Roughness", "Metallic"):
-            for link in list(bsdf.inputs[socket].links):
-                m.node_tree.links.remove(link)
-        bsdf.inputs["Roughness"].default_value = 0.85
-        bsdf.inputs["Metallic"].default_value = 0.0
-    for img in bpy.data.images:
-        if img.size[0] == 0:
-            continue
-        if max(img.size) > size:
-            img.scale(*(max(1, v * size // max(img.size)) for v in img.size))
-        if img.name not in lit:
-            px = np.empty(len(img.pixels), dtype=np.float32)
-            img.pixels.foreach_get(px)
-            px = px.reshape(-1, 4)
-            px[:, :3] *= k
-            img.pixels.foreach_set(px.ravel())
-        img.update()
-        img.filepath_raw = os.path.join(tempfile.gettempdir(), "pk-night-" + bpy.path.clean_name(img.name) + ".jpg")
-        img.file_format = "JPEG"
-        bpy.context.scene.render.image_settings.quality = 85
-        img.save()
-        if img.packed_file:  # the exporter writes packed data (the original) over what's on disk
-            img.unpack(method="REMOVE")
-        img.reload()
-
-
-def decimate(obj_name, ratio):
-    """Collapse-decimate a mesh to ratio of its triangles (fine trim detail, seen from far off)."""
-    o = bpy.data.objects[obj_name]
-    mod = o.modifiers.new("decimate", "DECIMATE")
-    mod.ratio = ratio
-    with bpy.context.temp_override(object=o, active_object=o):
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    # The kit's wear colours and spare UV sets aren't used once its textures are wired straight in.
-    for a in list(o.data.color_attributes):
-        o.data.color_attributes.remove(a)
-    while len(o.data.uv_layers) > 1:
-        o.data.uv_layers.remove(o.data.uv_layers[-1])
 
 
 def glow(materials):
@@ -978,11 +885,8 @@ def build_market(name="Market"):
 
 def export(name, animated):
     path = os.path.join(OUT, f"{name}.usdz")
-    textured = any(i.size[0] for i in bpy.data.images)
-    # Blender's USDZ writer leaves textures out: export a .usdc and its textures/ folder, then pack.
-    stage = os.path.join(tempfile.mkdtemp(), f"{name}.usdc") if textured else path
     bpy.ops.wm.usd_export(
-        filepath=stage,
+        filepath=path,
         selected_objects_only=False,
         export_materials=True,
         generate_preview_surface=True,
@@ -999,32 +903,11 @@ def export(name, animated):
         triangulate_meshes=True,
         accessibility_label=name,
     )
-    if textured:
-        pack_usdz(stage, path)
     tris = 0
     for o in bpy.context.scene.objects:
         if o.type == "MESH":
             tris += sum(len(p.vertices) - 2 for p in o.data.polygons)
     print(f"EXPORTED {name}.usdz  ~{tris} tris  {os.path.getsize(path) // 1024} KB")
-
-
-def pack_usdz(usdc, out):
-    """A USDZ is an uncompressed zip whose files each start on a 64-byte boundary: the .usdc first,
-    then everything in its textures/ folder (which it references as ./textures/...)."""
-    import zipfile
-    root = os.path.dirname(usdc)
-    files = [os.path.basename(usdc)]
-    tex = os.path.join(root, "textures")
-    if os.path.isdir(tex):
-        files += ["textures/" + f for f in sorted(os.listdir(tex))]
-    with open(out, "wb") as fp, zipfile.ZipFile(fp, "w", zipfile.ZIP_STORED) as z:
-        for f in files:
-            info = zipfile.ZipInfo(f, date_time=(2026, 1, 1, 0, 0, 0))
-            start = fp.tell() + 30 + len(f.encode())
-            pad = (-(start + 4)) % 64
-            info.extra = b"\x86\x19" + pad.to_bytes(2, "little") + b"\0" * pad
-            z.writestr(info, open(os.path.join(root, f), "rb").read())
-    print(f"PACKED {os.path.basename(out)}: {files}")
 
 
 CLIP_TABLES = {}

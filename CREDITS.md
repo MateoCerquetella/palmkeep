@@ -29,18 +29,17 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   (board props)
 - Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
   [Spaceship](https://poly.pizza/m/uCeLfsdmNP) (ShipEnemy, from Ultimate Spaceships)
-- Street dressing: [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
+- Street dressing: [Cyberpunk Signs](https://poly.pizza/m/rsZJjigt1X) (neon and holo signs),
+  [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
   [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),
   [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),
   [Trashcan Large](https://poly.pizza/m/eYNKnGlhon) and [TV](https://poly.pizza/m/mBGTVozH1u) (the relay box)
 
-Neon City's hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from Poly Pizza: Space Kit
-[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM).
-
-Neon City's buildings are **Quaternius**' [Downtown City MegaKit](https://quaternius.com/packs/downtowncitymegakit.html)
-(standard, CC0): its three whole buildings, at night (rooms lit, the rest darkened, glass and fine trim
-thinned; `tools/assets/import_kaykit.py`, DOWNTOWN). Its neon signs are Quaternius'
-[Cyberpunk Signs](https://poly.pizza/m/rsZJjigt1X).
+The towers of Neon City (round the launcher) and its hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
+Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper](https://poly.pizza/m/JTsKOSB23Y),
+[Skyscraper](https://poly.pizza/m/XST1j6kYsL), [Skyscraper](https://poly.pizza/m/obYD8hWLTZ) and
+[Large Building](https://poly.pizza/m/h7Jaq7bqMq) (recoloured for night), and Space Kit
+[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM) (the hover car).
 
 The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**
 ([kaylousberg.com](https://kaylousberg.com)), also CC0.

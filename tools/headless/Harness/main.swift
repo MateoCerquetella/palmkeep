@@ -1936,56 +1936,14 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
-    check(city.towers.count >= 50, "rings of city buildings stand round you (\(city.towers.count))")
-    check(city.towers.allSatisfy { t in
-        t.entity.findEntity(named: City.buildings[t.kind].name + (t.ring == 0 ? "" : "Far")) != nil
-    }, "the near ring uses the detailed buildings, the far rings their low-detail copies")
-    let faces = city.towers.map { t -> Float in
-        simd_dot(t.entity.orientation.act(SIMD3<Float>(0, 0, 1)), simd_normalize(SIMD3<Float>(-t.entity.position.x, 0, -t.entity.position.z)))
+    let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
+    check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
+    check(city.cars.count == 8, "hover cars circle between them")
+    let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
+        let b = t.visualBounds(relativeTo: city.root)
+        return simd_length(SIMD2(t.position.x, t.position.z)) - max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5
     }
-    check(faces.allSatisfy { $0 > 0.999 }, "every one turns its lit front to you (worst \(faces.min() ?? 0))")
-    check(city.towers.allSatisfy { t in let s = t.entity.scale; return abs(s.x - s.y) < 1e-4 && abs(s.z - s.y) < 1e-4 },
-          "scaled evenly, never stretched")
-    check(city.towers.allSatisfy { t in t.entity.scale.x <= City.rings[t.ring].maxScale + 1e-4 },
-          "none scaled up so far its windows look giant")
-    check(city.towers.allSatisfy { abs($0.entity.position.y + City.street) < 1e-3 }, "standing on the streets")
-    // Footprints as exported, scaled: a building's front is depth/2 in front of its middle.
-    let near = city.towers.map { t -> Float in
-        simd_length(SIMD2(t.entity.position.x, t.entity.position.z)) - City.buildings[t.kind].depth * t.entity.scale.x / 2
-    }
-    check((near.min() ?? 0) > 20, "the nearest building is well off your roof (\(near.min() ?? 0) m)")
-    var overlaps = 0
-    for (i, a) in city.towers.enumerated() {
-        for b in city.towers[(i + 1)...] {
-            let pa = SIMD2(a.entity.position.x, a.entity.position.z), pb = SIMD2(b.entity.position.x, b.entity.position.z)
-            let ra = simd_length(pa), rb = simd_length(pb)
-            let da = City.buildings[a.kind].depth * a.entity.scale.x / 2, db = City.buildings[b.kind].depth * b.entity.scale.x / 2
-            let wa = City.buildings[a.kind].width * a.entity.scale.x / 2, wb = City.buildings[b.kind].width * b.entity.scale.x / 2
-            // Apart if their depth spans along the ray from you don't meet, or they're side by side far enough.
-            let radial = abs(ra - rb) >= da + db
-            let across = simd_distance(pa, pb) >= wa + wb
-            if !radial && !across { overlaps += 1 }
-        }
-    }
-    check(overlaps == 0, "no two buildings stand in each other (\(overlaps))")
-    let tops = city.towers.map { -City.street + City.buildings[$0.kind].height * $0.entity.scale.y }
-    check(tops.filter { $0 > 1.5 }.count >= city.towers.count / 2 && (tops.max() ?? 0) > 20,
-          "their roofs rise above your eye, the far ones higher (\(tops.min() ?? 0)...\(tops.max() ?? 0) m)")
-    let signs = city.root.children.filter { $0.name == "sign" }
-    check(signs.count >= 4, "neon signs on the nearer buildings (\(signs.count))")
-    // Each sign hangs in front of the nearest building's facade (between you and it), not inside it.
-    let fronts = city.towers.filter { $0.ring == 0 }.map { t in
-        simd_length(SIMD2(t.entity.position.x, t.entity.position.z)) - City.buildings[t.kind].depth * t.entity.scale.x / 2
-    }
-    check(signs.allSatisfy { simd_length(SIMD2($0.position.x, $0.position.z)) < (fronts.max() ?? 0) - 0.5 },
-          "the signs hang in front of the facades")
-    let haze = city.root.children.filter { $0.name == "haze" }.compactMap { ($0 as? ModelEntity)?.model?.materials.first as? UnlitMaterial }
-    func opacity(_ m: UnlitMaterial) -> Float { if case .transparent(let o) = m.blending { return o.scale }; return 1 }
-    let fades = zip(haze, haze.dropFirst()).allSatisfy { opacity($0) > opacity($1) } && opacity(haze.last ?? UnlitMaterial()) < 0.01
-    check(haze.count == City.hazeBands && fades, "the horizon glow fades upward with no hard edge")
-    check(city.cars.count == 8, "hover cars circle overhead")
-    check(city.cars.allSatisfy { $0.pivot.position.y > City.parapet + 1 }, "above the parapet, where you can see them")
-    check(city.root.findEntity(named: "parapet") != nil, "a parapet runs round the roof")
+    check((walls.min() ?? 0) > 15, "the nearest tower wall is well off your roof (\(walls.min() ?? 0) m)")
     let roof = city.root.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
     let before = city.cars[0].pivot.orientation
@@ -1993,19 +1951,7 @@ func cityChecks() {
     let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
     check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
     let models = count(city.root)
-    check(models < 260, "it stays light: \(models) models")
-    check(city.beacons.count >= city.towers.count / 2 + 6, "red warning lights on the roofs, the parapet and the antenna (\(city.beacons.count))")
-    let ahead = city.beacons.filter { b in
-        let p = SIMD2(b.position.x, b.position.z)
-        return simd_length(p) < City.roof && acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < 0.5
-    }
-    check(ahead.isEmpty, "none on the parapet straight ahead, under the menu")
-    var lit: [Int] = []
-    for _ in 0..<100 {
-        city.update(dt: 1.0 / 60)
-        lit.append(city.beacons.filter(\.isEnabled).count)
-    }
-    check(Set(lit).count > 1 && lit.allSatisfy { $0 < city.beacons.count }, "the warning lights blink, never all at once")
+    check(models < 160, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
 }
