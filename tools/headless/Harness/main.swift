@@ -1956,6 +1956,10 @@ func cityChecks() {
     check(models < 200, "it stays light: \(models) models")
     let skyTexture = ((city.skyline as? ModelEntity)?.model?.materials.first as? UnlitMaterial)?.color.texture?.resource.path ?? ""
     check(skyTexture.hasSuffix("city_skyline.jpg"), "a real night skyline rings the horizon (\(skyTexture))")
+    // The band maps picture x (0...1) to the point (sin a, cos a), a = 2π(1 - x), before it's turned.
+    let a = 2 * Float.pi * (1 - City.skylineAhead)
+    let mid = city.skyline?.orientation.act(SIMD3<Float>(sin(a), 0, cos(a))) ?? .zero
+    check(mid.z < -0.999, "the TV tower and the Shanghai Tower stand either side of straight ahead (\(mid))")
     check(city.beacons.count >= 6, "red warning lights on the parapet and the antenna (\(city.beacons.count))")
     let ahead = city.beacons.filter { b in
         let p = SIMD2(b.position.x, b.position.z)

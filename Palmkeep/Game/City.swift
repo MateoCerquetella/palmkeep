@@ -28,9 +28,12 @@ final class City {
     static let roof: Float = 5
     static let parapet: Float = 0.9
     /// The far skyline band: radius, foot and top (m).
-    /// Its foot is at the streets and it's as tall as the picture allows (8192 x 723 round the
-    /// horizon: 125 m at 225 m out).
-    static let skylineBand: (radius: Float, bottom: Float, top: Float) = (225, -street, 125 - street)
+    /// Its foot is at the streets and it's as tall as the picture allows (7150 x 1310 once round
+    /// the horizon: 259 m at 225 m out, the real skyline about twice life size).
+    static let skylineBand: (radius: Float, bottom: Float, top: Float) = (225, -street, 2 * .pi * 225 * 1310 / 7150 - street)
+    /// Where across the picture (0 left, 1 right) is straight ahead: between the TV tower and the
+    /// Shanghai Tower, so they stand either side of the menu.
+    static let skylineAhead: Float = 0.596
 
     init() { root.name = "city" }
 
@@ -60,12 +63,13 @@ final class City {
             }
         }
         if let skyline {
-            // The far city: a band round the horizon, the skyline twice (once mirrored), each half
-            // the way round.
+            // The far city: a band round the horizon, the skyline once round, turned so its middle
+            // (the band's middle is at -Z) is where `skylineAhead` says.
             let band = Self.skylineBand
             self.skyline = Models.add(root, Models.band(radius: band.radius, bottom: band.bottom, top: band.top, name: "citySkyline"),
                                       skyline, at: .zero)
             self.skyline?.name = "skyline"
+            self.skyline?.orientation = yawRotation(2 * .pi * (Self.skylineAhead - 0.5))
         }
         let top = Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
         top.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
