@@ -2174,6 +2174,9 @@ func handleRoom(_ g: GameController) {
 
 @MainActor
 func balanceReport(runs: Int) {
+    // Each level on its own campaign map, as you play it (the other checks pin one map).
+    GameController.randomMaps = true
+    defer { GameController.randomMaps = false }
     print("Balance (\(runs) runs per cell): wins, average stars")
     var line = "level".padding(toLength: 22, withPad: " ", startingAt: 0)
     for s in Style.allCases { line += s.rawValue.padding(toLength: 16, withPad: " ", startingAt: 0) }
