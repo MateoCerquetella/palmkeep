@@ -1867,6 +1867,64 @@ func canalChecks() {
 }
 
 @MainActor
+func armDeckChecks() {
+    print("Cards on your arm")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    check(!g.armDeckActive && g.cards[0]?.home == GameController.cardHome(0), "without hand tracking the cards stay on the tray")
+    w.tracking.injectHandsAuthorized(true)
+    defer { w.tracking.injectHandsAuthorized(false) }
+    // Your left forearm, raised in front of you across your view, elbow to the left.
+    let eye = g.seatEye
+    let table = w.world(.zero)
+    let look = simd_normalize(table - eye)
+    let mid = eye + look * 0.42
+    let right = w.board.convert(direction: SIMD3(1, 0, 0), to: nil)
+    func arm(at mid: SIMD3<Float>) -> HandPose {
+        var pose = HandPose(flickAt: mid + right * 0.16, loaded: false)
+        pose.wrist = mid + right * 0.11
+        pose.forearm = mid - right * 0.11
+        pose.middleKnuckle = pose.wrist + right * 0.08
+        return pose
+    }
+    let raisedArm = arm(at: mid)
+    func hold(_ pose: HandPose, _ seconds: Float) { for _ in 0..<Int(seconds / 0.0166) { w.step(left: pose) } }
+    hold(raisedArm, 0.4)
+    check(g.armDeckActive && g.armDeck.raised, "raise your left forearm in front of you: the cards come up on it")
+    let first = g.cards[0].map { w.world($0.root.position) } ?? .zero
+    let last = g.cards[3].map { w.world($0.root.position) } ?? .zero
+    check(first.y > mid.y + 0.05 && simd_distance(first, mid) < 0.16 && simd_dot(last - first, right) > 0.12,
+          "they stand in a row above the forearm, elbow to wrist")
+    check(g.board?.parent?.findEntity(named: "gauntlet")?.isEnabled == true || w.game.armDeck.gauntlet?.isEnabled == true,
+          "and the gauntlet is on the arm")
+    // Pinch one off the arm and drop it on the board.
+    g.energy = 10
+    let units = g.combatants.filter { $0.team == .player && $0.role == .unit }.count
+    let kind = g.hand[0]!
+    let from = g.cards[0]!.root.position
+    let to = SIMD3<Float>(Layout.lanes[0], 0, Layout.deployFront + 0.06)
+    for k in 1...10 {
+        g.dragCard(0, to: w.world(lerp(from, SIMD3(to.x, 0.04, to.z), Float(k) / 10)))
+        w.step(left: raisedArm)
+    }
+    g.dropCard(0)
+    w.step(left: raisedArm)
+    check(g.hand[0] != kind || g.combatants.filter { $0.team == .player && $0.role == .unit }.count > units || g.energy < 10,
+          "a card pinched off the arm and dropped on the board plays")
+    // Lower the arm (down by your side): the cards fold away.
+    hold(arm(at: mid - SIMD3(0, 0.45, 0) - look * 0.3), 0.7)
+    check(!g.armDeck.raised && g.cards.compactMap { $0 }.allSatisfy { !$0.root.isEnabled }, "lower it and they fold away")
+    // Hand tracking off mid-fight: back on the tray.
+    w.tracking.injectHandsAuthorized(false)
+    w.idle(0.3)
+    check(!g.armDeckActive && g.cards.compactMap { $0 }.allSatisfy { $0.root.isEnabled } && g.cards[1]?.home == GameController.cardHome(1),
+          "with tracking gone, they're back on the tray")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -2198,6 +2256,7 @@ func main() {
         flickChecks()
         gripChecks()
         canalChecks()
+        armDeckChecks()
         feelChecks()
         soundLoadChecks()
         landingChecks()

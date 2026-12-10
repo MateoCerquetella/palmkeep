@@ -43,7 +43,9 @@ final class TrackingService {
     private(set) var handsAuthorized = false
 
     /// False in the simulator or if the person declined hand tracking.
-    var handTrackingAvailable: Bool { HandTrackingProvider.isSupported && handsAuthorized }
+    var handTrackingAvailable: Bool { lentHands || (HandTrackingProvider.isSupported && handsAuthorized) }
+    /// Debug builds: hands lent by the harness or the showcase (the simulator has none).
+    private(set) var lentHands = false
 
     @ObservationIgnored private var session: ARKitSession?
     @ObservationIgnored private var worldTracking: WorldTrackingProvider?
@@ -151,6 +153,7 @@ final class TrackingService {
     /// Test hook: as if you'd allowed (or refused) hand tracking.
     func injectHandsAuthorized(_ on: Bool) {
         handsAuthorized = on
+        lentHands = on
     }
 
     /// Test hook: a table as if ARKit had found it.

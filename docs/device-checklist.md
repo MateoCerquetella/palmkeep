@@ -19,6 +19,12 @@ anything that doesn't match is a bug to report.
 | 13 | Flick only | Look at one of their robots on the board and pinch | Nothing happens (no glow either): board robots are flicked. A sniper on its perch still glows and a pinch knocks it off |
 | 14 | Menu | Open the launcher | Next up card with floating platforms, level tiles with robot portraits, Deck tab badge when an upgrade is affordable |
 
+Cards on your arm: in a fight, raise your left forearm in front of you. Your 4 cards should
+stand in a row above it facing you, with the energy bar under them and a dark gauntlet with a
+cyan seam on the arm. Pinch a card off with your right hand and drop it on the board. Lower the
+arm: the cards fold away; the wrist screen's four lights show which you can afford. Settings >
+Cards on your arm switches back to the tray.
+
 Maps: every campaign level has its own map now (Neon Plaza for levels 1-4, then mostly The Canal,
 with Twin Shafts, Side Drops, and the moving maps only on the level 8 and 12 bosses). Each fight
 opens with the map's one rule over the board during the countdown. On The Canal, send a robot up

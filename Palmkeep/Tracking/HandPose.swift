@@ -14,6 +14,8 @@ struct HandPose {
     var middleKnuckle: SIMD3<Float>
     var ringKnuckle: SIMD3<Float>
     var littleKnuckle: SIMD3<Float>
+    /// Up the forearm toward the elbow (ARKit's forearm joint), when tracked.
+    var forearm: SIMD3<Float>?
     /// Joint chains that trace the hand (thumb, four fingers, knuckle row), for the glowing outline.
     /// Empty when built by hand (tests).
     var outline: [[SIMD3<Float>]] = []
@@ -34,6 +36,7 @@ struct HandPose {
         middleKnuckle = point(.middleFingerKnuckle)
         ringKnuckle = point(.ringFingerKnuckle)
         littleKnuckle = point(.littleFingerKnuckle)
+        forearm = point(.forearmArm)
         let chains: [[HandSkeleton.JointName]] = [
             [.wrist, .thumbKnuckle, .thumbIntermediateBase, .thumbIntermediateTip, .thumbTip],
             [.wrist, .indexFingerKnuckle, .indexFingerIntermediateBase, .indexFingerIntermediateTip, .indexFingerTip],

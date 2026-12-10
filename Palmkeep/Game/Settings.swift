@@ -5,6 +5,7 @@ enum Prefs {
     static let soundEffects = "soundEffects"
     static let music = "music"
     static let handGlow = "handGlow"
+    static let cardsOnArm = "cardsOnArm"
     static let boardSlab = "boardSlab"
     static let boardLook = "boardLook"
     static let boardSize = "boardSize"

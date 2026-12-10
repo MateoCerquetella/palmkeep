@@ -865,7 +865,10 @@ struct SettingsView: View {
                     }
                     .settingsRow()
                 }
-                SettingsGroup("Hands", footer: "Glowing gloves outline your hands while you play.") {
+                SettingsGroup("Hands", footer: "Cards on your arm: raise your left forearm to bring your 4 cards up, lower it to fold them away. Off, they stay on the tray by the board. Glowing gloves outline your hands while you play.") {
+                    Toggle("Cards on your arm", isOn: Binding(get: { game.cardsOnArm }, set: { game.cardsOnArm = $0 }))
+                        .settingsRow()
+                    RowDivider(inset: 20)
                     Toggle("Glowing gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
                         .settingsRow()
                     RowDivider(inset: 20)

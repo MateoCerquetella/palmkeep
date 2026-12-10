@@ -153,6 +153,23 @@ enum Demo {
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
             game.tracking.injectHands(left: nil, right: nil)
+            // Your cards on your arm: lend it a left forearm, raised in front of you.
+            game.tracking.injectHandsAuthorized(true)
+            let eye = game.seatEye
+            let look = simd_normalize(board.convert(position: .zero, to: nil) - eye)
+            let right = board.convert(direction: SIMD3<Float>(1, 0, 0), to: nil)
+            let mid = eye + look * 0.42
+            var arm = HandPose(demoAt: mid + right * 0.16, loaded: false)
+            arm.wrist = mid + right * 0.11
+            arm.forearm = mid - right * 0.11
+            arm.middleKnuckle = arm.wrist + right * 0.08
+            for _ in 0..<12 {
+                game.tracking.injectHands(left: arm, right: nil)
+                try? await Task.sleep(for: .seconds(0.05))
+            }
+            await shot("3c-arm-deck", game)
+            game.tracking.injectHands(left: nil, right: nil)
+            game.tracking.injectHandsAuthorized(false)
         }
         try? await Task.sleep(for: .seconds(8))
         if !game.combatants.contains(where: { $0.team == .enemy && $0.isTargetable && $0.role == .unit }) {

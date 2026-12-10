@@ -120,6 +120,11 @@ final class GameController {
     var handGlowOn = Prefs.bool(Prefs.handGlow, default: false) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
+    /// Your hand of cards rides on your left forearm (GameController+Forearm), not the tray.
+    var cardsOnArm = Prefs.bool(Prefs.cardsOnArm, default: true) {
+        didSet { UserDefaults.standard.set(cardsOnArm, forKey: Prefs.cardsOnArm) }
+    }
+    @ObservationIgnored let armDeck = ArmDeck()
     /// How much of the board is drawn: the slab, just the lanes, or nothing (the bare table).
     var boardLook = Prefs.savedBoardLook() {
         didSet {
@@ -338,7 +343,10 @@ final class GameController {
         }
         guard board != nil else { return }
         updateTwoHandGrab()
-        Profile.measure("tray") { animateTray(dt: realDT) }
+        Profile.measure("tray") {
+            updateArmDeck(dt: realDT)
+            animateTray(dt: realDT)
+        }
         Profile.measure("panels") { layoutPanels() }
         if paused || photoFreeze { return }
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
@@ -491,8 +499,16 @@ final class GameController {
             entity.position = SIMD3<Float>(0, draft ? 0.33 : 0.3, -Layout.halfDepth - 0.04)
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
-                entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)
-                entity.orientation = tilt
+                if let spot = armTraySpot() {
+                    // Up on your arm, under the cards.
+                    entity.position = spot.position
+                    entity.orientation = spot.orientation
+                    entity.scale = SIMD3<Float>(repeating: spot.scale)
+                } else {
+                    entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)
+                    entity.orientation = tilt
+                    if entity.scale.x != 1 { entity.scale = .one }
+                }
                 entity.isEnabled = phase == .battle
             case "lab":
                 // The Room Lab's buttons, standing off your left-hand edge, turned toward you.

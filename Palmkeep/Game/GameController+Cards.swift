@@ -99,10 +99,11 @@ extension GameController {
 
     /// Hover, settle, dim what you can't afford, follow the hand while carried.
     func animateTray(dt: Float) {
-        let show = phase == .battle && result == nil
+        // On the arm, the cards are out only while it's raised; lowered, they fold into the wrist.
+        let show = phase == .battle && result == nil && (!armDeckActive || armDeck.raised || activeSlot != nil)
         for (i, slot) in cards.enumerated() {
             guard let slot else { continue }
-            slot.root.isEnabled = show
+            slot.root.isEnabled = show || slot.carried != nil
             slot.puppet?.tick(dt: dt)
             slot.pop = min(1, slot.pop + dt * 4)
             let affordable = energy >= Float(slot.kind.cost) - 0.001
@@ -125,15 +126,30 @@ extension GameController {
                 slot.root.scale = SIMD3<Float>(repeating: 0.8)
             } else {
                 let selected = activeSlot == i
+                let arm = armSpot(i)
+                if let arm { slot.home = arm.position } else { slot.home = GameController.cardHome(i) }
+                let lift: Float = (selected ? 0.014 : 0) + (affordable ? 0.004 : 0)
                 let bob = sin(Float(clock) * 2 + Float(i) * 1.3) * 0.0015
-                let target = slot.home + SIMD3<Float>(0, bob + (selected ? 0.014 : 0) + (affordable ? 0.004 : 0), 0)
-                slot.root.position = lerp(slot.root.position, target, min(1, dt * 10))
-                slot.root.orientation = simd_slerp(slot.root.orientation, GameController.cardTilt, min(1, dt * 10))
-                let s = (0.6 + 0.4 * easeOutBack(slot.pop)) * (selected ? 1.08 : 1)
+                let target = slot.home + SIMD3<Float>(0, (bob + lift) * (arm?.scale ?? 1), 0)
+                // Following an arm needs a quicker step than settling on the tray.
+                slot.root.position = lerp(slot.root.position, target, min(1, dt * (arm == nil ? 10 : 22)))
+                slot.root.orientation = simd_slerp(slot.root.orientation, arm?.orientation ?? GameController.cardTilt, min(1, dt * 12))
+                let s = (0.6 + 0.4 * easeOutBack(slot.pop)) * (selected ? 1.08 : 1) * (arm?.scale ?? 1)
                 slot.root.scale = SIMD3<Float>(repeating: s)
             }
         }
-        nextCardEntity?.isEnabled = show
+        if let next = nextCardEntity {
+            next.isEnabled = show
+            if let spot = armNextSpot() {
+                next.position = lerp(next.position, spot.position, min(1, dt * 22))
+                next.orientation = spot.orientation
+                next.scale = SIMD3<Float>(repeating: spot.scale)
+            } else if armDeckActive == false && next.scale.x != 0.58 {
+                next.position = SIMD3<Float>(2.5 * Layout.cardSpacing + 0.004, Layout.trayY - 0.012, Layout.trayZ + 0.012)
+                next.orientation = GameController.cardTilt
+                next.scale = SIMD3<Float>(repeating: 0.58)
+            }
+        }
     }
 
     // MARK: - Dragging a card
