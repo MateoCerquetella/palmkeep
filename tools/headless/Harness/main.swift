@@ -1936,7 +1936,10 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
-    check(city.towers.count >= 18, "two rings of city buildings stand round you (\(city.towers.count))")
+    check(city.towers.count >= 50, "rings of city buildings stand round you (\(city.towers.count))")
+    check(city.towers.allSatisfy { t in
+        t.entity.findEntity(named: City.buildings[t.kind].name + (t.ring == 0 ? "" : "Far")) != nil
+    }, "the near ring uses the detailed buildings, the far rings their low-detail copies")
     let faces = city.towers.map { t -> Float in
         simd_dot(t.entity.orientation.act(SIMD3<Float>(0, 0, 1)), simd_normalize(SIMD3<Float>(-t.entity.position.x, 0, -t.entity.position.z)))
     }
@@ -1980,8 +1983,8 @@ func cityChecks() {
     let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
     check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
     let models = count(city.root)
-    check(models < 160, "it stays light: \(models) models")
-    check(city.beacons.count >= city.towers.count + 6, "red warning lights on every roof, the parapet and the antenna (\(city.beacons.count))")
+    check(models < 260, "it stays light: \(models) models")
+    check(city.beacons.count >= city.towers.count / 2 + 6, "red warning lights on the roofs, the parapet and the antenna (\(city.beacons.count))")
     let ahead = city.beacons.filter { b in
         let p = SIMD2(b.position.x, b.position.z)
         return simd_length(p) < City.roof && acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < 0.5

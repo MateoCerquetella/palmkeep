@@ -98,6 +98,7 @@ CHARACTERS = {
 DOWNTOWN = {"free": True, "drop": ["MI_Glass", "MI_Asphalt"], "night": 0.32, "decimate": 0.5,
             "glow": {"MI_FakeInterior_1": 1.4, "MI_FakeInterior_2": 1.2, "MI_FakeInterior_3": 0.45,
                      "MI_FakeInterior_4": 0.25}}
+DOWNTOWN_FAR = {**DOWNTOWN, "decimate": 0.15, "texture": 512}
 
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
@@ -153,6 +154,10 @@ PROPS = {
     "CityTowerA": (["quaternius/downtown/Building_Large_2.gltf"], ("h", 28.0), DOWNTOWN),
     "CityTowerB": (["quaternius/downtown/Building_Medium_2_001.gltf"], ("h", 25.0), DOWNTOWN),
     "CityTowerC": (["quaternius/downtown/Building_Small_1.gltf"], ("h", 17.0), DOWNTOWN),
+    # The same three for the far rings: a sixth of the triangles, smaller textures.
+    "CityTowerAFar": (["quaternius/downtown/Building_Large_2.gltf"], ("h", 28.0), DOWNTOWN_FAR),
+    "CityTowerBFar": (["quaternius/downtown/Building_Medium_2_001.gltf"], ("h", 25.0), DOWNTOWN_FAR),
+    "CityTowerCFar": (["quaternius/downtown/Building_Small_1.gltf"], ("h", 17.0), DOWNTOWN_FAR),
     # Flying units: spaceships hovering in the air, so centred on their middle; nose to RealityKit +Z, 6 cm long.
     "ShipPlayer": (["quaternius/SpaceshipFighter.glb"], ("l", 0.06), {"free": True, "center": True}),
     # The raider's palette texture becomes flat colours so its rust panels take the team colour.
@@ -652,7 +657,7 @@ def build_prop(name, spec):
         flatten_atlas(objs)
     drop_faces(objs, opts.get("drop", []))
     if opts.get("night"):
-        night(opts["night"], keep=set(opts.get("glow", {})))
+        night(opts["night"], keep=set(opts.get("glow", {})), size=opts.get("texture", 1024))
     split_dark(opts.get("split_dark", {}))
     tint(opts.get("tint", {}))
     glow(opts.get("glow", {}))
@@ -725,9 +730,9 @@ def drop_faces(objs, materials):
         bm.free()
 
 
-def night(k, keep=()):
+def night(k, keep=(), size=1024):
     """Night colours: every base-colour texture (but those of the materials in keep, which glow)
-    darkened by k and shrunk to at most 1024 px; normal and roughness maps unhooked (too fine to see
+    darkened by k and shrunk to at most size px; normal and roughness maps unhooked (too fine to see
     from across a street, and a lot of texture memory)."""
     import numpy as np
     lit = set()
@@ -754,8 +759,8 @@ def night(k, keep=()):
     for img in bpy.data.images:
         if img.size[0] == 0:
             continue
-        if max(img.size) > 1024:
-            img.scale(*(max(1, v * 1024 // max(img.size)) for v in img.size))
+        if max(img.size) > size:
+            img.scale(*(max(1, v * size // max(img.size)) for v in img.size))
         if img.name not in lit:
             px = np.empty(len(img.pixels), dtype=np.float32)
             img.pixels.foreach_get(px)

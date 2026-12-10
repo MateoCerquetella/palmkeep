@@ -4,7 +4,7 @@ import UIKit
 import simd
 
 /// Neon City: what's round you while the launcher is open. You stand on a rooftop at night,
-/// inside a parapet with a neon top; round you, two rings of city buildings (Quaternius'
+/// inside a parapet with a neon top; round you, three rings of city buildings (Quaternius'
 /// Downtown City MegaKit, CC0, their rooms lit) turn their fronts to you, neon signs and strips
 /// on the nearer ones, red warning lights blinking on every roof, the streets glowing magenta
 /// between them, and hover cars with light trails circle overhead.
@@ -24,22 +24,24 @@ final class City {
     var subscription: EventSubscription?
 
     /// How far below your rooftop the streets are (m).
-    static let street: Float = 30
+    static let street: Float = 20
     /// The rooftop's radius and its parapet's height (m).
     static let roof: Float = 5
     static let parapet: Float = 0.9
     /// The buildings as exported (tools/assets/import_kaykit.py: real size, front to +Z, centred
     /// on the footprint, base at 0): width (x), depth (z) and height (m). They're only ever
-    /// scaled evenly, never stretched.
+    /// scaled evenly, never stretched. The far rings use their low-detail copies (name + "Far").
     static let buildings: [(name: String, width: Float, depth: Float, height: Float)] = [
         ("CityTowerA", 20.6, 16.6, 28), ("CityTowerB", 15.1, 13.1, 25), ("CityTowerC", 12.4, 14.5, 17),
     ]
     static let signNames = ["PropNeonSign", "PropHoloSign"]
-    /// The two rings: how far out, how many, how tall (m), and how far each building may be
-    /// scaled up (more and its windows would look giant).
+    /// The rings: how far out, how many, how tall (m), and how far each building may be scaled
+    /// up (more and its windows would look giant). Packed side by side, like a city block.
     static let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, maxScale: Float)] = [
-        (42...48, 8, 32...46, 2), (84...100, 14, 44...72, 2.6),
+        (50...54, 14, 20...34, 1.3), (80...88, 20, 30...50, 1.7), (120...130, 26, 42...70, 2.2),
     ]
+    /// How much of its share of the ring a building may fill (the rest is the street between).
+    static let packing: Float = 0.94
 
     init() { root.name = "city" }
 
@@ -112,18 +114,18 @@ final class City {
             }
         }
 
-        // Two rings of buildings standing on the streets, each turned to face you, scaled evenly
-        // to its height but never wider than its share of the ring; the far ring sits in the
-        // near ring's gaps.
+        // Rings of buildings standing on the streets, each turned to face you, scaled evenly to
+        // its height but never wider than its share of the ring; each ring sits in the gaps of
+        // the one inside it.
         towers = []
         for (k, ring) in Self.rings.enumerated() {
             for i in 0..<ring.count {
                 let kindIndex = (i * 2 + k) % Self.buildings.count
                 let kind = Self.buildings[kindIndex]
-                guard let tower = Art.instance(kind.name, shadows: false) else { continue }
-                let angle = (Float(i) + Float(k) * 0.5 + rand(-0.06...0.06)) / Float(ring.count) * 2 * .pi
+                guard let tower = Art.instance(k == 0 ? kind.name : kind.name + "Far", shadows: false) else { continue }
+                let angle = (Float(i) + Float(k) * 0.5 + rand(-0.02...0.02)) / Float(ring.count) * 2 * .pi
                 let r = rand(ring.radius)
-                let share = 2 * .pi * r / Float(ring.count) * 0.82
+                let share = 2 * .pi * r / Float(ring.count) * Self.packing
                 let scale = min(rand(ring.height) / kind.height, share / kind.width, ring.maxScale)
                 tower.scale *= scale
                 tower.position = SIMD3<Float>(sin(angle) * r, -Self.street, cos(angle) * r)
@@ -133,7 +135,9 @@ final class City {
                 root.addChild(tower)
                 towers.append((tower, k, kindIndex))
                 let top = -Self.street + kind.height * scale
-                beacon(at: SIMD3<Float>(tower.position.x, top + 0.8, tower.position.z), size: k == 0 ? 0.35 : 0.55)
+                if k < 2 || i % 2 == 0 {
+                    beacon(at: SIMD3<Float>(tower.position.x, top + 0.8, tower.position.z), size: k == 0 ? 0.3 : 0.5)
+                }
                 guard k == 0 else { continue }
                 // Neon on the near ones: a sign on the front, and a strip up one front corner.
                 let front = tower.position + toYou * (kind.depth * scale / 2 + 0.3)
