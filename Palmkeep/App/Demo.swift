@@ -215,6 +215,9 @@ enum Demo {
             tough.elite = true
             tough.bomb = false
             game.breakShield(tough)
+            // The simulator's stand-in table runs past the board, so a robot knocked off lands on
+            // it; with the board at the table's edge (as on most real tables) it drops to the floor.
+            game.room.table = nil
             try? await Task.sleep(for: .seconds(0.5))
             game.launch(tough, along: SIMD3<Float>(1, 0, 0), power: 2.4)
             for _ in 0..<160 where tough.isAlive && tough.hook?.phase != .zip { try? await Task.sleep(for: .seconds(0.1)) }
