@@ -222,7 +222,11 @@ enum Demo {
             game.room.table = nil
             try? await Task.sleep(for: .seconds(0.5))
             game.launch(tough, along: SIMD3<Float>(1, 0, 0), power: 2.4)
-            for _ in 0..<160 where tough.isAlive && tough.hook?.phase != .zip { try? await Task.sleep(for: .seconds(0.1)) }
+            // isAlive is false while it falls, so wait on its state: until it's reeling up, or gone.
+            for _ in 0..<160 {
+                if tough.hook?.phase == .zip || tough.state == .dead { break }
+                try? await Task.sleep(for: .seconds(0.1))
+            }
             try? await Task.sleep(for: .seconds(0.25))
             print("Palmkeep: climb \(tough.hook.map { "\($0.phase)" } ?? "none"), \(tough.state), alive \(tough.isAlive), at \(tough.position)")
             await shot("4m-climb", game)
