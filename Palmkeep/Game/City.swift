@@ -69,7 +69,7 @@ final class City {
         // Each tower gets a slim footprint and is stretched to its height: the skyline models are
         // squat blocks, and scaled up whole they'd be as wide as they're tall and stand on top of you.
         let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, width: ClosedRange<Float>)] = [
-            (28...36, 11, 40...62, 9...14), (48...62, 15, 55...92, 12...18), (85...120, 20, 70...130, 16...26),
+            (45...55, 12, 45...70, 10...15), (75...95, 16, 60...100, 14...20), (125...170, 22, 80...140, 18...28),
         ]
         var near: [Entity] = []
         for (k, ring) in rings.enumerated() {
@@ -93,14 +93,14 @@ final class City {
             let b = tower.visualBounds(relativeTo: root)
             let face = max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5 + 0.4
             if i % 2 == 0, let sign = Art.instance(Self.signNames[i / 2 % 2], shadows: false) {
-                fit(sign, height: rand(3...4.5))
-                sign.position = tower.position + toYou * face + SIMD3<Float>(0, Self.street + rand(-2...9), 0)
+                fit(sign, height: rand(6...8.5))
+                sign.position = tower.position + toYou * face + SIMD3<Float>(0, Self.street + rand(0...14), 0)
                 sign.orientation = yawRotation(atan2(toYou.x, toYou.z))
                 root.addChild(sign)
             } else {
                 let color = i % 4 == 1 ? Palette.cyan : Palette.magenta
                 Models.add(root, Models.box(1, 1, 1), Models.glow(color),
-                           at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.3, 26, 0.3))
+                           at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
             }
         }
 
@@ -110,7 +110,7 @@ final class City {
             let pivot = Entity()
             pivot.position.y = rand(-14...14)
             pivot.orientation = yawRotation(rand(0...(2 * .pi)))
-            let radius = i % 2 == 0 ? rand(10...20) : rand(40...46)
+            let radius = i % 2 == 0 ? rand(10...20) : rand(26...34)
             let speed = (i % 2 == 0 ? 1 : -1) * rand(0.05...0.12)
             if let car = Art.instance("PropHoverCar", shadows: false) {
                 fit(car, width: 3.2)

@@ -193,10 +193,16 @@ extension GameController {
         let g = Entity()
         g.name = "gauntlet"
         // Built 24 cm long along x (wrist at +x), its face toward +y; stretched to your forearm.
-        let armor = Models.metal(UIColor(red: 0.10, green: 0.11, blue: 0.15, alpha: 1), roughness: 0.3, metallic: 0.9)
-        let dark = Models.metal(UIColor(red: 0.05, green: 0.055, blue: 0.07, alpha: 1), roughness: 0.5, metallic: 0.6)
-        Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(-0.055, 0, 0), scale: SIMD3<Float>(0.1, 0.008, 0.05))
-        Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(0.025, 0, 0), scale: SIMD3<Float>(0.05, 0.008, 0.046))
+        let armor = Models.metal(UIColor(red: 0.26, green: 0.28, blue: 0.34, alpha: 1), roughness: 0.28, metallic: 0.85)
+        let dark = Models.metal(UIColor(red: 0.08, green: 0.09, blue: 0.12, alpha: 1), roughness: 0.4, metallic: 0.6)
+        // Two armour plates, each framed by thin neon edges so they read as lit gear, not slabs.
+        for (x, length, width) in [(Float(-0.055), Float(0.1), Float(0.05)), (0.025, 0.05, 0.046)] {
+            Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(x, 0, 0), scale: SIMD3<Float>(length, 0.008, width))
+            for side: Float in [-1, 1] {
+                Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan, opacity: 0.85),
+                           at: SIMD3<Float>(x, 0.0042, side * (width / 2 - 0.0015)), scale: SIMD3<Float>(length - 0.004, 0.001, 0.0012))
+            }
+        }
         // The neon: a cyan seam along the arm and a magenta stripe near the elbow.
         Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan), at: SIMD3<Float>(-0.03, 0.0045, -0.018), scale: SIMD3<Float>(0.15, 0.0012, 0.0018))
         Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.magenta), at: SIMD3<Float>(-0.075, 0.0045, 0.012), scale: SIMD3<Float>(0.05, 0.0012, 0.003))
