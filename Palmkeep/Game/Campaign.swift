@@ -17,7 +17,7 @@ struct Level: Identifiable {
     let name: String
     let district: Int
     let enemyDeck: [CardKind]
-    let ai: AIProfile
+    var ai: AIProfile
     /// Multiplies the robots' health and damage.
     var toughness: Float = 1
     /// The Overlord marches in at this many seconds into the battle.

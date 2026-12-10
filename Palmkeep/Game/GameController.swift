@@ -59,7 +59,10 @@ final class GameController {
 
     var phase: GamePhase = .placing
     var levelID = 1
-    var level: Level { gauntlet?.level ?? (lab ? Campaign.lab : Campaign.level(levelID)) }
+    var level: Level {
+        let base = gauntlet?.level ?? (lab ? Campaign.lab : Campaign.level(levelID))
+        return lab ? base : difficulty.apply(to: base)
+    }
     /// The Room Lab sandbox (GameController+Lab), its Rogue AI switch, and whether fallen robots climb back.
     var lab = false
     var labAI = false
@@ -126,6 +129,10 @@ final class GameController {
     }
     @ObservationIgnored let armDeck = ArmDeck()
     /// How much of the board is drawn: the slab, just the lanes, or nothing (the bare table).
+    /// Easy, Normal or Hard: scales every level (Settings, and the brief).
+    var difficulty = Difficulty.saved {
+        didSet { UserDefaults.standard.set(difficulty.rawValue, forKey: Prefs.difficulty) }
+    }
     var boardLook = Prefs.savedBoardLook() {
         didSet {
             UserDefaults.standard.set(boardLook.rawValue, forKey: Prefs.boardLook)

@@ -11,6 +11,7 @@ enum Prefs {
     static let boardLook = "boardLook"
     static let boardSize = "boardSize"
     static let flickSensitivity = "flickSensitivity"
+    static let difficulty = "difficulty"
 
     static func bool(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.bool(forKey: key)
@@ -24,6 +25,49 @@ enum Prefs {
 
     static func float(_ key: String, default value: Float) -> Float {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.float(forKey: key)
+    }
+}
+
+/// How hard the Rogue AI plays, on top of each level's own tuning. Normal is the campaign as tuned.
+enum Difficulty: String, CaseIterable, Identifiable {
+    case easy, normal, hard
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .easy: return "Easy"
+        case .normal: return "Normal"
+        case .hard: return "Hard"
+        }
+    }
+    /// One line for the picker.
+    var detail: String {
+        switch self {
+        case .easy: return "Weaker robots, a slower AI, lighter flicks."
+        case .normal: return "The campaign as it's tuned."
+        case .hard: return "Tougher robots, a faster AI, heavier flicks. 50% more scrap."
+        }
+    }
+    /// Multiplies their robots' health and damage.
+    var toughness: Float { switch self { case .easy: 0.8; case .normal: 1; case .hard: 1.2 } }
+    /// Multiplies the AI's energy income.
+    var income: Float { switch self { case .easy: 0.85; case .normal: 1; case .hard: 1.12 } }
+    /// Multiplies how hard their robots hold on against a flick.
+    var grip: Float { switch self { case .easy: 0.88; case .normal: 1; case .hard: 1.12 } }
+    /// Multiplies the scrap a battle pays.
+    var scrap: Float { self == .hard ? 1.5 : 1 }
+
+    /// A level as this difficulty plays it.
+    func apply(to level: Level) -> Level {
+        guard self != .normal else { return level }
+        var l = level
+        l.toughness *= toughness
+        l.ai.income *= income
+        return l
+    }
+
+    static var saved: Difficulty {
+        UserDefaults.standard.string(forKey: Prefs.difficulty).flatMap(Difficulty.init(rawValue:)) ?? .normal
     }
 }
 

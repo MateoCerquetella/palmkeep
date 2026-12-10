@@ -690,12 +690,17 @@ struct BriefView: View {
                     BonusLine(game: game, level: level)
                 }
                 RowDivider()
+                InfoRow(symbol: "dial.medium.fill", label: "Difficulty", tint: Look.secondary) {
+                    DifficultyPicker(game: game)
+                }
+                RowDivider()
                 InfoRow(symbol: "hand.raised.fill", label: "Grip", tint: Look.secondary) {
                     HStack(spacing: 10) {
                         Text(Level.gripName(game.grip))
                             .font(Look.font(18, .semibold))
                             .foregroundStyle(.white)
-                        Text(game.grip < 1.01 ? "Flicks at full strength" : "\(Int(((game.grip - 1) * 100).rounded()))% heavier to flick")
+                        Text(game.grip < 0.99 ? "\(Int(((1 - game.grip) * 100).rounded()))% lighter to flick"
+                             : game.grip < 1.01 ? "Flicks at full strength" : "\(Int(((game.grip - 1) * 100).rounded()))% heavier to flick")
                             .font(Look.font(15))
                             .foregroundStyle(Look.secondary)
                             .lineLimit(1)
@@ -873,6 +878,38 @@ struct AugmentRow: View {
                 .accessibilityLabel(a.title.sentenceCased)
             }
         }
+    }
+}
+
+/// Easy, Normal or Hard: how hard the Rogue AI plays.
+struct DifficultyPicker: View {
+    let game: GameController
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Difficulty.allCases) { level in segment(level) }
+        }
+        .padding(4)
+        .background(Look.fill, in: Capsule())
+    }
+
+    private func segment(_ level: Difficulty) -> some View {
+        let on = game.difficulty == level
+        let tint = level == .easy ? Look.green : level == .hard ? Look.red : Look.cyan
+        return Button {
+            game.difficulty = level
+            UISounds.play(.click, volume: 0.6)
+        } label: {
+            Text(level.title)
+                .font(Look.font(16, .semibold))
+                .foregroundStyle(on ? Look.plate : Color.white)
+                .frame(minWidth: 84, minHeight: 36)
+                .background(on ? tint : Color.clear, in: Capsule())
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(level.title + (on ? ", selected" : ""))
     }
 }
 

@@ -509,12 +509,12 @@ extension GameController {
             outcome.bestCombo = stats.bestCombo
             outcome.gauntletRound = run.round
             outcome.elites = stats.elites
-            outcome.scrap = (won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round) + 10 * stats.elites
+            outcome.scrap = Int((Float((won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round) + 10 * stats.elites) * difficulty.scrap).rounded())
             outcome.newBest = Gauntlet.cleared(run.round, won: won) > progress.gauntletBest
             pendingResult = outcome
             return
         }
-        outcome.scrap = won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars
+        outcome.scrap = Int((Float(won ? 60 + 30 * outcome.stars : 15 + 10 * playerStars) * difficulty.scrap).rounded())
         outcome.bestCombo = stats.bestCombo
         updateChallenge()
         if won && challengeMet(won: true) {

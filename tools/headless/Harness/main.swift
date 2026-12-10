@@ -2290,6 +2290,7 @@ func main() {
         overtimeChecks()
         flickChecks()
         gripChecks()
+        difficultyChecks()
         canalChecks()
         armDeckChecks()
         cityChecks()
@@ -2337,6 +2338,47 @@ func main() {
 }
 
 MainActor.assumeIsolated { main() }
+
+@MainActor
+func difficultyChecks() {
+    print("Difficulty")
+    let w = World()
+    w.setUp(level: 6)
+    let g = w.game
+    let base = Campaign.level(6)
+    g.difficulty = .normal
+    check(g.level.toughness == base.toughness && g.level.ai.income == base.ai.income && g.grip == base.grip,
+          "Normal plays each level exactly as tuned")
+    g.difficulty = .easy
+    check(g.level.toughness < base.toughness && g.level.ai.income < base.ai.income && g.grip < base.grip,
+          "Easy: weaker robots, a slower AI, lighter flicks (\(g.level.toughness), \(g.level.ai.income), \(g.grip))")
+    g.difficulty = .hard
+    check(g.level.toughness > base.toughness && g.level.ai.income > base.ai.income && g.grip > base.grip,
+          "Hard: tougher robots, a faster AI, heavier flicks")
+    check(Difficulty.saved == .hard, "the choice is kept")
+    w.fight()
+    func deployed() -> Combatant {
+        let before = Set(g.combatants.map(ObjectIdentifier.init))
+        g.deploy(.crusher, team: .enemy, at: SIMD3<Float>(0, 0, -0.15))
+        return g.combatants.first { !before.contains(ObjectIdentifier($0)) }!
+    }
+    let spawned = deployed()
+    g.difficulty = .normal
+    let normal = deployed()
+    check(spawned.maxHP > normal.maxHP * 1.15, "a Hard robot has more health (\(Int(spawned.maxHP)) vs \(Int(normal.maxHP)))")
+    g.difficulty = .hard
+    g.finish(won: true)
+    w.idle(3)
+    let hard = g.result?.scrap ?? 0
+    g.difficulty = .normal
+    w.setUp(level: 6)
+    w.fight()
+    g.finish(won: true)
+    w.idle(3)
+    let plain = g.result?.scrap ?? 0
+    check(hard > plain, "Hard pays more scrap (\(hard) vs \(plain))")
+    g.difficulty = .normal
+}
 
 @MainActor
 func gripChecks() {

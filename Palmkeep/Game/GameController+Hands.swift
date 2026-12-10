@@ -181,8 +181,8 @@ extension GameController {
     /// Their robots' grip this battle (Level.grip; the Gauntlet's rises round by round).
     var grip: Float {
         if lab { return 1 }
-        if let run = gauntlet { return min(1.7, 1 + 0.05 * Float(run.round - 1)) }
-        return level.grip
+        if let run = gauntlet { return min(1.7, 1 + 0.05 * Float(run.round - 1)) * difficulty.grip }
+        return level.grip * difficulty.grip
     }
 
     /// Flight under the game's own gravity: bowling into friends, landing hard, or falling off

@@ -902,6 +902,14 @@ struct SettingsView: View {
                     Toggle("Music", isOn: Binding(get: { game.musicOn }, set: { game.musicOn = $0 }))
                         .settingsRow()
                 }
+                SettingsGroup("Difficulty", footer: game.difficulty.detail + " Also on the brief before every fight.") {
+                    HStack {
+                        Text("Rogue AI")
+                        Spacer()
+                        DifficultyPicker(game: game)
+                    }
+                    .settingsRow()
+                }
                 SettingsGroup("Board", footer: "Lanes: no slab, just the lanes and the bases drawn on your table. None: nothing drawn, only the robots and the buildings on your table. Also on the brief and the pause panel.") {
                     HStack {
                         Text("Look")
