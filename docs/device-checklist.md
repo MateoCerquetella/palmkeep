@@ -19,6 +19,12 @@ anything that doesn't match is a bug to report.
 | 13 | Flick only | Look at one of their robots on the board and pinch | Nothing happens (no glow either): board robots are flicked. A sniper on its perch still glows and a pinch knocks it off |
 | 14 | Menu | Open the launcher | Next up card with floating platforms, level tiles with robot portraits, Deck tab badge when an upgrade is affordable |
 
+Maps: every campaign level has its own map now (Neon Plaza for levels 1-4, then mostly The Canal,
+with Twin Shafts, Side Drops, and the moving maps only on the level 8 and 12 bosses). Each fight
+opens with the map's one rule over the board during the countdown. On The Canal, send a robot up
+the middle: it should walk along the bank to a bridge and cross; knock one of theirs into the
+coolant and it's gone.
+
 New in this build: wall breaches only open on a wall in front of you; an upgrade in the Deck
 tab plays a sound and floats the scrap it cost off the button; Chakra Petch and Orbitron type
 everywhere; five more music tracks (each fight plays the next battle track).

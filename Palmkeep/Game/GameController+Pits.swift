@@ -12,6 +12,9 @@ extension Tuning {
     static let beltSpeed: Float = 0.02
     static let beltHalf: Float = 10
     static let beltHalfDepth: Float = 0.022
+    /// The Canal: the channel's half depth, and each bridge's half width.
+    static let canalHalf: Float = 0.02
+    static let bridgeHalf: Float = 0.028
 }
 
 /// A pit's blast doors (Shutter Row): two plates that slide back to the rim.
@@ -57,7 +60,15 @@ extension GameController {
     func onBelt(_ p: SIMD3<Float>) -> Bool { mapLayout == .grinder && abs(p.z) < Tuning.beltHalfDepth }
 
     func inPit(_ p: SIMD3<Float>) -> Bool {
-        openPits.contains { simd_distance(SIMD2($0.x, $0.z), SIMD2(p.x, p.z)) < Tuning.pitRadius }
+        inCanal(p) || openPits.contains { simd_distance(SIMD2($0.x, $0.z), SIMD2(p.x, p.z)) < Tuning.pitRadius }
+    }
+
+    /// The Canal's bridges: over the outer lanes.
+    var canalBridges: [Float] { [Layout.lanes[0], Layout.lanes[2]] }
+
+    /// In The Canal's coolant (not on a bridge).
+    func inCanal(_ p: SIMD3<Float>) -> Bool {
+        mapLayout == .canal && abs(p.z) < Tuning.canalHalf && !canalBridges.contains { abs(p.x - $0) < Tuning.bridgeHalf }
     }
 
     /// Somewhere a flicked robot can land: on the board and not over a pit.
@@ -74,6 +85,31 @@ extension GameController {
             let dir = d > 1e-4 ? away / d : SIMD3<Float>(1, 0, 0)
             p = SIMD3<Float>(pit.x, 0, pit.z) + dir * clear
         }
+        if mapLayout == .canal { p = keepOutOfCanal(p, radius: radius) }
+        return p
+    }
+
+    /// The Canal: a walker that meets the water slides along the bank to the nearest bridge, and
+    /// one on a bridge keeps to it.
+    private func keepOutOfCanal(_ p: SIMD3<Float>, radius: Float) -> SIMD3<Float> {
+        var p = p
+        let bank = Tuning.canalHalf + radius
+        guard abs(p.z) < bank else { return p }
+        let bridge = canalBridges.min { abs(p.x - $0) < abs(p.x - $1) }!
+        let room = max(Tuning.bridgeHalf - radius, 0.004)
+        let off = p.x - bridge
+        if abs(off) <= room { return p }
+        if abs(p.z) < Tuning.canalHalf && abs(off) < Tuning.bridgeHalf + radius {
+            // Stepping off the side of a bridge: back onto it.
+            p.x = bridge + (off > 0 ? room : -room)
+            return p
+        }
+        // On the bank: stay on it, and turn the step into the water into a step toward the bridge.
+        let side: Float = p.z >= 0 ? 1 : -1
+        let push = bank - abs(p.z)
+        p.z = side * bank
+        let slide = min(abs(off) - room, max(push, 0.0015))
+        p.x -= (off > 0 ? 1 : -1) * slide
         return p
     }
 
@@ -102,16 +138,41 @@ extension GameController {
             root.name = "pit"
             root.position = pit
             let r = Tuning.pitRadius
-            Models.add(root, Models.cylinder(0.001, 1), Models.glow(UIColor(red: 0.01, green: 0.01, blue: 0.03, alpha: 1)),
+            // A black hole with a thick amber hazard rim and a warm glow from below: it reads as
+            // "a drop" from across the room.
+            Models.add(root, Models.cylinder(0.001, 1), Models.glow(UIColor(red: 0.01, green: 0.01, blue: 0.02, alpha: 1)),
                        at: SIMD3<Float>(0, 0.0006, 0), scale: SIMD3<Float>(r, 1, r))
-            Models.add(root, Models.cylinder(0.0008, 1), Models.glow(Palette.magenta, opacity: 0.85),
-                       at: SIMD3<Float>(0, 0.0004, 0), scale: SIMD3<Float>(r * 1.12, 1, r * 1.12))
-            Models.add(root, Models.cylinder(0.0012, 1), Models.glow(Palette.cyan, opacity: 0.25),
+            Models.add(root, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.95),
+                       at: SIMD3<Float>(0, 0.0004, 0), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25))
+            Models.add(root, Models.cylinder(0.0012, 1), Models.glow(UIColor(red: 1, green: 0.45, blue: 0.1, alpha: 1), opacity: 0.3),
                        at: SIMD3<Float>(0, 0.0008, 0), scale: SIMD3<Float>(r * 0.55, 1, r * 0.55))
             if mapLayout == .shutters { pitDoors.append(Self.makeDoors(on: root, open: shutterOpen(i))) }
             board.addChild(root)
         }
         if mapLayout == .grinder { buildBelt(on: board) }
+        if mapLayout == .canal { buildCanal(on: board) }
+    }
+
+    /// The Canal: glowing coolant across the midline, amber banks, and two steel bridges.
+    private func buildCanal(on board: Entity) {
+        let root = Entity()
+        root.name = "canal"
+        let w = Layout.halfWidth
+        let d = Tuning.canalHalf
+        Models.add(root, Models.box(1, 0.0006, 1), Models.glow(UIColor(red: 0.01, green: 0.02, blue: 0.04, alpha: 1)),
+                   at: SIMD3<Float>(0, 0.0003, 0), scale: SIMD3<Float>(2 * w, 1, 2 * d))
+        Models.add(root, Models.box(1, 0.0008, 1), Models.glow(Palette.cyan, opacity: 0.55),
+                   at: SIMD3<Float>(0, 0.0006, 0), scale: SIMD3<Float>(2 * w, 1, 2 * d * 0.7))
+        for side in [Float(-1), 1] {
+            Models.add(root, Models.box(1, 0.0014, 0.0022), Models.glow(Palette.gold, opacity: 0.95),
+                       at: SIMD3<Float>(0, 0.0007, side * d), scale: SIMD3<Float>(2 * w, 1, 1))
+        }
+        let steel = Models.metal(UIColor(red: 0.42, green: 0.45, blue: 0.52, alpha: 1), roughness: 0.4, metallic: 0.6)
+        for x in canalBridges {
+            Models.add(root, Models.box(1, 0.002, 1), steel, at: SIMD3<Float>(x, 0.001, 0),
+                       scale: SIMD3<Float>(2 * Tuning.bridgeHalf, 1, 2 * d + 0.008))
+        }
+        board.addChild(root)
     }
 
     /// Two plates over the hole, each hinged at the rim so it can draw back to it.

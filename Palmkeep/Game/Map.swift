@@ -3,11 +3,14 @@ import RealityKit
 import UIKit
 import simd
 
-/// Each battle rolls a map: where the data pits are. A Gauntlet run rolls from its seed, so a
-/// Daily Run is the same map for everyone.
+/// Each campaign level has its own map, the same every time you play it, each with one rule you
+/// can read at a glance. A Gauntlet run rolls from its seed, so a Daily Run is the same map for
+/// everyone.
 enum MapLayout: CaseIterable, Equatable {
     /// No pits (the first district).
     case open
+    /// A coolant channel across the midline, bridged at the two outer lanes.
+    case canal
     /// Two pits on the midline between the lanes.
     case twinShafts
     /// Two pits out by the rims, past the outer lanes.
@@ -21,21 +24,26 @@ enum MapLayout: CaseIterable, Equatable {
 
     var name: String {
         switch self {
-        case .open: "Open Grid"
+        case .open: "Neon Plaza"
+        case .canal: "The Canal"
         case .twinShafts: "Twin Shafts"
-        case .gutters: "The Gutters"
+        case .gutters: "Side Drops"
         case .sinkholeRow: "Sinkhole Row"
         case .shutters: "Shutter Row"
         case .grinder: "The Grinder"
         }
     }
 
-    /// What moves on a map that changes during the fight (nil for the still ones).
+    /// The map's one rule, shown on the brief and as the fight starts.
     var note: String? {
         switch self {
+        case .open: "Open board. Flick them off the sides"
+        case .canal: "Two bridges. Knock them into the coolant"
+        case .twinShafts: "Two drops beside the middle"
+        case .gutters: "Drops by both edges. Push them sideways"
+        case .sinkholeRow: "Three drops across the middle"
         case .shutters: "The holes swap every \(Int(Tuning.shutterHalf)) s"
         case .grinder: "The belt reverses every \(Int(Tuning.beltHalf)) s"
-        default: nil
         }
     }
 
@@ -43,7 +51,7 @@ enum MapLayout: CaseIterable, Equatable {
     var pits: [SIMD3<Float>] {
         let w = Layout.halfWidth
         switch self {
-        case .open: return []
+        case .open, .canal: return []
         case .twinShafts: return [SIMD3(-w * 0.31, 0, 0), SIMD3(w * 0.31, 0, 0)]
         case .gutters: return [SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
         case .sinkholeRow: return [SIMD3(0, 0, 0), SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
@@ -60,18 +68,26 @@ extension GameController {
     /// When off (the checks), every map is the plain one for its district: Twin Shafts, or Open.
     static var randomMaps = true
 
-    /// Rolls this battle's map from `seed`.
+    /// Each campaign level's map. Mostly Neon Plaza and The Canal; one new arena every few levels;
+    /// the moving maps only for the bosses that open the later districts' finales.
+    static let campaignMaps: [Int: MapLayout] = [
+        1: .open, 2: .open, 3: .open, 4: .open,
+        5: .canal, 6: .twinShafts, 7: .canal, 8: .shutters,
+        9: .gutters, 10: .canal, 11: .twinShafts, 12: .grinder,
+    ]
+
+    /// Sets this battle's map: the level's own, or for a Gauntlet round one rolled from `seed`.
     func rollMap(seed: UInt64) {
         var rng = SplitMix(seed: seed)
         if level.district < 1 {
             mapLayout = .open
-        } else if Self.randomMaps {
-            // The moving maps come in with the second district; the Grinder with the third.
-            var pool: [MapLayout] = [.twinShafts, .gutters, .sinkholeRow, .shutters]
-            if level.district >= 2 || gauntlet != nil { pool.append(.grinder) }
+        } else if !Self.randomMaps {
+            mapLayout = .twinShafts
+        } else if gauntlet != nil {
+            let pool: [MapLayout] = [.open, .canal, .canal, .twinShafts, .gutters, .sinkholeRow, .shutters, .grinder]
             mapLayout = pool.randomElement(using: &rng)!
         } else {
-            mapLayout = .twinShafts
+            mapLayout = Self.campaignMaps[level.id] ?? .open
         }
     }
 

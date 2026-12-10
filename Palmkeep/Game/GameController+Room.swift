@@ -176,7 +176,10 @@ extension GameController {
 
     /// The nearest point on the board's edge to `p`, at table height.
     func edgePoint(near p: SIMD3<Float>) -> SIMD3<Float> {
-        SIMD3<Float>(min(max(p.x, -Layout.halfWidth), Layout.halfWidth), 0, min(max(p.z, -Layout.halfDepth), Layout.halfDepth))
+        var e = SIMD3<Float>(min(max(p.x, -Layout.halfWidth), Layout.halfWidth), 0, min(max(p.z, -Layout.halfDepth), Layout.halfDepth))
+        // Never into The Canal's coolant: onto the nearer bank.
+        if inCanal(e) { e.z = (e.z >= 0 ? 1 : -1) * (Tuning.canalHalf + 0.012) }
+        return e
     }
 
     /// Whether `p` is over the real table (the board itself when ARKit found no table).

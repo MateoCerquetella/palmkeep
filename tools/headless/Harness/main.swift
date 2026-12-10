@@ -1810,7 +1810,14 @@ func mapChecks() {
             }
         }
     }
-    check(seen.count >= 3, "the map changes from battle to battle (\(seen.sorted()))")
+    check(seen == [g.mapLayout.name] && g.mapLayout == GameController.campaignMaps[6], "a level keeps its own map, every time")
+    var maps: [MapLayout] = []
+    for id in 1...Campaign.levels.count { g.prepareLevel(id); maps.append(g.mapLayout) }
+    check(maps.prefix(4).allSatisfy { $0 == .open } && maps.filter { $0 == .open || $0 == .canal }.count >= 7,
+          "levels 1-4 are Neon Plaza, and most fights are Neon Plaza or The Canal (\(maps.map(\.name)))")
+    check(maps.indices.allSatisfy { i in ![MapLayout.shutters, .grinder].contains(maps[i]) || Campaign.levels[i].isBoss },
+          "the moving maps only come with a boss")
+    check(MapLayout.allCases.allSatisfy { $0.note != nil }, "every map has a one-line rule")
     check(g.board!.findEntity(named: "dressing") == nil && g.board!.findEntity(named: "sign") == nil, "no clutter around the board")
     g.prepareLevel(1)
     check(g.mapLayout == .open && g.pits.isEmpty, "the first district stays open")
@@ -1821,6 +1828,42 @@ func mapChecks() {
     let first = g.mapLayout
     g.prepareLevel(g.levelID)
     check(g.mapLayout == first, "a Gauntlet round's map is set by its seed")
+}
+
+@MainActor
+func canalChecks() {
+    print("The Canal")
+    GameController.randomMaps = true
+    defer { GameController.randomMaps = false }
+    let w = World()
+    w.setUp(level: 5)
+    let g = w.game
+    check(g.mapLayout == .canal && g.board?.findEntity(named: "canal") != nil && g.pits.isEmpty, "level 5 is The Canal, drawn")
+    let bridge = Layout.lanes[0]
+    check(g.inPit(SIMD3(0, 0, 0)) && g.inPit(SIMD3(Layout.halfWidth - 0.01, 0, 0.01)) && !g.inPit(SIMD3(bridge, 0, 0))
+          && !g.inPit(SIMD3(0, 0, Tuning.canalHalf + 0.002)), "the coolant is a drop; the bridges and the banks aren't")
+    check(!g.inCanal(g.edgePoint(near: SIMD3(1, 0, 0.005))), "nothing climbs back onto the board into the coolant")
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    // A trooper sent up the middle walks along the bank to a bridge and crosses dry.
+    let walker = g.spawn(.troopers, team: .player, at: SIMD3(0, 0, 0.08), cardLevel: 1, count: 1).first!
+    var fell = false, crossed = false
+    for _ in 0..<(60 * 25) {
+        w.step()
+        if walker.state == .falling || !walker.isAlive { fell = true; break }
+        if walker.position.z < -Tuning.canalHalf - 0.01 { crossed = true; break }
+    }
+    check(crossed && !fell, "a robot sent up the middle goes round by a bridge, dry (z \(walker.position.z))")
+    // One knocked into the coolant is gone.
+    let drops = g.stats.pitDrops
+    let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, -0.06), cardLevel: 1, count: 1).first!
+    robot.stats.speed = 0
+    robot.shield = false
+    w.idle(0.7)
+    g.launch(robot, along: SIMD3(0, 0, 1), power: 0.5)
+    w.idle(2.5)
+    check(!robot.isAlive && g.stats.pitDrops == drops + 1, "a robot knocked into the coolant drops through (landed z \(robot.position.z))")
 }
 
 @MainActor
@@ -2154,6 +2197,7 @@ func main() {
         overtimeChecks()
         flickChecks()
         gripChecks()
+        canalChecks()
         feelChecks()
         soundLoadChecks()
         landingChecks()

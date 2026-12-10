@@ -201,9 +201,10 @@ enum Demo {
         game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(Layout.lanes[1], 0, 0.1), cardLevel: 3)
         try? await Task.sleep(for: .seconds(0.38))
         await shot("4h-buzzsaw", game)
-        // The moving maps: Shutter Row mid-swap, then the Grinder's belt.
-        for (layout, name, clock) in [(MapLayout.shutters, "4i-shutters", Tuning.shutterHalf - 0.2), (.grinder, "4j-grinder", 2)] {
-            game.board?.children.filter { $0.name == "pit" || $0.name == "belt" }.forEach { $0.removeFromParent() }
+        // The maps: The Canal, Twin Shafts' hazard rims, Shutter Row mid-swap, then the Grinder's belt.
+        for (layout, name, clock) in [(MapLayout.canal, "4k-canal", Float(0)), (.twinShafts, "4l-twin-shafts", 0),
+                                      (.shutters, "4i-shutters", Tuning.shutterHalf - 0.2), (.grinder, "4j-grinder", 2)] {
+            game.board?.children.filter { ["pit", "belt", "canal"].contains($0.name) }.forEach { $0.removeFromParent() }
             game.mapLayout = layout
             game.buildPits()
             game.mapClock = clock
