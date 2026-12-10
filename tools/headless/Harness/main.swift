@@ -1934,6 +1934,13 @@ func cityChecks() {
     let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
     check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
     check(city.cars.count == 8, "hover cars circle between them")
+    let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
+        let b = t.visualBounds(relativeTo: city.root)
+        return simd_length(SIMD2(t.position.x, t.position.z)) - max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5
+    }
+    check((walls.min() ?? 0) > 15, "the nearest tower wall is well off your roof (\(walls.min() ?? 0) m)")
+    let roof = city.root.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
+    check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
     let before = city.cars[0].pivot.orientation
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
     let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))

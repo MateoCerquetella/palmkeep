@@ -54,18 +54,22 @@ final class City {
                    at: SIMD3<Float>(0, 0.005, 0), scale: SIMD3<Float>(5, 1, 5))
         Models.add(root, Models.annulus(inner: 0.6, outer: 0.61, name: "cityRing"), Models.glow(Palette.magenta, opacity: 0.6),
                    at: SIMD3<Float>(0, 0.004, 0), scale: SIMD3<Float>(5, 1, 5))
-        for (name, angle, size) in [("PropAirCon", Float(2.2), Float(1.1)), ("PropAirCon", 2.6, 1.0), ("PropPipes", 3.6, 1.4),
-                                    ("PropAntenna", 4.1, 2.6), ("PropStreetLamp", 1.4, 2.4), ("PropStreetLamp", 4.9, 2.4)] {
+        // You face -Z, so angle 0 (+Z) is straight behind you and ±π/2 at your sides.
+        for (name, angle, size, wide) in [("PropAirCon", Float(0.35), Float(1.0), false), ("PropAirCon", 0.75, 0.9, false),
+                                          ("PropPipes", -0.4, 2.2, true), ("PropAntenna", -0.9, 2.6, false),
+                                          ("PropStreetLamp", 1.45, 2.4, false), ("PropStreetLamp", -1.45, 2.4, false)] {
             guard let prop = Art.instance(name, shadows: false) else { continue }
-            fit(prop, height: size)
-            prop.position = SIMD3<Float>(sin(angle) * 4.2, 0, cos(angle) * 4.2)
+            if wide { fit(prop, width: size) } else { fit(prop, height: size) }
+            prop.position = SIMD3<Float>(sin(angle) * 4.3, 0, cos(angle) * 4.3)
             prop.orientation = yawRotation(angle + .pi)
             root.addChild(prop)
         }
 
         // Three rings of towers, taller the further out, standing on the streets below.
-        let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>)] = [
-            (28...36, 11, 40...62), (48...62, 15, 55...92), (85...120, 20, 70...130),
+        // Each tower gets a slim footprint and is stretched to its height: the skyline models are
+        // squat blocks, and scaled up whole they'd be as wide as they're tall and stand on top of you.
+        let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, width: ClosedRange<Float>)] = [
+            (28...36, 11, 40...62, 9...14), (48...62, 15, 55...92, 12...18), (85...120, 20, 70...130, 16...26),
         ]
         var near: [Entity] = []
         for (k, ring) in rings.enumerated() {
@@ -74,7 +78,8 @@ final class City {
                 guard let tower = Art.instance(name, shadows: false) else { continue }
                 let angle = (Float(i) + rand(-0.3...0.3)) / Float(ring.count) * 2 * .pi + Float(k) * 0.4
                 let r = rand(ring.radius)
-                fit(tower, height: rand(ring.height))
+                fit(tower, width: rand(ring.width))
+                stretch(tower, height: rand(ring.height))
                 tower.position = SIMD3<Float>(cos(angle) * r, -Self.street, sin(angle) * r)
                 tower.orientation = yawRotation(rand(0...(2 * .pi)))
                 root.addChild(tower)
@@ -105,7 +110,7 @@ final class City {
             let pivot = Entity()
             pivot.position.y = rand(-14...14)
             pivot.orientation = yawRotation(rand(0...(2 * .pi)))
-            let radius = rand(11...44)
+            let radius = i % 2 == 0 ? rand(10...20) : rand(40...46)
             let speed = (i % 2 == 0 ? 1 : -1) * rand(0.05...0.12)
             if let car = Art.instance("PropHoverCar", shadows: false) {
                 fit(car, width: 3.2)
@@ -127,6 +132,12 @@ final class City {
         for car in cars {
             car.pivot.orientation = yawRotation(car.speed * dt) * car.pivot.orientation
         }
+    }
+
+    /// Scales a model's height alone to `height` metres.
+    private func stretch(_ entity: Entity, height: Float) {
+        let b = entity.visualBounds(relativeTo: nil)
+        if b.max.y - b.min.y > 1e-4 { entity.scale.y *= height / (b.max.y - b.min.y) }
     }
 
     /// Scales a model so its height (or width) is `height` (or `width`) metres.

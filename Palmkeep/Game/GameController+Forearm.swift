@@ -36,7 +36,7 @@ extension Tuning {
     /// A card's size on the arm, in metres across, whatever the board's scale.
     static let armCardWorldScale: Float = 1.0
     /// The energy bar on the arm, as a share of its size by the board (it's a hand's width there).
-    static let armTrayWorldScale: Float = 0.42
+    static let armTrayWorldScale: Float = 0.3
 }
 
 extension GameController {
