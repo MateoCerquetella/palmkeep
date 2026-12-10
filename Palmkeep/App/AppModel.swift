@@ -6,12 +6,22 @@ import Observation
 final class AppModel {
     static let launcherID = "launcher"
     static let arenaID = "Arena"
+    /// Neon City, round you while the launcher is open (Settings > Neon City).
+    static let cityID = "City"
 
     enum ImmersiveState { case closed, inTransition, open }
     /// The launcher window's tabs.
     enum LauncherTab: Hashable { case play, deck, feats, settings }
 
     var immersiveState: ImmersiveState = .closed
+    /// Neon City is open (the arena and the city are never open together).
+    var cityOpen = false
+    /// Asked for and not open yet (so a second ask doesn't open it twice).
+    var cityOpening = false
+    var cityOn = Prefs.bool(Prefs.city, default: true) {
+        didSet { UserDefaults.standard.set(cityOn, forKey: Prefs.city) }
+    }
+    let city = City()
     /// Whether the launcher window is on screen, so we never open a second copy of it.
     var launcherOpen = false
     /// The launcher's tab. Leaving a battle for the levels sets it to `.play`.

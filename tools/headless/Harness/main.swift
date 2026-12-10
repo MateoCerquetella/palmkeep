@@ -1925,6 +1925,26 @@ func armDeckChecks() {
 }
 
 @MainActor
+func cityChecks() {
+    print("Neon City")
+    _ = World()   // installs the stand-in art
+    let city = City()
+    city.build()
+    func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
+    let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
+    check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
+    check(city.cars.count == 8, "hover cars circle between them")
+    let before = city.cars[0].pivot.orientation
+    for _ in 0..<60 { city.update(dt: 1.0 / 60) }
+    let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
+    check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
+    let models = count(city.root)
+    check(models < 160, "it stays light: \(models) models")
+    city.build()
+    check(count(city.root) == models, "built once, however often it's opened")
+}
+
+@MainActor
 func gloveChecks() {
     print("Cyberpunk gloves")
     // The basis rotation used to lay the back plate on the hand.
@@ -2257,6 +2277,7 @@ func main() {
         gripChecks()
         canalChecks()
         armDeckChecks()
+        cityChecks()
         feelChecks()
         soundLoadChecks()
         landingChecks()

@@ -19,6 +19,12 @@ anything that doesn't match is a bug to report.
 | 13 | Flick only | Look at one of their robots on the board and pinch | Nothing happens (no glow either): board robots are flicked. A sniper on its perch still glows and a pinch knocks it off |
 | 14 | Menu | Open the launcher | Next up card with floating platforms, level tiles with robot portraits, Deck tab badge when an upgrade is affordable |
 
+Neon City: open the app. You should stand on a rooftop platform at night, towers all round and
+below, neon signs on the near ones, hover cars circling, rain (and the darker menu track). The
+Digital Crown dials it back toward your room. Continue: the city goes and your room comes back
+with the board. Levels after a fight: the city returns. Settings > Neon City round the menu
+turns it off.
+
 Cards on your arm: in a fight, raise your left forearm in front of you. Your 4 cards should
 stand in a row above it facing you, with the energy bar under them and a dark gauntlet with a
 cyan seam on the arm. Pinch a card off with your right hand and drop it on the board. Lower the

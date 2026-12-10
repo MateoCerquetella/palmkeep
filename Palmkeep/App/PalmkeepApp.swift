@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PalmkeepApp: App {
     @State private var appModel = AppModel()
+    @State private var cityStyle: any ImmersionStyle = .progressive
 
     var body: some Scene {
         WindowGroup(id: AppModel.launcherID) {
@@ -24,5 +25,14 @@ struct PalmkeepApp: App {
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
         .upperLimbVisibility(.visible)
+
+        // Neon City round the launcher: the Digital Crown dials it back toward your room.
+        ImmersiveSpace(id: AppModel.cityID) {
+            CityView()
+                .environment(appModel)
+                .onAppear { appModel.cityOpen = true }
+                .onDisappear { appModel.cityOpen = false }
+        }
+        .immersionStyle(selection: $cityStyle, in: .progressive)
     }
 }

@@ -35,7 +35,7 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),
   [Trashcan Large](https://poly.pizza/m/eYNKnGlhon) and [TV](https://poly.pizza/m/mBGTVozH1u) (the relay box)
 
-The skyline towers and the parked hover car are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
+The towers of Neon City (round the launcher) and its hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
 Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper](https://poly.pizza/m/JTsKOSB23Y),
 [Skyscraper](https://poly.pizza/m/XST1j6kYsL), [Skyscraper](https://poly.pizza/m/obYD8hWLTZ) and
 [Large Building](https://poly.pizza/m/h7Jaq7bqMq) (recoloured for night), and Space Kit

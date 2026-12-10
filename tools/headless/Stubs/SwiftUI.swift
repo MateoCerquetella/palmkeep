@@ -331,6 +331,7 @@ extension View {
         get { box.value }
         nonmutating set { box.value = newValue }
     }
+    public var projectedValue: Binding<Value> { Binding(get: { box.value }, set: { box.value = $0 }) }
 }
 
 public struct Binding<Value> {
@@ -391,6 +392,8 @@ public struct ImmersiveSpace: Scene { public init(id: String, @ViewBuilder conte
 public protocol ImmersionStyle {}
 public struct MixedImmersionStyle: ImmersionStyle {}
 extension ImmersionStyle where Self == MixedImmersionStyle { public static var mixed: MixedImmersionStyle { .init() } }
+public struct ProgressiveImmersionStyle: ImmersionStyle {}
+extension ImmersionStyle where Self == ProgressiveImmersionStyle { public static var progressive: ProgressiveImmersionStyle { .init() } }
 
 extension Scene {
     public func defaultSize(width: CGFloat, height: CGFloat) -> AnyScene { AnyScene() }

@@ -26,19 +26,41 @@ struct ContentView: View {
         }
         // Four level tiles side by side, never wrapped words.
         .frame(minWidth: 800, minHeight: 640)
-        .onAppear { appModel.launcherOpen = true }
+        .onAppear {
+            appModel.launcherOpen = true
+            Task { await openCity() }
+        }
         .onDisappear { appModel.launcherOpen = false }
+        // Back from a fight (the arena closed): Neon City comes back round the launcher.
+        .onChange(of: appModel.immersiveState) { _, state in
+            if state == .closed && appModel.launcherOpen { Task { await openCity() } }
+        }
+        .onChange(of: appModel.cityOn) { _, on in
+            Task { if on { await openCity() } else if appModel.cityOpen { await dismissImmersiveSpace() } }
+        }
         #if DEBUG
         .task { await enterForDemo() }
         #endif
+    }
+
+    /// Neon City round the launcher, if it's on and no fight is open.
+    private func openCity() async {
+        #if DEBUG
+        if Demo.enabled && !Demo.isShowcase { return }
+        #endif
+        guard appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
+        appModel.cityOpening = true
+        defer { appModel.cityOpening = false }
+        _ = await openImmersiveSpace(id: AppModel.cityID)
     }
 
     #if DEBUG
     private func enterForDemo() async {
         guard Demo.enabled else { return }
         if Demo.isShowcase {
-            // The launcher's own App Store shots: the level grid, then the other tabs.
+            // The launcher's own App Store shots: the level grid, then the other tabs, in Neon City.
             Demo.fillProgress(appModel.game)
+            await openCity()
             try? await Task.sleep(for: .seconds(4))
             await Demo.shot("0-launcher", appModel.game)
             let shots: [(AppModel.LauncherTab, String)] = [(.deck, "0-deck"), (.feats, "0-feats"), (.settings, "0-settings")]
@@ -56,6 +78,8 @@ struct ContentView: View {
     private func play() async {
         guard appModel.immersiveState == .closed else { return }
         appModel.immersiveState = .inTransition
+        // One space at a time: the city goes, then your room comes back with the board.
+        if appModel.cityOpen || appModel.cityOpening { await dismissImmersiveSpace() }
         switch await openImmersiveSpace(id: AppModel.arenaID) {
         case .opened: break
         default: appModel.immersiveState = .closed
@@ -845,6 +869,7 @@ struct FeatTile: View {
 
 struct SettingsView: View {
     let game: GameController
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
         ScrollView {
@@ -867,6 +892,9 @@ struct SettingsView: View {
                 }
                 SettingsGroup("Hands", footer: "Cards on your arm: raise your left forearm to bring your 4 cards up, lower it to fold them away. Off, they stay on the tray by the board. Glowing gloves outline your hands while you play.") {
                     Toggle("Cards on your arm", isOn: Binding(get: { game.cardsOnArm }, set: { game.cardsOnArm = $0 }))
+                        .settingsRow()
+                    RowDivider(inset: 20)
+                    Toggle("Neon City round the menu", isOn: Binding(get: { appModel.cityOn }, set: { appModel.cityOn = $0 }))
                         .settingsRow()
                     RowDivider(inset: 20)
                     Toggle("Glowing gloves", isOn: Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 }))
