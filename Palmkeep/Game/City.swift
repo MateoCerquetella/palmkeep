@@ -3,21 +3,17 @@ import RealityKit
 import UIKit
 import simd
 
-/// Neon City: what's round you while the launcher is open. You stand on a rooftop platform at
-/// night; Kenney's towers (recoloured for night, lit windows) stand in two rings below and
-/// around you with red warning lights blinking on their tops, neon signs hang off the nearest
-/// ones, streams of traffic and hover cars circle between them, and behind it all a real night
+/// Neon City: what's round you while the launcher is open. You stand on a rooftop at night,
+/// inside a parapet with a neon top and red warning lights blinking on it; past it a real night
 /// skyline (Poly Haven's Shanghai Bund, CC0, graded to the city's colours) rings the horizon,
-/// open to you straight ahead.
+/// and hover cars with light trails circle overhead.
 /// Press Continue and it fades out for the board on your table (the arena is a separate space).
 @MainActor
 final class City {
     let root = Entity()
     /// Each hover car's pivot (it turns about the vertical through you) and its speed (rad/s).
     private(set) var cars: [(pivot: Entity, speed: Float)] = []
-    /// Streams of traffic: rings of light dashes turning round you (rad/s).
-    private(set) var lanes: [(ring: Entity, speed: Float)] = []
-    /// The red warning lights on the tower tops, in two groups that blink in turn.
+    /// The red warning lights on the parapet and the antenna, in two groups that blink in turn.
     private(set) var beacons: [Entity] = []
     /// The real night skyline round the horizon, if its texture loaded.
     private(set) var skyline: Entity?
@@ -25,12 +21,16 @@ final class City {
     private(set) var built = false
     var subscription: EventSubscription?
 
-    static let towerNames = ["Skyline1", "Skyline2", "Skyline3", "Skyline4", "Skyline5"]
-    static let signNames = ["PropNeonSign", "PropHoloSign"]
     /// How far below your rooftop the streets are (m).
     static let street: Float = 38
-    /// Half the angle straight ahead (-Z) kept clear of towers, so the far skyline shows (rad).
-    static let openView: Float = 0.62
+    /// The rooftop's radius and its parapet's height (m): standing, the parapet's top lines up
+    /// with the far skyline's foot, so the empty streets far below never show.
+    static let roof: Float = 5
+    static let parapet: Float = 0.9
+    /// The far skyline band: radius, foot and top (m).
+    /// Its foot is at the streets and it's as tall as the picture allows (8192 x 723 round the
+    /// horizon: 125 m at 225 m out).
+    static let skylineBand: (radius: Float, bottom: Float, top: Float) = (225, -street, 125 - street)
 
     init() { root.name = "city" }
 
@@ -61,9 +61,10 @@ final class City {
         }
         if let skyline {
             // The far city: a band round the horizon, the skyline twice (once mirrored), each half
-            // the way round and as tall as its picture allows (8192 x 723: 125 m at 225 m out);
-            // its foot below your eye line, where the streets would be.
-            self.skyline = Models.add(root, Models.band(radius: 225, bottom: -30, top: 95, name: "citySkyline"), skyline, at: .zero)
+            // the way round.
+            let band = Self.skylineBand
+            self.skyline = Models.add(root, Models.band(radius: band.radius, bottom: band.bottom, top: band.top, name: "citySkyline"),
+                                      skyline, at: .zero)
             self.skyline?.name = "skyline"
         }
         let top = Models.add(root, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
@@ -74,13 +75,31 @@ final class City {
         Models.add(root, Models.cylinder(0.01, 1), Models.glow(UIColor(red: 0.85, green: 0.2, blue: 0.65, alpha: 1), opacity: 0.2),
                    at: SIMD3<Float>(0, -Self.street + 0.5, 0), scale: SIMD3<Float>(170, 1, 170))
 
-        // Your rooftop: a dark steel deck with a neon edge, and roof clutter behind you.
+        // Your rooftop: a dark steel deck inside a parapet with a neon top, and roof clutter
+        // behind you.
         Models.add(root, Models.cylinder(0.3, 1), Models.metal(UIColor(red: 0.07, green: 0.075, blue: 0.09, alpha: 1), roughness: 0.55, metallic: 0.5),
                    at: SIMD3<Float>(0, -0.16, 0), scale: SIMD3<Float>(5, 1, 5))
         Models.add(root, Models.annulus(inner: 0.97, outer: 1.0, name: "cityRim"), Models.glow(Palette.cyan),
                    at: SIMD3<Float>(0, 0.005, 0), scale: SIMD3<Float>(5, 1, 5))
         Models.add(root, Models.annulus(inner: 0.6, outer: 0.61, name: "cityRing"), Models.glow(Palette.magenta, opacity: 0.6),
                    at: SIMD3<Float>(0, 0.004, 0), scale: SIMD3<Float>(5, 1, 5))
+        let wall = Models.add(root, Models.band(radius: Self.roof, bottom: -0.02, top: Self.parapet, name: "cityParapet"),
+                              Models.metal(UIColor(red: 0.06, green: 0.06, blue: 0.08, alpha: 1), roughness: 0.6, metallic: 0.4), at: .zero)
+        wall.name = "parapet"
+        Models.add(root, Models.band(radius: Self.roof - 0.01, bottom: Self.parapet - 0.035, top: Self.parapet, name: "cityParapetRim"),
+                   Models.glow(Palette.cyan), at: .zero)
+        let red = Models.glow(UIColor(red: 1, green: 0.12, blue: 0.1, alpha: 1))
+        func beacon(at spot: SIMD3<Float>) {
+            let light = Models.add(root, Models.sphere(1), red, at: spot, scale: SIMD3<Float>(repeating: 0.045))
+            light.name = "beacon"
+            beacons.append(light)
+        }
+        // Red warning lights along the parapet, none straight ahead (-Z, angle 3π/2 here).
+        for k in 0..<10 {
+            let angle = (Float(k) + 0.5) / 10 * 2 * .pi
+            guard abs(remainder(angle - 1.5 * .pi, 2 * .pi)) > 0.5 else { continue }
+            beacon(at: SIMD3<Float>(cos(angle) * (Self.roof - 0.08), Self.parapet + 0.05, sin(angle) * (Self.roof - 0.08)))
+        }
         // You face -Z, so angle 0 (+Z) is straight behind you and ±π/2 at your sides.
         for (name, angle, size, wide) in [("PropAirCon", Float(0.35), Float(1.0), false), ("PropAirCon", 0.75, 0.9, false),
                                           ("PropPipes", -0.4, 2.2, true), ("PropAntenna", -0.9, 2.6, false),
@@ -90,56 +109,8 @@ final class City {
             prop.position = SIMD3<Float>(sin(angle) * 4.3, 0, cos(angle) * 4.3)
             prop.orientation = yawRotation(angle + .pi)
             root.addChild(prop)
-        }
-
-        // Two rings of towers standing on the streets below, framing you left, right and behind;
-        // straight ahead the view stays open to the far skyline. Each tower gets a slim footprint
-        // and is stretched to its height: the skyline models are squat blocks, and scaled up whole
-        // they'd be as wide as they're tall and stand on top of you.
-        let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, width: ClosedRange<Float>)] = [
-            (45...55, 12, 45...70, 10...15), (75...95, 14, 45...78, 14...20),
-        ]
-        var near: [Entity] = []
-        for (k, ring) in rings.enumerated() {
-            for i in 0..<ring.count {
-                let name = Self.towerNames[Int(rand(0...Float(Self.towerNames.count) - 0.001))]
-                guard let tower = Art.instance(name, shadows: false) else { continue }
-                let angle = (Float(i) + rand(-0.3...0.3)) / Float(ring.count) * 2 * .pi + Float(k) * 0.4
-                let r = rand(ring.radius)
-                // Straight ahead (-Z, angle 3π/2 here) stays open.
-                guard abs(remainder(angle - 1.5 * .pi, 2 * .pi)) > Self.openView else { continue }
-                fit(tower, width: rand(ring.width))
-                stretch(tower, height: rand(ring.height))
-                tower.position = SIMD3<Float>(cos(angle) * r, -Self.street, sin(angle) * r)
-                tower.orientation = yawRotation(rand(0...(2 * .pi)))
-                root.addChild(tower)
-                if k == 0 { near.append(tower) }
-                // A red warning light on every roof, blinking.
-                do {
-                    let top = tower.visualBounds(relativeTo: root).max.y
-                    let beacon = Models.add(root, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.12, blue: 0.1, alpha: 1)),
-                                            at: SIMD3<Float>(tower.position.x, top + 0.6, tower.position.z),
-                                            scale: SIMD3<Float>(repeating: k == 0 ? 0.35 : 0.6))
-                    beacon.name = "beacon"
-                    beacons.append(beacon)
-                }
-            }
-        }
-
-        // Neon signs on the faces of the nearest towers, turned to you, and tall neon strips.
-        for (i, tower) in near.enumerated() {
-            let toYou = simd_normalize(SIMD3<Float>(-tower.position.x, 0, -tower.position.z))
-            let b = tower.visualBounds(relativeTo: root)
-            let face = max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5 + 0.4
-            if i % 2 == 0, let sign = Art.instance(Self.signNames[i / 2 % 2], shadows: false) {
-                fit(sign, height: rand(6...8.5))
-                sign.position = tower.position + toYou * face + SIMD3<Float>(0, Self.street + rand(0...14), 0)
-                sign.orientation = yawRotation(atan2(toYou.x, toYou.z))
-                root.addChild(sign)
-            } else {
-                let color = i % 4 == 1 ? Palette.cyan : Palette.magenta
-                Models.add(root, Models.box(1, 1, 1), Models.glow(color),
-                           at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
+            if name == "PropAntenna" {
+                beacon(at: prop.position + SIMD3<Float>(0, prop.visualBounds(relativeTo: root).max.y + 0.05, 0))
             }
         }
 
@@ -152,29 +123,11 @@ final class City {
                        at: dir * (r - 8), scale: SIMD3<Float>(repeating: rand(0.35...0.7)))
         }
 
-        // Streams of traffic between the towers: rings of light dashes, headlights one way and
-        // tail lights the other, at a few heights.
-        lanes = []
-        for (radius, y, color, speed, spacing) in [
-            (Float(30), Float(4), UIColor(red: 0.6, green: 0.95, blue: 1, alpha: 1), Float(0.05), Float(3.5)),
-            (36, -9, UIColor(red: 1, green: 0.2, blue: 0.25, alpha: 1), -0.04, 3.5),
-            (62, 9, UIColor(red: 1, green: 0.35, blue: 0.85, alpha: 1), 0.03, 4.5),
-            (68, -20, UIColor(red: 1, green: 0.85, blue: 0.55, alpha: 1), -0.025, 4.5),
-            (110, 3, UIColor(red: 0.5, green: 0.9, blue: 1, alpha: 1), 0.015, 6),
-        ] {
-            let count = Int(2 * .pi * radius / spacing)
-            let ring = Models.add(root, Models.dashRing(radius: radius, count: count, length: 0.8, thickness: 0.14, name: "lane\(Int(radius))"),
-                                  Models.glow(color), at: SIMD3<Float>(0, y, 0))
-            ring.name = "lane"
-            ring.orientation = yawRotation(rand(0...(2 * .pi)))
-            lanes.append((ring, speed))
-        }
-
-        // Hover cars on circuits between the towers, each with a light trail.
+        // Hover cars on circuits overhead, each with a light trail.
         cars = []
         for i in 0..<8 {
             let pivot = Entity()
-            pivot.position.y = rand(-14...14)
+            pivot.position.y = rand(3...16)
             pivot.orientation = yawRotation(rand(0...(2 * .pi)))
             let radius = i % 2 == 0 ? rand(10...20) : rand(26...34)
             let speed = (i % 2 == 0 ? 1 : -1) * rand(0.05...0.12)
@@ -193,14 +146,11 @@ final class City {
         }
     }
 
-    /// The cars fly, the traffic streams, the warning lights blink (half on, then the other half).
+    /// The cars fly, the warning lights blink (half on, then the other half).
     func update(dt: Float) {
         clock += dt
         for car in cars {
             car.pivot.orientation = yawRotation(car.speed * dt) * car.pivot.orientation
-        }
-        for lane in lanes {
-            lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation
         }
         let phase = clock.truncatingRemainder(dividingBy: 1.6)
         for (i, beacon) in beacons.enumerated() {
@@ -219,12 +169,6 @@ final class City {
         var material = UnlitMaterial(color: .white)
         material.color = .init(tint: .white, texture: .init(texture))
         return material
-    }
-
-    /// Scales a model's height alone to `height` metres.
-    private func stretch(_ entity: Entity, height: Float) {
-        let b = entity.visualBounds(relativeTo: nil)
-        if b.max.y - b.min.y > 1e-4 { entity.scale.y *= height / (b.max.y - b.min.y) }
     }
 
     /// Scales a model so its height (or width) is `height` (or `width`) metres.

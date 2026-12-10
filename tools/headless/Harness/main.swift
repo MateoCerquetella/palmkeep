@@ -1936,19 +1936,16 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
-    let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
-    check(towers.count >= 18, "towers stand in rings round you, on the streets below (\(towers.count))")
-    let ahead = towers.filter { t in
-        let p = SIMD2(t.position.x, t.position.z)
-        return simd_length(p) > 5 && acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < City.openView - 0.01
+    check(city.cars.count == 8, "hover cars circle overhead")
+    check(city.cars.allSatisfy { $0.pivot.position.y > City.parapet + 1 }, "above the parapet, where you can see them")
+    // Seated or standing, the parapet's top hides everything nearer than the skyline's foot:
+    // no empty streets between your roof and the far city.
+    let band = City.skylineBand
+    for eye in [Float(1.1), 1.4, 1.7] {
+        let parapetDip = atan((eye - City.parapet) / City.roof), footDip = atan((eye - band.bottom) / band.radius)
+        check(parapetDip <= footDip, "seen from \(eye) m the parapet meets the skyline's foot (\(parapetDip * 180 / .pi)° vs \(footDip * 180 / .pi)°)")
     }
-    check(ahead.isEmpty, "straight ahead the view is open to the far skyline (\(ahead.count) towers in the way)")
-    check(city.cars.count == 8, "hover cars circle between them")
-    let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
-        let b = t.visualBounds(relativeTo: city.root)
-        return simd_length(SIMD2(t.position.x, t.position.z)) - max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5
-    }
-    check((walls.min() ?? 0) > 15, "the nearest tower wall is well off your roof (\(walls.min() ?? 0) m)")
+    check(city.root.findEntity(named: "parapet") != nil, "a parapet runs round the roof")
     let roof = city.root.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
     let before = city.cars[0].pivot.orientation
@@ -1959,14 +1956,17 @@ func cityChecks() {
     check(models < 200, "it stays light: \(models) models")
     let skyTexture = ((city.skyline as? ModelEntity)?.model?.materials.first as? UnlitMaterial)?.color.texture?.resource.path ?? ""
     check(skyTexture.hasSuffix("city_skyline.jpg"), "a real night skyline rings the horizon (\(skyTexture))")
-    check(city.lanes.count >= 4 && city.beacons.count >= 18, "traffic streams between the towers, warning lights on their roofs (\(city.lanes.count), \(city.beacons.count))")
-    let lane = city.lanes[0].ring.orientation.act(SIMD3<Float>(1, 0, 0))
+    check(city.beacons.count >= 6, "red warning lights on the parapet and the antenna (\(city.beacons.count))")
+    let ahead = city.beacons.filter { b in
+        let p = SIMD2(b.position.x, b.position.z)
+        return acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < 0.5
+    }
+    check(ahead.isEmpty, "none blinking straight ahead, under the menu")
     var lit: [Int] = []
     for _ in 0..<100 {
         city.update(dt: 1.0 / 60)
         lit.append(city.beacons.filter(\.isEnabled).count)
     }
-    check(simd_distance(lane, city.lanes[0].ring.orientation.act(SIMD3<Float>(1, 0, 0))) > 0.01, "the traffic moves")
     check(Set(lit).count > 1 && lit.allSatisfy { $0 < city.beacons.count }, "the warning lights blink, never all at once")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")

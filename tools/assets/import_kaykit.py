@@ -91,9 +91,6 @@ CHARACTERS = {
              lambda arm: seat_pilot(arm, "Punk", "Idle_Gun", ("Punk_Body", "Punk_Head"))),
 }
 
-SKYLINE = {"tint": {"_defaultMat": (0.07, 0.075, 0.095), "border": (0.035, 0.037, 0.045), "window": (0.1, 0.62, 0.85),
-                    "trim": (0.85, 0.1, 0.62), "roof": (0.05, 0.055, 0.07)},
-           "glow": {"window": 0.9, "trim": 1.6}}
 
 PROPS = {
     # name: (gltf paths under HEX laid side by side along X, target size: ("h", m) height or ("w", m) width)
@@ -132,8 +129,6 @@ PROPS = {
     "PropContainer": ([KIT + "#Props_ContainerFull"], ("h", 0.03)),
     "PropLaser": ([KIT + "#Props_Laser"], ("h", 0.035)),
     # Cyberpunk street dressing (Quaternius sci-fi and cyberpunk props, Kenney's speeder as a parked hover car).
-    "PropNeonSign": (["quaternius/CyberpunkSigns.glb#Sign_4"], ("h", 0.05), {"glow": {"Texture_Signs": 1.6}}),
-    "PropHoloSign": (["quaternius/CyberpunkSigns.glb#Sign_1"], ("h", 0.026), {"glow": {"Texture_Signs": 1.6}}),
     "PropStreetLamp": (["quaternius/StreetLight.glb"], ("h", 0.075), {"free": True, "glow": {"Light": 3.0}}),
     "PropAirCon": (["quaternius/AirConditioner.glb"], ("h", 0.022)),
     "PropDumpster": (["quaternius/Dumpster.glb"], ("h", 0.034)),
@@ -143,12 +138,6 @@ PROPS = {
     "PropTrashcan": (["quaternius/TrashcanLarge.glb"], ("h", 0.024)),
     "PropRelay": (["quaternius/TV.glb"], ("h", 0.045), {"glow": {"Texture_Signs": 1.2}}),
     "PropHoverCar": (["kenney/CraftSpeeder.glb"], ("h", 0.02), {"free": True}),
-    # Skyline round the board: Kenney City Kit towers at night, dark concrete, lit cyan windows, magenta trim.
-    "Skyline1": (["kenney/SkyscraperA.glb"], ("h", 0.25), SKYLINE),
-    "Skyline2": (["kenney/SkyscraperB.glb"], ("h", 0.21), SKYLINE),
-    "Skyline3": (["kenney/SkyscraperC.glb"], ("h", 0.18), SKYLINE),
-    "Skyline4": (["kenney/SkyscraperD.glb"], ("h", 0.15), SKYLINE),
-    "Skyline5": (["kenney/LargeBuilding.glb"], ("h", 0.12), SKYLINE),
     # Flying units: spaceships hovering in the air, so centred on their middle; nose to RealityKit +Z, 6 cm long.
     "ShipPlayer": (["quaternius/SpaceshipFighter.glb"], ("l", 0.06), {"free": True, "center": True}),
     # The raider's palette texture becomes flat colours so its rust panels take the team colour.

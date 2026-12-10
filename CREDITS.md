@@ -29,17 +29,13 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   (board props)
 - Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
   [Spaceship](https://poly.pizza/m/uCeLfsdmNP) (ShipEnemy, from Ultimate Spaceships)
-- Street dressing: [Cyberpunk Signs](https://poly.pizza/m/rsZJjigt1X) (neon and holo signs),
-  [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
+- Street dressing: [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
   [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),
   [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),
   [Trashcan Large](https://poly.pizza/m/eYNKnGlhon) and [TV](https://poly.pizza/m/mBGTVozH1u) (the relay box)
 
-The towers of Neon City (round the launcher) and its hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
-Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper](https://poly.pizza/m/JTsKOSB23Y),
-[Skyscraper](https://poly.pizza/m/XST1j6kYsL), [Skyscraper](https://poly.pizza/m/obYD8hWLTZ) and
-[Large Building](https://poly.pizza/m/h7Jaq7bqMq) (recoloured for night), and Space Kit
-[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM) (the hover car).
+Neon City's hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from Poly Pizza: Space Kit
+[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM).
 
 The night skyline on Neon City's horizon is cut from **Shanghai Bund** by **Greg Zaal** on
 **Poly Haven** ([polyhaven.com/a/shanghai_bund](https://polyhaven.com/a/shanghai_bund)), CC0: the
