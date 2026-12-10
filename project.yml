@@ -24,7 +24,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts: [ChakraPetch-Regular.ttf, ChakraPetch-Medium.ttf, ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, Orbitron-Bold.ttf, Orbitron-Black.ttf]  # bundled flat from Resources/Fonts
         NSHandsTrackingUsageDescription: Palmkeep tracks your hands so you can grab, fling, smash and ward off tiny raiders.
-        NSWorldSensingUsageDescription: Palmkeep finds your table and walls so the battle can happen in your room.
+        NSWorldSensingUsageDescription: Palmkeep finds your table and walls so the battle can happen in your room, and Neon City can show through your walls as windows.
         UIApplicationSceneManifest:
           UIApplicationPreferredDefaultSceneSessionRole: UIWindowSceneSessionRoleApplication
           UIApplicationSupportsMultipleScenes: true
