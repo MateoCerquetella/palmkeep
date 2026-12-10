@@ -1936,15 +1936,42 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
+    check(city.towers.count >= 18, "two rings of city buildings stand round you (\(city.towers.count))")
+    let faces = city.towers.map { t -> Float in
+        simd_dot(t.entity.orientation.act(SIMD3<Float>(0, 0, 1)), simd_normalize(SIMD3<Float>(-t.entity.position.x, 0, -t.entity.position.z)))
+    }
+    check(faces.allSatisfy { $0 > 0.999 }, "every one turns its lit front to you (worst \(faces.min() ?? 0))")
+    check(city.towers.allSatisfy { t in let s = t.entity.scale; return abs(s.x - s.y) < 1e-4 && abs(s.z - s.y) < 1e-4 },
+          "scaled evenly, never stretched")
+    check(city.towers.allSatisfy { t in t.entity.scale.x <= City.rings[t.ring].maxScale + 1e-4 },
+          "none scaled up so far its windows look giant")
+    check(city.towers.allSatisfy { abs($0.entity.position.y + City.street) < 1e-3 }, "standing on the streets")
+    // Footprints as exported, scaled: a building's front is depth/2 in front of its middle.
+    let near = city.towers.map { t -> Float in
+        simd_length(SIMD2(t.entity.position.x, t.entity.position.z)) - City.buildings[t.kind].depth * t.entity.scale.x / 2
+    }
+    check((near.min() ?? 0) > 20, "the nearest building is well off your roof (\(near.min() ?? 0) m)")
+    var overlaps = 0
+    for (i, a) in city.towers.enumerated() {
+        for b in city.towers[(i + 1)...] {
+            let pa = SIMD2(a.entity.position.x, a.entity.position.z), pb = SIMD2(b.entity.position.x, b.entity.position.z)
+            let ra = simd_length(pa), rb = simd_length(pb)
+            let da = City.buildings[a.kind].depth * a.entity.scale.x / 2, db = City.buildings[b.kind].depth * b.entity.scale.x / 2
+            let wa = City.buildings[a.kind].width * a.entity.scale.x / 2, wb = City.buildings[b.kind].width * b.entity.scale.x / 2
+            // Apart if their depth spans along the ray from you don't meet, or they're side by side far enough.
+            let radial = abs(ra - rb) >= da + db
+            let across = simd_distance(pa, pb) >= wa + wb
+            if !radial && !across { overlaps += 1 }
+        }
+    }
+    check(overlaps == 0, "no two buildings stand in each other (\(overlaps))")
+    let tops = city.towers.map { -City.street + City.buildings[$0.kind].height * $0.entity.scale.y }
+    check(tops.filter { $0 > 1.5 }.count >= city.towers.count / 2 && (tops.max() ?? 0) > 20,
+          "their roofs rise above your eye, the far ones higher (\(tops.min() ?? 0)...\(tops.max() ?? 0) m)")
+    let signs = city.root.children.filter { $0.name == "sign" }
+    check(signs.count >= 4, "neon signs on the nearer buildings (\(signs.count))")
     check(city.cars.count == 8, "hover cars circle overhead")
     check(city.cars.allSatisfy { $0.pivot.position.y > City.parapet + 1 }, "above the parapet, where you can see them")
-    // Seated or standing, the parapet's top hides everything nearer than the skyline's foot:
-    // no empty streets between your roof and the far city.
-    let band = City.skylineBand
-    for eye in [Float(1.1), 1.4, 1.7] {
-        let parapetDip = atan((eye - City.parapet) / City.roof), footDip = atan((eye - band.bottom) / band.radius)
-        check(parapetDip <= footDip, "seen from \(eye) m the parapet meets the skyline's foot (\(parapetDip * 180 / .pi)° vs \(footDip * 180 / .pi)°)")
-    }
     check(city.root.findEntity(named: "parapet") != nil, "a parapet runs round the roof")
     let roof = city.root.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
@@ -1953,19 +1980,13 @@ func cityChecks() {
     let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
     check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
     let models = count(city.root)
-    check(models < 200, "it stays light: \(models) models")
-    let skyTexture = ((city.skyline as? ModelEntity)?.model?.materials.first as? UnlitMaterial)?.color.texture?.resource.path ?? ""
-    check(skyTexture.hasSuffix("city_skyline.jpg"), "a real night skyline rings the horizon (\(skyTexture))")
-    // The band maps picture x (0...1) to the point (sin a, cos a), a = 2π(1 - x), before it's turned.
-    let a = 2 * Float.pi * (1 - City.skylineAhead)
-    let mid = city.skyline?.orientation.act(SIMD3<Float>(sin(a), 0, cos(a))) ?? .zero
-    check(mid.z < -0.999, "the TV tower and the Shanghai Tower stand either side of straight ahead (\(mid))")
-    check(city.beacons.count >= 6, "red warning lights on the parapet and the antenna (\(city.beacons.count))")
+    check(models < 160, "it stays light: \(models) models")
+    check(city.beacons.count >= city.towers.count + 6, "red warning lights on every roof, the parapet and the antenna (\(city.beacons.count))")
     let ahead = city.beacons.filter { b in
         let p = SIMD2(b.position.x, b.position.z)
-        return acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < 0.5
+        return simd_length(p) < City.roof && acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < 0.5
     }
-    check(ahead.isEmpty, "none blinking straight ahead, under the menu")
+    check(ahead.isEmpty, "none on the parapet straight ahead, under the menu")
     var lit: [Int] = []
     for _ in 0..<100 {
         city.update(dt: 1.0 / 60)

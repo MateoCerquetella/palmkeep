@@ -16,6 +16,7 @@ enum Art {
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: supply crates, the sniper's uplink, drop pods, the launcher map's platforms.
     static let propNames = ["PropCrate", "PropAntenna", "PropPod", "IslandA", "IslandB"]
+        + City.buildings.map(\.name) + City.signNames
         + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
