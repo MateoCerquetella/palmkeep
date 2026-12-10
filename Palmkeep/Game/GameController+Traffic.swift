@@ -17,7 +17,7 @@ extension Tuning {
     /// on the far side still clears the edge.
     static let trafficPower: Float = 3
     /// The car's length along its way, and how high it flies.
-    static let trafficCarLength: Float = 0.085
+    static let trafficCarLength: Float = 0.11
     static let trafficHeight: Float = 0.014
     /// Seconds between one car's lane lighting up and the next's.
     static let trafficStagger: Float = 1.6
@@ -132,8 +132,7 @@ extension GameController {
         }
     }
 
-    /// The lit lane: an amber strip across the board, chevrons pointing the car's way, and a
-    /// beacon at the edge it comes from.
+    /// The lit lane: an amber strip across the board, and chevrons pointing the car's way.
     private func makeLane(z: Float, way: Float) -> Entity {
         let lane = Entity()
         lane.name = "trafficLane"
@@ -154,8 +153,6 @@ extension GameController {
                 bar.orientation = yawRotation(way * side * .pi / 5)
             }
         }
-        Models.add(lane, Models.cylinder(0.006, 0.03), Models.glow(Palette.orange),
-                   at: SIMD3<Float>(-way * (Layout.halfWidth + 0.01), 0.015, z))
         return lane
     }
 
@@ -198,6 +195,9 @@ extension Tuning {
 }
 
 extension GameController {
+    /// No new flybys while this many robots and buildings are on the board.
+    static let flybyCrowd = 36
+
     /// Seconds between flybys on this level.
     static func flybyGap(for level: Level) -> Float { max(4, 15 - Float(level.id - 1)) }
 
@@ -214,7 +214,8 @@ extension GameController {
             }
         }
         nextFlyby -= dt
-        guard nextFlyby <= 0, tutorialStep == nil else { return }
+        // Scenery gives way to a crowded fight: every model on screen costs frame time.
+        guard nextFlyby <= 0, tutorialStep == nil, combatants.count < Self.flybyCrowd else { return }
         nextFlyby = Self.flybyGap(for: level) * Float.random(in: 0.7...1.3)
         // A straight line past the board: tangent to a circle round it, so it never crosses the play area.
         let clear = max(Layout.halfWidth, Layout.halfDepth) + 0.1

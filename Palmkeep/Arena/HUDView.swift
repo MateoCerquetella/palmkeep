@@ -692,21 +692,19 @@ struct BriefView: View {
                     if !hazards.isEmpty {
                         RowDivider()
                         InfoRow(symbol: "bolt.trianglebadge.exclamationmark.fill", label: "Grid events", tint: Look.gold) {
+                            // The newest kind by name (marked if it's new here), the rest as a count.
+                            let newest = hazards.max { ($0.firstLevel ?? 0) < ($1.firstLevel ?? 0) }!
                             HStack(spacing: 8) {
-                                ForEach(hazards, id: \.self) { event in
-                                    HStack(spacing: 5) {
-                                        Text(event.label).font(Look.font(16, .semibold)).foregroundStyle(.white)
-                                        if event.firstLevel == level.id {
-                                            Text("New").font(Look.font(13, .bold)).foregroundStyle(Look.gold)
-                                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                                .background(Look.gold.opacity(0.18), in: Capsule())
-                                        }
-                                    }
+                                Text(newest.label).font(Look.font(18, .semibold)).foregroundStyle(.white)
+                                if newest.firstLevel == level.id {
+                                    Text("New").font(Look.font(14, .bold)).foregroundStyle(Look.gold)
+                                        .padding(.horizontal, 7).padding(.vertical, 2)
+                                        .background(Look.gold.opacity(0.18), in: Capsule())
                                 }
-                                Text("every \(Int(GridEvent.gap(for: level))) s").font(Look.font(15)).foregroundStyle(Look.secondary)
+                                Text((hazards.count > 1 ? "+\(hazards.count - 1) more · " : "") + "every \(Int(GridEvent.gap(for: level))) s")
+                                    .font(Look.font(16)).foregroundStyle(Look.secondary)
                             }
                             .lineLimit(1)
-                            .minimumScaleFactor(0.75)
                         }
                     }
                 }

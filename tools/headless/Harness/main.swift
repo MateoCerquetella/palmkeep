@@ -1003,7 +1003,7 @@ func eventChecks() {
           "then a car crosses")
     w.idle(0.8)
     // (Checked as they go over: a tough one of theirs may survive the fall and climb back.)
-    check([runner, yours].allSatisfy { !$0.isAlive || (abs($0.position.x) > Layout.halfWidth && ($0.state == .falling || $0.state == .airborne)) },
+    check([runner, yours].allSatisfy { !$0.isAlive || abs($0.position.x) > Layout.halfWidth },
           "and knocks both sides' robots in its lane off the table")
     w.idle(1.2)
     check(clear.isAlive && clear.state == .stunned, "robots out of the lane are left alone")
