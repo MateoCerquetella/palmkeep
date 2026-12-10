@@ -627,57 +627,61 @@ struct CardTile: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
             ModRow(card: card, level: unlocked ? level : 0)
             if unlocked {
-                HStack(spacing: 10) {
-                    if inDeck {
-                        Button("In deck", systemImage: "checkmark") { game.toggleDeck(card) }
-                            .lineLimit(1).fixedSize()
-                            .buttonStyle(.borderedProminent)
-                            .tint(Look.cyan)
-                    } else {
-                        Button("Add", systemImage: "plus") { game.toggleDeck(card) }
-                            .lineLimit(1).fixedSize()
-                            .buttonStyle(.bordered)
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        if inDeck {
+                            Button("In deck", systemImage: "checkmark") { game.toggleDeck(card) }
+                                .lineLimit(1).fixedSize()
+                                .buttonStyle(.borderedProminent)
+                                .tint(Look.cyan)
+                        } else {
+                            Button("Add", systemImage: "plus") { game.toggleDeck(card) }
+                                .lineLimit(1).fixedSize()
+                                .buttonStyle(.bordered)
+                        }
+                        Spacer(minLength: 0)
+                        if game.upgradeCost(card) == nil {
+                            Text("Max level").font(Look.text(.subheadline, .semibold)).foregroundStyle(.secondary)
+                        }
                     }
-                    Spacer(minLength: 0)
+                    // Upgrading gets its own full-width row: the price always fits.
                     if let cost = game.upgradeCost(card) {
                         let short = cost - game.progress.scrap
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Button {
-                                buy(cost)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "arrow.up.circle.fill")
-                                    Text("Upgrade")
-                                    Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 18)
-                                    Image(systemName: "gearshape.2.fill")
-                                    Text("\(cost)").font(Look.digits(17)).monospacedDigit()
+                        Button {
+                            buy(cost)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "arrow.up.circle.fill")
+                                Text(short > 0 ? "Lv \(level + 1)" : "Upgrade to Lv \(level + 1)")
+                                Spacer(minLength: 4)
+                                if short > 0 {
+                                    Text("need \(short)").foregroundStyle(Look.red)
                                 }
-                                .font(Look.text(.callout, .bold))
-                                .lineLimit(1).fixedSize()
+                                Image(systemName: "gearshape.2.fill")
+                                Text("\(cost)").font(Look.digits(16)).monospacedDigit()
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(short <= 0 ? Look.gold.opacity(0.85) : Color.white.opacity(0.15))
-                            .foregroundStyle(short <= 0 ? Look.plate : Color.white.opacity(0.6))
-                            .disabled(short > 0)
-                            .accessibilityLabel("Upgrade to level \(level + 1) for \(cost) scrap")
-                            if short > 0 {
-                                Text("\(short) more scrap").font(Look.text(.caption)).foregroundStyle(.secondary)
-                            }
+                            .font(Look.text(.callout, .bold))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
                         }
-                        .overlay(alignment: .top) {
+                        .buttonStyle(.borderedProminent)
+                        .tint(short <= 0 ? Look.gold : Color.white.opacity(0.12))
+                        .foregroundStyle(short <= 0 ? Look.plate : Color.white.opacity(0.85))
+                        .allowsHitTesting(short <= 0)
+                        .accessibilityLabel(short > 0 ? "Upgrade to level \(level + 1): \(cost) scrap, \(short) more needed"
+                                                      : "Upgrade to level \(level + 1) for \(cost) scrap")
+                        .overlay(alignment: .trailing) {
                             if let spent {
                                 Label("-\(spent)", systemImage: "gearshape.2.fill")
                                     .font(Look.digits(20)).monospacedDigit()
                                     .foregroundStyle(Look.gold)
                                     .shadow(color: Look.gold.opacity(0.8), radius: 6)
                                     .fixedSize()
-                                    .offset(y: spentRise ? -46 : -8)
+                                    .offset(x: -12, y: spentRise ? -56 : -14)
                                     .opacity(spentRise ? 0 : 1)
                                     .allowsHitTesting(false)
                             }
                         }
-                    } else {
-                        Text("Max level").font(Look.text(.subheadline, .semibold)).foregroundStyle(.secondary)
                     }
                 }
             } else {
