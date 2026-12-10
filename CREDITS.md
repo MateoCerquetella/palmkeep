@@ -43,7 +43,7 @@ Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper]
 
 The night skyline on Neon City's horizon is cut from **Shanghai Bund** by **Greg Zaal** on
 **Poly Haven** ([polyhaven.com/a/shanghai_bund](https://polyhaven.com/a/shanghai_bund)), CC0: the
-Pudong skyline strip, its sky darkened to the city's violet and tiled mirrored round the horizon
+Pudong skyline strip, its sky darkened to the city's violet, twice round the horizon (once mirrored)
 (`tools/assets/make_city_skyline.sh` rebuilds `Resources/Textures/city_skyline.jpg`).
 
 The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**

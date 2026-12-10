@@ -1937,7 +1937,12 @@ func cityChecks() {
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
     let towers = city.root.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
-    check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
+    check(towers.count >= 18, "towers stand in rings round you, on the streets below (\(towers.count))")
+    let ahead = towers.filter { t in
+        let p = SIMD2(t.position.x, t.position.z)
+        return simd_length(p) > 5 && acos(simd_dot(simd_normalize(p), SIMD2<Float>(0, -1))) < City.openView - 0.01
+    }
+    check(ahead.isEmpty, "straight ahead the view is open to the far skyline (\(ahead.count) towers in the way)")
     check(city.cars.count == 8, "hover cars circle between them")
     let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
         let b = t.visualBounds(relativeTo: city.root)
@@ -1954,7 +1959,7 @@ func cityChecks() {
     check(models < 200, "it stays light: \(models) models")
     let skyTexture = ((city.skyline as? ModelEntity)?.model?.materials.first as? UnlitMaterial)?.color.texture?.resource.path ?? ""
     check(skyTexture.hasSuffix("city_skyline.jpg"), "a real night skyline rings the horizon (\(skyTexture))")
-    check(city.lanes.count >= 4 && city.beacons.count >= 30, "traffic streams between the towers, warning lights on their roofs (\(city.lanes.count), \(city.beacons.count))")
+    check(city.lanes.count >= 4 && city.beacons.count >= 18, "traffic streams between the towers, warning lights on their roofs (\(city.lanes.count), \(city.beacons.count))")
     let lane = city.lanes[0].ring.orientation.act(SIMD3<Float>(1, 0, 0))
     var lit: [Int] = []
     for _ in 0..<100 {
