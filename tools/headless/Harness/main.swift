@@ -1458,7 +1458,12 @@ func breachChecks() {
     g.flickCharges = 2
     let hole = g.breach!.entity
     g.handleTap(on: hole, worldPoint: w.world(g.breach!.wall.spot))
-    check(g.breach == nil && g.flickCharges == 1 && g.roomStats.sealed == 1, "pinching it seals it, for one flick")
+    check(g.breach == nil && g.flickCharges == 1 && g.roomStats.sealed == 1, "tapping it seals it, for one flick")
+    w.idle(Tuning.portalClose + 0.1)
+    let scorch = hole.findEntity(named: "portalScorch")?.scale.x ?? 1
+    check(hole.parent != nil && scorch < 0.3, "shut, it leaves a small burn mark, not a dark plate (\(scorch))")
+    w.idle(Tuning.scorchLife)
+    check(hole.parent == nil, "and the mark is gone within \(Tuning.scorchLife) s")
     g.ai.energy = 10
     g.nextBreach = g.battleTime
     w.step()

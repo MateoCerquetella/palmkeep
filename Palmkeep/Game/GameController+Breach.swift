@@ -196,7 +196,7 @@ extension Tuning {
     static let portalOpen: Float = 0.9
     static let portalClose: Float = 0.5
     /// The scorch left on the wall fades over this long.
-    static let scorchLife: Float = 6
+    static let scorchLife: Float = 2.5
     /// A marcher's walk up the tunnel to the mouth (seconds).
     static let marchTime: Float = 1.6
     /// Bits of debris spiralling into a breach.
@@ -297,6 +297,8 @@ extension GameController {
             c.entity.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(k, k, 1)
             c.entity.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: k)
             c.entity.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: k)
+            // The scorch pulls in with it, to a small burn mark rather than a dark plate on your wall.
+            c.entity.findEntity(named: "portalScorch")?.scale = SIMD3<Float>(repeating: 0.25 + 0.75 * k)
             // Collapsing, it spins up.
             spinVortex(c.entity, radius: nil, age: c.age, dt: dt, rate: 1 + 3 * shut)
             if shut >= 1 { c.entity.findEntity(named: "portalWorld")?.removeFromParent() }
@@ -329,8 +331,11 @@ extension Models {
 
         // Scorch and cracks on the wall.
         // Built from shared unit meshes, scaled: a breach opening mid-fight builds no new mesh.
-        add(hole, cylinder(0.0006, 1), glow(UIColor(red: 0.03, green: 0.02, blue: 0.04, alpha: 1)),
+        let scorch = Entity()
+        scorch.name = "portalScorch"
+        add(scorch, cylinder(0.0006, 1), glow(UIColor(red: 0.03, green: 0.02, blue: 0.04, alpha: 1)),
             at: SIMD3<Float>(0, 0, 0.0006), scale: SIMD3<Float>(r * 1.5, 1, r * 1.5), rotation: upright)
+        hole.addChild(scorch)
         let cracks = Entity()
         cracks.name = "portalCracks"
         cracks.scale = SIMD3<Float>(repeating: 0.001)
