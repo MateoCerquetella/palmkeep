@@ -68,7 +68,7 @@ enum Siege {
     }
 
     /// Their robots' health and damage on wave `n` (on top of the difficulty's).
-    static func toughness(_ n: Int) -> Float { 0.9 + 0.07 * Float(n - 1) }
+    static func toughness(_ n: Int) -> Float { 0.95 + 0.1 * Float(n - 1) }
     /// Seconds between groups on wave `n`.
     static func spacing(_ n: Int) -> Float { max(1.2, 2.1 - 0.12 * Float(n - 1)) }
     /// Their grip on wave `n`: one even step a wave, like the campaign's.

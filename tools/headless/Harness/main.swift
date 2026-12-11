@@ -2287,7 +2287,8 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     var think: Float = 0
     var lane = Int.random(in: 0...2)
     var shotsTaken = Set<String>()
-    while g.phase == .battle && w.time < 400 {
+    // Last Stand's eight waves run longer than a battle's clock.
+    while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
         think -= dt
         guard think <= 0, g.countdown == nil, g.endTimer == nil else { continue }
@@ -2366,6 +2367,11 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
               "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false) room=\(g.roomStats)")
     }
     lastResult = g.result
+    if siege && g.result == nil {
+        let held = g.combatants.filter { g.siegeClock.alive.contains($0.id) }
+            .map { "\($0.card?.rawValue ?? "?") \($0.state) inRoom=\($0.inRoom) p=\($0.position) hp=\(Int($0.hp))" }
+        print("    stalled: t=\(Int(g.battleTime)) wave=\(g.siege?.wave ?? 0) resting=\(g.siegeClock.resting) queue=\(g.siegeClock.queue.count) alive=\(held)")
+    }
     return (g.result?.won ?? false, g.result?.stars ?? 0, Int(g.battleTime), g.result?.challengeMet ?? false)
 }
 
@@ -2513,7 +2519,9 @@ func main() {
     if ProcessInfo.processInfo.environment["NO_ART"] != "1" { FakeArt.install() }
     let env = ProcessInfo.processInfo.environment
     let runs = Int(env["RUNS"] ?? "") ?? 4
-    if env["BALANCE_ONLY"] == "1" {
+    if env["SIEGE_ONLY"] == "1" {
+        siegeReport(runs: runs)
+    } else if env["BALANCE_ONLY"] == "1" {
         balanceReport(runs: runs)
         gauntletReport(runs: runs)
         siegeReport(runs: runs)
