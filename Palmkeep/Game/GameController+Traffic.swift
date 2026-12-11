@@ -217,9 +217,11 @@ extension GameController {
         // Scenery gives way to a crowded fight: every model on screen costs frame time.
         guard nextFlyby <= 0, tutorialStep == nil, combatants.count < Self.flybyCrowd else { return }
         nextFlyby = Self.flybyGap(for: level) * Float.random(in: 0.7...1.3)
-        // A straight line past the board: tangent to a circle round it, so it never crosses the play area.
+        // A straight line past the board: tangent to a circle round it, so it never crosses the play
+        // area. Its nearest point is behind their end (+z is you), so the line runs across the far
+        // end or out past a side, away from you, never over your tray.
         let clear = max(Layout.halfWidth, Layout.halfDepth) + 0.1
-        let bearing = Float.random(in: 0..<(2 * .pi))
+        let bearing = Float.random(in: (-.pi + 0.3)...(-0.3))
         let side = SIMD3<Float>(cos(bearing), 0, sin(bearing))
         let along = SIMD3<Float>(-side.z, 0, side.x) * (Bool.random() ? 1 : -1)
         let offset = side * (clear + Float.random(in: 0...0.15)) + SIMD3<Float>(0, Float.random(in: 0.12...0.3), 0)

@@ -92,7 +92,10 @@ extension GameController {
         guard tutorialStep == nil, board != nil else { return }
         guard var event = activeEvent else {
             let twist = gauntlet?.twist
-            let pool = (twist == .storm ? GridEvent.allCases : GridEvent.pool(for: level)).filter { !(twist == .zeroG && $0 == .zeroG) }
+            // The Gauntlet keeps the three original events (a Grid Storm round rolls them all): it
+            // is tuned on its own, and traffic's free ring-outs carried skilled runs to the end.
+            let base = gauntlet != nil ? GridEvent.allCases.filter { $0 != .traffic } : GridEvent.pool(for: level)
+            let pool = (twist == .storm ? GridEvent.allCases : base).filter { !(twist == .zeroG && $0 == .zeroG) }
             guard !pool.isEmpty, battleTime >= nextEvent else { return }
             // Never the same twice in a row.
             let pick = pool.filter { $0 != lastEvent }.randomElement() ?? pool[0]
@@ -113,7 +116,7 @@ extension GameController {
     func startEvent(_ kind: GridEvent) {
         lastEvent = kind
         activeEvent = ActiveEvent(kind: kind)
-        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : GridEvent.gap(for: level) + Float.random(in: -4...4)
+        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : (gauntlet != nil ? Tuning.eventEvery : GridEvent.gap(for: level)) + Float.random(in: -4...4)
         nextEvent = battleTime + eventLength(kind) + gap
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {

@@ -1012,6 +1012,22 @@ func eventChecks() {
     check(g.activeEvent == nil && g.traffic.isEmpty && g.board.map { $0.findEntity(named: "trafficLane") == nil && $0.findEntity(named: "trafficCar") == nil } ?? true,
           "then the road is clear")
 
+    // Skyway flybys: scenery past the board's far end and flanks, never over the play area or your tray.
+    var overPlay = 0, overTray = 0, seen = 0
+    for _ in 0..<300 {
+        g.nextFlyby = 0
+        g.tickSkyway(dt: 0)
+        guard let f = g.flybys.last else { continue }
+        seen += 1
+        for k in stride(from: Float(0), through: 1, by: 0.05) {
+            let p = f.from + (f.to - f.from) * k
+            if abs(p.x) < Layout.halfWidth && abs(p.z) < Layout.halfDepth { overPlay += 1 }
+            if abs(p.x) < Layout.halfWidth + 0.05 && p.z > Layout.halfDepth - 0.02 { overTray += 1 }
+        }
+    }
+    check(seen > 0 && overPlay == 0 && overTray == 0, "flybys pass beside and behind the board, never over it or your cards (\(seen) flown)")
+    g.clearSkyway()
+
     g.startEvent(.laser)
     g.prepareLevel(6)
     check(g.activeEvent == nil && g.laser == nil, "a new battle starts with no event")
