@@ -9,11 +9,11 @@ import simd
 ///   finds becomes a neon-framed window looking out on the city from high up a tower.
 /// - All round you: the city replaces your room and you stand on a rooftop.
 /// Either way it's the same city: Kenney's towers (recoloured for night, lit windows) in three
-/// rings below you, neon signs on the nearest, hover cars circling between them.
+/// rings below you, neon strips up the nearest, hover cars circling between them.
 @MainActor
 final class City {
     let root = Entity()
-    /// The city itself: sky, towers, signs, stars and cars. Through the walls it's a portal world,
+    /// The city itself: sky, towers, neon, stars and cars. Through the walls it's a portal world,
     /// seen only through the windows.
     let world = Entity()
     /// The rooftop you stand on when the city is all round you.
@@ -27,7 +27,6 @@ final class City {
     var subscription: EventSubscription?
 
     static let towerNames = ["Skyline1", "Skyline2", "Skyline3", "Skyline4", "Skyline5"]
-    static let signNames = ["PropNeonSign", "PropHoloSign"]
     /// How far below you the streets are (m).
     static let street: Float = 38
 
@@ -224,21 +223,15 @@ final class City {
             }
         }
 
-        // Neon signs on the faces of the nearest towers, turned to you, and tall neon strips.
+        // A tall neon strip up the face of each of the nearest towers, turned to you, cyan and
+        // magenta in turn.
         for (i, tower) in near.enumerated() {
             let toYou = simd_normalize(SIMD3<Float>(-tower.position.x, 0, -tower.position.z))
             let b = tower.visualBounds(relativeTo: world)
             let face = max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5 + 0.4
-            if i % 2 == 0, let sign = Art.instance(Self.signNames[i / 2 % 2], shadows: false) {
-                fit(sign, height: rand(6...8.5))
-                sign.position = tower.position + toYou * face + SIMD3<Float>(0, Self.street + rand(0...14), 0)
-                sign.orientation = yawRotation(atan2(toYou.x, toYou.z))
-                world.addChild(sign)
-            } else {
-                let color = i % 4 == 1 ? Palette.cyan : Palette.magenta
-                Models.add(world, Models.box(1, 1, 1), Models.glow(color),
-                           at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
-            }
+            let color = i % 2 == 0 ? Palette.cyan : Palette.magenta
+            Models.add(world, Models.box(1, 1, 1), Models.glow(color),
+                       at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
         }
 
         // A few stars overhead, where the city's glow doesn't reach.

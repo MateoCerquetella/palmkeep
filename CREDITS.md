@@ -29,7 +29,7 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   (board props)
 - Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
   [Spaceship](https://poly.pizza/m/uCeLfsdmNP) (ShipEnemy, from Ultimate Spaceships)
-- Street dressing: [Cyberpunk Signs](https://poly.pizza/m/rsZJjigt1X) (neon and holo signs),
+- Street dressing:
   [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
   [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),
   [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),

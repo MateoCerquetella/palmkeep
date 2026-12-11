@@ -132,8 +132,6 @@ PROPS = {
     "PropContainer": ([KIT + "#Props_ContainerFull"], ("h", 0.03)),
     "PropLaser": ([KIT + "#Props_Laser"], ("h", 0.035)),
     # Cyberpunk street dressing (Quaternius sci-fi and cyberpunk props, Kenney's speeder as a parked hover car).
-    "PropNeonSign": (["quaternius/CyberpunkSigns.glb#Sign_4"], ("h", 0.05), {"glow": {"Texture_Signs": 1.6}}),
-    "PropHoloSign": (["quaternius/CyberpunkSigns.glb#Sign_1"], ("h", 0.026), {"glow": {"Texture_Signs": 1.6}}),
     "PropStreetLamp": (["quaternius/StreetLight.glb"], ("h", 0.075), {"free": True, "glow": {"Light": 3.0}}),
     "PropAirCon": (["quaternius/AirConditioner.glb"], ("h", 0.022)),
     "PropDumpster": (["quaternius/Dumpster.glb"], ("h", 0.034)),
