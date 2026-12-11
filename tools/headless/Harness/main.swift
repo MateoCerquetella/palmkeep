@@ -1338,6 +1338,7 @@ func siegeChecks() {
           "a gate at the far end, and two drops on its side of the board")
     check(!g.ai.enabled && g.challengeLine == "WAVE 1/\(Siege.waves)", "no Rogue AI deploys; the scoreboard shows the wave")
     check(!g.isPushOpen(lane: 0) && !g.isPushOpen(lane: 2), "your deploy zone stays your half")
+    check(w.board.findEntity(named: "enemyPads")?.isEnabled == false, "their empty base pads are hidden")
 
     w.fight()
     check(w.enemies.isEmpty && g.siegeLine.hasPrefix("First wave in"), "a short breather before the first wave")
@@ -1398,7 +1399,7 @@ func siegeChecks() {
     g.choose(level: 1)
     w.step()
     check(g.siege == nil && g.mapLayout != .gate && g.combatants.filter { $0.team == .enemy && $0.isBaseBuilding }.count == 3
-          && w.board.findEntity(named: "gate") == nil, "back in the campaign their base is back and the gate is gone")
+          && w.board.findEntity(named: "gate") == nil && w.board.findEntity(named: "enemyPads")?.isEnabled == true, "back in the campaign their base is back and the gate is gone")
 }
 
 @MainActor

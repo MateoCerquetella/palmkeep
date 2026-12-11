@@ -188,14 +188,19 @@ enum Models {
             }
         }
         // Pads under each base: a metal plate with a thin light round it in that side's colour.
+        // Theirs are kept apart: Last Stand has no enemy base, so it hides them.
+        let enemyPads = Entity()
+        enemyPads.name = "enemyPads"
+        markings.addChild(enemyPads)
         for team in [Team.player, .enemy] {
             var spots = [Layout.coreSpot(team)]
             spots += [0, 2].map { Layout.turretSpot(team, lane: $0) }
+            let holder = team == .enemy ? enemyPads : markings
             for (k, p) in spots.enumerated() {
                 let size: Float = k == 0 ? 0.085 : 0.062
-                add(markings, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
+                add(holder, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
                     at: SIMD3<Float>(p.x, 0.0002, p.z))
-                add(markings, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
+                add(holder, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
             }
         }
 

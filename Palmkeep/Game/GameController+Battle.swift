@@ -54,6 +54,7 @@ extension GameController {
         buildPits()
         ai = EnemyAI(level: level)
         siegeGate = nil
+        board?.findEntity(named: "enemyPads")?.isEnabled = siege == nil
         if lab { setUpLab() }
         setUpSiege()
         phase = .ready
