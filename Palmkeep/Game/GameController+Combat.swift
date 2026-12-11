@@ -172,7 +172,9 @@ extension GameController {
 
     /// Units first look for a fight in sight, then march on the next building in their lane.
     private func thinkUnit(_ c: Combatant, dt: Float) {
-        if c.target == nil || !(c.target!.isTargetable) || c.stateTime.truncatingRemainder(dividingBy: 0.3) < dt {
+        // A look round every 0.3 s (at once if its target just went down). With nothing in sight it
+        // used to look every frame: every idle robot scanning every other one, each frame.
+        if c.target.map({ !$0.isTargetable }) ?? false || c.stateTime.truncatingRemainder(dividingBy: 0.3) < dt {
             retarget(c)
         }
         if let t = c.target {
@@ -295,10 +297,15 @@ extension GameController {
     /// Pushes friends apart so squads spread out instead of stacking.
     private func separate(dt: Float) {
         let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying && !$0.inRoom }
+        // Worked on a copy of the positions and written back once per robot: an entity's position
+        // goes through RealityKit on every read and write, and this loop touches every pair.
+        var pos = units.map(\.position)
+        let solid = combatants.filter { $0.isStructure && $0.isAlive }.map { (at: $0.flat, radius: $0.stats.radius) }
         for i in units.indices {
+            let a = units[i]
             for j in units.indices where j > i {
-                let a = units[i], b = units[j]
-                var d = b.flat - a.flat
+                let b = units[j]
+                var d = SIMD2<Float>(pos[j].x - pos[i].x, pos[j].z - pos[i].z)
                 let gap = a.stats.radius + b.stats.radius
                 let length = simd_length(d)
                 guard length < gap else { continue }
@@ -306,24 +313,23 @@ extension GameController {
                 let push = simd_normalize(d) * (gap - length) * 0.5
                 // Heavier units shove lighter ones.
                 let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8 : 1
-                a.position -= SIMD3<Float>(push.x, 0, push.y) * wa
-                b.position += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
+                pos[i] -= SIMD3<Float>(push.x, 0, push.y) * wa
+                pos[j] += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
             }
             // Don't walk through buildings.
-            for s in combatants where s.isStructure && s.isAlive {
-                let a = units[i]
-                let d = a.flat - s.flat
-                let gap = a.stats.radius + s.stats.radius
+            for s in solid {
+                let d = SIMD2<Float>(pos[i].x - s.at.x, pos[i].z - s.at.y)
+                let gap = a.stats.radius + s.radius
                 let length = simd_length(d)
                 if length < gap && length > 1e-5 {
                     let out = d / length * (gap - length)
-                    a.position += SIMD3<Float>(out.x, 0, out.y)
+                    pos[i] += SIMD3<Float>(out.x, 0, out.y)
                 }
             }
         }
         // Nothing gets shoved off the table; only a flick does that.
-        for u in units {
-            var p = u.position
+        for (k, u) in units.enumerated() {
+            var p = pos[k]
             p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
             p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
             if p != u.position { u.position = p }
