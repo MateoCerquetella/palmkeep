@@ -47,12 +47,15 @@ extension GameController {
         hand = [nil, nil, nil, nil]
         nextCard = nil
         tutorialStep = nil
-        for team in [Team.player, .enemy] { buildBase(team) }
+        // Last Stand has no enemy base: they come through a gate instead.
+        for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) }
         applyBulwark()
         rollMap(seed: nextMapSeed)
         buildPits()
         ai = EnemyAI(level: level)
+        siegeGate = nil
         if lab { setUpLab() }
+        setUpSiege()
         phase = .ready
         handles?.isEnabled = true
         board?.findEntity(named: "pushZone0")?.isEnabled = false
@@ -66,7 +69,7 @@ extension GameController {
     func warmUp() {
         guard board != nil else { return }
         var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
-        if level.isBoss { cards.append((.titan, .enemy)) }
+        if level.isBoss || siege != nil { cards.append((.titan, .enemy)) }
         // What comes in from the room: breach scrappers and drones, snipers, pod gunbots.
         if breachesOn || nestsOn || podsOn { cards += [(.scrappers, .enemy), (.drones, .enemy), (.troopers, .enemy)] }
         warmRack?.removeFromParent()
@@ -186,7 +189,7 @@ extension GameController {
         clearTrophy()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "belt", "canal"].contains($0.name) }
+        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "belt", "canal", "gate"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
@@ -233,6 +236,7 @@ extension GameController {
         guard progress.gauntletOpen else { return }
         let day = Gauntlet.today()
         lab = false
+        siege = nil
         gauntlet = daily ? GauntletRun(seed: Gauntlet.seed(for: day), daily: day) : GauntletRun()
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
@@ -252,6 +256,7 @@ extension GameController {
     func choose(level id: Int) {
         guard progress.isOpen(Campaign.level(id)) else { return }
         gauntlet = nil
+        siege = nil
         lab = false
         levelID = id
         if board != nil && phase != .battle { prepareLevel(id) }
@@ -292,6 +297,12 @@ extension GameController {
         if lab {
             // The lab's clock never runs out.
             tickLive(dt: dt)
+            return
+        }
+        if siege != nil {
+            // Last Stand runs on waves, not the clock.
+            tickSiege(dt: dt)
+            if result == nil && endTimer == nil { tickLive(dt: dt) }
             return
         }
         let total = Tuning.battleLength + (overtime ? Tuning.overtimeLength : 0)
@@ -367,10 +378,12 @@ extension GameController {
     }
 
     /// The boss steps out of its pod.
-    func spawnBoss(at spot: SIMD3<Float>) {
-        if let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first {
+    @discardableResult
+    func spawnBoss(at spot: SIMD3<Float>) -> Combatant? {
+        let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first
+        if let boss {
             boss.isBoss = true
-            boss.maxHP *= 1 + Float(gauntlet?.round ?? level.id) * 0.04
+            boss.maxHP *= 1 + Float(gauntlet?.round ?? siege?.wave ?? level.id) * 0.04
             // Big and slow: a race to bring it down before it flattens a turret, not a sure loss.
             boss.stats.damage *= 0.7
             boss.stats.speed *= 0.85
@@ -378,6 +391,7 @@ extension GameController {
             boss.stats.scale *= 1.15
         }
         play(.roar, at: spot)
+        return boss
     }
 
     /// Whether the level's bonus goal is met, as of now (`won`: the battle is being won).
@@ -393,6 +407,12 @@ extension GameController {
 
     /// Keeps the scoreboard's bonus line current; a goal met mid-battle gets a callout.
     func updateChallenge() {
+        if let run = siege {
+            let line = "WAVE \(run.wave)/\(Siege.waves)"
+            if line != challengeLine { challengeLine = line }
+            if challengeState != nil { challengeState = nil }
+            return
+        }
         if let run = gauntlet {
             let line = "ROUND \(run.round)" + (run.twist.map { " · " + $0.title } ?? "")
             if line != challengeLine { challengeLine = line }
@@ -491,7 +511,8 @@ extension GameController {
     }
 
     func isPushOpen(lane: Int) -> Bool {
-        !combatants.contains { $0.team == .enemy && $0.role == .tower(lane: lane) && $0.isAlive }
+        // Last Stand has no towers to take: your half is yours, the gate's is theirs.
+        siege == nil && !combatants.contains { $0.team == .enemy && $0.role == .tower(lane: lane) && $0.isAlive }
     }
 
     /// Ends the battle; the results panel follows after a beat of slow motion.
@@ -513,6 +534,16 @@ extension GameController {
             outcome.elites = stats.elites
             outcome.scrap = Int((Float((won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round) + 10 * stats.elites) * difficulty.scrap).rounded())
             outcome.newBest = Gauntlet.cleared(run.round, won: won) > progress.gauntletBest
+            pendingResult = outcome
+            return
+        }
+        if let run = siege {
+            let held = won ? Siege.waves : run.cleared
+            outcome.bestCombo = stats.bestCombo
+            outcome.siegeWaves = held
+            outcome.stars = won ? max(1, playerStars) : 0
+            outcome.scrap = Int((Float(Siege.scrap(cleared: held, won: won)) * difficulty.scrap).rounded())
+            outcome.newBest = held > progress.siegeBest
             pendingResult = outcome
             return
         }
@@ -553,6 +584,8 @@ extension GameController {
                     p.dailyBest = max(p.dailyBest(on: day), cleared)
                     p.dailyDay = day
                 }
+            } else if let held = outcome.siegeWaves {
+                p.siegeBest = max(p.siegeBest, held)
             } else if outcome.won {
                 p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
                 if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }
@@ -583,7 +616,7 @@ extension GameController {
         nextCardEntity?.isEnabled = false
         handles?.isEnabled = true
         layoutPanels()
-        if outcome.gauntletRound == nil && outcome.won { showTrophy(stars: outcome.stars) }
+        if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.won { showTrophy(stars: outcome.stars) }
     }
 
     // MARK: - Upgrades

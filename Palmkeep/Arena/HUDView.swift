@@ -329,31 +329,10 @@ struct Scoreboard: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 24) {
-                SideStars(label: "You", count: game.playerStars, color: Look.cyan)
-                    .accessibilityLabel("You: \(game.playerStars) stars")
-                VStack(spacing: 0) {
-                    Text(clock)
-                        .font(Look.digits(64))
-                        .monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                        .foregroundStyle(.white)
-                        .animation(.spring(duration: 0.3, bounce: 0), value: game.secondsLeft)
-                    Text(game.overtime ? "Overtime · 2× energy" : game.level.name)
-                        .font(Look.font(24, .semibold))
-                        .foregroundStyle(game.overtime ? Color.white : Look.secondary)
-                        .lineLimit(1)
-                }
-                .frame(minWidth: 200)
-                SideStars(label: "Them", count: game.enemyStars, color: Look.red)
-                    .accessibilityLabel("Them: \(game.enemyStars) stars")
-                Button {
-                    if game.paused { game.resume() } else { game.pause() }
-                } label: {
-                    Image(systemName: game.paused ? "play.fill" : "pause.fill")
-                }
-                .buttonStyle(.hud(.icon))
-                .accessibilityLabel(game.paused ? "Resume" : "Pause")
+            if let run = game.siege {
+                siegeRow(run)
+            } else {
+                duelRow
             }
             if let boss = game.bossHealth {
                 HStack(spacing: 12) {
@@ -375,6 +354,63 @@ struct Scoreboard: View {
         .padding(.vertical, 16)
         .plate(radius: 32)
         .fixedSize()
+    }
+
+    /// A battle: your stars, the clock, their stars.
+    private var duelRow: some View {
+        HStack(spacing: 24) {
+            SideStars(label: "You", count: game.playerStars, color: Look.cyan)
+                .accessibilityLabel("You: \(game.playerStars) stars")
+            VStack(spacing: 0) {
+                Text(clock)
+                    .font(Look.digits(64))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .foregroundStyle(.white)
+                    .animation(.spring(duration: 0.3, bounce: 0), value: game.secondsLeft)
+                Text(game.overtime ? "Overtime · 2× energy" : game.level.name)
+                    .font(Look.font(24, .semibold))
+                    .foregroundStyle(game.overtime ? Color.white : Look.secondary)
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 200)
+            SideStars(label: "Them", count: game.enemyStars, color: Look.red)
+                .accessibilityLabel("Them: \(game.enemyStars) stars")
+            pauseButton
+        }
+    }
+
+    /// Last Stand: the stars you still hold (one per building standing), the wave, what's left of it.
+    private func siegeRow(_ run: SiegeRun) -> some View {
+        HStack(spacing: 24) {
+            SideStars(label: "Holding", count: max(0, 3 - game.enemyStars), color: Look.cyan)
+                .accessibilityLabel("Holding \(max(0, 3 - game.enemyStars)) stars")
+            VStack(spacing: 0) {
+                Text("Wave \(run.wave)/\(Siege.waves)")
+                    .font(Look.digits(56))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.white)
+                    .animation(.spring(duration: 0.3, bounce: 0), value: run.wave)
+                Text(game.siegeLine)
+                    .font(Look.font(24, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Look.secondary)
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 260)
+            pauseButton
+        }
+    }
+
+    private var pauseButton: some View {
+        Button {
+            if game.paused { game.resume() } else { game.pause() }
+        } label: {
+            Image(systemName: game.paused ? "play.fill" : "pause.fill")
+        }
+        .buttonStyle(.hud(.icon))
+        .accessibilityLabel(game.paused ? "Resume" : "Pause")
     }
 
     private var clock: String {
@@ -685,6 +721,16 @@ struct BriefView: View {
                         RowDivider()
                         InfoRow(symbol: "cpu.fill", label: "Augments") { AugmentRow(run: run) }
                     }
+                } else if game.siege != nil {
+                    RowDivider()
+                    InfoRow(symbol: "flag.checkered", label: "Waves", tint: Look.gold) {
+                        HStack(spacing: 8) {
+                            Text("\(Siege.waves)").font(Look.font(18, .semibold)).monospacedDigit().foregroundStyle(.white)
+                            Text("Warlords on 4 and \(Siege.waves) · +\(Int(Siege.waveBonus)) energy a wave held")
+                                .font(Look.font(16)).foregroundStyle(Look.secondary)
+                        }
+                        .lineLimit(1)
+                    }
                 } else {
                     RowDivider()
                     BonusLine(game: game, level: level)
@@ -746,7 +792,12 @@ struct BriefView: View {
                     }
                 }
                 RowDivider()
-                if let run {
+                if game.siege != nil {
+                    InfoRow(symbol: "trophy.fill", label: "Best", tint: Look.gold) {
+                        Text(game.progress.siegeBest >= Siege.waves ? "All \(Siege.waves) waves held" : waves(game.progress.siegeBest) + " held")
+                            .font(Look.font(18, .semibold)).monospacedDigit().foregroundStyle(.white)
+                    }
+                } else if let run {
                     InfoRow(symbol: "trophy.fill", label: run.daily != nil ? "Today's best" : "Best run", tint: Look.gold) {
                         Text(rounds(run.daily.map { game.progress.dailyBest(on: $0) } ?? game.progress.gauntletBest))
                             .font(Look.font(18, .semibold)).monospacedDigit().foregroundStyle(.white)
@@ -774,6 +825,7 @@ struct BriefView: View {
     }
 
     private func eyebrow(_ level: Level, _ run: GauntletRun?) -> String {
+        if game.siege != nil { return "Last Stand · \(Siege.waves) waves" }
         if let run { return (run.daily != nil ? "Daily run" : "Gauntlet") + " · Round \(run.round)" }
         return "\(level.districtName) · Level \(level.id)"
     }
@@ -1003,7 +1055,7 @@ struct ResultsView: View {
         let round = result.gauntletRound
         let rows = rewardRows
         // A campaign win: the 3D stars (GameController+Trophy) sit on the top edge, so leave them room.
-        let trophy = round == nil && result.won
+        let trophy = round == nil && result.siegeWaves == nil && result.won
         VStack(spacing: 20) {
             VStack(spacing: 4) {
                 Text(eyebrow).font(Look.font(18, .semibold)).foregroundStyle(Look.secondary)
@@ -1057,6 +1109,9 @@ struct ResultsView: View {
     }
 
     private var eyebrow: String {
+        if let held = result.siegeWaves {
+            return result.won ? "Last Stand · All \(Siege.waves) waves held" : "Last Stand · \(waves(held)) held"
+        }
         if let round = result.gauntletRound {
             return result.won ? "Round \(round) cleared" : "Run over · \(rounds(Gauntlet.cleared(round, won: false)))"
         }
@@ -1075,7 +1130,10 @@ struct ResultsView: View {
     @ViewBuilder
     private func buttons(round: Int?) -> some View {
         HStack(spacing: 16) {
-            if round != nil {
+            if result.siegeWaves != nil {
+                Button(result.won ? "Play again" : "Try again", systemImage: "arrow.counterclockwise") { game.startSiege() }
+                    .buttonStyle(.hud(.primary))
+            } else if round != nil {
                 if !result.won {
                     Button(game.gauntlet?.daily != nil ? "Try again" : "New run", systemImage: "arrow.counterclockwise") {
                         game.startGauntlet(daily: game.gauntlet?.daily != nil)
@@ -1113,7 +1171,7 @@ struct ResultsView: View {
     /// What this battle earned: the bonus goal, scrap, a new card or mode, feats.
     private var rewardRows: [RewardRow] {
         var rows: [RewardRow] = []
-        if result.gauntletRound == nil, result.won {
+        if result.gauntletRound == nil, result.siegeWaves == nil, result.won {
             let goal = game.level.challenge
             rows.append(RewardRow(symbol: result.challengeMet ? "checkmark.circle.fill" : "xmark.circle",
                                   title: "Bonus · " + goal.text,
@@ -1146,6 +1204,12 @@ struct ResultsView: View {
                                       value: "Deck", tint: Look.cyan))
             }
         }
+        if result.siegeWaves != nil {
+            let best = game.progress.siegeBest >= Siege.waves ? "All \(Siege.waves)" : waves(game.progress.siegeBest)
+            rows.append(result.newBest
+                        ? RewardRow(symbol: "trophy.fill", title: "New best", value: best)
+                        : RewardRow(symbol: "trophy", title: "Best", value: best, tint: Look.secondary))
+        }
         if result.gauntletRound != nil {
             rows.append(result.newBest
                         ? RewardRow(symbol: "trophy.fill", title: "New best run", value: rounds(game.progress.gauntletBest))
@@ -1164,7 +1228,7 @@ struct ResultsView: View {
 
     /// The goals light up in step with the 3D stars landing (their chime plays there).
     private func revealStars() async {
-        guard result.gauntletRound == nil, result.won else { return }
+        guard result.gauntletRound == nil, result.siegeWaves == nil, result.won else { return }
         try? await Task.sleep(for: .seconds(Double(GameController.trophyFirst)))
         for i in 0..<result.stars {
             if i > 0 { try? await Task.sleep(for: .seconds(Double(GameController.trophyGap))) }

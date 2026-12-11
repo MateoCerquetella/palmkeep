@@ -21,6 +21,9 @@ enum MapLayout: CaseIterable, Equatable {
     case shutters
     /// A conveyor across the midline that carries robots toward a pit at each end, and reverses.
     case grinder
+    /// Last Stand's map: no enemy base, a portal gate at the far end, and two drops either side
+    /// of the gate's path.
+    case gate
 
     var name: String {
         switch self {
@@ -31,6 +34,7 @@ enum MapLayout: CaseIterable, Equatable {
         case .sinkholeRow: "Sinkhole Row"
         case .shutters: "Shutter Row"
         case .grinder: "The Grinder"
+        case .gate: "The Gate"
         }
     }
 
@@ -44,6 +48,7 @@ enum MapLayout: CaseIterable, Equatable {
         case .sinkholeRow: "Three drops across the middle"
         case .shutters: "The holes swap every \(Int(Tuning.shutterHalf)) s"
         case .grinder: "The belt reverses every \(Int(Tuning.beltHalf)) s"
+        case .gate: "Drops by the gate. Flick them in as they come"
         }
     }
 
@@ -57,6 +62,7 @@ enum MapLayout: CaseIterable, Equatable {
         case .sinkholeRow: return [SIMD3(0, 0, 0), SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
         case .shutters: return [SIMD3(0, 0, 0), SIMD3(-w * 0.34, 0, 0), SIMD3(w * 0.34, 0, 0)]
         case .grinder: return [SIMD3(-w * 0.86, 0, 0), SIMD3(w * 0.86, 0, 0)]
+        case .gate: return [SIMD3(-w * 0.38, 0, -0.1), SIMD3(w * 0.38, 0, -0.1)]
         }
     }
 
@@ -79,7 +85,9 @@ extension GameController {
     /// Sets this battle's map: the level's own, or for a Gauntlet round one rolled from `seed`.
     func rollMap(seed: UInt64) {
         var rng = SplitMix(seed: seed)
-        if level.district < 1 {
+        if siege != nil {
+            mapLayout = .gate
+        } else if level.district < 1 {
             mapLayout = .open
         } else if !Self.randomMaps {
             mapLayout = .twinShafts

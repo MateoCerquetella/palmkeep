@@ -159,6 +159,8 @@ struct Progress: Codable, Equatable {
     var challenges: [Int] = []
     /// The most Gauntlet rounds cleared in one run.
     var gauntletBest = 0
+    /// The most Last Stand waves held in one go.
+    var siegeBest = 0
     /// The Daily Run's day and the most rounds cleared on it.
     var dailyDay = ""
     var dailyBest = 0
@@ -179,6 +181,7 @@ struct Progress: Codable, Equatable {
         tutorialDone = try c.decodeIfPresent(Bool.self, forKey: .tutorialDone) ?? false
         challenges = try c.decodeIfPresent([Int].self, forKey: .challenges) ?? []
         gauntletBest = try c.decodeIfPresent(Int.self, forKey: .gauntletBest) ?? 0
+        siegeBest = try c.decodeIfPresent(Int.self, forKey: .siegeBest) ?? 0
         dailyDay = try c.decodeIfPresent(String.self, forKey: .dailyDay) ?? ""
         dailyBest = try c.decodeIfPresent(Int.self, forKey: .dailyBest) ?? 0
         counters = try c.decodeIfPresent([String: Int].self, forKey: .counters) ?? [:]

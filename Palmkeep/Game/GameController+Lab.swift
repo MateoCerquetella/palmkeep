@@ -15,6 +15,7 @@ extension GameController {
     /// Opens the lab (from the launcher).
     func startLab() {
         gauntlet = nil
+        siege = nil
         lab = true
         labAI = false
         labClimbBack = true

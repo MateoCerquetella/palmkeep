@@ -1312,6 +1312,96 @@ func gauntletChecks() {
 }
 
 @MainActor
+func siegeChecks() {
+    print("Last Stand")
+    check((1...Siege.waves).allSatisfy { Siege.toughness($0) < Siege.toughness($0 + 1) && Siege.grip($0) <= Siege.grip($0 + 1) },
+          "each wave is tougher and holds on harder than the last")
+    check(zip(1..<Siege.waves, 2...Siege.waves).allSatisfy { Siege.wave($0).count <= Siege.wave($1).count },
+          "no wave is shorter than the one before")
+    check([4, Siege.waves].allSatisfy { n in Siege.wave(n).contains { $0.card == .titan } }
+          && (1...Siege.waves).filter { n in Siege.wave(n).contains { $0.card == .titan } }.count == 2,
+          "a Warlord on wave 4 and the last, and only there")
+
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.startSiege()
+    check(g.siege == nil, "locked until level \(Siege.unlockLevel) is beaten")
+    g.progress.stars[Siege.unlockLevel] = 1
+    g.startSiege()
+    w.step()
+    let buildings = g.combatants.filter(\.isBaseBuilding)
+    check(g.siege?.wave == 1 && g.phase == .ready && g.level.id == Siege.levelID && g.mapLayout == .gate,
+          "it opens on its own map, The Gate, at wave 1")
+    check(buildings.count == 3 && buildings.allSatisfy { $0.team == .player }, "only your base is on the board: they have none")
+    check(w.board.children.filter { $0.name == "gate" }.count == 1 && g.pits.count == 2 && g.pits.allSatisfy { $0.z < 0 },
+          "a gate at the far end, and two drops on its side of the board")
+    check(!g.ai.enabled && g.challengeLine == "WAVE 1/\(Siege.waves)", "no Rogue AI deploys; the scoreboard shows the wave")
+    check(!g.isPushOpen(lane: 0) && !g.isPushOpen(lane: 2), "your deploy zone stays your half")
+
+    w.fight()
+    check(w.enemies.isEmpty && g.siegeLine.hasPrefix("First wave in"), "a short breather before the first wave")
+    w.idle(Siege.firstWave + 0.8)
+    let first = w.enemies
+    check(!first.isEmpty && first.allSatisfy { $0.position.z < -0.2 }, "then robots come out of the gate (\(first.map(\.position.z)))")
+    check(g.siegeLine.hasSuffix("left"), "the scoreboard counts what's left of the wave (\(g.siegeLine))")
+
+    // Yours hold the guard line with nothing to fight; the waves come one after another while
+    // every robot they send is knocked out.
+    w.idle(1)
+    for c in w.enemies { g.kill(c, by: nil) }
+    g.energy = 10
+    w.force(.troopers)
+    w.drag(0, to: SIMD3(Layout.lanes[0], 0, 0.25))
+    var bossWaves = Set<Int>()
+    var cleared = [Int]()
+    var guarded = false
+    while g.phase == .battle && w.time < 600 {
+        w.step()
+        for c in w.enemies where c.inbound == nil {
+            if c.isBoss { bossWaves.insert(g.siege?.wave ?? 0) }
+            g.kill(c, by: nil)
+        }
+        if let n = g.siege?.cleared, cleared.last != n, n > 0 { cleared.append(n) }
+        // By the break after wave 2 the trooper has had time to walk up from your back line.
+        if !guarded, g.siege?.cleared == 2, let mine = w.mine.first {
+            check(abs(mine.position.z - Siege.guardZ) < 0.02 && mine.guarding, "your robots hold the guard line (z \(mine.position.z))")
+            guarded = true
+        }
+    }
+    check(guarded, "a robot of yours lives to hold the line")
+    check(cleared == Array(1...Siege.waves), "the waves come one after another (\(cleared))")
+    check(bossWaves == [4, Siege.waves], "a Warlord comes through on waves 4 and \(Siege.waves) (\(bossWaves.sorted()))")
+    w.idle(3)
+    let r = g.result
+    check(r?.won == true && r?.siegeWaves == Siege.waves && g.progress.siegeBest == Siege.waves && r?.newBest == true,
+          "holding every wave wins, and sets the best")
+    check(r?.stars == 3 && g.progress.stars[Siege.levelID] == nil && g.progress.stars.count == 1,
+          "three stars with the base intact, and the campaign's stars untouched")
+    check(g.trophy == nil, "no campaign trophy")
+
+    // Lose the core and it's over.
+    g.startSiege()
+    w.step()
+    check(g.siege?.wave == 1 && g.phase == .ready && w.enemies.isEmpty && w.board.children.filter { $0.name == "gate" }.count == 1,
+          "Try again deals a fresh stand")
+    w.fight()
+    w.idle(Siege.firstWave + 1)
+    if let core = w.base(.player, .core) {
+        core.hp = 0
+        g.kill(core, by: nil)
+    }
+    w.idle(3)
+    check(g.result?.won == false && g.result?.siegeWaves == 0 && g.progress.siegeBest == Siege.waves,
+          "losing the core ends it; the best stays")
+
+    g.choose(level: 1)
+    w.step()
+    check(g.siege == nil && g.mapLayout != .gate && g.combatants.filter { $0.team == .enemy && $0.isBaseBuilding }.count == 3
+          && w.board.findEntity(named: "gate") == nil, "back in the campaign their base is back and the gate is gone")
+}
+
+@MainActor
 func featChecks() {
     print("Feats")
     var p = Progress()
@@ -2171,8 +2261,11 @@ func artChecks() {
 enum Style: String, CaseIterable { case idle, casual, skilled }
 
 /// Plays a full battle. Returns whether the bot won and the stars.
+/// The last bot battle's result (for Last Stand's waves held).
+@MainActor var lastResult: BattleResult?
+
 @MainActor
-func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
+func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil, siege: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
     let w = World()
     w.setUp(level: level)
     let g = w.game
@@ -2182,6 +2275,11 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     if let run {
         g.gauntlet = run
         g.prepareLevel(g.levelID)
+        w.step()
+    }
+    if siege {
+        g.progress.stars[Siege.unlockLevel] = 1
+        g.startSiege()
         w.step()
     }
     w.fight()
@@ -2266,6 +2364,7 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
               "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) " +
               "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false) room=\(g.roomStats)")
     }
+    lastResult = g.result
     return (g.result?.won ?? false, g.result?.stars ?? 0, Int(g.battleTime), g.result?.challengeMet ?? false)
 }
 
@@ -2384,6 +2483,25 @@ func gauntletReport(runs: Int) {
     check(reached[.casual]!.reduce(0, +) <= skilled.reduce(0, +) || runs < 6, "a casual player goes less far than a skilled one")
 }
 
+@MainActor
+func siegeReport(runs: Int) {
+    print("Last Stand (\(runs) runs per style): waves held, of \(Siege.waves)")
+    var held: [Style: [Int]] = [:]
+    for style in [Style.casual, .skilled] {
+        for _ in 0..<runs {
+            // Played with the cards and levels of a mid-campaign player.
+            _ = play(level: 6, style: style, siege: true)
+            held[style, default: []].append(lastResult?.siegeWaves ?? -1)
+        }
+        print("  \(style.rawValue): \(held[style]!.sorted())")
+    }
+    let skilled = held[.skilled]!, casual = held[.casual]!
+    check(!skilled.contains(-1) && !casual.contains(-1), "every Last Stand ends in a result (no stalls)")
+    check(skilled.filter { $0 == Siege.waves }.count * 3 >= skilled.count || runs < 3, "a skilled player holds all \(Siege.waves) waves at least a third of the time")
+    check(casual.filter { $0 == Siege.waves }.count < casual.count || runs < 3, "a casual player doesn't always hold them all")
+    check(casual.reduce(0, +) <= skilled.reduce(0, +) || runs < 6, "a casual player holds fewer waves than a skilled one")
+}
+
 // MARK: - Main
 
 @MainActor
@@ -2397,6 +2515,7 @@ func main() {
     if env["BALANCE_ONLY"] == "1" {
         balanceReport(runs: runs)
         gauntletReport(runs: runs)
+        siegeReport(runs: runs)
     } else if env["SHOTS"] == "1" {
         if env["SHOT_SET"] == "room" { Snapshot.room() } else { Snapshot.staged() }
     } else {
@@ -2425,6 +2544,7 @@ func main() {
         bombChecks()
         hackChecks()
         gauntletChecks()
+        siegeChecks()
         featChecks()
         bossChecks()
         pitChecks()
@@ -2444,6 +2564,7 @@ func main() {
         artChecks()
         balanceReport(runs: runs)
         gauntletReport(runs: runs)
+        siegeReport(runs: runs)
     }
     if failures.isEmpty {
         print("ALL CHECKS PASSED")

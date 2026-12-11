@@ -42,6 +42,8 @@ struct BattleResult: Equatable {
     var challengeNew = false
     /// The Gauntlet round this was, if it was one.
     var gauntletRound: Int?
+    /// A Last Stand: the waves it held (all of them if won).
+    var siegeWaves: Int?
     /// This win opened the Gauntlet.
     var gauntletOpened = false
     /// Gauntlet elites flicked off the table.
@@ -60,7 +62,7 @@ final class GameController {
     var phase: GamePhase = .placing
     var levelID = 1
     var level: Level {
-        let base = gauntlet?.level ?? (lab ? Campaign.lab : Campaign.level(levelID))
+        let base = gauntlet?.level ?? (siege != nil ? Siege.level : (lab ? Campaign.lab : Campaign.level(levelID)))
         return lab ? base : difficulty.apply(to: base)
     }
     /// The Room Lab sandbox (GameController+Lab), its Rogue AI switch, and whether fallen robots climb back.
@@ -69,6 +71,11 @@ final class GameController {
     var labClimbBack = true
     /// The endless run under way, if you're in the Gauntlet instead of the campaign.
     var gauntlet: GauntletRun?
+    /// Last Stand under way (Siege.swift), and its scoreboard line.
+    var siege: SiegeRun?
+    var siegeLine = ""
+    @ObservationIgnored var siegeClock = SiegeClock()
+    @ObservationIgnored var siegeGate: Entity?
     /// This battle's map (see Map.swift).
     var mapLayout: MapLayout = .open
     var progress = Progress.load()

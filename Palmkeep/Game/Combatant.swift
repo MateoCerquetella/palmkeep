@@ -92,6 +92,8 @@ final class Combatant {
     var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)
     /// Coming in from your room (a wall breach): flies or leaps from `from` to its spot on the board.
+    /// Last Stand: at its post on the guard line, waiting (it idles instead of walking on the spot).
+    var guarding = false
     var inbound: (from: SIMD3<Float>, to: SIMD3<Float>, time: Float, duration: Float, arc: Float)?
     /// A sniper on a perch in your room (GameController+Snipers): it never walks.
     var perched = false
@@ -252,6 +254,8 @@ final class Combatant {
             case .mantle?: puppet.loop(.walk, speed: 2.2)
             case nil: puppet.loop(.walk, speed: 1.4)
             }
+        case .moving where guarding:
+            puppet.loop(.idle)
         case .moving:
             // Walk at the pace the feet actually cover, so they don't slide.
             let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03

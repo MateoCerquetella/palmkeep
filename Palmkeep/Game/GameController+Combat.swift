@@ -187,11 +187,19 @@ extension GameController {
                 return
             }
             setState(c, .moving)
+            c.guarding = false
             walk(c, toward: t.position, dt: dt)
             return
         }
         setState(c, .moving)
-        walk(c, toward: objective(for: c), dt: dt)
+        let dest = objective(for: c)
+        // Last Stand: your robots at their post stand and wait.
+        c.guarding = siege != nil && c.team == .player && simd_distance(c.position.flat, dest.flat) < 0.004
+        if c.guarding {
+            face(c, toward: c.position - SIMD3<Float>(0, 0, 1), rate: 8 * dt)
+        } else {
+            walk(c, toward: dest, dt: dt)
+        }
     }
 
     private func retarget(_ c: Combatant) {
@@ -218,6 +226,8 @@ extension GameController {
         // The nearest of their turrets standing; the core once both are down. Units down the
         // middle pick a side (by formation slot) rather than all piling one way.
         let foe = c.team.opponent
+        // Last Stand: nothing to march on, so yours hold the guard line.
+        if siege != nil && c.team == .player { return guardPost(for: c) }
         let standing = [0, 2].filter { lane in
             combatants.contains { $0.team == foe && $0.role == .tower(lane: lane) && $0.isAlive }
         }

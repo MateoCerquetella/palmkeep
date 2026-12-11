@@ -296,6 +296,18 @@ enum Demo {
         }
         try? await Task.sleep(for: .seconds(4.5))
         await shot("9-augments", game)
+        // Last Stand: its brief, then wave 5 coming through the gate.
+        game.startSiege()
+        try? await Task.sleep(for: .seconds(2))
+        await shot("10-last-stand", game)
+        game.startBattle()
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
+        game.siege?.wave = 5
+        game.siege?.cleared = 4
+        let defender = Task { await autopilot(game) }
+        try? await Task.sleep(for: .seconds(Double(Siege.firstWave) + 9))
+        await shot("10b-last-stand-wave", game)
+        defender.cancel()
         // Last, Neon City round the launcher (ContentView takes that shot and says done).
         if let finish = finishInCity {
             cityPending = true

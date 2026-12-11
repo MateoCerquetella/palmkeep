@@ -372,7 +372,7 @@ struct LevelTile: View {
         let open = game.progress.isOpen(level)
         let stars = game.progress.stars[level.id] ?? 0
         let bonus = game.progress.challenges.contains(level.id)
-        let current = game.gauntlet == nil && !game.lab && game.levelID == level.id
+        let current = game.gauntlet == nil && game.siege == nil && !game.lab && game.levelID == level.id
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         let accent = level.isBoss ? Look.red : (stars == 3 ? Look.gold : Look.cyan)
         Button {
@@ -493,6 +493,15 @@ struct ModesSection: View {
                     Label("Beat level \(Gauntlet.unlockLevel) to open", systemImage: "lock.fill")
                         .font(Look.text(.callout)).foregroundStyle(.secondary)
                 }
+            }
+            let siegeOpen = game.progress.siegeOpen
+            ModeTile(symbol: "shield.lefthalf.filled", title: "Last Stand",
+                     text: "No base to take, a new map: \(Siege.waves) waves pour out of a portal gate, Warlords on the 4th and the last. Hold your core."
+                         + (siegeOpen ? "" : " Beat level \(Siege.unlockLevel) to open."),
+                     stat: game.progress.siegeBest >= Siege.waves ? "Best · all \(Siege.waves) waves" : "Best · \(waves(game.progress.siegeBest))",
+                     cta: "Hold the gate", open: siegeOpen, active: game.siege != nil) {
+                game.startSiege()
+                if game.board == nil { play() }
             }
             HStack(alignment: .top, spacing: 16) {
                 ModeTile(symbol: "infinity", title: "Gauntlet",

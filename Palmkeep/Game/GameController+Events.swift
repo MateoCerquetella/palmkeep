@@ -116,7 +116,7 @@ extension GameController {
     func startEvent(_ kind: GridEvent) {
         lastEvent = kind
         activeEvent = ActiveEvent(kind: kind)
-        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : (gauntlet != nil ? Tuning.eventEvery : GridEvent.gap(for: level)) + Float.random(in: -4...4)
+        let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : (gauntlet != nil || siege != nil ? Tuning.eventEvery : GridEvent.gap(for: level)) + Float.random(in: -4...4)
         nextEvent = battleTime + eventLength(kind) + gap
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {

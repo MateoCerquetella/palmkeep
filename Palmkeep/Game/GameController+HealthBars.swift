@@ -50,7 +50,8 @@ extension GameController {
             let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
             bar.position = spot + SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0)
             // A fallen building's wreck says it all: its bar goes.
-            bar.isEnabled = shown && value > 0
+            // Last Stand has no enemy base to show.
+            bar.isEnabled = shown && value > 0 && (team == .player || siege == nil)
             guard bar.isEnabled, let fill = bar.children.first(where: { $0.name == "hpFill" }) else { continue }
             let x = max(value, 0.0001)
             if abs(fill.scale.x - x) > 0.0005 { fill.scale = SIMD3<Float>(x, 1, 1) }
