@@ -218,7 +218,8 @@ enum Demo {
             await shot("4e-sniper", game)
         }
         // A tough robot knocked off the table's right edge climbs back on its grappling hook:
-        // caught reeling up the cable, with the hook bitten into the lip.
+        // caught near the top of the cable, with the hook bitten into the lip (lower down, the
+        // simulator room's sofa hides it).
         if let tough = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.halfWidth - 0.02, 0, -0.12), cardLevel: 1, count: 1).first {
             // Up their end of the right edge, clear of Shutter Row's midline hatches (one swallowed it).
             tough.stats.speed = 0
@@ -230,12 +231,12 @@ enum Demo {
             game.room.table = nil
             try? await Task.sleep(for: .seconds(0.5))
             game.launch(tough, along: SIMD3<Float>(1, 0, 0), power: 2.4)
-            // isAlive is false while it falls, so wait on its state: until it's reeling up, or gone.
-            for _ in 0..<160 {
-                if tough.hook?.phase == .zip || tough.state == .dead { break }
-                try? await Task.sleep(for: .seconds(0.1))
+            // isAlive is false while it falls, so wait on its state: until it's reeling up near the
+            // lip, or climbing over it, or gone.
+            for _ in 0..<200 {
+                if (tough.hook?.phase == .zip && tough.position.y > -0.12) || tough.hook?.phase == .mantle || tough.state == .dead { break }
+                try? await Task.sleep(for: .seconds(0.05))
             }
-            try? await Task.sleep(for: .seconds(0.25))
             print("Palmkeep: climb \(tough.hook.map { "\($0.phase)" } ?? "none"), \(tough.state), alive \(tough.isAlive), at \(tough.position)")
             await shot("4m-climb", game)
         }
