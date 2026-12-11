@@ -343,6 +343,11 @@ extension GameController {
             sealBreach()
             return
         }
+        // A supply crate: pinch it and it's yours.
+        if let crate = supply, crate.landed, activeSlot == nil, isEntity(entity, inside: crate.entity) {
+            claimSupply(for: .player)
+            return
+        }
         // Robots on the board are flicked with your finger, never pinched. Out in your room (a
         // sniper on its perch, a climber on the floor) they're out of reach, so a pinch knocks them.
         // Without hand tracking there's no finger to flick with: then a pinch is the flick.

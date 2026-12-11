@@ -951,7 +951,7 @@ struct SettingsView: View {
                     }
                     .settingsRow()
                 }
-                SettingsGroup("Advanced", footer: "Through your walls: you stay in your room, and the walls Palmkeep finds become windows looking out on Neon City. Off, the city is all round you and you stand on a rooftop.") {
+                SettingsGroup("Advanced", footer: "Neon City is all round you while you're in the menu, and you stand on a rooftop. Through your walls: you stay in your room instead, and the walls Palmkeep finds become windows looking out on it.") {
                     Toggle("Neon City round the menu", isOn: Binding(get: { appModel.cityOn }, set: { appModel.cityOn = $0 }))
                         .settingsRow()
                     RowDivider(inset: 20)

@@ -21,8 +21,8 @@ final class AppModel {
     var cityOn = Prefs.bool(Prefs.city, default: true) {
         didSet { UserDefaults.standard.set(cityOn, forKey: Prefs.city) }
     }
-    /// Neon City through your walls (windows in your real room), or all round you on a rooftop.
-    var cityThroughWalls = Prefs.bool(Prefs.cityThroughWalls, default: true) {
+    /// Neon City all round you on a rooftop (the default), or through your walls (windows in your real room).
+    var cityThroughWalls = Prefs.bool(Prefs.cityThroughWalls, default: false) {
         didSet { UserDefaults.standard.set(cityThroughWalls, forKey: Prefs.cityThroughWalls) }
     }
     let city = City()

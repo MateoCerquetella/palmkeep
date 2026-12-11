@@ -3,8 +3,9 @@ import RealityKit
 import UIKit
 import simd
 
-/// A supply crate dropped on the midline: the first robot to reach it claims it for its side,
-/// and flicking one of theirs into it sets it off.
+/// A supply crate dropped on the midline: pinch it (look at it and pinch, or touch it) and it's
+/// yours; otherwise the first robot to reach it claims it for its side. Flicking one of theirs
+/// into it sets it off.
 @MainActor
 final class SupplyDrop {
     let entity: Entity
@@ -114,13 +115,15 @@ extension GameController {
         Models.add(entity, Models.box(0.003, 1, 0.003), Models.glow(Palette.gold, opacity: 0.35), at: SIMD3<Float>(0, 0.09, 0),
                    scale: SIMD3<Float>(1, 0.16, 1))
         entity.name = "supply"
+        // Big enough to look at and pinch from your seat.
+        Models.interactive(entity, size: SIMD3<Float>(0.045, 0.05, 0.045), center: SIMD3<Float>(0, 0.02, 0))
         entity.position = spot + SIMD3<Float>(0, 0.25, 0)
         board.addChild(entity)
         supply = SupplyDrop(entity: entity, spot: spot, lane: lane)
         supply?.ring = ring
         effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
-              detail: "+\(Int(Tuning.supplyEnergy)) energy · first robot there takes it", life: 3)
+              detail: "+\(Int(Tuning.supplyEnergy)) energy · pinch it before their robots get there", life: 3)
         play(.whoosh, at: spot)
     }
 

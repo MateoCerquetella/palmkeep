@@ -173,12 +173,17 @@ enum Models {
         let markings = Entity()
         markings.name = "markings"
         board.addChild(markings)
-        // Lanes: a dim line down the middle of each, in each half's colour.
+        // Lanes: a dim line down the middle of each, in each half's colour. Only in the Lanes look
+        // (no slab, the lanes are all there is): on the slab they read as unexplained stripes.
+        let laneLines = Entity()
+        laneLines.name = "laneLines"
+        laneLines.isEnabled = false
+        markings.addChild(laneLines)
         for x in Layout.lanes {
             for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
                 let from = trench / 2 + 0.03
                 let to = Layout.halfDepth - 0.035
-                add(markings, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
+                add(laneLines, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
                     at: SIMD3<Float>(x, 0.00015, sign * (from + to) / 2))
             }
         }

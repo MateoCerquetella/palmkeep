@@ -5,9 +5,9 @@ import simd
 
 /// Neon City: what's round you while the launcher is open. Two ways to see it (Settings >
 /// Advanced):
-/// - Through your walls (the default): you stay in your real room, and every wall the headset
-///   finds becomes a neon-framed window looking out on the city from high up a tower.
-/// - All round you: the city replaces your room and you stand on a rooftop.
+/// - All round you (the default): the city replaces your room and you stand on a rooftop.
+/// - Through your walls: you stay in your real room, and every wall the headset finds becomes
+///   a framed window looking out on the city from high up a tower.
 /// Either way it's the same city: Kenney's towers (recoloured for night, lit windows) in three
 /// rings below you, neon strips up the nearest, hover cars circling between them.
 @MainActor
