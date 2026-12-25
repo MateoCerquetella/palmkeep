@@ -888,8 +888,9 @@ struct FeatTile: View {
                 }
             }
             Text(feat.title.sentenceCased).font(Look.text(.headline)).lineLimit(1).minimumScaleFactor(0.8)
-            Text(feat.text).font(Look.text(.callout)).foregroundStyle(.secondary).lineLimit(2)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+            Text(feat.text).font(Look.text(.callout)).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             HStack(spacing: 10) {
                 ProgressView(value: k).tint(done ? Look.gold : Look.cyan)
                 Text("\(min(progress.lifetime(feat.goal.stat), feat.goal.target)) of \(feat.goal.target)")

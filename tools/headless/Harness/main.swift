@@ -351,6 +351,7 @@ func overtimeChecks() {
     if let core = l.base(.player, .core) { l.game.damage(core, core.hp + 1, from: nil, team: .enemy) }
     l.idle(3)
     check(l.game.result?.won == false && l.game.phase == .results, "losing your core loses")
+    check(l.game.healthBars.count == 6 && l.game.healthBars.enumerated().allSatisfy { $1.isEnabled == ($0 != 1) }, "and only its health bar goes with it")
     check(l.game.progress.stars[2] == nil, "a loss keeps no stars")
     check(l.game.trophy == nil, "a loss shows no stars")
 }

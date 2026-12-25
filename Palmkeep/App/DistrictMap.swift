@@ -140,12 +140,16 @@ struct MapStage: View {
                     float.addChild(ring)
                 }
                 if open[i] {
-                    let unit = Models.unit(MapStage.headline(of: level), team: .enemy)
+                    let robot = MapStage.headline(of: level)
+                    let unit = Models.unit(robot, team: .enemy)
                     let box = unit.root.visualBounds(relativeTo: unit.root)
-                    let height = box.max.y - box.min.y
+                    let size = box.max - box.min
                     let tall: Float = isNext ? 0.06 : 0.048
-                    if height > 0.001 { unit.root.scale = SIMD3<Float>(repeating: tall / height) }
-                    unit.root.position.y = deck
+                    // As tall as the others; one that flies is all wings: as wide as they are, over the deck.
+                    let flying = robot.stats.flying
+                    let fit = flying ? 0.07 / size.x : tall / size.y
+                    if fit.isFinite { unit.root.scale = SIMD3<Float>(repeating: fit) }
+                    unit.root.position.y = deck + (flying ? 0.028 : 0)
                     // Turned three-quarters toward you.
                     unit.root.orientation = simd_quatf(angle: 0.4 - 0.25 * Float(i - 1), axis: SIMD3<Float>(0, 1, 0))
                     float.addChild(unit.root)

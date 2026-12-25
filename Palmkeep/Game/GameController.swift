@@ -530,8 +530,8 @@ final class GameController {
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
                 // The Gauntlet's augment draft makes the results taller: lift it clear of the far rail.
                 let draft = phase == .results && gauntlet != nil && result?.won == true
-                // Centred high enough that the tallest (a Gauntlet brief, ~0.5 m) still clears the rim.
-            entity.position = SIMD3<Float>(0, draft ? 0.33 : 0.3, -Layout.halfDepth - 0.04)
+                // Centred high enough that their core hides nothing of the tallest (a Gauntlet brief, ~0.5 m).
+                entity.position = SIMD3<Float>(0, draft ? 0.36 : 0.335, -Layout.halfDepth - 0.04)
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
                 if let spot = armTraySpot() {

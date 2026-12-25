@@ -506,6 +506,8 @@ extension GameController {
 
     /// A base building fell. Stars, slow motion, and maybe the end.
     func structureDestroyed(_ c: Combatant) {
+        // Its bar goes with it, even if it falls in the last beat of a fight.
+        syncStructureHealth()
         let scorer = c.team.opponent
         let tone: Popup.Tone = scorer == .player ? .gold : .red
         let at = c.position + SIMD3<Float>(0, 0.08, 0)

@@ -260,10 +260,6 @@ enum Models {
         if let art {
             visual.addChild(art)
             puppet = Puppet(art, name: name)
-            if !card.isRobot(for: team) {
-                // Humans get a team-coloured light on the shoulder so sides read at a glance.
-                add(visual, sphere(0.0028), glow(team.color), at: SIMD3<Float>(0, 0.05, -0.004))
-            }
         } else {
             add(visual, sphere(0.012), metal(team.color, roughness: 0.4), at: SIMD3<Float>(0, 0.014, 0))
             add(visual, sphere(0.004), glow(.white), at: SIMD3<Float>(0, 0.02, 0.009))
