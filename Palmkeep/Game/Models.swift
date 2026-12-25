@@ -155,7 +155,7 @@ enum Models {
             add(slab, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
         }
 
-        // Without the slab: where the board ends and the middle line, drawn on your table.
+        // Without the slab: where the board ends, the middle line and the lanes, drawn on your table.
         let bare = Entity()
         bare.name = "bareEdge"
         bare.isEnabled = false
@@ -166,43 +166,17 @@ enum Models {
             add(bare, box(w, 0.0004, 0.003), glow(color), at: SIMD3<Float>(0, 0.0002, sz * (d / 2 - 0.0015)))
         }
         add(bare, box(w, 0.0004, 0.004), glow(Palette.magenta), at: SIMD3<Float>(0, 0.0002, 0))
-        board.addChild(bare)
-
-        let root = board
-        // The lanes and the bases' pads: drawn with or without the slab, gone in the None look.
-        let markings = Entity()
-        markings.name = "markings"
-        board.addChild(markings)
-        // Lanes: a dim line down the middle of each, in each half's colour. Only in the Lanes look
-        // (no slab, the lanes are all there is): on the slab they read as unexplained stripes.
-        let laneLines = Entity()
-        laneLines.name = "laneLines"
-        laneLines.isEnabled = false
-        markings.addChild(laneLines)
+        // A dim line down the middle of each lane, in each half's colour. Never on the slab: there they
+        // read as unexplained stripes.
         for x in Layout.lanes {
             for (sign, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
                 let from = trench / 2 + 0.03
                 let to = Layout.halfDepth - 0.035
-                add(laneLines, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
+                add(bare, box(0.003, 0.0003, to - from), Slab.laneMaterial(color),
                     at: SIMD3<Float>(x, 0.00015, sign * (from + to) / 2))
             }
         }
-        // Pads under each base: a metal plate with a thin light round it in that side's colour.
-        // Theirs are kept apart: Last Stand has no enemy base, so it hides them.
-        let enemyPads = Entity()
-        enemyPads.name = "enemyPads"
-        markings.addChild(enemyPads)
-        for team in [Team.player, .enemy] {
-            var spots = [Layout.coreSpot(team)]
-            spots += [0, 2].map { Layout.turretSpot(team, lane: $0) }
-            let holder = team == .enemy ? enemyPads : markings
-            for (k, p) in spots.enumerated() {
-                let size: Float = k == 0 ? 0.085 : 0.062
-                add(holder, box(size + 0.005, 0.0004, size + 0.005, corner: 0.008), Slab.laneMaterial(team.color),
-                    at: SIMD3<Float>(p.x, 0.0002, p.z))
-                add(holder, box(size, 0.0012, size, corner: 0.007), Slab.padMaterial, at: SIMD3<Float>(p.x, 0.0006, p.z))
-            }
-        }
+        board.addChild(bare)
 
         // Deploy zones, lit while you carry a card.
         let zone = Entity()
@@ -211,7 +185,7 @@ enum Models {
         add(zone, box(w - 0.004, 0.0006, depth), glow(Palette.cyan, opacity: 0.14),
             at: SIMD3<Float>(0, 0.0016, (Layout.deployBack + Layout.deployFront) / 2))
         zone.isEnabled = false
-        root.addChild(zone)
+        board.addChild(zone)
         for lane in [0, 2] {
             let push = Entity()
             push.name = "pushZone\(lane)"
@@ -219,12 +193,12 @@ enum Models {
             add(push, box(0.11, 0.0006, pd), glow(Palette.cyan, opacity: 0.14),
                 at: SIMD3<Float>(Layout.lanes[lane], 0.0016, (Layout.deployFront + Layout.pushFront) / 2))
             push.isEnabled = false
-            root.addChild(push)
+            board.addChild(push)
         }
 
         // Taps on the mat (deploys without hand tracking) need a target.
-        interactive(root, size: SIMD3<Float>(w, 0.01, d), center: SIMD3<Float>(0, -0.004, 0), hover: false)
-        return root
+        interactive(board, size: SIMD3<Float>(w, 0.01, d), center: SIMD3<Float>(0, -0.004, 0), hover: false)
+        return board
     }
 
     // MARK: - Board handles
@@ -294,7 +268,7 @@ enum Models {
         return ring
     }
 
-    /// A side turret: the gun tower with a gunner standing on top who turns to aim.
+    /// A side turret: that side's tower with a gunner standing on top who turns to aim.
     static func tower(_ team: Team) -> (root: Entity, head: Entity, puppet: Puppet?) {
         let root = Entity()
         root.name = "tower"
@@ -302,7 +276,7 @@ enum Models {
         head.name = "towerHead"
         head.position = SIMD3<Float>(0, 0.072, 0)
         root.addChild(head)
-        guard let tower = Art.instance("GunTower", team: team) else {
+        guard let tower = Art.instance(team == .player ? "GunTower" : "EnemyTower", team: team) else {
             add(root, cylinder(0.07, 0.016), metal(Palette.steel), at: SIMD3<Float>(0, 0.035, 0))
             add(head, box(0.014, 0.01, 0.026), metal(team.color, roughness: 0.3), at: SIMD3<Float>(0, 0.005, 0.006))
             return (root, head, nil)
@@ -341,17 +315,19 @@ enum Models {
         pivot.addChild(part, preservingWorldTransform: true)
     }
 
-    /// The wreck that replaces a destroyed building.
-    static func wreck(scale: Float) -> Entity {
+    /// What a destroyed tower or core leaves, turned any way round so no two look the same. Built to the
+    /// tower's size: a core's is that, bigger.
+    static func wreck(of role: Combatant.Role) -> Entity {
         let root = Entity()
         root.name = "wreck"
-        if let art = Art.instance("Ruins") {
-            art.scale = SIMD3<Float>(repeating: scale)
+        root.scale = SIMD3<Float>(repeating: role == .core ? 1.9 : 1)
+        root.orientation = yawRotation(Float.random(in: 0..<2 * .pi))
+        if let art = Art.instance("Wreck") {
             root.addChild(art)
         } else {
             for i in 0..<6 {
                 let a = Float(i) * 1.1
-                add(root, box(0.014, 0.01, 0.012), metal(Palette.smoke), at: SIMD3<Float>(cos(a) * 0.02, 0.005, sin(a) * 0.02) * scale,
+                add(root, box(0.014, 0.01, 0.012), metal(Palette.smoke), at: SIMD3<Float>(cos(a) * 0.02, 0.005, sin(a) * 0.02),
                     rotation: yawRotation(a))
             }
         }

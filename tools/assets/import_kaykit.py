@@ -100,8 +100,6 @@ PROPS = {
     # Paths under quaternius/ are Quaternius models (see CREDITS.md).
     "Palisade": (["quaternius/BarrierSingle.glb"] * 2, ("w", 0.13)),
     "Bramble": (["quaternius/SpikePlatform.glb"], ("w", 0.066)),
-    "Ruins": (["quaternius/ContainerSmall.glb", "quaternius/BarrierFixed.glb", "quaternius/ContainerRed.glb"],
-              ("w", 0.2)),
     # Optional third field: {"tint": {material: rgb}} recolours a material. "file.glb#Object" takes one object
     # out of a kit.
     # The launcher's level map: Quaternius' floating cyberpunk platforms, one per level.

@@ -183,8 +183,6 @@ extension GameController {
         guard let board else { return }
         board.findEntity(named: "slab")?.isEnabled = boardLook == .board
         board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
-        board.findEntity(named: "markings")?.isEnabled = boardLook != .none
-        board.findEntity(named: "laneLines")?.isEnabled = boardLook == .lanes
         if lifting != 0 {
             board.position.y += lifting * Slab.thickness * board.scale.y
         }

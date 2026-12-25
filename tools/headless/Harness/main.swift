@@ -273,6 +273,9 @@ func battleChecks() {
         tower.hp = 1
         w.idle(30)
         check(!tower.isAlive, "troopers shoot down a weakened turret")
+        let wrecks = w.board.children.filter { $0.name == "wreck" }
+        check(!tower.entity.isEnabled && wrecks.count == 1 && simd_distance(wrecks[0].position, tower.position) < 1e-4
+              && wrecks[0].orientation.act(SIMD3(0, 1, 0)).y > 0.999, "it leaves a wreck standing where it stood")
         check(g.playerStars == 1, "a turret is a star")
         check(g.canDeploy(.troopers, at: SIMD3(-0.15, 0, -0.1), team: .player), "taking a turret opens their side of that lane")
         check(!g.canDeploy(.troopers, at: SIMD3(0.15, 0, -0.1), team: .player), "but not the other lanes")
@@ -819,8 +822,7 @@ func tableFitChecks() {
     // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
     let onTable = g.board!.position.y
     g.boardLook = .lanes
-    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true
-          && g.board?.findEntity(named: "markings")?.isEnabled == true,
+    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
           "the Lanes look hides the slab and draws the lanes and an outline on the table")
     check(abs(g.board!.position.y - (onTable - Slab.thickness * g.boardScale)) < 1e-5 && g.deckLift == 0 && g.lipY == 0,
           "and the deck comes down onto the table, so robots stand on it")
@@ -829,7 +831,7 @@ func tableFitChecks() {
           "a board placed again stays off and sits on the table")
     g.boardLook = .none
     check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
-          && g.board?.findEntity(named: "markings")?.isEnabled == false && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
+          && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
           "the None look draws nothing and the deck stays on the table")
     g.boardLook = .board
     check(g.board?.findEntity(named: "slab")?.isEnabled == true && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
@@ -1343,7 +1345,6 @@ func siegeChecks() {
           "a gate at the far end, and two drops on its side of the board")
     check(!g.ai.enabled && g.challengeLine == "WAVE 1/\(Siege.waves)", "no Rogue AI deploys; the scoreboard shows the wave")
     check(!g.isPushOpen(lane: 0) && !g.isPushOpen(lane: 2), "your deploy zone stays your half")
-    check(w.board.findEntity(named: "enemyPads")?.isEnabled == false, "their empty base pads are hidden")
 
     w.fight()
     check(w.enemies.isEmpty && g.siegeLine.hasPrefix("First wave in"), "a short breather before the first wave")
@@ -1404,7 +1405,7 @@ func siegeChecks() {
     g.choose(level: 1)
     w.step()
     check(g.siege == nil && g.mapLayout != .gate && g.combatants.filter { $0.team == .enemy && $0.isBaseBuilding }.count == 3
-          && w.board.findEntity(named: "gate") == nil && w.board.findEntity(named: "enemyPads")?.isEnabled == true, "back in the campaign their base is back and the gate is gone")
+          && w.board.findEntity(named: "gate") == nil, "back in the campaign their base is back and the gate is gone")
 }
 
 @MainActor

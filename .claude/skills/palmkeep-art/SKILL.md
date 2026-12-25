@@ -7,8 +7,8 @@ description: Add or change a 3D model, character or animation in Palmkeep (visio
 
 The bar: every visible model looks hand-made, up close. There are two sources:
 
-- **Ours**, modelled in Blender: both cores, the gun tower, the turret, the rocks and their bin, the arm
-  gauntlet, the hatch rims, the supply crate. The player wants more of these. Take this road for buildings,
+- **Ours**, modelled in Blender: both cores, both gun towers and their wreck, the turret, the rocks and their
+  bin, the arm gauntlet, the hatch rims, the supply crate. The player wants more of these. Take this road for buildings,
   props and gear.
 - **CC0 packs**: Quaternius (cyberpunk robots, street punks with sci-fi guns, the Toon Shooter hazmat,
   sci-fi and cyberpunk street props, spaceships, from poly.pizza), Kenney's City Kit towers (the skyline)

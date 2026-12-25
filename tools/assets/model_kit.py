@@ -1,5 +1,5 @@
-"""The toolkit behind Palmkeep's own models (own_models.py): Shape puts bevelled parts together, finish()
-turns one into baked, tintable objects, and export() writes the USDZ.
+"""The toolkit behind Palmkeep's own models (own_models.py, own_buildings.py): Shape puts bevelled parts
+together, finish() turns one into baked, tintable objects, and export() writes the USDZ.
 """
 import bmesh
 import bpy

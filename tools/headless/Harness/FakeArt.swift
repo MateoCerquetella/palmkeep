@@ -25,7 +25,7 @@ enum FakeArt {
         for name in ["Core", "EnemyCore"] {
             Art.install(model(name, joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: name)
         }
-        for name in ["GunTower", "Ruins", "Shadow", "ShipPlayer", "ShipEnemy"]
+        for name in ["GunTower", "EnemyTower", "Wreck", "Shadow", "ShipPlayer", "ShipEnemy"]
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }

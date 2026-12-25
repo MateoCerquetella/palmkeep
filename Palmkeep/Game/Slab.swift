@@ -37,15 +37,6 @@ enum Slab {
         return m
     }()
 
-    /// Base pads: dark gunmetal, a step lighter than the body.
-    @MainActor static let padMaterial: PhysicallyBasedMaterial = {
-        var m = PhysicallyBasedMaterial()
-        m.baseColor = .init(tint: UIColor(red: 0.12, green: 0.13, blue: 0.15, alpha: 1))
-        m.roughness = .init(floatLiteral: 0.35)
-        m.metallic = .init(floatLiteral: 0.85)
-        return m
-    }()
-
     @MainActor static let trenchWall: PhysicallyBasedMaterial = {
         var m = PhysicallyBasedMaterial()
         m.baseColor = .init(tint: UIColor(red: 0.05, green: 0.04, blue: 0.06, alpha: 1))

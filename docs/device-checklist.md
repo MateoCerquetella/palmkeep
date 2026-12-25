@@ -29,9 +29,11 @@ the bin), looking at the bin from your lap and pinching (a rock jumps to your ha
 and dragging a card that starts near the bin (you should get the card, not a rock).
 
 Our own models (new): your core is an open reactor with a crystal that turns, theirs a black claw round a red
-shard with a scowl at its foot. The towers are armoured with their gunner's feet on the platform, and a turret
-you drop swings its twin barrels at what it shoots (it used to roll over instead). The holes have striped steel
-rims, and the armour on your forearm should sit round the top of your arm, not inside it or floating above it.
+shard with a scowl at its foot. Your towers are pale armour, theirs black spires with the same scowl, and each
+gunner's feet are on the platform. A tower that falls leaves a burnt stump with coals in it. A turret you drop
+swings its twin barrels at what it shoots (it used to roll over instead). The holes have striped steel rims,
+and the armour on your forearm should sit round the top of your arm, not inside it or floating above it. The
+square plates under the buildings are gone: judge whether they still look planted on the board.
 
 Neon City: open the app. You should stand on a rooftop platform at night, towers all round and
 below, neon signs on the near ones, hover cars circling, rain (and the darker menu track). The

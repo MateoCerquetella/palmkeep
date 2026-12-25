@@ -78,7 +78,7 @@ enum Difficulty: String, CaseIterable, Identifiable {
 enum BoardLook: String, CaseIterable, Identifiable {
     /// The slab: body, deck plates, rim.
     case board
-    /// No slab: the lanes, the bases' pads, an outline and the midline, drawn on the table.
+    /// No slab: the lanes, an outline and the midline, drawn on the table.
     case lanes
     /// Nothing drawn: just the robots and the buildings on your table.
     case none

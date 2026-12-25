@@ -552,7 +552,7 @@ extension GameController {
             play(.bigExplode, at: c.position)
             c.visual.isEnabled = false
             c.entity.isEnabled = false
-            let wreck = Models.wreck(scale: c.role == .core ? 0.5 : 0.32)
+            let wreck = Models.wreck(of: c.role)
             wreck.position = c.position
             board?.addChild(wreck)
             structureDestroyed(c)
