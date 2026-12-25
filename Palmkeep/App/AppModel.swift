@@ -30,6 +30,8 @@ final class AppModel {
     let roomWalls = RoomWalls()
     /// Whether the launcher window is on screen, so we never open a second copy of it.
     var launcherOpen = false
+    /// The launcher is up far enough to hold the models' textures (TextureKeeper).
+    var launcherKeepsTextures = false
     /// The launcher's tab. Leaving a battle for the levels sets it to `.play`.
     var launcherTab: LauncherTab = .play
     let tracking: TrackingService

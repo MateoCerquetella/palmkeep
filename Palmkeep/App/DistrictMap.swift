@@ -177,3 +177,20 @@ struct MapStage: View {
         return level.enemyDeck.filter { !$0.artName(for: .enemy).isEmpty }.max { $0.cost < $1.cost } ?? .scrappers
     }
 }
+
+/// Holds the models' textures while no board is out, whichever tab is up (see `Models.textureKeeper`).
+struct TextureKeeper: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        RealityView { content in
+            await Art.preload()
+            content.add(Models.textureKeeper())
+            appModel.launcherKeepsTextures = true
+        }
+        .frame(width: 1, height: 1)
+        .frame(depth: 1)
+        .accessibilityHidden(true)
+        .onDisappear { appModel.launcherKeepsTextures = false }
+    }
+}

@@ -74,6 +74,9 @@ Its docstring has the conventions and every command.
   plays them; `loop` for state clips, `once` for one-shots (hit, die, rise, taunt).
 - Enemy clips follow state in `Enemy.animatePuppet`; gait speed comes from `EnemyKind.gaitSpeed`.
 - A killed raider's visual is handed to `Effects.corpse`, which lets the death clip play out.
+- Textures: RealityKit drops one once nothing in any scene uses it, and in the simulator it comes back
+  black. `Models.textureKeeper()` holds them all (the arena and the launcher each add one) and picks up
+  new textured models by itself.
 - Fallbacks: a missing USDZ falls back to `Models` primitives so the game never breaks; that's
   a safety net, not an art option.
 

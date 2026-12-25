@@ -19,6 +19,7 @@ struct ArenaView: View {
             await Art.preload()
             game.root.removeFromParent()
             content.add(game.root)
+            content.add(Models.textureKeeper())
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated { game.update(dt: dt) }
@@ -119,6 +120,10 @@ struct ArenaView: View {
         appModel.immersiveState = .inTransition
         appModel.launcherTab = .play
         showLauncher()
-        Task { await dismissImmersiveSpace() }
+        Task {
+            // The launcher holds the models' textures by the time the arena lets go of them.
+            for _ in 0..<20 where !appModel.launcherKeepsTextures { try? await Task.sleep(for: .seconds(0.1)) }
+            await dismissImmersiveSpace()
+        }
     }
 }

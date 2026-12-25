@@ -3,6 +3,7 @@
 // Every scenario asserts on the outcome; the process exits non-zero on any failure.
 import Foundation
 import RealityKit
+import UIKit
 
 let dt: Float = 1.0 / 90.0
 var failures: [String] = []
@@ -784,6 +785,23 @@ func warmUpChecks() {
     } else {
         check(g.sparePortal != nil, "the brief builds the first breach portal (no room walls here to open it on)")
     }
+    // Two models share a texture, a third has its own on a part inside it.
+    let paints = ["board_rough", "board_normal"].compactMap { name in
+        UIImage(named: name)?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
+    }
+    for (name, paint) in zip(["Rock1", "HatchRim", "Rock2"], paints + paints) {
+        var material = PhysicallyBasedMaterial()
+        material.baseColor = .init(tint: .white, texture: .init(paint))
+        let file = Entity()
+        file.addChild(ModelEntity(mesh: Models.box(1, 1, 1), materials: [material]))
+        Art.install(file, as: name)
+    }
+    let kept = Models.textureKeeper().children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
+        .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
+    let wanted = paints + [Slab.textures?.albedo].compactMap { $0 }
+    check(wanted.count == 3 && kept.count == 3 && wanted.allSatisfy { paint in kept.contains { $0 === paint } },
+          "the scene keeps every texture, the models' and the deck's, once each (\(kept.count))")
+    FakeArt.install()
 }
 
 @MainActor

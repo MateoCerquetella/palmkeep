@@ -26,6 +26,7 @@ struct ContentView: View {
         }
         // Four level tiles side by side, never wrapped words.
         .frame(minWidth: 800, minHeight: 640)
+        .background(TextureKeeper())
         .onAppear {
             appModel.launcherOpen = true
             Task { await openCity() }
@@ -71,12 +72,12 @@ struct ContentView: View {
     private func enterForDemo() async {
         guard Demo.enabled else { return }
         if Demo.cityPending {
-            // Back from the last fight: Neon City behind the launcher, then done.
+            // Back from the last fight: Neon City behind the launcher, then into another (Demo.secondFight).
             for _ in 0..<100 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }
             await openCity()
             try? await Task.sleep(for: .seconds(6))
             await Demo.shot("0-city", appModel.game)
-            print("PALMKEEP_SHOT done")
+            await play()
             return
         }
         guard !Demo.launcherShotsTaken else { return }

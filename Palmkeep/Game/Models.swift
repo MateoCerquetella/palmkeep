@@ -74,6 +74,19 @@ enum Models {
         return model
     }
 
+    /// Every texture the game has, each on a box a tenth of a millimetre across, for a scene to hold on to.
+    /// RealityKit lets go of a texture once nothing in the app's scenes uses it, and in the simulator it comes
+    /// back black: a rock after its throw, a supply crate, the deck after the None look.
+    static func textureKeeper() -> Entity {
+        let keeper = Entity()
+        keeper.name = "textureKeeper"
+        keeper.scale = SIMD3<Float>(repeating: 1e-4)
+        let materials = Art.texturedMaterials() + [Slab.deck(tint: .white, width: 1, depth: 1)]
+        for material in materials { add(keeper, box(1, 1, 1), material, at: .zero) }
+        print("Palmkeep: keeping \(materials.count) textured materials")
+        return keeper
+    }
+
     /// Makes an entity hittable by gaze, pinch and fingertip.
     /// Collision shapes are shared: each new one is an asset RealityKit stalls its engine queue to load.
     private static var shapeCache: [String: ShapeResource] = [:]

@@ -11,7 +11,7 @@ import simd
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     static var isShowcase: Bool { enabled && stage == "showcase" }
-    /// The showcase's last shot is Neon City: it closes the fight (this) and the launcher takes it.
+    /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false
     static var launcherShotsTaken = false
@@ -23,6 +23,7 @@ enum Demo {
     private static var started = false
 
     static func run(_ game: GameController) async {
+        if cityPending { return await secondFight(game) }
         guard enabled, !started else { return }
         started = true
         GameController.persistsProgress = false
@@ -40,16 +41,7 @@ enum Demo {
         }
         print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
         fillProgress(game)
-        game.levelID = 8
-        game.placeInFront()
-        guard let board = game.board else { return }
-        if game.levelID != 8 || game.mapLayout == .open { game.prepareLevel(8) }
-        // The simulator camera can't look down at a table: tip the board toward it.
-        // The simulator has a head pose, so the board landed 0.55 m below eye level and close:
-        // lift it and push it out so the camera, which looks level, sees all of it.
-        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
-        board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-        board.scale = SIMD3<Float>(repeating: 0.9)
+        placeForCamera(game)
         if stage == "showcase" {
             await showcase(game)
             return
@@ -66,6 +58,32 @@ enum Demo {
             game.frameStats = .init()
         }
         pilot.cancel()
+    }
+
+    /// Level 8 on a board the simulator's camera can see all of.
+    private static func placeForCamera(_ game: GameController) {
+        game.choose(level: 8)
+        game.placeInFront()
+        guard let board = game.board else { return }
+        // The simulator camera can't look down at a table: tip the board toward it.
+        // The simulator has a head pose, so the board landed 0.55 m below eye level and close:
+        // lift it and push it out so the camera, which looks level, sees all of it.
+        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
+        board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
+        board.scale = SIMD3<Float>(repeating: 0.9)
+    }
+
+    /// Another fight after a visit to the menu: every model has left the scene and come back by now.
+    private static func secondFight(_ game: GameController) async {
+        try? await Task.sleep(for: .seconds(2))
+        placeForCamera(game)
+        try? await Task.sleep(for: .seconds(3))
+        game.startBattle()
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(16))
+        await shot("11-second-fight", game)
+        pilot.cancel()
+        print("PALMKEEP_SHOT done")
     }
 
     /// Everything unlocked, the tutorial done, a campaign under way: show the whole game.
@@ -340,7 +358,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(Double(Siege.firstWave) + 9))
         await shot("10b-last-stand-wave", game)
         defender.cancel()
-        // Last, Neon City round the launcher (ContentView takes that shot and says done).
+        // Last, Neon City round the launcher (ContentView takes that shot), then a second fight.
         if let finish = finishInCity {
             cityPending = true
             finish()
