@@ -6,3 +6,4 @@ build/
 xcuserdata/
 *.xcuserstate
 tools/headless/out/
+__pycache__/
