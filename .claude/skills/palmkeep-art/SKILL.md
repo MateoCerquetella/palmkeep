@@ -7,11 +7,11 @@ description: Add or change a 3D model, character or animation in Palmkeep (visio
 
 The bar: every visible model looks hand-made, up close. There are two sources:
 
-- **Ours**, modelled in Blender: both cores, both gun towers and their wreck, the turret, the rocks and their
-  bin, the arm gauntlet, the hatch rims, the supply crate. The player wants more of these. Take this road for buildings,
-  props and gear.
+- **Ours**, modelled in Blender: both cores, both gun towers and their wreck, both gunships, the turret, the
+  rocks and their bin, the arm gauntlet, the hatch rims, the supply crate. The player wants more of these. Take
+  this road for buildings, vehicles, props and gear.
 - **CC0 packs**: Quaternius (cyberpunk robots, street punks with sci-fi guns, the Toon Shooter hazmat,
-  sci-fi and cyberpunk street props, spaceships, from poly.pizza), Kenney's City Kit towers (the skyline)
+  sci-fi and cyberpunk street props, from poly.pizza), Kenney's City Kit towers (the skyline)
   and Space Kit speeder, plus a few KayKit pieces. Take this road for characters: they need a rig and ten clips.
 
 The look is cyberpunk: no medieval or skeleton art. Bare primitives, in Blender or Swift, are only
@@ -30,7 +30,7 @@ Its docstring has the conventions and every command.
    placeholder).
 3. The game recolours flat materials only: base colour with saturation over 0.6 becomes the team's, pure red
    becomes its strong light. Keep those apart from the baked body. Parts the game moves are child objects
-   (`CoreSpin`, `TurretHead`, `BinLight0`). Their axes stay Blender's, Z up: turn them through `Models.hang`,
+   (`CoreSpin`, `TurretHead`, `FanL`, `BinLight0`). Their axes stay Blender's, Z up: turn them through `Models.hang`,
    or they tip over.
 4. Compare it with its neighbours from the player's view (about 40 cm up, 60 cm away), in both teams' colours.
    Under 7,000 triangles for the biggest; under 1,500 for a prop.
@@ -46,8 +46,8 @@ Its docstring has the conventions and every command.
    pages link a static .glb and show the licence: use only CC0; Kenney GLBs go in `<folder>/kenney/`).
    Quaternius' Google Drive links
    are often rate-limited; poly.pizza isn't.
-2. Add the model to `CHARACTERS` (skinned, with clips) or `PROPS` (static: options for a hovering,
-   centred model, flattening a palette texture into tintable colours, glowing materials) in
+2. Add the model to `CHARACTERS` (skinned, with clips) or `PROPS` (static: options for recoloured
+   and glowing materials) in
    `tools/assets/import_kaykit.py`. Characters get every clip key in `RAIDER_CLIPS`; override
    per character. Heights: raiders 0.048 m, allies 0.05 m (the game scales brutes and bosses).
 3. Run:
@@ -74,9 +74,9 @@ Its docstring has the conventions and every command.
   plays them; `loop` for state clips, `once` for one-shots (hit, die, rise, taunt).
 - Enemy clips follow state in `Enemy.animatePuppet`; gait speed comes from `EnemyKind.gaitSpeed`.
 - A killed raider's visual is handed to `Effects.corpse`, which lets the death clip play out.
-- Textures: RealityKit drops one once nothing in any scene uses it, and in the simulator it comes back
-  black. `Models.textureKeeper()` holds them all (the arena and the launcher each add one) and picks up
-  new textured models by itself.
+- Textures: the simulator loses one that nothing in view has drawn for a few seconds, and it comes back
+  black. `Models.textureKeeper()` draws them all, too small to see (one on the board, one in the launcher),
+  and picks up new textured models by itself: one texture per model file.
 - Fallbacks: a missing USDZ falls back to `Models` primitives so the game never breaks; that's
   a safety net, not an art option.
 

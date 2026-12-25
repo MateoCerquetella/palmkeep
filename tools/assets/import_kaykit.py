@@ -130,10 +130,6 @@ PROPS = {
     "Skyline3": (["kenney/SkyscraperC.glb"], ("h", 0.18), SKYLINE),
     "Skyline4": (["kenney/SkyscraperD.glb"], ("h", 0.15), SKYLINE),
     "Skyline5": (["kenney/LargeBuilding.glb"], ("h", 0.12), SKYLINE),
-    # Flying units: spaceships hovering in the air, so centred on their middle; nose to RealityKit +Z, 6 cm long.
-    "ShipPlayer": (["quaternius/SpaceshipFighter.glb"], ("l", 0.06), {"free": True, "center": True}),
-    # The raider's palette texture becomes flat colours so its rust panels take the team colour.
-    "ShipEnemy": (["quaternius/SpaceshipRaider.glb"], ("l", 0.06), {"free": True, "center": True, "flat": True}),
     # The battlefield itself: a deck of Scifi Kit floor tiles in gunmetal and slim pylons at the corners.
     "DeckTile": ([KIT + "#FloorTile_Basic"], ("w", 0.06),
                  {"tint": {"Main": (0.085, 0.095, 0.13), "DarkGrey": (0.045, 0.05, 0.07)}}),
@@ -602,61 +598,14 @@ def build_prop(name, spec):
     extent = {"h": hi.z - lo.z, "l": hi.y - lo.y}.get(mode, max(hi.x - lo.x, hi.y - lo.y))
     s = size / extent
     center = (lo + hi) / 2
-    if not opts.get("center"):  # stands on its base; "center" keeps it centred on its middle (a hovering ship)
-        center.z = lo.z
+    center.z = lo.z  # stands on its base
     for o in roots:
         o.location -= center
     pivot.scale = (s, s, s)
-    if opts.get("flat"):
-        flatten_atlas(objs)
     tint(opts.get("tint", {}))
     glow(opts.get("glow", {}))
     join_static(name)
     export(name, animated=False)
-
-
-def flatten_atlas(objs):
-    """Swap a palette-texture material for flat colours, one material per swatch the faces sample (the
-    Ultimate Spaceships atlas): Art.tint can then find the saturated panels and recolour them per team."""
-    for o in objs:
-        if o.type != "MESH" or not o.data.uv_layers:
-            continue
-        me = o.data
-        uv = me.uv_layers.active.data
-        slots = {}
-        for poly in me.polygons:
-            mat = me.materials[poly.material_index] if me.materials else None
-            tex = mat and mat.node_tree and next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"), None)
-            if not tex or not tex.image:
-                continue
-            img = tex.image
-            w, h = img.size
-            px = PIXELS.setdefault(img.name, list(img.pixels))
-            u = sum(uv[i].uv[0] for i in poly.loop_indices) / poly.loop_total
-            v = sum(uv[i].uv[1] for i in poly.loop_indices) / poly.loop_total
-            x, y = int(u % 1.0 * w) % w, int(v % 1.0 * h) % h
-            k = (y * w + x) * 4
-            srgb = px[k:k + 3]
-            lin = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb)
-            key = (mat.name,) + tuple(round(c * 32) for c in lin)
-            if key not in slots:
-                flat = mat.copy()
-                flat.name = f"{mat.name}_{len(slots)}"
-                bsdf = next(n for n in flat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-                for link in list(bsdf.inputs["Base Color"].links):
-                    flat.node_tree.links.remove(link)
-                bsdf.inputs["Base Color"].default_value = (*lin, 1)
-                flat.diffuse_color = (*lin, 1)
-                for n in [n for n in flat.node_tree.nodes if n.type == "TEX_IMAGE"]:
-                    flat.node_tree.nodes.remove(n)
-                me.materials.append(flat)
-                slots[key] = len(me.materials) - 1
-            poly.material_index = slots[key]
-        print(f"FLAT {o.name}: {len(slots)} swatches")
-    PIXELS.clear()
-
-
-PIXELS = {}
 
 
 def glow(materials):

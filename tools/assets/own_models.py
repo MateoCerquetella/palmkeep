@@ -1,7 +1,7 @@
 """Palmkeep's own models: every one is built here, in Blender, from nothing.
 
-Each model is a function (rock1, rock_bin, gauntlet, ..., and the buildings in own_buildings.py) that puts
-bevelled parts together in millimetres with the Shape toolkit (model_kit.py). build() then
+Each model is a function (rock1, rock_bin, gauntlet, ..., the buildings in own_buildings.py and the ships in
+own_ships.py) that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py). build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
   3. gives the accents and the lights flat materials of their own (Art.tint recolours those per team),
@@ -13,8 +13,8 @@ Build all:      blender -b --factory-startup -noaudio --python tools/assets/own_
 Edit by hand:   change palmkeep_models.blend in Blender, save it, then export what's in it:
                 blender -b tools/assets/palmkeep_models.blend -noaudio --python tools/assets/own_models.py -- <out_dir>
 Blender MCP:    in the running Blender, put this folder on sys.path, import own_models and call
-                own_models.build(["Core"], out_dir). After an edit, importlib.reload model_kit, own_buildings
-                and own_models, in that order.
+                own_models.build(["Core"], out_dir). After an edit, importlib.reload model_kit, own_buildings,
+                own_ships and own_models, in that order.
 Then copy the USDZ files into Palmkeep/Resources/Models.
 
 Conventions: metres, origin at the base's centre (a rock: its own centre), up is Blender +Z (RealityKit
@@ -33,6 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 
 from own_buildings import core, enemy_core, enemy_tower, gun_tower, turret, wreck  # noqa: E402
+from own_ships import gunship, raider  # noqa: E402
 from model_kit import FRONT, LIGHT, MM, PAINTS, SIDE, Shape, export, facing, finish, flat_material, select_only  # noqa: E402
 
 
@@ -466,14 +467,15 @@ def supply_crate():
 
 MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "RockBin": rock_bin, "Core": core, "EnemyCore": enemy_core,
           "GunTower": gun_tower, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
+          "ShipPlayer": gunship, "ShipEnemy": raider,
           "Gauntlet": gauntlet, "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
 
 
-# Where each one stands in the .blend, mm (a stone's origin is its middle, so it is lifted to the floor).
+# Where each one stands in the .blend, mm (a stone's origin is its middle, and a ship's: lifted off the floor).
 STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "RockBin": (0, -95, 0), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
           "Rock3": (-112, -95, 7.4), "Gauntlet": (0, -160, 20), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
           "EnemyCore": (0, 125, 0), "EnemyTower": (-90, 125, 0), "Turret": (90, 80, 0),
-          "Wreck": (-150, 60, 0)}
+          "Wreck": (-150, 60, 0), "ShipPlayer": (155, 20, 12), "ShipEnemy": (155, 110, 12)}
 
 
 def build(names, out):

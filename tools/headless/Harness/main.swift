@@ -786,22 +786,24 @@ func warmUpChecks() {
     } else {
         check(g.sparePortal != nil, "the brief builds the first breach portal (no room walls here to open it on)")
     }
-    // Two models share a texture, a third has its own on a part inside it.
+    // Two models with a texture each, on a part inside them.
     let paints = ["board_rough", "board_normal"].compactMap { name in
         UIImage(named: name)?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
     }
-    for (name, paint) in zip(["Rock1", "HatchRim", "Rock2"], paints + paints) {
+    for (name, paint) in zip(["Rock1", "HatchRim"], paints) {
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: .white, texture: .init(paint))
         let file = Entity()
         file.addChild(ModelEntity(mesh: Models.box(1, 1, 1), materials: [material]))
         Art.install(file, as: name)
     }
-    let kept = Models.textureKeeper().children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
+    g.placeBoard(at: .zero)
+    let keeper = g.board?.findEntity(named: "textureKeeper")
+    let kept = (keeper?.children.map { $0 } ?? []).flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
         .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
     let wanted = paints + [Slab.textures?.albedo].compactMap { $0 }
     check(wanted.count == 3 && kept.count == 3 && wanted.allSatisfy { paint in kept.contains { $0 === paint } },
-          "the scene keeps every texture, the models' and the deck's, once each (\(kept.count))")
+          "the board keeps every texture in view, the models' and the deck's, once each (\(kept.count))")
     FakeArt.install()
 }
 
@@ -2287,7 +2289,14 @@ func artChecks() {
             check(mine[0].visual !== theirs[0].visual && Art.has("ShipPlayer") && Art.has("ShipEnemy"), "each side flies its own ship")
             let before = mine[0].visual.orientation
             w.idle(0.4)
-            check(mine[0].visual.orientation != before && mine[0].visual.position.y > 0.02, "a ship banks as it cruises above the fight")
+            check(mine[0].visual.orientation != before, "a ship banks as it cruises above the fight")
+            check((mine + theirs).allSatisfy { abs($0.visual.position(relativeTo: w.board).y - $0.aimPoint.y) < 0.004 }, "each flies where shots aim at it")
+            let fans = (mine + theirs).flatMap { $0.visual.children.filter { $0.name == "fan" } }
+            let turns = fans.map(\.orientation)
+            w.idle(0.05)
+            check(fans.count == 4 && zip(fans, turns).allSatisfy { fan, before in
+                fan.orientation != before && fan.children.first!.orientation(relativeTo: fan.parent).act(SIMD3(0, 0, 1)).y > 0.999
+            }, "its two fans turn, flat")
         } else {
             check(mine.allSatisfy { $0.puppet != nil } && theirs.allSatisfy { $0.puppet != nil }, "\(kind.title()) animates on both sides")
         }

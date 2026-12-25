@@ -155,7 +155,6 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .troopers: return team == .enemy
         case .hazmat: return false
-        case .gunship: return !Art.has(team == .player ? "ShipPlayer" : "ShipEnemy")
         case .mech: return !Art.has("Mech")
         default: return true
         }

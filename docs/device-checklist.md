@@ -31,7 +31,9 @@ and dragging a card that starts near the bin (you should get the card, not a roc
 Our own models (new): your core is an open reactor with a crystal that turns, theirs a black claw round a red
 shard with a scowl at its foot. Your towers are pale armour, theirs black spires with the same scowl, and each
 gunner's feet are on the platform. A tower that falls leaves a burnt stump with coals in it. A turret you drop
-swings its twin barrels at what it shoots (it used to roll over instead). The holes have striped steel rims,
+swings its twin barrels at what it shoots (it used to roll over instead). Your gunship hangs between two
+spinning ducts, theirs is a black raider with scythes; shots and rocks should hit their hulls (they used to
+burst in the air above) and they blow up like the robots do. The holes have striped steel rims,
 and the armour on your forearm should sit round the top of your arm, not inside it or floating above it. The
 square plates under the buildings are gone: judge whether they still look planted on the board.
 

@@ -48,6 +48,8 @@ final class Combatant {
     var puppet: Puppet?
     /// Turret heads that swivel to aim.
     var head: Entity?
+    /// A gunship's lift fans.
+    private lazy var fans = visual.children.filter { $0.name == "fan" }
     var healthBar: (holder: Entity, fill: Entity)?
     var shadow: Entity?
 
@@ -224,8 +226,8 @@ final class Combatant {
             let z = 0.006 * base * (lunge / 0.18)
             if visual.position.z != z { visual.position.z = z }
             if isFlying && state != .airborne && state != .falling {
-                // Ships (no clips) cruise higher than the drones.
-                visual.position.y = (puppet == nil ? 0.024 : 0.012) + sin(age * 3 + walkPhase) * 0.003
+                // Ships (no clips) are modelled round their middle: that flies where shots aim.
+                visual.position.y = (puppet == nil ? aimPoint.y - position.y : 0.012) + sin(age * 3 + walkPhase) * 0.003
             }
         }
         if state == .airborne || state == .falling {
@@ -235,6 +237,7 @@ final class Combatant {
             let roll = sin(age * 1.7 + walkPhase) * 0.12
             let pitch: Float = state == .moving ? 0.1 : 0.03 * sin(age * 2.3)
             visual.orientation = simd_quatf(angle: roll, axis: SIMD3<Float>(0, 0, 1)) * simd_quatf(angle: pitch, axis: SIMD3<Float>(1, 0, 0))
+            for (i, fan) in fans.enumerated() where state != .stunned { fan.orientation = yawRotation(age * (i == 0 ? 24 : -24)) }
         } else if role == .unit && visual.orientation.vector != Combatant.upright.vector {
             visual.orientation = Combatant.upright
         }

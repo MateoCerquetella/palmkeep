@@ -2,8 +2,8 @@
 
 ## 3D models
 
-Both sides' cores and gun towers and the wreck they leave, the turret, the rocks you throw and their bin,
-the armour on your arm, the supply crate and the hatch rims are Palmkeep's own: modelled in Blender by
+Both sides' cores, gun towers and gunships, the wreck a building leaves, the turret, the rocks you throw and
+their bin, the armour on your arm, the supply crate and the hatch rims are Palmkeep's own: modelled in Blender by
 `tools/assets/own_models.py`, with the finished scene in `tools/assets/palmkeep_models.blend`.
 
 The cyberpunk cast and the other buildings are by **Quaternius** ([quaternius.com](https://quaternius.com)),
@@ -28,8 +28,6 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   cell, terminal, container, pod, laser and shelf props)
 - [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
   (board props)
-- Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
-  [Spaceship](https://poly.pizza/m/uCeLfsdmNP) (ShipEnemy, from Ultimate Spaceships)
 - Street dressing:
   [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
   [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),

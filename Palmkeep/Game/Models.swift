@@ -74,9 +74,9 @@ enum Models {
         return model
     }
 
-    /// Every texture the game has, each on a box a tenth of a millimetre across, for a scene to hold on to.
-    /// RealityKit lets go of a texture once nothing in the app's scenes uses it, and in the simulator it comes
-    /// back black: a rock after its throw, a supply crate, the deck after the None look.
+    /// Every texture the game has, each on a box a tenth of a millimetre across, for a scene to keep drawing.
+    /// The simulator loses a texture that nothing in view has drawn for a few seconds, and it comes back black:
+    /// a rock after its throw, a supply crate, the deck after the None look. So keep the boxes in view.
     static func textureKeeper() -> Entity {
         let keeper = Entity()
         keeper.name = "textureKeeper"
@@ -260,6 +260,13 @@ enum Models {
         if let art {
             visual.addChild(art)
             puppet = Puppet(art, name: name)
+            // A gunship's two fans turn (Combatant.tickVisual).
+            for fan in ["FanL", "FanR"].compactMap({ art.findEntity(named: $0) }) {
+                let pivot = Entity()
+                pivot.name = "fan"
+                visual.addChild(pivot)
+                hang(fan, on: pivot)
+            }
         } else {
             add(visual, sphere(0.012), metal(team.color, roughness: 0.4), at: SIMD3<Float>(0, 0.014, 0))
             add(visual, sphere(0.004), glow(.white), at: SIMD3<Float>(0, 0.02, 0.009))

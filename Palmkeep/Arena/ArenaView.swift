@@ -19,7 +19,6 @@ struct ArenaView: View {
             await Art.preload()
             game.root.removeFromParent()
             content.add(game.root)
-            content.add(Models.textureKeeper())
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated { game.update(dt: dt) }

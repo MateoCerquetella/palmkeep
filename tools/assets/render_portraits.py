@@ -9,7 +9,13 @@ out, size, files = args[0], int(args[1]), args[2:]
 os.makedirs(out, exist_ok=True)
 # TEAM=player renders your side (cyan, files named portrait-player-<Name>.png); default is theirs.
 PLAYER = os.environ.get("TEAM") == "player"
-RED = (0.20, 0.90, 1.00, 1) if PLAYER else (1.0, 0.24, 0.32, 1)
+TEAM = (0.20, 0.90, 1.00) if PLAYER else (1.0, 0.24, 0.32)  # Palette.cyan, Palette.red
+
+def linear(rgb):
+    """Swift's colours are sRGB, Blender's are linear light."""
+    return (*(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb), 1)
+
+RED = linear(TEAM)
 
 def principled(mat):
     if not mat or not mat.use_nodes: return None
@@ -31,7 +37,7 @@ def tint(objs):
             p.inputs["Emission Strength"].default_value = 2.5 if eye else 0.35
             count += 1
     if count: return
-    mix = (0.45 + RED[0] * 0.55, 0.45 + RED[1] * 0.55, 0.45 + RED[2] * 0.55, 1)
+    mix = linear([0.45 + c * 0.55 for c in TEAM])
     for m in mats:
         p = principled(m)
         if not p: continue
@@ -56,7 +62,7 @@ for f in files:
     bpy.context.view_layer.update()
     objs = [o for o in scene.objects if o.type == "MESH"]
     # As in the game: only the robots take their side's colour (CardKind.isRobot).
-    if os.path.splitext(os.path.basename(f))[0] not in ("Archer", "Mech", "ShipEnemy", "ShipPlayer", "Soldier", "Warden"): tint(objs)
+    if os.path.splitext(os.path.basename(f))[0] not in ("Archer", "Mech", "Soldier", "Warden"): tint(objs)
     deps = bpy.context.evaluated_depsgraph_get()
     lo = mathutils.Vector((1e9,) * 3); hi = mathutils.Vector((-1e9,) * 3)
     for o in objs:

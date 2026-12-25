@@ -25,7 +25,11 @@ enum FakeArt {
         for name in ["Core", "EnemyCore"] {
             Art.install(model(name, joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: name)
         }
-        for name in ["GunTower", "EnemyTower", "Wreck", "Shadow", "ShipPlayer", "ShipEnemy"]
+        // Each gunship has two fans that turn.
+        for name in ["ShipPlayer", "ShipEnemy"] {
+            Art.install(model(name, joints: [("FanL", nil, SIMD3(-0.02, -0.004, 0.001), .zero), ("FanR", nil, SIMD3(0.02, -0.004, 0.001), .zero)]), as: name)
+        }
+        for name in ["GunTower", "EnemyTower", "Wreck", "Shadow"]
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }
