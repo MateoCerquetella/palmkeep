@@ -21,9 +21,11 @@ enum FakeArt {
         }
         // The turret's gun swivels on its own joint.
         Art.install(model("Turret", joints: [("TurretHead", nil, SIMD3(0, 0, 0.02), .zero)]), as: "Turret")
-        // The core's crystal turns.
-        Art.install(model("Core", joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: "Core")
-        for name in ["GunTower", "Ruins", "Shadow", "EnemyCore", "ShipPlayer", "ShipEnemy"]
+        // Each core has a crystal that turns.
+        for name in ["Core", "EnemyCore"] {
+            Art.install(model(name, joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: name)
+        }
+        for name in ["GunTower", "Ruins", "Shadow", "ShipPlayer", "ShipEnemy"]
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }

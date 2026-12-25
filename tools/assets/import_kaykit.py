@@ -102,18 +102,8 @@ PROPS = {
     "Bramble": (["quaternius/SpikePlatform.glb"], ("w", 0.066)),
     "Ruins": (["quaternius/ContainerSmall.glb", "quaternius/BarrierFixed.glb", "quaternius/ContainerRed.glb"],
               ("w", 0.2)),
-    # Optional third field: {"apart": {source mesh: node name}} keeps a mesh as its own named node (pivot on
-    # its turning axis); {"tint": {material: rgb}} recolours a material; {"yaw": degrees} turns it to face +Z.
-    # "file.glb#Object" takes one object out of a kit; (path, (x, y, z)) places a part at that spot in the
-    # first part's units (Blender axes, z up) instead of laying it beside the previous one.
-    # Turret Gun (Cyberpunk Game Kit): the gun head is its own node, TurretHead, for the game to aim.
-    "Turret": (["quaternius/TurretGun2.glb"], ("w", 0.1),
-               {"apart": {"Turret_GunDouble_Top": "TurretHead"}, "yaw": -90}),
-    # The robots' reactor: Scifi Kit pieces in the robots' black and red.
-    "EnemyCore": ([KIT + "#Props_Base", (KIT + "#Props_Statue", (0, 0, 0.3)),
-                   (KIT + "#Props_Vessel_Tall", (-0.8, 0.45, 0.3)), (KIT + "#Props_Vessel_Tall", (0.8, 0.45, 0.3))],
-                  ("h", 0.11), {"tint": {"Main": (0.16, 0.17, 0.19), "DarkGrey": (0.06, 0.06, 0.07),
-                                         "Accent": (0.75, 0.06, 0.04)}}),
+    # Optional third field: {"tint": {material: rgb}} recolours a material. "file.glb#Object" takes one object
+    # out of a kit.
     # The launcher's level map: Quaternius' floating cyberpunk platforms, one per level.
     "IslandA": (["quaternius/CyberpunkPlatformA.glb"], ("w", 0.08)),
     "IslandB": (["quaternius/CyberpunkPlatformB.glb"], ("w", 0.08)),
@@ -590,18 +580,7 @@ def build_prop(name, spec):
     reset()
     objs = []
     x = 0.0
-    anchor = None
     for path in paths:
-        if isinstance(path, tuple):  # placed by hand: centred on its spot over the first part's base centre
-            path, at = path
-            part = import_gltf(asset(path))
-            lo, hi = world_bounds(part)
-            for o in part:
-                if o.parent is None:
-                    o.location += anchor + Vector(at) - Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
-            bpy.context.view_layer.update()
-            objs += part
-            continue
         part = import_gltf(asset(path))
         lo, hi = world_bounds(part)
         if hi.y - lo.y > hi.x - lo.x and not opts.get("free"):  # long side along Blender Y: turn it to run along X
@@ -616,14 +595,7 @@ def build_prop(name, spec):
         bpy.context.view_layer.update()
         x += hi.x - lo.x
         objs += part
-        if anchor is None:
-            lo, hi = world_bounds(part)
-            anchor = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
     roots = [o for o in objs if o.parent is None]
-    if opts.get("yaw"):  # turn the model to face RealityKit +Z (Blender -Y)
-        for o in roots:
-            o.matrix_world = Matrix.Rotation(math.radians(opts["yaw"]), 4, "Z") @ o.matrix_world
-        bpy.context.view_layer.update()
     lo, hi = world_bounds(objs)
     pivot = bpy.data.objects.new(name, None)
     bpy.context.scene.collection.objects.link(pivot)
@@ -641,8 +613,7 @@ def build_prop(name, spec):
         flatten_atlas(objs)
     tint(opts.get("tint", {}))
     glow(opts.get("glow", {}))
-    apart = {o.name: opts["apart"][o.name] for o in objs if o.name in opts.get("apart", {})}
-    join_static(name, apart)
+    join_static(name)
     export(name, animated=False)
 
 
@@ -714,26 +685,15 @@ def tint(colors):
             m.diffuse_color = (*rgb, 1)
 
 
-def join_static(name, apart=None):
-    """Bake every mesh into world space and merge them into one (one draw call per material on device).
-    Meshes named in apart {source name: node name} stay separate nodes, pivoting on the prop's vertical
-    axis (the props are centred on their footprint) at their own base, so the game can turn them."""
+def join_static(name):
+    """Bake every mesh into world space and merge them into one (one draw call per material on device)."""
     bpy.context.view_layer.update()
-    apart = apart or {}
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for o in meshes:
         o.data = o.data.copy()
         o.data.transform(o.matrix_world)
         o.parent = None
         o.matrix_world = Matrix.Identity(4)
-    for o in [o for o in meshes if o.name in apart]:
-        meshes.remove(o)
-        lo, hi = world_bounds([o])
-        axis = Vector((0, 0, lo.z))
-        o.data.transform(Matrix.Translation(-axis))
-        o.location = axis
-        o.name = o.data.name = apart[o.name]
-        print(f"NODE {o.name} pivot at y = {axis.z:.4f} m on the prop's axis")
     with bpy.context.temp_override(active_object=meshes[0], object=meshes[0], selected_objects=meshes,
                                    selected_editable_objects=meshes):
         bpy.ops.object.join()

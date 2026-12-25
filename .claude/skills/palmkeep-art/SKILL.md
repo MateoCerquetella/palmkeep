@@ -7,8 +7,9 @@ description: Add or change a 3D model, character or animation in Palmkeep (visio
 
 The bar: every visible model looks hand-made, up close. There are two sources:
 
-- **Ours**, modelled in Blender: your core, the gun tower, the rocks and their bin, the arm gauntlet, the
-  hatch rims, the supply crate. The player wants more of these. Take this road for buildings, props and gear.
+- **Ours**, modelled in Blender: both cores, the gun tower, the turret, the rocks and their bin, the arm
+  gauntlet, the hatch rims, the supply crate. The player wants more of these. Take this road for buildings,
+  props and gear.
 - **CC0 packs**: Quaternius (cyberpunk robots, street punks with sci-fi guns, the Toon Shooter hazmat,
   sci-fi and cyberpunk street props, spaceships, from poly.pizza), Kenney's City Kit towers (the skyline)
   and Space Kit speeder, plus a few KayKit pieces. Take this road for characters: they need a rig and ten clips.
@@ -24,11 +25,13 @@ Its docstring has the conventions and every command.
 1. Work in the running Blender through its MCP server (`blender` in `claude mcp list`; Blender must be open
    with the MCP add-on on): load the script as a module, call `build(["Core"], "/tmp/out")`, render, look, fix.
    Operators that need a window want `bpy.context.temp_override(window=...)`.
-2. Match the robots they stand beside: chunky off-white armour panels with worn edges over dark joints, one
-   baked JPEG per model, bevels everywhere (a bare cube reads as a placeholder).
+2. Match the robots they stand beside: chunky off-white armour panels with worn edges over dark joints (the
+   Rogue AI's own things are black), one baked JPEG per model, bevels everywhere (a bare cube reads as a
+   placeholder).
 3. The game recolours flat materials only: base colour with saturation over 0.6 becomes the team's, pure red
    becomes its strong light. Keep those apart from the baked body. Parts the game moves are child objects
-   (`CoreSpin`, `BinLight0`).
+   (`CoreSpin`, `TurretHead`, `BinLight0`). Their axes stay Blender's, Z up: turn them through `Models.hang`,
+   or they tip over.
 4. Compare it with its neighbours from the player's view (about 40 cm up, 60 cm away), in both teams' colours.
    Under 7,000 triangles for the biggest; under 1,500 for a prop.
 5. Rebuild them all and copy them in:

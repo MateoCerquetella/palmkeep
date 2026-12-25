@@ -28,9 +28,10 @@ and is the bin in reach. Also try: holding for 0.7 s (it turns magenta), letting
 the bin), looking at the bin from your lap and pinching (a rock jumps to your hand), a sniper, a wall breach,
 and dragging a card that starts near the bin (you should get the card, not a rock).
 
-Our own models (new): your core is an open reactor with a crystal that turns, the towers are armoured with
-their gunner's feet on the platform, the holes have striped steel rims, and the armour on your forearm should
-sit round the top of your arm, not inside it or floating above it.
+Our own models (new): your core is an open reactor with a crystal that turns, theirs a black claw round a red
+shard with a scowl at its foot. The towers are armoured with their gunner's feet on the platform, and a turret
+you drop swings its twin barrels at what it shoots (it used to roll over instead). The holes have striped steel
+rims, and the armour on your forearm should sit round the top of your arm, not inside it or floating above it.
 
 Neon City: open the app. You should stand on a rooftop platform at night, towers all round and
 below, neon signs on the near ones, hover cars circling, rain (and the darker menu track). The

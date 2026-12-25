@@ -316,28 +316,29 @@ enum Models {
         return (root, head, Puppet(gunner, name: name))
     }
 
-    /// A base's core, and its heart, which turns and pulses: the crystal in your reactor, the light
-    /// in their crown.
+    /// A base's core, and its heart, which turns and pulses: the cell in your reactor, the shard in their claw.
     static func core(_ team: Team) -> (root: Entity, heart: Entity) {
         let root = Entity()
         root.name = "core"
         let heart = Entity()
         heart.name = "coreHeart"
         root.addChild(heart)
-        if team == .player, let art = Art.instance("Core", team: team), let crystal = art.findEntity(named: "CoreSpin") {
+        if let art = Art.instance(team == .player ? "Core" : "EnemyCore", team: team), let spin = art.findEntity(named: "CoreSpin") {
             root.addChild(art)
-            heart.position.y = 0.045
-            heart.addChild(crystal, preservingWorldTransform: true)
-            return (root, heart)
-        }
-        if let art = Art.instance("EnemyCore", team: team) {
-            root.addChild(art)
+            hang(spin, on: heart)
         } else {
             add(root, box(0.09, 0.09, 0.07, corner: 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.045, 0))
+            heart.position.y = 0.098
+            add(heart, sphere(0.0095), glow(team.color), at: .zero)
         }
-        heart.position.y = 0.098
-        add(heart, sphere(0.0095), glow(team.color), at: .zero)
         return (root, heart)
+    }
+
+    /// Hangs a model's moving part on `pivot`, which has the game's axes. The part's own are Blender's, Z up:
+    /// turning it by those tips it over.
+    private static func hang(_ part: Entity, on pivot: Entity) {
+        pivot.position = part.position(relativeTo: pivot.parent)
+        pivot.addChild(part, preservingWorldTransform: true)
     }
 
     /// The wreck that replaces a destroyed building.
@@ -363,21 +364,19 @@ enum Models {
         root.name = "turret"
         let head = Entity()
         head.name = "turretHead"
-        if Art.has("Turret"), let art = Art.instance("Turret", team: team) {
-            root.addChild(art)
-            art.scale = SIMD3<Float>(repeating: 0.6)
-            if let gun = art.findEntity(named: "TurretHead") { return (root, gun) }
-            head.position = SIMD3<Float>(0, 0.03, 0)
-        } else {
-            add(root, cylinder(0.012, 0.016), metal(Palette.steel, roughness: 0.4), at: SIMD3<Float>(0, 0.006, 0))
-            add(root, cylinder(0.02, 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.02, 0))
-            add(head, box(0.018, 0.012, 0.018, corner: 0.003), metal(team.color, roughness: 0.3, metallic: 0.5), at: .zero)
-            add(head, box(0.004, 0.004, 0.02), metal(Palette.steel), at: SIMD3<Float>(-0.004, 0.001, 0.014))
-            add(head, box(0.004, 0.004, 0.02), metal(Palette.steel), at: SIMD3<Float>(0.004, 0.001, 0.014))
-            add(head, sphere(0.0025), glow(team.color), at: SIMD3<Float>(0, 0.004, 0.009))
-            head.position = SIMD3<Float>(0, 0.034, 0)
-        }
         root.addChild(head)
+        if let art = Art.instance("Turret", team: team), let gun = art.findEntity(named: "TurretHead") {
+            root.addChild(art)
+            hang(gun, on: head)
+            return (root, head)
+        }
+        add(root, cylinder(0.012, 0.016), metal(Palette.steel, roughness: 0.4), at: SIMD3<Float>(0, 0.006, 0))
+        add(root, cylinder(0.02, 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.02, 0))
+        add(head, box(0.018, 0.012, 0.018, corner: 0.003), metal(team.color, roughness: 0.3, metallic: 0.5), at: .zero)
+        add(head, box(0.004, 0.004, 0.02), metal(Palette.steel), at: SIMD3<Float>(-0.004, 0.001, 0.014))
+        add(head, box(0.004, 0.004, 0.02), metal(Palette.steel), at: SIMD3<Float>(0.004, 0.001, 0.014))
+        add(head, sphere(0.0025), glow(team.color), at: SIMD3<Float>(0, 0.004, 0.009))
+        head.position = SIMD3<Float>(0, 0.034, 0)
         return (root, head)
     }
 
@@ -422,7 +421,7 @@ enum Models {
             puppet?.loop(.idle)
         case .building:
             let made = turret(.player)
-            made.root.scale = SIMD3<Float>(repeating: 0.8)
+            made.root.scale = SIMD3<Float>(repeating: 0.62)
             figure.addChild(made.root)
         case .spell where kind == .buzzsaw:
             let saw = buzzsaw(.player, radius: 0.01, halfWidth: 0.012)

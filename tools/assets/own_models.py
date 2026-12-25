@@ -377,6 +377,147 @@ def core():
     return s, dict(texture=1024, ao=16.0, roughness=0.42, metallic=0.2)
 
 
+# MARK: The Rogue AI's core
+
+def enemy_core():
+    """Theirs: a black claw closing on a red shard. One horn behind and two in front, so the gap between them
+    faces you, with a scowl on the plinth under it. CoreSpin (the shard and its splinters) turns upright."""
+    s = Shape(9)
+
+    def upright(f):
+        return abs(f.normal.z) < 0.5
+
+    # Plinth: a hexagon, a flat side to the front, standing on six talons.
+    s.prism(6, 42, 4.0, "grey", bevel=1.0)
+    with s.at(z=4.0):
+        s.prism(6, 38.5, 6.0, "dark", top=0.88, bevel=0.9, inset=[(upright, 1.7, -0.7, "rubber")])
+    with s.at(z=10.0):
+        s.prism(6, 31.5, 1.8, "grey", bevel=0.6)
+    for _ in s.around(6):
+        with s.at(0, 4.5), s.frame(*FRONT):
+            s.extrude([(34, 0), (49.5, 0), (47, 4.2), (40.5, 10.2), (34, 10.2)], 9.0, "dark", bevel=0.8, foot=True)
+        s.bar((46.6, 0, 4.9), (41.0, 0, 10.0), 3.4, 1.1, "accent", up=(1, 0, 1), sink=0.4, bevel=0.3)
+
+    # The throat the shard rose out of.
+    with s.at(z=11.4):
+        s.ring(18, 13.5, 21.5, 4.0, "dark", top0=15.5, top1=19.0, bevel=0.6)
+        s.prism(18, 14.6, 1.0, "rubber", bevel=0)
+        s.ring(18, 9.5, 12.5, 1.9, "light", bevel=0)
+        s.lathe([(9.0, 0), (7.0, 4.0), (2.2, 9.0), (0, 11.5)], 6, "dark", bevel=0.3, curved=False)
+        for _ in s.around(6, start=30):  # ribs over its rim
+            with s.at(17.4, 0, 0.4):
+                s.box(9.0, 2.6, 4.6, "grey", top=(0.7, 0.8, -0.8, 0), bevel=0.4)
+
+    # Three horns: a bone, and three plates lapped along it.
+    for _ in s.around(3, start=90):
+        with s.at(0, 2.8), s.frame(*FRONT):
+            s.extrude([(41, 6), (45, 16), (45.5, 32), (42, 50), (35, 68), (25, 85), (13, 99), (20, 82), (29, 65), (35, 48), (37.5, 32),
+                       (36, 18), (31, 8)], 5.6, "grey", bevel=0.6)
+        with s.at(0, 6.4), s.frame(*FRONT):
+            s.extrude([(37, 4), (46.5, 4), (50, 15), (50.5, 28), (46, 37), (41, 33), (40, 18)], 12.8, "dark", bevel=1.0, foot=True,
+                      inset=[(facing((0, 0, 1)), 2.0, -0.7, "rubber"), (facing((0, 0, -1)), 2.0, -0.7, "rubber")])
+        with s.at(0, 5.0), s.frame(*FRONT):
+            s.extrude([(48.8, 38), (47, 53), (40.5, 67.5), (34.5, 63.5), (39.5, 50), (41.8, 40)], 10.0, "dark", bevel=0.9, foot=True)
+        with s.at(0, 3.7), s.frame(*FRONT):
+            s.extrude([(39.5, 70), (30, 87.5), (10, 107), (20.5, 84.5), (31, 67)], 7.4, "dark", bevel=0.8, foot=True)
+        s.bar((50.2, 0, 16.5), (50.6, 0, 27.0), 5.4, 1.3, "accent", up=(1, 0, 0), sink=0.5, bevel=0.35)
+        s.bar((48.4, 0, 41.5), (47.0, 0, 52.0), 4.0, 1.2, "accent", up=(1, 0, 0.2), sink=0.5, bevel=0.35)
+        s.bar((38.4, 0, 72.5), (30.4, 0, 86.4), 1.8, 1.2, "light", up=(1, 0, 0.6), sink=0.5, bevel=0)
+        s.bar((37.0, 0, 20.0), (38.4, 0, 31.5), 2.4, 1.0, "light", up=(-1, 0, 0.1), sink=0.4, bevel=0)
+        for y in (-3.4, 3.4):  # mains from the throat up its inside
+            s.tube([(20, y * 0.7, 13.5), (28, y, 14.0), (35.2, y, 21.0), (36.6, y, 34.0), (34.0, y * 0.8, 48.0)], 1.15, "rubber", sides=5, smooth=2)
+
+    # The scowl: a snout on the front, two slits and a row of teeth.
+    with s.at(0, -28, 2.0), s.frame(*FRONT):
+        s.extrude([(-14.5, 0), (14.5, 0), (18.5, 8.5), (13, 19.5), (-13, 19.5), (-18.5, 8.5)], 11.5, "dark", top=(0.9, 0.88, 0, 0.8),
+                  bevel=1.0, inset=[(facing((0, 0, 1)), 1.6, -0.9, "rubber")])
+        for side in (-1, 1):
+            s.bar((side * 11.4, 14.6, 10.8), (side * 3.0, 9.6, 10.8), 2.8, 1.0, "light", up=(0, 0, 1), sink=0.3, bevel=0)
+        for k in range(5):
+            with s.at(-6.8 + 3.4 * k, 4.2, 10.4):
+                s.box(1.9, 4.2, 1.1, "steel", bevel=0)
+
+    # Exhausts on the other two open sides.
+    for yaw in (120, 240):
+        for x in (-6.2, 6.2):
+            with s.at(yaw=yaw), s.at(x, -36.5, 3.0, pitch=8):
+                s.lathe([(4.3, 0), (4.3, 5.5), (4.9, 5.7), (4.9, 7.6), (4.3, 7.8), (4.3, 9.6), (4.3, 16.0), (4.9, 16.2), (4.9, 19.4), (3.1, 19.8), (3.1, 17.5)], 9,
+                        ["grey", "dark", "dark", "dark", "grey", "accent", "dark", "dark", "dark", "rubber"], bevel=0)
+
+    # The shard, and three black splinters riding round it.
+    with s.child("CoreSpin", (0, 0, 52)):
+        with s.at(z=52):
+            s.lathe([(0, -26), (8.2, -4), (6.4, 13), (0, 25)], 6, "light", bevel=0)
+            for _ in s.around(3, start=30):
+                with s.at(0, 2.6), s.frame(*FRONT):
+                    s.extrude([(8.4, -17), (14.0, -7), (15.5, 5), (9.6, 21), (11.0, 5), (10.0, -6)], 5.2, "dark", bevel=0.6, foot=True)
+                s.bar((14.2, 0, -5.6), (15.4, 0, 4.0), 2.2, 1.0, "accent", up=(1, 0, 0), sink=0.4, bevel=0.25)
+    return s, dict(texture=1024, ao=16.0, roughness=0.42, metallic=0.3)
+
+
+# MARK: The turret card's gun
+
+def turret():
+    """A gun you drop on your half: a low ring mount on four feet, and a twin-barrelled head (TurretHead) that
+    swings round to aim. Its shots leave over the top of it."""
+    s = Shape(8)
+    s.prism(8, 24.5, 3.0, "grey", turn=22.5, bevel=0.8)
+    with s.at(z=3.0):
+        s.prism(8, 20.5, 3.0, "hull", top=0.9, turn=22.5, bevel=0.7)
+    for i in s.around(4, start=45):
+        with s.at(0, 5.0), s.frame(*FRONT):
+            s.extrude([(17, 0), (29.5, 0), (30, 2.6), (25.5, 7.2), (17, 7.8)], 10.0, "hull", bevel=0.8,
+                      inset=[(facing((0, 0, 1)), 1.4, -0.5, "grey"), (facing((0, 0, -1)), 1.4, -0.5, "grey")])
+        s.bar((28.8, 0, 4.0), (25.2, 0, 7.4), 6.4, 1.2, "accent", up=(1, 0, 1), sink=0.45, bevel=0.3)
+        s.bolt(21.6, 0, 7.4, r=1.3)
+    for _ in s.around(4):  # shell trays between the feet
+        with s.at(20.5, 0, 2.4):
+            s.box(4.0, 8.0, 2.6, "dark", top=(0.7, 0.9, -0.5, 0), bevel=0.4)
+    with s.at(z=6.0):  # the ring it turns on
+        s.ring(20, 11.0, 16.4, 1.8, "steel", top1=15.4, bevel=0.35)
+        s.prism(12, 11.4, 1.2, "dark", bevel=0)
+
+    with s.child("TurretHead", (0, 0, 7.6)):
+        with s.at(z=7.6):
+            s.prism(12, 13.6, 2.4, "dark", top=0.94, bevel=0.5)
+            # The body between two cheek plates.
+            with s.at(0, 0.5, 2.0):
+                s.box(15, 21, 13.0, "hull", top=(0.78, 0.72, 0, 1.2), bevel=1.0, foot=True)
+            for side in (-1, 1):
+                with s.at(scale=(side, 1, 1)):
+                    with s.at(7.6), s.frame(*SIDE):
+                        s.extrude([(-10, 2.0), (-12.5, 8.5), (-7.5, 16.0), (5.5, 17.0), (12, 10.5), (11.5, 2.0)], 3.4, "grey", bevel=0.6,
+                                  inset=[(facing((0, 0, 1)), 1.7, -0.6, "dark")])
+                    with s.at(11.0, 0, 9.6), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):  # the trunnion it tilts on
+                        s.prism(10, 3.6, 1.2, "steel", top=0.85, bevel=0.3)
+                    # A barrel: shroud, tube, brake.
+                    with s.at(4.3, -7.5, 9.8), s.frame(*FRONT):
+                        s.prism(8, 3.7, 9.0, "dark", top=0.9, turn=22.5, bevel=0.5)
+                        s.prism(8, 2.1, 23.5, "steel", turn=22.5, bevel=0)
+                        with s.at(z=20.0):
+                            s.prism(8, 3.0, 5.2, "grey", turn=22.5, bevel=0.45, foot=True)
+                            s.prism(8, 1.5, 5.4, "rubber", turn=22.5, bevel=0)
+                        with s.at(z=10.6):
+                            s.prism(8, 2.7, 1.6, "accent", turn=22.5, bevel=0.25, foot=True)
+            # The sight between the barrels, and a lit plate on top.
+            with s.at(0, -8.5, 14.6), s.frame(*FRONT):
+                s.box(5.6, 4.6, 3.6, "dark", bevel=0.5, foot=True)
+                with s.at(z=3.4):
+                    s.prism(8, 1.6, 0.6, "light", turn=22.5, bevel=0)
+            with s.at(0, 1.6, 14.4):
+                s.box(8.4, 12.5, 1.8, "accent", top=(0.88, 0.9, 0, 0), bevel=0.4)
+                for y in (-3.4, 0, 3.4):
+                    with s.at(0, y, 1.6):
+                        s.box(5.2, 1.2, 0.5, "dark", bevel=0)
+            # The ammunition drum behind, feeding both guns.
+            with s.at(-8.4, 12.6, 8.6), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):
+                s.lathe([(3.0, 0), (5.4, 0.9), (5.4, 4.6), (5.4, 6.6), (5.4, 10.2), (5.4, 12.2), (5.4, 15.9), (3.0, 16.8)], 12,
+                        ["steel", "grey", "accent", "grey", "accent", "grey", "steel"], bevel=0)
+            for x in (-6.0, 6.0):
+                s.tube([(x, 13.0, 13.6), (x * 1.02, 8.0, 17.6), (x * 0.95, 1.0, 17.4), (x * 0.8, -4.0, 14.4)], 1.25, "rubber", sides=6, smooth=3)
+    return s, dict(texture=512, ao=10.0, roughness=0.42, metallic=0.2)
+
+
 # MARK: The gun tower
 
 def gun_tower():
@@ -646,13 +787,14 @@ def supply_crate():
 
 # MARK: Build
 
-MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "RockBin": rock_bin, "Core": core, "GunTower": gun_tower, "Gauntlet": gauntlet,
-          "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
+MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "RockBin": rock_bin, "Core": core, "EnemyCore": enemy_core,
+          "GunTower": gun_tower, "Turret": turret, "Gauntlet": gauntlet, "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
 
 
 # Where each one stands in the .blend, mm (a stone's origin is its middle, so it is lifted to the floor).
 STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "RockBin": (0, -95, 0), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
-          "Rock3": (-112, -95, 7.4), "Gauntlet": (0, -160, 20), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0)}
+          "Rock3": (-112, -95, 7.4), "Gauntlet": (0, -160, 20), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
+          "EnemyCore": (0, 125, 0), "Turret": (90, 80, 0)}
 
 
 def build(names, out):

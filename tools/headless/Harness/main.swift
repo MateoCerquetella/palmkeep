@@ -2236,12 +2236,29 @@ func artChecks() {
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
     g.ai.enabled = false
     w.fight()
-    if let heart = w.base(.player, .core)?.head, let crystal = heart.findEntity(named: "CoreSpin") {
+    // Blender's parts are Z up inside the file: these catch one that's tipped over where it should turn.
+    for team in [Team.player, .enemy] {
+        guard let heart = w.base(team, .core)?.head, let crystal = heart.findEntity(named: "CoreSpin") else {
+            check(false, "each core has its crystal (\(team))")
+            continue
+        }
         let turn = heart.orientation
         w.idle(0.5)
         check(simd_length(crystal.position) < 1e-4 && crystal.convert(direction: SIMD3(0, 0, 1), to: w.board).y > 0.999 && heart.orientation != turn,
-              "your core's crystal turns upright, about its own middle")
-    } else { check(false, "your core has its crystal") }
+              "each core's crystal turns upright, about its own middle (\(team))")
+    }
+    for team in [Team.player, .enemy] {
+        let turret = g.spawn(.turret, team: team, at: SIMD3(0.06, 0, team == .player ? 0.12 : -0.12), cardLevel: 1)[0]
+        let foe = g.spawn(.crusher, team: team == .player ? .enemy : .player, at: turret.position + SIMD3(-0.05, 0, 0.03), cardLevel: 1)[0]
+        foe.stats.speed = 0
+        w.idle(1.5)
+        if let gun = turret.entity.findEntity(named: "TurretHead"), turret.target === foe {
+            let up = gun.convert(direction: SIMD3(0, 0, 1), to: w.board), barrels = gun.convert(direction: SIMD3(0, -1, 0), to: w.board)
+            check(up.y > 0.999 && simd_dot(barrels, simd_normalize((foe.position - turret.position).flat)) > 0.98,
+                  "a turret's gun stays upright and swings its barrels to its target (\(team))")
+        } else { check(false, "a turret has its gun and a target (\(team))") }
+        g.combatants.filter { $0 === turret || $0 === foe }.forEach { g.damage($0, $0.hp + 1, from: nil, team: .player) }
+    }
     for kind in CardKind.allCases where kind.role == .unit {
         let mine = g.spawn(kind, team: .player, at: SIMD3(0, 0, 0.25), cardLevel: 1)
         let theirs = g.spawn(kind, team: .enemy, at: SIMD3(0, 0, -0.25), cardLevel: 1)

@@ -2,9 +2,9 @@
 
 ## 3D models
 
-Your base, the rocks you throw, the armour on your arm, the supply crate and the hatch rims are
-Palmkeep's own: modelled in Blender by `tools/assets/own_models.py`, with the finished scene in
-`tools/assets/palmkeep_models.blend`.
+Both sides' cores and gun towers, the turret, the rocks you throw and their bin, the armour on your arm,
+the supply crate and the hatch rims are Palmkeep's own: modelled in Blender by `tools/assets/own_models.py`,
+with the finished scene in `tools/assets/palmkeep_models.blend`.
 
 The cyberpunk cast and the other buildings are by **Quaternius** ([quaternius.com](https://quaternius.com)),
 released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), downloaded from
@@ -24,9 +24,8 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
 - Sci-fi props: Barrier Single (walls), Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
 - [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
   cyan punk)
-- [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
-- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured; the board's floor
-  panels and corner pylons; the energy cell, terminal, container, pod, laser and shelf props)
+- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the board's floor panels and corner pylons; the energy
+  cell, terminal, container, pod, laser and shelf props)
 - [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
   (board props)
 - Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and
