@@ -56,7 +56,7 @@ enum Slab {
     }
 
     /// The deck plates for one half, `width` x `depth`, tiled so plates stay square.
-    @MainActor static func deck(tint: UIColor, width: Float, depth: Float) -> PhysicallyBasedMaterial {
+    @MainActor static func deck(_ textures: Textures?, tint: UIColor, width: Float, depth: Float) -> PhysicallyBasedMaterial {
         var m = PhysicallyBasedMaterial()
         if let textures {
             m.baseColor = .init(tint: tint, texture: .init(textures.albedo))
@@ -73,11 +73,15 @@ enum Slab {
         return m
     }
 
-    /// The baked plate textures (tools/assets/make_board_textures.py), loaded once.
-    @MainActor static let textures: (albedo: TextureResource, normal: TextureResource, roughness: TextureResource)? = {
+    typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource)
+
+    /// The baked plate textures (tools/assets/make_board_textures.py), new ones for every slab. In the simulator
+    /// a set loaded a minute before it was drawn came out black, and `Models.textureKeeper` didn't save it. They
+    /// have no name because RealityKit tells textures apart by it.
+    @MainActor static func loadTextures() -> Textures? {
         func load(_ name: String, _ semantic: TextureResource.Semantic) -> TextureResource? {
             guard let image = UIImage(named: name)?.cgImage else { return nil }
-            return try? TextureResource(image: image, withName: name, options: .init(semantic: semantic))
+            return try? TextureResource(image: image, options: .init(semantic: semantic))
         }
         guard let albedo = load("board_albedo", .color), let normal = load("board_normal", .normal),
               let roughness = load("board_rough", .raw) else {
@@ -85,5 +89,5 @@ enum Slab {
             return nil
         }
         return (albedo, normal, roughness)
-    }()
+    }
 }

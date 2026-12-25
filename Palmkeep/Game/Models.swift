@@ -74,14 +74,15 @@ enum Models {
         return model
     }
 
-    /// Every texture the game has, each on a box a tenth of a millimetre across, for a scene to keep drawing.
+    /// Every model's texture, each on a box a tenth of a millimetre across, for a scene to keep drawing.
     /// The simulator loses a texture that nothing in view has drawn for a few seconds, and it comes back black:
-    /// a rock after its throw, a supply crate, the deck after the None look. So keep the boxes in view.
+    /// a rock after its throw, a supply crate. So keep the boxes in view. (The deck has its own way:
+    /// `Slab.loadTextures`.)
     static func textureKeeper() -> Entity {
         let keeper = Entity()
         keeper.name = "textureKeeper"
         keeper.scale = SIMD3<Float>(repeating: 1e-4)
-        let materials = Art.texturedMaterials() + [Slab.deck(tint: .white, width: 1, depth: 1)]
+        let materials = Art.texturedMaterials()
         for material in materials { add(keeper, box(1, 1, 1), material, at: .zero) }
         print("Palmkeep: keeping \(materials.count) textured materials")
         return keeper
@@ -117,15 +118,9 @@ enum Models {
     /// object rather than a projection. Few, opaque parts: no hairline grid, no stacked
     /// transparent layers (they cost overdraw, and the real table showing through them is what
     /// went soft when you leaned in).
-    /// The slab (body, deck plates, trench, rim) is one child, "slab", so a setting can take it
-    /// away and leave the fight on your bare table; "bareEdge" (an outline and a midline) stands
-    /// in for it then.
-    static func board() -> Entity {
-        let board = Entity()
-        board.name = "board"
+    static func slab() -> Entity {
         let slab = Entity()
         slab.name = "slab"
-        board.addChild(slab)
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
         let t = Slab.thickness
@@ -140,8 +135,9 @@ enum Models {
 
         // Deck plates, one block per half, the trench between them.
         let half = Layout.halfDepth - trench / 2
+        let textures = Slab.loadTextures()
         for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
-            add(slab, box(w, deckDepth, half), Slab.deck(tint: tint, width: w, depth: half),
+            add(slab, box(w, deckDepth, half), Slab.deck(textures, tint: tint, width: w, depth: half),
                 at: SIMD3<Float>(0, -deckDepth / 2, sign * (trench / 2 + half / 2)))
         }
         // The trench: a lit floor and faintly lit walls.
@@ -167,6 +163,17 @@ enum Models {
         for (sz, color) in [(Float(1), Palette.cyan), (Float(-1), Palette.red)] {
             add(slab, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
         }
+        return slab
+    }
+
+    /// Everything on the board but the slab, which comes and goes with a setting (`applyBoardLook`):
+    /// "bareEdge" (an outline and a midline) stands in for it on your bare table.
+    static func board() -> Entity {
+        let board = Entity()
+        board.name = "board"
+        let w = Layout.halfWidth * 2
+        let d = Layout.halfDepth * 2
+        let trench = Slab.trench
 
         // Without the slab: where the board ends, the middle line and the lanes, drawn on your table.
         let bare = Entity()

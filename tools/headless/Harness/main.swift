@@ -806,9 +806,22 @@ func warmUpChecks() {
     let keeper = g.board?.findEntity(named: "textureKeeper")
     let kept = (keeper?.children.map { $0 } ?? []).flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
         .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
-    let wanted = paints + [Slab.textures?.albedo].compactMap { $0 }
-    check(wanted.count == 3 && kept.count == 3 && wanted.allSatisfy { paint in kept.contains { $0 === paint } },
-          "the board keeps every texture in view, the models' and the deck's, once each (\(kept.count))")
+    check(paints.count == 2 && kept.count == 2 && paints.allSatisfy { paint in kept.contains { $0 === paint } },
+          "the board keeps every model's texture in view, once each (\(kept.count))")
+    // The deck's own are never kept: every slab brings new ones.
+    func deckPaint() -> TextureResource? {
+        g.board?.findEntity(named: "slab")?.children.compactMap {
+            ($0.components[ModelComponent.self]?.materials.first as? PhysicallyBasedMaterial)?.baseColor.texture?.resource
+        }.first
+    }
+    let first = deckPaint()
+    g.boardLook = .none
+    g.boardLook = .board
+    let second = deckPaint()
+    g.placeBoard(at: .zero)
+    let third = deckPaint()
+    check(first != nil && second != nil && third != nil && first !== second && second !== third,
+          "a deck that comes back, or a new board, has textures loaded just then")
     FakeArt.install()
 }
 
@@ -848,15 +861,15 @@ func tableFitChecks() {
     // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
     let onTable = g.board!.position.y
     g.boardLook = .lanes
-    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
+    check(g.board?.findEntity(named: "slab") == nil && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
           "the Lanes look hides the slab and draws the lanes and an outline on the table")
     check(abs(g.board!.position.y - (onTable - Slab.thickness * g.boardScale)) < 1e-5 && g.deckLift == 0 && g.lipY == 0,
           "and the deck comes down onto the table, so robots stand on it")
     g.placeOnTable(table, near: table.center)
-    check(g.board?.findEntity(named: "slab")?.isEnabled == false && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
+    check(g.board?.findEntity(named: "slab") == nil && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
           "a board placed again stays off and sits on the table")
     g.boardLook = .none
-    check(g.board?.findEntity(named: "slab")?.isEnabled == false && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
+    check(g.board?.findEntity(named: "slab") == nil && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
           && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
           "the None look draws nothing and the deck stays on the table")
     g.boardLook = .board

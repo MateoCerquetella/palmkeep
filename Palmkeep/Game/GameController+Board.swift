@@ -181,7 +181,9 @@ extension GameController {
     /// board by the slab's thickness so the robots stay standing on whatever is under them.
     func applyBoardLook(lifting: Float) {
         guard let board else { return }
-        board.findEntity(named: "slab")?.isEnabled = boardLook == .board
+        // A new slab, not one kept hidden: its textures don't last out of sight (Slab.loadTextures).
+        board.findEntity(named: "slab")?.removeFromParent()
+        if boardLook == .board { board.addChild(Models.slab()) }
         board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
         if lifting != 0 {
             board.position.y += lifting * Slab.thickness * board.scale.y

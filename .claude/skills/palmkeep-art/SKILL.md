@@ -76,7 +76,8 @@ Its docstring has the conventions and every command.
 - A killed raider's visual is handed to `Effects.corpse`, which lets the death clip play out.
 - Textures: the simulator loses one that nothing in view has drawn for a few seconds, and it comes back
   black. `Models.textureKeeper()` draws them all, too small to see (one on the board, one in the launcher),
-  and picks up new textured models by itself: one texture per model file.
+  and picks up new textured models by itself: one texture per model file. It didn't save the board floor's
+  textures, so those are loaded again for every slab (`Slab.loadTextures`), just before it's drawn.
 - Fallbacks: a missing USDZ falls back to `Models` primitives so the game never breaks; that's
   a safety net, not an art option.
 
