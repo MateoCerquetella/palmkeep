@@ -20,7 +20,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # no __pycache__ in tools/
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from synth import (RATE, TAU, adsr, band, db, loudness, drive, echo, fit, fm, hz, mix, modal, mul, n, noise,  # noqa: E402
-                   norm, osc, perc, reverb, seg, slow_random, supersaw, svf, vibrato, write_wav)
+                   norm, osc, perc, place, reverb, seg, slow_random, supersaw, svf, vibrato, write_wav)
 
 OUT = Path(__file__).resolve().parent.parent / "Palmkeep" / "Resources" / "Sounds"
 R = random.Random(0)  # reseeded per sound
@@ -489,6 +489,39 @@ def s_upgrade():
     return finish(reverb(x, wet=0.22, size=0.5, decay=0.78, tail=0.2), D, loud=-11, sat=1.2, fade=0.08)
 
 
+def stone(base, dur, decay=0.02):
+    """A dry knock on rock: a few close, short modes, no ring."""
+    return norm(modal([(base * r * (1 + R.uniform(-0.03, 0.03)), a, decay * d)
+                       for r, a, d in ((1, 1, 1), (1.71, 0.7, 0.7), (2.43, 0.5, 0.5), (3.9, 0.3, 0.3))], dur))
+
+
+def gravel(dur, count, start=0.03, span=0.3):
+    """Shards settling: small stone ticks, thinning out."""
+    out = [0.0] * n(dur)
+    for _ in range(count):
+        t = start + span * R.random() ** 1.7
+        chip = mix((stone(R.uniform(900, 2600), 0.05, 0.007), 0.8), (burst(0.02, 700, 5000, 0.0003, 0.003), 0.5))
+        place(out, chip, n(t), math.exp(-(t - start) / (span * 0.45)) * R.uniform(0.25, 1.0))
+    return out
+
+
+def s_rockPick():
+    D = 0.16
+    scrape = mul(band(noise(0.07, R), 900, 4200), seg([(0, 0), (0.02, 1), (0.07, 0)], 0.07))
+    x = mix((norm(scrape), 0.35), (stone(820, D, 0.016), 1.0, 0.05), (burst(0.02, 1500, 9000, 0.0002, 0.003), 0.5, 0.05),
+            (thump(260, 120, 0.08, glide=0.02, decay=0.02, click=0.1), 0.45, 0.05))
+    return finish(reverb(x, wet=0.08, size=0.25, decay=0.65, tail=0.03), D, loud=-17)
+
+
+def s_rockHit():
+    D = 0.45
+    crack = mix((burst(0.03, 1200, 11000, 0.0002, 0.006), 1.0), (burst(0.02, 2500, 12000, 0.0002, 0.004), 0.6, 0.011))
+    body = thump(210, 62, 0.25, glide=0.035, decay=0.06, click=0.2)
+    x = mix((norm(crack), 0.85), (body, 1.0), (stone(430, 0.2, 0.03), 0.7), (stone(760, 0.15, 0.022), 0.45, 0.012),
+            (norm(gravel(D, 16)), 0.4))
+    return finish(reverb(x, wet=0.12, size=0.35, decay=0.7, tail=0.06), D, sat=1.7)
+
+
 def s_whoosh():
     D = 0.3
     air = mul(sweep_noise(D, [(0, 500), (0.15, 2600), (D, 800)], q=1.3), seg([(0, 0), (0.13, 1), (D, 0)], D))
@@ -562,7 +595,7 @@ SOUNDS = {
     "punch": s_punch, "flick": s_flick, "fall": s_fall, "thud": s_thud, "star": s_star, "horn": s_horn,
     "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
-    "build": s_build, "roar": s_roar, "upgrade": s_upgrade,
+    "build": s_build, "roar": s_roar, "upgrade": s_upgrade, "rockPick": s_rockPick, "rockHit": s_rockHit,
 }
 
 if __name__ == "__main__":

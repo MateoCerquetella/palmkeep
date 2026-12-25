@@ -98,16 +98,8 @@ extension GameController {
         nextSupply = battleTime + Tuning.supplyEvery
         let lane = Int.random(in: 0...2)
         let spot = SIMD3<Float>(Layout.lanes[lane], 0, Float.random(in: -0.025...0.025))
-        let entity: Entity
-        if let art = Art.instance("PropCrate") {
-            Art.tint(art, to: Palette.gold)
-            art.scale = SIMD3<Float>(repeating: 1.5)
-            entity = Entity()
-            entity.addChild(art)
-        } else {
-            entity = Entity()
-            Models.add(entity, Models.box(0.022, 0.018, 0.022, corner: 0.002), Models.glow(Palette.gold), at: SIMD3<Float>(0, 0.009, 0))
-        }
+        let entity = Entity()
+        entity.addChild(Self.supplyCrate())
         // A pulsing gold ring on the table and a beacon of light: it has to read from across the room.
         let ring = Models.add(entity, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.45), at: SIMD3<Float>(0, 0.0012, 0),
                               scale: SIMD3<Float>(0.032, 1, 0.032))
@@ -125,6 +117,18 @@ extension GameController {
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
               detail: "+\(Int(Tuning.supplyEnergy)) energy · pinch it before their robots get there", life: 3)
         play(.whoosh, at: spot)
+    }
+
+    static func supplyCrate() -> Entity {
+        let crate = Entity()
+        if let art = Art.instance("SupplyCrate") {
+            Art.tint(art, to: Palette.gold)
+            crate.addChild(art)
+        } else {
+            Models.add(crate, Models.box(0.034, 0.022, 0.025, corner: 0.002), Models.glow(Palette.gold), at: SIMD3<Float>(0, 0.011, 0))
+        }
+        crate.scale = SIMD3<Float>(repeating: 1.4)
+        return crate
     }
 
     func claimSupply(for team: Team) {
@@ -146,15 +150,21 @@ extension GameController {
         removeSupply()
     }
 
-    /// A flicked robot crashing into the crate sets it off: a blast through their side, and the energy is yours.
+    /// A flicked robot crashing into the crate sets it off.
     func checkCrateHit(_ c: Combatant) {
         guard let crate = supply, crate.landed, c.position.y < 0.05,
               simd_distance(c.flat, crate.ground) < c.stats.radius + 0.018 else { return }
+        bombCrate(against: c.team)
+    }
+
+    /// Sets the crate off (a flicked robot or a rock hit it): a blast through `side`, and the energy is yours.
+    func bombCrate(against side: Team) {
+        guard let crate = supply else { return }
         let at = crate.spot + SIMD3<Float>(0, 0.012, 0)
         effects.explosion(at: at, size: 0.05, color: Palette.gold)
         effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: Tuning.supplyBlastRadius, color: Palette.gold)
         play(.bigExplode, at: crate.spot)
-        for other in combatants where other.team == c.team && other.isTargetable
+        for other in combatants where other.team == side && other.isTargetable
             && simd_distance(other.flat, crate.ground) < Tuning.supplyBlastRadius + other.stats.radius {
             damage(other, other.isStructure ? Tuning.supplyBlast * 0.4 : Tuning.supplyBlast, from: nil, team: .player)
         }

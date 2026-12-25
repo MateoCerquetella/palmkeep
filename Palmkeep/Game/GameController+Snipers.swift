@@ -5,8 +5,8 @@ import simd
 
 /// A sniper nest on your furniture: one of their gunbots sets up on a seat, a shelf or a side
 /// table (or a hovering platform beside the board when ARKit found none) and picks off your
-/// troops with an aimed shot. A red laser shows who it's aiming at. Flick it off its perch, or
-/// look at it and pinch.
+/// troops with an aimed shot. A red laser shows who it's aiming at. Flick it off its perch, hit it
+/// with a rock, or look at it and pinch.
 @MainActor
 final class Nest {
     let sniper: Combatant
@@ -83,7 +83,8 @@ extension GameController {
             let layer = perch.stack / 2
             for k in 0..<2 {
                 let y = -perch.stack + layer * Float(k)
-                if let crate = Art.instance("PropCrate") {
+                if let crate = Art.instance("SupplyCrate", team: .enemy) {
+                    crate.scale = SIMD3<Float>(repeating: layer / 0.0222)
                     crate.position = SIMD3<Float>(0, y, 0)
                     crate.orientation = yawRotation(k == 0 ? 0.2 : 0.2 + .pi / 2)
                     props.addChild(crate)
@@ -105,7 +106,7 @@ extension GameController {
         roomStats.nests += 1
         effects.beamIn(at: perch.spot, color: Palette.red, radius: 0.018, height: 0.12)
         popup("SNIPER NEST", at: perch.spot + SIMD3<Float>(0, 0.07, 0), style: .callout, tone: .red,
-              detail: perch.furniture || !tracking.handTrackingAvailable ? "LOOK AT IT AND TAP TO KNOCK IT OFF" : "FLICK IT OFF ITS CRATES", life: 3)
+              detail: perch.furniture || !tracking.handTrackingAvailable ? "TAP IT, OR HIT IT WITH A ROCK" : "FLICK IT OFF, OR HIT IT WITH A ROCK", life: 3)
         play(.alarm, at: perch.spot)
     }
 

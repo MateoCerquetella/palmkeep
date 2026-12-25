@@ -2,7 +2,11 @@
 
 ## 3D models
 
-The cyberpunk cast and buildings are by **Quaternius** ([quaternius.com](https://quaternius.com)),
+Your base, the rocks you throw, the armour on your arm, the supply crate and the hatch rims are
+Palmkeep's own: modelled in Blender by `tools/assets/own_models.py`, with the finished scene in
+`tools/assets/palmkeep_models.blend`.
+
+The cyberpunk cast and the other buildings are by **Quaternius** ([quaternius.com](https://quaternius.com)),
 released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), downloaded from
 [Poly Pizza](https://poly.pizza) as GLB:
 
@@ -15,16 +19,14 @@ released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), dow
   [Scifi Smg](https://poly.pizza/m/NHYaHnTNIM) and a [Scifi Pistol](https://poly.pizza/m/U0Q1BrKL1y)
 - Toon Shooter: [Character Hazmat](https://poly.pizza/m/z3TSQYx1Kn) (the flamer)
 - Spike Platform (the spike trap)
-- [Geodesic Dome](https://poly.pizza/m/T7Ge6maWq4) (your base, its glass lit cyan)
 - [Cyberpunk Platform](https://poly.pizza/m/ctQ5CDmraQ) and [Cyberpunk Platform](https://poly.pizza/m/dHymLbsOMY) (the launcher map's floating platforms)
 - The level tiles' portraits (Palmkeep/Resources/Portraits) are renders of the robot models above, made with tools/assets/render_portraits.py.
-- Sci-fi props: Scifi Pod (the gun tower), Barrier Single (walls),
-  Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
+- Sci-fi props: Barrier Single (walls), Shipping Container, Container Small, Container Red and Barrier Fixed (market and wreckage)
 - [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
   cyan punk)
 - [Turret Gun](https://poly.pizza/m/hThPXDCbwl) (the turret)
 - [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the robots' core, recoloured; the board's floor
-  panels and corner pylons; the crate, energy cell, terminal, container, pod, laser and shelf props)
+  panels and corner pylons; the energy cell, terminal, container, pod, laser and shelf props)
 - [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
   (board props)
 - Spaceships: [Spaceship](https://poly.pizza/m/PQzePrvBCD) (ShipPlayer) and

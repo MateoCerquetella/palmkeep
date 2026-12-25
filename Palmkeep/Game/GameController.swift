@@ -36,6 +36,7 @@ struct BattleResult: Equatable {
     var newBest: Bool
     var flicks: Int
     var ringOuts: Int
+    var rockKills: Int
     var bestCombo = 0
     var challengeMet = false
     /// Met for the first time: pays Challenge.reward.
@@ -50,6 +51,14 @@ struct BattleResult: Equatable {
     var elites = 0
     /// Feats this battle completed (their scrap is already paid).
     var feats: [Feat] = []
+}
+
+/// What you've done this battle.
+struct BattleStats {
+    var flicks = 0, ringOuts = 0, deployed = 0, strikes = 0, bestCombo = 0, supplies = 0, crateBombs = 0
+    var bombTosses = 0, hacks = 0, elites = 0, interrupts = 0, pitDrops = 0
+    /// Rocks thrown, and robots they finished off.
+    var rocks = 0, rockKills = 0
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by
@@ -185,6 +194,8 @@ final class GameController {
     /// Off in the headless placement checks, which place the board themselves.
     static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
+    /// When the tutorial stops waiting for you to throw a rock.
+    @ObservationIgnored var tutorialRockEnds: Float = 0
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
     @ObservationIgnored var mounted: [String: Entity] = [:]
     @ObservationIgnored var popupAnchors: [Int: PopupAnchor] = [:]
@@ -208,7 +219,7 @@ final class GameController {
     /// Slow motion after a big moment: remaining real seconds and the time scale.
     @ObservationIgnored var slowMo: (left: Float, scale: Float) = (0, 1)
     @ObservationIgnored var flickTimer: Float = 0
-    @ObservationIgnored var stats = (flicks: 0, ringOuts: 0, deployed: 0, strikes: 0, bestCombo: 0, supplies: 0, crateBombs: 0, bombTosses: 0, hacks: 0, elites: 0, interrupts: 0, pitDrops: 0)
+    @ObservationIgnored var stats = BattleStats()
     /// Ring-outs in a row (GameController+Drops), and the time left to add another.
     @ObservationIgnored var combo = 0
     @ObservationIgnored var comboTimer: Float = 0
@@ -252,6 +263,11 @@ final class GameController {
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
     /// Buzzsaws rolling down the board.
     @ObservationIgnored var saws: [Buzzsaw] = []
+    /// Your rocks, the bin beside your core they come up in, and the seconds toward the next
+    /// (GameController+Rocks).
+    @ObservationIgnored var rocks: [Rock] = []
+    @ObservationIgnored var rockBin: Entity?
+    @ObservationIgnored var rockTimer: Float = 0
     /// Moving maps: seconds into the fight, the shutters' doors, the Grinder's belt.
     @ObservationIgnored var mapClock: Float = 0
     @ObservationIgnored var pitDoors: [PitDoors] = []
@@ -544,14 +560,62 @@ final class GameController {
 
 // MARK: - Hand state
 
+/// A fingertip held on your thumb, then snapped off it. The middle finger's is the flick, the
+/// index finger's is the rock throw: the same move, the same feel, one piece of code.
+struct FingerSnap {
+    private var motion = MotionSampler()
+    /// The fingertip is on the thumb.
+    var loaded = false
+    /// How long it's been held there (charging).
+    var heldTime: Float = 0
+    /// Seconds since it came off, while it can still turn into a snap.
+    private(set) var sinceRelease: Float?
+    private var releasedCharge: Float = 0
+
+    /// Charged: harder, through shields, stunning where it lands.
+    var isCharged: Bool { loaded && heldTime >= Tuning.flickChargeTime }
+    /// Neither held nor just let go: nothing is coming of it.
+    var isIdle: Bool { !loaded && sinceRelease == nil }
+
+    /// One frame. `held`: on the thumb; `free`: clear of it (between the two, nothing changes).
+    /// Returns the snap's velocity and charge (0...1) the moment the tip is faster than `threshold`.
+    mutating func track(_ tip: SIMD3<Float>, held: Bool, free: Bool, at time: Double, dt: Float,
+                        threshold: Float) -> (velocity: SIMD3<Float>, charge: Float)? {
+        motion.add(tip, at: time)
+        if held {
+            if !loaded { heldTime = 0 }
+            loaded = true
+            heldTime += dt
+            sinceRelease = nil
+            return nil
+        }
+        if loaded && free {
+            releasedCharge = min(heldTime / Tuning.flickChargeTime, 1)
+            loaded = false
+            heldTime = 0
+            sinceRelease = 0
+        }
+        guard var since = sinceRelease else { return nil }
+        since += dt
+        sinceRelease = since > Tuning.snapWindow ? nil : since
+        let velocity = motion.velocity(over: 0.05)
+        guard simd_length(velocity) > threshold else { return nil }
+        sinceRelease = nil
+        return (velocity, releasedCharge)
+    }
+
+    /// Forgets the hold (the hand is lost, or busy with something else).
+    mutating func cancel() {
+        loaded = false
+        heldTime = 0
+        sinceRelease = nil
+    }
+}
+
 struct HandRuntime {
-    var middle = MotionSampler()
-    var index = MotionSampler()
-    var flickLoaded = false
-    /// How long the middle finger has been held on the thumb (charging).
-    var loadedTime: Float = 0
-    /// The charge (0...1) of the flick just released.
-    var releasedCharge: Float = 0
-    var flickWindow: Float?
+    /// The flick's finger, and the rock throw's.
+    var middle = FingerSnap()
+    var index = FingerSnap()
+    /// Thumb and index are together (for the moment they close on a rock).
     var isPinching = false
 }

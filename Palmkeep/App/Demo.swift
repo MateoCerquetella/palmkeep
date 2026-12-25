@@ -78,7 +78,7 @@ enum Demo {
         p.stars = [1: 3, 2: 3, 3: 2, 4: 3, 5: 2, 6: 1, 7: 2]
         p.scrap = 640
         p.gauntletBest = 9
-        p.counters = ["ringOuts": 64, "strikes": 7, "bombTosses": 5, "hacks": 3, "elites": 4, "supplies": 6, "wins": 11, "bestCombo": 4]
+        p.counters = ["ringOuts": 64, "strikes": 7, "bombTosses": 5, "hacks": 3, "elites": 4, "supplies": 6, "wins": 11, "bestCombo": 4, "rockKills": 38]
         _ = p.claimFeats()
         p.scrap = 640
         p.cardLevels = [.troopers: 4, .hazmat: 3, .crusher: 3, .drones: 2, .orbital: 2, .buzzsaw: 3]
@@ -126,6 +126,38 @@ enum Demo {
         game.photoFreeze = false
     }
 
+    /// A rock pinched out of the bin and lined up with a robot, then on its way.
+    private static func rockShots(_ game: GameController) async {
+        guard let board = game.board else { return }
+        let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, 0), cardLevel: 1).first
+        target?.stats.speed = 0
+        game.refillRocks()
+        game.handGlowOn = true
+        try? await Task.sleep(for: .seconds(0.8))
+        func hold(_ p: SIMD3<Float>, pinching: Bool, for seconds: Double) async {
+            game.tracking.injectHands(left: nil, right: HandPose(demoPinchAt: p, closed: pinching))
+            try? await Task.sleep(for: .seconds(seconds))
+        }
+        let bin = board.convert(position: Layout.rockCradle(1), to: nil)
+        await hold(bin, pinching: false, for: 0.3)
+        await hold(bin, pinching: true, for: 0.3)
+        if let target {
+            // Between your eyes and the robot, low enough to see both.
+            let eye = game.viewer().eye
+            let at = eye + (board.convert(position: target.aimPoint, to: nil) - eye) * 0.42 - SIMD3<Float>(0, 0.035, 0)
+            for k in 1...8 { await hold(lerp(bin, at, Float(k) / 8), pinching: true, for: 0.06) }
+            await hold(at, pinching: true, for: 0.35)
+            await shot("3d-rock", game)
+        }
+        if let rock = game.rock(inHand: 1) {
+            game.throwRock(rock, velocity: board.convert(direction: SIMD3<Float>(0, 0.3, -2), to: nil), charge: 1)
+            try? await Task.sleep(for: .seconds(0.14))
+            await shot("3e-rock-thrown", game)
+        }
+        game.handGlowOn = false
+        game.tracking.injectHands(left: nil, right: nil)
+    }
+
     private static func showcase(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
@@ -152,11 +184,11 @@ enum Demo {
         if let board = game.board {
             let at = board.convert(position: SIMD3<Float>(0.1, 0.09, 0.22), to: nil)
             game.tracking.injectHands(left: nil, right: HandPose(demoAt: at, loaded: true))
-            game.hands[1].flickLoaded = true
-            game.hands[1].loadedTime = Tuning.flickChargeTime + 0.1
+            game.hands[1].middle.loaded = true
+            game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
-            game.tracking.injectHands(left: nil, right: nil)
+            await rockShots(game)
             // Your cards on your arm: lend it a left forearm, raised in front of you.
             game.tracking.injectHandsAuthorized(true)
             let (eye, look) = game.viewer()
@@ -340,6 +372,20 @@ extension HandPose {
         middleTip = loaded ? thumbTip + SIMD3<Float>(0.006, 0, -0.008) : p + SIMD3<Float>(0, 0, -0.035)
         ringTip = ringKnuckle + SIMD3<Float>(0, -0.04, -0.03)
         littleTip = littleKnuckle + SIMD3<Float>(0, -0.035, -0.025)
+        drawOutline()
+    }
+
+    /// The same hand with thumb and index finger round `p` (`closed`), or just open over it.
+    init(demoPinchAt p: SIMD3<Float>, closed: Bool) {
+        self.init(demoAt: p + SIMD3<Float>(0.03, -0.012, 0.0), loaded: false)
+        let gap: Float = closed ? 0.009 : 0.03
+        thumbTip = p + SIMD3<Float>(0, -gap, 0.004)
+        indexTip = p + SIMD3<Float>(0, gap, -0.004)
+        drawOutline()
+    }
+
+    /// The bones between the joints above.
+    private mutating func drawOutline() {
         func mid(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
         let thumbBase = mid(wrist, thumbTip, 0.3)
         outline = [

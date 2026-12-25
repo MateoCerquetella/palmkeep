@@ -21,10 +21,14 @@ enum FakeArt {
         }
         // The turret's gun swivels on its own joint.
         Art.install(model("Turret", joints: [("TurretHead", nil, SIMD3(0, 0, 0.02), .zero)]), as: "Turret")
-        for name in ["Keep", "ArcherTower", "Ruins", "Shadow", "EnemyCore", "ShipPlayer", "ShipEnemy"]
+        // The core's crystal turns.
+        Art.install(model("Core", joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: "Core")
+        for name in ["GunTower", "Ruins", "Shadow", "EnemyCore", "ShipPlayer", "ShipEnemy"]
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }
+        // The rock bin's lights go on and off one by one.
+        Art.install(model("RockBin", joints: (0..<3).map { ("BinLight\($0)", nil, SIMD3(Float($0 - 1) * 0.019, -0.02, 0.006), .zero) }), as: "RockBin")
     }
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)

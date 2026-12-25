@@ -441,10 +441,16 @@ open class Entity: Identifiable {
         Entity.nextID += 1
     }
 
-    public func addChild(_ child: Entity) {
+    /// Headless: keeping the world transform keeps the position and the turn, not the scale.
+    public func addChild(_ child: Entity, preservingWorldTransform: Bool = false) {
+        let kept = preservingWorldTransform ? (child.position(relativeTo: nil), child.orientation(relativeTo: nil)) : nil
         child.removeFromParent()
         child.parent = self
         childList.append(child)
+        if let kept {
+            child.setPosition(kept.0, relativeTo: nil)
+            child.setOrientation(kept.1, relativeTo: nil)
+        }
     }
 
     /// Headless: a view attachment reports the size the harness gave it; anything else is empty.

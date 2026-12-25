@@ -66,6 +66,12 @@ struct ArenaView: View {
                 }
                 .onEnded { value in game.handleDragEnded(on: value.entity) }
         )
+        // Your rocks: look at the bin and pinch, and one jumps to your fingers the moment they close.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .targetedToAnyEntity()
+                .onChanged { value in game.pinchRocks(on: value.entity) }
+        )
         // Look at the board and pinch with both hands, then pull apart or together: resize it.
         .simultaneousGesture(
             MagnifyGesture()

@@ -273,10 +273,11 @@ extension GameController {
             }
             c.target = best
         }
-        // The core's beam pulses; heads swivel to aim.
-        if c.role == .core, let beam = c.head {
-            let pulse = 1 + sin(Float(clock) * 3 + Float(c.team.rawValue)) * 0.08
-            beam.scale = SIMD3<Float>(pulse, 1, pulse)
+        // The core's heart turns and pulses; heads swivel to aim.
+        if c.role == .core, let heart = c.head {
+            let t = Float(clock) + Float(c.team.rawValue)
+            heart.orientation = yawRotation(t * 0.8)
+            heart.scale = SIMD3<Float>(repeating: 1 + sin(t * 3) * 0.06)
         }
         guard let t = c.target else {
             c.puppet?.loop(.idle)
@@ -294,13 +295,20 @@ extension GameController {
         }
     }
 
+    /// What robots walk round and nothing can be built on: the standing buildings and your rock bin.
+    var solids: [(at: SIMD2<Float>, radius: Float)] {
+        var solids = combatants.filter { $0.isStructure && $0.isAlive }.map { (at: $0.flat, radius: $0.stats.radius) }
+        if rockBin != nil { solids.append((at: Layout.rockBin.xz, radius: 0.028)) }
+        return solids
+    }
+
     /// Pushes friends apart so squads spread out instead of stacking.
     private func separate(dt: Float) {
         let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying && !$0.inRoom }
         // Worked on a copy of the positions and written back once per robot: an entity's position
         // goes through RealityKit on every read and write, and this loop touches every pair.
         var pos = units.map(\.position)
-        let solid = combatants.filter { $0.isStructure && $0.isAlive }.map { (at: $0.flat, radius: $0.stats.radius) }
+        let solid = solids
         for i in units.indices {
             let a = units[i]
             for j in units.indices where j > i {

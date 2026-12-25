@@ -80,6 +80,11 @@ drones; buildings and flicks beat Crushers; EMP buys time against anything.
 - **Flick** (the signature): hold your middle finger against your thumb next to an enemy robot,
   then snap it out. Off the table kills it; a hard landing or a collision hurts it; heavy units
   only stagger. Three charges, 4 s each to refill. Without hand tracking: look at a robot and pinch.
+- **Rocks** (the flick's sibling): pinch one out of the bin in your base with thumb and index finger,
+  line it up with something, and snap your index finger off your thumb. The snap is the flick's (same
+  code, same charge, same sensitivity), so there's one move to learn. The flick is for what has reached
+  you; a rock is for what hasn't. It kills by hitting rather than by throwing off the table, and you
+  have to go back to your base for it: three in the bin, a new one every 8 s.
 - **Cards**: the system drag (pinch and move), direct or indirect.
 - **Board**: drag the glowing corner handles to resize and turn it; drag the bar along the near
   edge to move it. Size presets live in the pause menu.

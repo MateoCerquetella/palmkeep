@@ -19,6 +19,19 @@ anything that doesn't match is a bug to report.
 | 13 | Flick only | Look at one of their robots on the board and pinch | Nothing happens (no glow either): board robots are flicked. A sniper on its perch still glows and a pinch knocks it off |
 | 14 | Menu | Open the launcher | Next up card with floating platforms, level tiles with robot portraits, Deck tab badge when an upgrade is affordable |
 
+Rocks (new): a bin with three rocks stands to the right of your core. In a fight, pinch one with thumb
+and index finger: it should come up on the first try and stay between your fingertips, gold light in its
+cracks. Hold it so it covers a robot: gold corner brackets close on that robot. Snap your index finger off
+your thumb, like the flick: the rock flies and hits it. Things to judge, because no test can: is the snap as
+reliable as the flick's (Settings > Flick and throw sensitivity), do the brackets pick the robot you meant,
+and is the bin in reach. Also try: holding for 0.7 s (it turns magenta), letting go slowly (it goes back to
+the bin), looking at the bin from your lap and pinching (a rock jumps to your hand), a sniper, a wall breach,
+and dragging a card that starts near the bin (you should get the card, not a rock).
+
+Our own models (new): your core is an open reactor with a crystal that turns, the towers are armoured with
+their gunner's feet on the platform, the holes have striped steel rims, and the armour on your forearm should
+sit round the top of your arm, not inside it or floating above it.
+
 Neon City: open the app. You should stand on a rooftop platform at night, towers all round and
 below, neon signs on the near ones, hover cars circling, rain (and the darker menu track). The
 Digital Crown dials it back toward your room. Continue: the city goes and your room comes back
@@ -26,8 +39,8 @@ with the board. Levels after a fight: the city returns. Settings > Neon City rou
 turns it off.
 
 Cards on your arm: in a fight, raise your left forearm in front of you. Your 4 cards should
-stand in a row above it facing you, with the energy bar under them and a dark gauntlet with a
-cyan seam on the arm. Pinch a card off with your right hand and drop it on the board. Lower the
+stand in a row above it facing you, with the energy bar under them and an armoured gauntlet on
+the arm. Pinch a card off with your right hand and drop it on the board. Lower the
 arm: the cards fold away; the wrist screen's four lights show which you can afford. Settings >
 Cards on your arm switches back to the tray.
 

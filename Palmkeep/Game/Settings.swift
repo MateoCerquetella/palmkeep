@@ -13,6 +13,8 @@ enum Prefs {
     static let boardSize = "boardSize"
     static let flickSensitivity = "flickSensitivity"
     static let difficulty = "difficulty"
+    /// Set once you've thrown a rock: until then each fight points at the bin.
+    static let threwRock = "threwRock"
 
     static func bool(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.bool(forKey: key)

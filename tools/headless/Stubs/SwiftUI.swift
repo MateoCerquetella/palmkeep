@@ -419,7 +419,7 @@ public struct SpatialTapGesture: Gesture {
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
 public struct DragGesture: Gesture {
-    public init() {}
+    public init(minimumDistance: CGFloat = 10) {}
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
 public struct MagnifyGesture: Gesture {

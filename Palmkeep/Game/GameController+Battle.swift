@@ -26,7 +26,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
-        stats = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        stats = BattleStats()
         combo = 0
         comboTimer = 0
         removeSupply()
@@ -49,6 +49,7 @@ extension GameController {
         tutorialStep = nil
         // Last Stand has no enemy base: they come through a gate instead.
         for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) }
+        buildRocks()
         applyBulwark()
         rollMap(seed: nextMapSeed)
         buildPits()
@@ -95,6 +96,9 @@ extension GameController {
                 Art.tint(pod, to: Palette.red)
                 rack.addChild(pod)
             }
+            // The first supply drop, and the armour on your arm.
+            rack.addChild(Self.supplyCrate())
+            if cardsOnArm, let gauntlet = Art.instance("Gauntlet", team: .player) { rack.addChild(gauntlet) }
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
             // a sniper's crates and a climber's hook.
             // Renamed, so nothing looking up the live ones finds these.
@@ -107,7 +111,7 @@ extension GameController {
                 portal.name = "warmPortal"
                 rack.addChild(portal)
             }
-            if nestsOn, let crate = Art.instance("PropCrate") { rack.addChild(crate) }
+            if nestsOn, let crate = Art.instance("SupplyCrate", team: .enemy) { rack.addChild(crate) }
             if level.district >= 1 || lab {
                 let hook = Models.climbHook().root
                 hook.name = "warmHook"
@@ -170,7 +174,7 @@ extension GameController {
         let stats = UnitStats(hp: s.hp, damage: s.damage, interval: s.interval, range: s.range, sight: s.range,
                               speed: 0, targetsAir: true, heavy: true, radius: 0.04)
         let core = Combatant(team: team, role: .core, card: nil, stats: stats, lane: 1, entity: made.root, visual: made.root)
-        core.head = made.beam
+        core.head = made.heart
         core.state = .attacking
         made.root.position = Layout.coreSpot(team)
         board.addChild(made.root)
@@ -185,6 +189,7 @@ extension GameController {
         projectiles.removeAll()
         pendingSpells.removeAll()
         clearSaws()
+        clearRocks()
         closeBreach(sealed: false)
         clearClosedBreaches()
         clearTrophy()
@@ -227,7 +232,17 @@ extension GameController {
             popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .open ? .cyan : .gold,
                   detail: rule, life: Tuning.countdown)
         }
-        if level.tutorial && !progress.tutorialDone { beginTutorial() }
+        if level.tutorial && !progress.tutorialDone {
+            beginTutorial()
+        } else if !Prefs.bool(Prefs.threwRock, default: false) {
+            // Until you've thrown one: what the bin beside your core is for.
+            popup("ROCKS", at: Layout.rockBin + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .cyan,
+                  detail: GameController.rockHint(hands: tracking.handTrackingAvailable), life: 9)
+        }
+    }
+
+    static func rockHint(hands: Bool) -> String {
+        hands ? "pinch one, line it up, flick it off your thumb" : "look at them and tap to throw one"
     }
 
     func retry() { prepareLevel(levelID) }
@@ -353,6 +368,7 @@ extension GameController {
         tickTutorial(dt: dt)
         Profile.measure("flicks") {
             updateFlicks(dt: dt)
+            updateRocks(dt: dt)
         }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("map") { tickMap(dt: dt) }
@@ -365,6 +381,7 @@ extension GameController {
         Profile.measure("spells") {
             updateSpells(dt: dt)
             updateSaws(dt: dt)
+            moveRocks(dt: dt)
         }
     }
 
@@ -528,7 +545,7 @@ extension GameController {
             popup("DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .red, life: 2.6)
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
-                                   flicks: stats.flicks, ringOuts: stats.ringOuts)
+                                   flicks: stats.flicks, ringOuts: stats.ringOuts, rockKills: stats.rockKills)
         if let run = gauntlet {
             outcome.bestCombo = stats.bestCombo
             outcome.gauntletRound = run.round
@@ -596,7 +613,8 @@ extension GameController {
             if level.tutorial { p.tutorialDone = true }
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
-                                            (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops)]
+                                            (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops),
+                                            (.rockKills, stats.rockKills)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()
@@ -607,6 +625,7 @@ extension GameController {
         }
         result = outcome
         phase = .results
+        settleBoard()
         for c in combatants where c.role == .unit && c.isAlive {
             c.state = .stunned
             c.stun = 1000
@@ -618,6 +637,21 @@ extension GameController {
         handles?.isEnabled = true
         layoutPanels()
         if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.won { showTrophy(stars: outcome.stars) }
+    }
+
+    /// Nothing hangs in the air behind the results: a robot in mid-flick comes down where it is, and one
+    /// on its way off the board is gone, like any rock still flying.
+    private func settleBoard() {
+        for c in combatants where c.state == .airborne || c.state == .falling {
+            if c.state == .airborne && Layout.inBounds(c.position) {
+                c.position.y = 0
+                c.visual.orientation = yawRotation(0)
+            } else {
+                c.state = .dead
+                c.entity.removeFromParent()
+            }
+        }
+        for rock in rocks where rock.place == .air { rock.move(to: .gone) }
     }
 
     // MARK: - Upgrades

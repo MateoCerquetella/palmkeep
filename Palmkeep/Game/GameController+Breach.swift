@@ -4,7 +4,8 @@ import UIKit
 import simd
 
 /// A hole the Rogue AI burns into one of your real walls. Robots pour out of it and leap or fly
-/// to the board until it closes; look at it and pinch (or touch it) to seal it early for a flick.
+/// to the board until it closes; look at it and pinch (or touch it) to seal it early for a flick,
+/// or throw a rock into it.
 @MainActor
 final class Breach {
     let entity: Entity
@@ -106,7 +107,7 @@ extension GameController {
         roomStats.breaches += 1
         effects.shockwave(at: wall.spot, radius: r * 1.6, color: Palette.magenta, life: 0.5)
         popup("WALL BREACH", at: SIMD3<Float>(0, 0.09, -0.05), style: .banner, tone: .magenta,
-              detail: "LOOK AT IT AND TAP TO SEAL · 1 FLICK", life: 2.2)
+              detail: "TAP IT (1 FLICK) OR THROW A ROCK IN TO SEAL IT", life: 2.2)
         popup("BREACH", at: wall.spot + wall.normal * 0.02 + SIMD3<Float>(0, r + 0.02, 0), style: .callout, tone: .magenta, life: 2.5)
         play(.alarm, at: wall.spot)
         play(.zap, at: wall.spot)
@@ -133,7 +134,7 @@ extension GameController {
         play(.whoosh, at: breach.wall.spot)
     }
 
-    /// Seals the breach: you pinched it (a flick charge) or it ran out of robots.
+    /// Seals the breach (you pinched it for a flick charge, or put a rock into it), or it ran out of robots.
     func closeBreach(sealed: Bool) {
         guard let breach else { return }
         if sealed {

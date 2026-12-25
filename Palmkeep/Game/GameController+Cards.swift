@@ -183,8 +183,9 @@ extension GameController {
         tryDeploy(slot: i, at: drop)
     }
 
-    /// Lets go of whatever is carried without playing it.
+    /// Lets go of whatever is carried (a card, a rock) without playing it.
     func cancelDrag() {
+        dropRocks()
         for slot in cards { slot?.carried = nil }
         activeSlot = nil
         hideGhost()
@@ -226,12 +227,7 @@ extension GameController {
             for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= 0.06 { ok = true }
         }
         guard ok else { return false }
-        if kind.role == .building {
-            for c in combatants where c.isStructure && c.isAlive && simd_distance(c.flat, SIMD2(p.x, p.z)) < c.stats.radius + 0.03 {
-                return false
-            }
-        }
-        return true
+        return kind.role != .building || !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
     }
 
     private func tryDeploy(slot i: Int, at p: SIMD3<Float>) {

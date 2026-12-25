@@ -943,7 +943,7 @@ struct SettingsView: View {
                         .settingsRow()
                     RowDivider(inset: 20)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Flick sensitivity")
+                        Text("Flick and throw sensitivity")
                         Slider(value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }), in: 0.5...1.5)
                     }
                     .settingsRow()
@@ -973,7 +973,9 @@ struct SettingsView: View {
                     RowDivider(inset: 64)
                     HowTo(symbol: "hand.point.up.left.fill", title: "Flick", detail: "Middle finger on your thumb next to a robot, then snap it out. Off the table means gone, and +1 energy.")
                     RowDivider(inset: 64)
-                    HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the snap a moment first: it throws harder, breaks shields and stuns where it lands.")
+                    HowTo(symbol: "hand.pinch.fill", title: "Throw a rock", detail: "Pinch one from the bin beside your core (or look at the bin and pinch). Line it up with a robot until the brackets close on it, then flick it off your thumb. Works on snipers and wall breaches too.")
+                    RowDivider(inset: 64)
+                    HowTo(symbol: "bolt.circle.fill", title: "Charge it", detail: "Hold the flick or the rock a moment first: it goes harder, breaks shields and stuns where it lands.")
                     RowDivider(inset: 64)
                     HowTo(symbol: "hand.raised.fill", title: "Grip", detail: "Their robots hold on harder every level. The brief tells you how much.")
                     RowDivider(inset: 64)

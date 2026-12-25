@@ -2,8 +2,9 @@ import Foundation
 import RealityKit
 import simd
 
-/// Level 1's first run teaches by showing: a ghost fingertip drags a card onto the board, then
-/// two robots walk in and a gold ring says "flick me". Two short words each, no paragraphs.
+/// Level 1's first run teaches by showing: a ghost fingertip drags a card onto the board, two
+/// robots walk in and a gold ring says "flick me", then a ring round the bin says "throw one".
+/// Two short words each, no paragraphs.
 extension GameController {
     func beginTutorial() {
         tutorialStep = 0
@@ -60,6 +61,23 @@ extension GameController {
             }
             if stats.flicks >= 1 || battleTime > 40 || robots.isEmpty && battleTime > 8 {
                 tutorialStep = 2
+                tutorialRockEnds = battleTime + 25
+                for p in popups where p.style == .hint { removePopup(p.id) }
+                popup("THROW A ROCK", at: Layout.rockBin + SIMD3<Float>(0, 0.06, 0), style: .hint, tone: .gold,
+                      detail: GameController.rockHint(hands: tracking.handTrackingAvailable))
+            }
+        case 2:
+            if let cue = tutorialProps.first {
+                cue.position = Layout.rockBin + SIMD3<Float>(0, 0.002, 0)
+                let pulse = 1 + sin(t * 7) * 0.12
+                cue.scale = SIMD3<Float>(0.044 * pulse, 1, 0.044 * pulse)
+            }
+            // Always something to throw it at.
+            if !combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isAlive }) {
+                _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.1), cardLevel: 1, count: 2)
+            }
+            if stats.rocks >= 1 || battleTime > tutorialRockEnds {
+                tutorialStep = 3
                 tutorialProps.forEach { $0.removeFromParent() }
                 tutorialProps = []
                 for p in popups where p.style == .hint { removePopup(p.id) }

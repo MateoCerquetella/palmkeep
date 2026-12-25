@@ -138,12 +138,18 @@ extension GameController {
             root.name = "pit"
             root.position = pit
             let r = Tuning.pitRadius
-            // A black hole with a thick amber hazard rim and a warm glow from below: it reads as
+            // A black hole in a hazard-striped steel rim, and a warm glow from below: it reads as
             // "a drop" from across the room.
             Models.add(root, Models.cylinder(0.001, 1), Models.glow(UIColor(red: 0.01, green: 0.01, blue: 0.02, alpha: 1)),
-                       at: SIMD3<Float>(0, 0.0006, 0), scale: SIMD3<Float>(r, 1, r))
-            Models.add(root, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.95),
-                       at: SIMD3<Float>(0, 0.0004, 0), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25))
+                       at: SIMD3<Float>(0, 0.0006, 0), scale: SIMD3<Float>(r * 1.1, 1, r * 1.1))
+            if let rim = Art.instance("HatchRim", shadows: false) {
+                // Modelled round a hole of radius 24 mm.
+                rim.scale = SIMD3<Float>(repeating: r / 0.024)
+                root.addChild(rim)
+            } else {
+                Models.add(root, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.95),
+                           at: SIMD3<Float>(0, 0.0004, 0), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25))
+            }
             Models.add(root, Models.cylinder(0.0012, 1), Models.glow(UIColor(red: 1, green: 0.45, blue: 0.1, alpha: 1), opacity: 0.3),
                        at: SIMD3<Float>(0, 0.0008, 0), scale: SIMD3<Float>(r * 0.55, 1, r * 0.55))
             if mapLayout == .shutters { pitDoors.append(Self.makeDoors(on: root, open: shutterOpen(i))) }
@@ -183,16 +189,16 @@ extension GameController {
         for side in [Float(-1), 1] {
             let hinge = Entity()
             hinge.position = SIMD3<Float>(side * r * 1.05, 0.0013, 0)
-            Models.add(hinge, Models.box(1, 0.0012, 1), plate, at: SIMD3<Float>(-side * r * 0.525, 0, 0),
-                       scale: SIMD3<Float>(r * 1.05, 1, r * 2.1))
+            Models.add(hinge, Models.hatchPlateMesh, plate, at: SIMD3<Float>(-side * r * 1.05, 0.0003, 0),
+                       scale: SIMD3<Float>(r * 1.02, 1, r * 1.02), rotation: yawRotation(side > 0 ? 0 : .pi))
             root.addChild(hinge)
             halves.append(hinge)
         }
         // The stripes sit on the left plate's inner edge, where the two meet.
         let stripe = Models.add(halves[0], Models.box(1, 0.0014, 1), Models.glow(Palette.gold),
-                            at: SIMD3<Float>(r * 1.02, 0, 0), scale: SIMD3<Float>(0.0016, 1, r * 2.1))
+                            at: SIMD3<Float>(r * 1.02, 0, 0), scale: SIMD3<Float>(0.0016, 1, r * 1.98))
         let warning = Models.add(halves[0], Models.box(1, 0.0016, 1), Models.glow(Palette.red),
-                             at: SIMD3<Float>(r * 1.02, 0, 0), scale: SIMD3<Float>(0.0024, 1, r * 2.1))
+                             at: SIMD3<Float>(r * 1.02, 0, 0), scale: SIMD3<Float>(0.0024, 1, r * 1.98))
         warning.isEnabled = false
         let doors = PitDoors(left: halves[0], right: halves[1], stripe: stripe, warning: warning, open: open ? 1 : 0)
         setDoors(doors)

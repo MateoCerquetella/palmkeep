@@ -23,6 +23,8 @@ DRAG TO DEPLOY: pull a card from the tray in front of you and drop it on your ha
 
 FLICK THEM OFF: rest your middle finger on your thumb next to an enemy robot and snap. It flies. Off the edge pays energy; into its friends knocks them down like pins.
 
+THROW ROCKS: pinch one out of the bin in your base, line it up, and snap it off your thumb with your index finger. It flies at the robot across the board, the drone above it, or the sniper on your shelf.
+
 CALL IN STRIKES: an orbital beam that flattens a push, an EMP that freezes it.
 
 THREE STARS: each turret is a star, the core is all three. Two minutes, then overtime at double energy.
@@ -62,8 +64,8 @@ tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,tower
 > Palmkeep is a mixed-reality game. Please run it in a room with a table.
 > 1. Tap Play and allow Hand Tracking and World Sensing.
 > 2. Touch the table with a fingertip and hold, or look at it until it glows and pinch (or tap "Put it in front of me").
-> 3. Tap FIGHT. Level 1 shows what to do: drag a card from the tray onto the cyan zone, then flick the two robots that walk in (middle finger on thumb, snap it out).
-> The game also works without hand-tracking permission: look at a robot and pinch to flick it; look at a card and pinch, then at the board and pinch, to deploy.
+> 3. Tap FIGHT. Level 1 shows what to do: drag a card from the tray onto the cyan zone, then flick the two robots that walk in (middle finger on thumb, snap it out), then pinch a rock from the bin beside your core and snap it at one (index finger off the thumb).
+> The game also works without hand-tracking permission: look at a robot and pinch to flick it; look at a card and pinch, then at the board and pinch, to deploy; look at the rock bin and pinch to throw one.
 
 ## Screenshots and preview
 

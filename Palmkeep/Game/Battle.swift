@@ -35,6 +35,7 @@ enum Palette {
     static let steel = UIColor(red: 0.16, green: 0.18, blue: 0.24, alpha: 1)
     static let deck = UIColor(red: 0.07, green: 0.08, blue: 0.12, alpha: 1)
     static let smoke = UIColor(red: 0.30, green: 0.30, blue: 0.33, alpha: 1)
+    static let stone = UIColor(red: 0.52, green: 0.49, blue: 0.46, alpha: 1)
 }
 
 /// Board layout in board-local meters: +z points at the player, y = 0 is the table top.
@@ -141,6 +142,8 @@ enum Tuning {
     static let flickReach: Float = 0.05
     /// Fingertip speed that counts as a flick (m/s, world space).
     static let flickSpeed: Float = 0.7
+    /// How long after coming off the thumb a fingertip can still reach that speed.
+    static let snapWindow: Float = 0.25
     /// Board-space gravity for flying robots: toy-scale, a little floaty.
     static let gravity: Float = 2.4
 

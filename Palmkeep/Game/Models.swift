@@ -294,56 +294,50 @@ enum Models {
         return ring
     }
 
-    /// A side turret: the gun pod with a gunner standing on top who turns to aim.
+    /// A side turret: the gun tower with a gunner standing on top who turns to aim.
     static func tower(_ team: Team) -> (root: Entity, head: Entity, puppet: Puppet?) {
         let root = Entity()
         root.name = "tower"
         let head = Entity()
         head.name = "towerHead"
-        var puppet: Puppet?
-        if let pod = Art.instance("ArcherTower", team: team) {
-            pod.scale = SIMD3<Float>(repeating: 0.95)
-            root.addChild(pod)
-            let gunnerName = team == .player ? "Warden" : "Digger"
-            let gunner = team == .player ? Art.instance(gunnerName) : Art.instance(gunnerName, team: team)
-            if let gunner {
-                head.addChild(gunner)
-                puppet = Puppet(gunner, name: gunnerName)
-            }
-            head.position = SIMD3<Float>(0, 0.072, 0)
-        } else {
+        head.position = SIMD3<Float>(0, 0.072, 0)
+        root.addChild(head)
+        guard let tower = Art.instance("GunTower", team: team) else {
             add(root, cylinder(0.07, 0.016), metal(Palette.steel), at: SIMD3<Float>(0, 0.035, 0))
             add(head, box(0.014, 0.01, 0.026), metal(team.color, roughness: 0.3), at: SIMD3<Float>(0, 0.005, 0.006))
-            head.position = SIMD3<Float>(0, 0.072, 0)
+            return (root, head, nil)
         }
-        root.addChild(head)
-        // A beacon so you can read which side owns it.
-        add(root, cylinder(0.002, 0.024), glow(team.color, opacity: 0.6), at: SIMD3<Float>(0, 0.001, 0))
-        return (root, head, puppet)
+        root.addChild(tower)
+        let name = team == .player ? "Warden" : "Digger"
+        guard let gunner = team == .player ? Art.instance(name) : Art.instance(name, team: team) else { return (root, head, nil) }
+        // Their robot's legs span more than the platform: smaller, all its feet are on it.
+        if team == .enemy { gunner.scale = SIMD3<Float>(repeating: 0.6) }
+        head.addChild(gunner)
+        return (root, head, Puppet(gunner, name: name))
     }
 
-    /// A base's core: a reactor container under a column of light.
-    static func core(_ team: Team) -> (root: Entity, beam: Entity) {
+    /// A base's core, and its heart, which turns and pulses: the crystal in your reactor, the light
+    /// in their crown.
+    static func core(_ team: Team) -> (root: Entity, heart: Entity) {
         let root = Entity()
         root.name = "core"
-        if team == .enemy, let art = Art.instance("EnemyCore", team: .enemy) {
+        let heart = Entity()
+        heart.name = "coreHeart"
+        root.addChild(heart)
+        if team == .player, let art = Art.instance("Core", team: team), let crystal = art.findEntity(named: "CoreSpin") {
             root.addChild(art)
-        } else if let art = Art.instance("Keep", team: team) {
-            art.scale = SIMD3<Float>(repeating: 0.85)
-            art.orientation = yawRotation(team == .player ? 0 : .pi)
+            heart.position.y = 0.045
+            heart.addChild(crystal, preservingWorldTransform: true)
+            return (root, heart)
+        }
+        if let art = Art.instance("EnemyCore", team: team) {
             root.addChild(art)
         } else {
-            add(root, box(0.09, 0.06, 0.07, corner: 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.03, 0))
+            add(root, box(0.09, 0.09, 0.07, corner: 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.045, 0))
         }
-        let beam = Entity()
-        beam.name = "coreBeam"
-        add(beam, cylinder(0.05, 0.006), glow(team.color, opacity: 0.55), at: SIMD3<Float>(0, 0.025, 0))
-        add(beam, cylinder(0.05, 0.0025), glow(.white, opacity: 0.9), at: SIMD3<Float>(0, 0.025, 0))
-        add(beam, sphere(0.012), glow(team.color, opacity: 0.85), at: SIMD3<Float>(0, 0.052, 0))
-        beam.position.y = 0.075
-        root.addChild(beam)
-        add(root, cylinder(0.002, 0.06), glow(team.color, opacity: 0.35), at: SIMD3<Float>(0, 0.001, 0))
-        return (root, beam)
+        heart.position.y = 0.098
+        add(heart, sphere(0.0095), glow(team.color), at: .zero)
+        return (root, heart)
     }
 
     /// The wreck that replaces a destroyed building.
@@ -460,14 +454,18 @@ enum Models {
     static let ringMesh: MeshResource = annulus(inner: 0.985, outer: 1.015, name: "ring")
     static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
-    static func annulus(inner: Float, outer: Float, segments: Int = 48, name: String) -> MeshResource {
+    /// A shut hatch's plate: half a disc, its straight edge along z, bulging toward +x.
+    static let hatchPlateMesh: MeshResource = annulus(inner: 0, outer: 1, segments: 20, sweep: .pi, name: "hatchPlate")
+
+    /// A flat ring, or a slice of one: `sweep` radians round from +z toward +x.
+    static func annulus(inner: Float, outer: Float, segments: Int = 48, sweep: Float = 2 * .pi, name: String) -> MeshResource {
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
         var indices: [UInt32] = []
         for (side, up) in [(0, Float(1)), (1, Float(-1))] {
             let base = UInt32(positions.count)
-            for i in 0..<segments {
-                let a = Float(i) / Float(segments) * 2 * .pi
+            for i in 0...segments {
+                let a = Float(i) / Float(segments) * sweep
                 for r in [inner, outer] {
                     positions.append(SIMD3<Float>(sin(a) * r, 0, cos(a) * r))
                     normals.append(SIMD3<Float>(0, up, 0))
@@ -475,7 +473,7 @@ enum Models {
             }
             for i in 0..<segments {
                 let a0 = base + UInt32(2 * i), b0 = a0 + 1
-                let a1 = base + UInt32(2 * ((i + 1) % segments)), b1 = a1 + 1
+                let a1 = a0 + 2, b1 = a0 + 3
                 indices += side == 0 ? [a0, b0, a1, a1, b0, b1] : [a0, a1, b0, a1, b1, b0]
             }
         }

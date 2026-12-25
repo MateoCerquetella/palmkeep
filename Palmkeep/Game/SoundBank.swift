@@ -5,14 +5,14 @@ import RealityKit
 enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
-    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade
+    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, rockPick, rockHit
 
     /// Per-sound loudness trim, in decibels.
     var gain: Double {
         switch self {
         case .laser, .hit: return -14
         case .punch, .flame, .cannon: return -9
-        case .countdown, .click, .coin, .cardLift: return -8
+        case .countdown, .click, .coin, .cardLift, .rockPick: return -8
         case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom: return -3
         default: return -5
         }

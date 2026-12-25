@@ -145,7 +145,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.crusher, _): return "Brute"
         case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
         case (.titan, _): return "Warlord"
-        case (.turret, _): return Art.has("Turret") ? "Turret" : "ArcherTower"
+        case (.turret, _): return "Turret"
         case (.orbital, _), (.emp, _), (.hack, _), (.buzzsaw, _): return ""
         }
     }

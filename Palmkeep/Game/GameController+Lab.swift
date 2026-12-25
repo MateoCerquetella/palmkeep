@@ -73,6 +73,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
+        refillRocks()
         play(.coin, at: SIMD3<Float>(0, Layout.trayY, Layout.trayZ))
     }
 

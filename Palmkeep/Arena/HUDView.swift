@@ -1221,6 +1221,7 @@ struct ResultsView: View {
     private var stats: String {
         var parts = [result.flicks == 1 ? "1 flick" : "\(result.flicks) flicks",
                      result.ringOuts == 1 ? "1 ring-out" : "\(result.ringOuts) ring-outs"]
+        if result.rockKills > 0 { parts.append(result.rockKills == 1 ? "1 rock kill" : "\(result.rockKills) rock kills") }
         if result.bestCombo >= 2 { parts.append("best combo ×\(result.bestCombo)") }
         if result.elites > 0 { parts.append(result.elites == 1 ? "1 elite" : "\(result.elites) elites") }
         return parts.joined(separator: " · ")

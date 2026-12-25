@@ -5,8 +5,8 @@ import simd
 
 /// A cyberpunk glove drawn over one tracked hand: armour plates along each finger bone with a
 /// neon edge, lit joints and fingertips, a back plate whose lights show your flick charges, and
-/// a wrist bracer. The fingertips that flick go gold when a flick is loaded and pulse magenta
-/// once it's charged. Everything sits a centimetre toward your eyes so your real hand can't hide it.
+/// a wrist bracer. The fingertips that flick (or hold a rock) go gold when a flick is loaded and pulse
+/// magenta once it's charged. Everything sits a centimetre toward your eyes so your real hand can't hide it.
 @MainActor
 final class Glove {
     var root: Entity?
@@ -54,7 +54,7 @@ extension GameController {
     /// Your own hand, and between thumb and middle finger a small light while a flick is loaded:
     /// gold, then a magenta pulse once it's charged.
     private func updateFlickTip(hand i: Int, pose: HandPose?) {
-        guard let pose, hands[i].flickLoaded else {
+        guard let pose, hands[i].middle.loaded else {
             if let tip = flickTips[i], tip.isEnabled { tip.isEnabled = false }
             return
         }
@@ -67,7 +67,7 @@ extension GameController {
             root.addChild(tip)
             flickTips[i] = tip
         }
-        let charged = hands[i].loadedTime >= Tuning.flickChargeTime
+        let charged = hands[i].middle.isCharged
         let look = charged ? "charged" : "loaded"
         if tip.name != "flickTip-" + look {
             tip.name = "flickTip-" + look
@@ -75,7 +75,7 @@ extension GameController {
         }
         tip.isEnabled = true
         tip.position = (pose.thumbTip + pose.middleTip) * 0.5
-        let grow = min(hands[i].loadedTime / Tuning.flickChargeTime, 1)
+        let grow = min(hands[i].middle.heldTime / Tuning.flickChargeTime, 1)
         let pulse: Float = charged ? 1 + 0.25 * sin(Float(clock) * 18) : 1
         tip.scale = SIMD3<Float>(repeating: (0.6 + 0.4 * grow) * pulse)
     }
@@ -138,23 +138,26 @@ extension GameController {
         for k in bones.count..<glove.plates.count {
             glove.plates[k].isEnabled = false; glove.strips[k].isEnabled = false; glove.joints[k].isEnabled = false
         }
-        // Fingertips: thumb and middle are the flick's; they show its state.
-        let loaded = hands[i].flickLoaded
-        let charged = loaded && hands[i].loadedTime >= Tuning.flickChargeTime
-        let look = flickCharges == 0 && !zeroG ? "empty" : (charged ? "charged" : (loaded ? "loaded" : "idle"))
-        let tipColor: UIColor = look == "charged" ? Palette.magenta : (look == "loaded" ? Palette.gold : (look == "empty" ? Palette.smoke : Palette.cyan))
+        // Fingertips: the thumb and the finger on it (the middle for a flick, the index with a rock) show the snap's state.
+        let throwing = rock(inHand: i) != nil
+        let snap = throwing ? hands[i].index : hands[i].middle
+        let finger = throwing ? 1 : 2
+        let charged = snap.isCharged
+        let state = flickCharges == 0 && !zeroG && !throwing ? "empty" : (charged ? "charged" : (snap.loaded ? "loaded" : "idle"))
+        let tipColor: UIColor = state == "charged" ? Palette.magenta : (state == "loaded" ? Palette.gold : (state == "empty" ? Palette.smoke : Palette.cyan))
         for (c, chain) in chains.prefix(5).enumerated() {
             guard let last = chain.last else { continue }
             let tip = part(&glove.tips, c, in: holder, mesh: Models.sphere(1), material: Models.glow(Palette.cyan))
             tip.position = last
-            let flicking = c == 0 || c == 2
+            let flicking = c == 0 || c == finger
             let pulse: Float = charged && flicking ? 1 + 0.35 * sin(Float(clock) * 18) : 1
             tip.scale = SIMD3<Float>(repeating: (flicking ? 0.0052 : 0.0038) * pulse)
         }
+        let look = state + (throwing ? "-rock" : "")
         if look != glove.look {
             glove.look = look
             for (c, tip) in glove.tips.enumerated() {
-                let flicking = c == 0 || c == 2
+                let flicking = c == 0 || c == finger
                 tip.model?.materials = [Models.glow(flicking ? tipColor : Palette.cyan, opacity: flicking ? 1 : 0.8)]
             }
             for strip in glove.strips { strip.model?.materials = [Models.glow(charged ? Palette.magenta : Palette.cyan)] }

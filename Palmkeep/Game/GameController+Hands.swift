@@ -26,40 +26,21 @@ extension GameController {
         }
         let poses = [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            guard let pose = poses[i] else {
-                hands[i].flickLoaded = false
-                hands[i].loadedTime = 0
-                hands[i].flickWindow = nil
+            // A hand with a rock in it is busy.
+            guard let pose = poses[i], rock(inHand: i) == nil else {
+                hands[i].middle.cancel()
                 continue
             }
-            hands[i].middle.add(pose.middleTip, at: clock)
-            updateFlick(hand: i, pose: pose, dt: dt)
+            // The middle finger on the thumb, the index clear of it (that's a pinch), then let go.
+            if let snap = hands[i].middle.track(pose.middleTip, held: pose.middleThumb < 0.022 && pose.pinchDistance > 0.03,
+                                                free: pose.middleThumb > 0.03, at: clock, dt: dt, threshold: snapThreshold) {
+                fingerFlick(at: pose.middleTip, velocity: snap.velocity, charge: snap.charge)
+            }
         }
     }
 
-    private func updateFlick(hand i: Int, pose: HandPose, dt: Float) {
-        let held = pose.middleThumb < 0.022 && pose.pinchDistance > 0.03
-        if held {
-            if !hands[i].flickLoaded { hands[i].loadedTime = 0 }
-            hands[i].flickLoaded = true
-            hands[i].loadedTime += dt
-            hands[i].flickWindow = nil
-            return
-        }
-        if hands[i].flickLoaded && pose.middleThumb > 0.03 {
-            hands[i].flickLoaded = false
-            hands[i].releasedCharge = min(hands[i].loadedTime / Tuning.flickChargeTime, 1)
-            hands[i].loadedTime = 0
-            hands[i].flickWindow = 0
-        }
-        guard var window = hands[i].flickWindow else { return }
-        window += dt
-        hands[i].flickWindow = window > 0.25 ? nil : window
-        let velocity = hands[i].middle.velocity(over: 0.05)
-        guard simd_length(velocity) > Tuning.flickSpeed / max(flickSensitivity, 0.3) else { return }
-        hands[i].flickWindow = nil
-        fingerFlick(at: pose.middleTip, velocity: velocity, charge: hands[i].releasedCharge)
-    }
+    /// How fast a fingertip has to go to count as a snap (Settings > Flick sensitivity).
+    var snapThreshold: Float { Tuning.flickSpeed / max(flickSensitivity, 0.3) }
 
     /// How hard a flick throws: a lazy flick nudges, a sharp snap launches, a charged one more so.
     static func flickPower(speed: Float, charged: Bool) -> Float {
@@ -217,7 +198,7 @@ extension GameController {
         guard c.position.y <= 0 else { return }
         if c.chargedFlight {
             c.chargedFlight = false
-            if onSolidGround(c.position) { chargedShock(at: c.position, from: c) }
+            if onSolidGround(c.position) { chargedShock(at: c.position, team: c.team, sparing: c) }
         }
         if c.bomb && onSolidGround(c.position) {
             detonate(c, flicked: true)
@@ -307,13 +288,13 @@ extension GameController {
         play(.zap, at: c.position)
     }
 
-    /// A charged flick's landing: everything of theirs close by is stunned.
-    func chargedShock(at p: SIMD3<Float>, from flown: Combatant) {
+    /// Where a charged flick or rock lands: every robot of `team` close by is stunned (but the one it came down on).
+    func chargedShock(at p: SIMD3<Float>, team: Team, sparing struck: Combatant) {
         effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: Tuning.chargedStunRadius, color: Palette.magenta, life: 0.4)
         effects.sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: Palette.magenta, count: 10, speed: 0.12)
         play(.zap, at: p)
         var hit = 0
-        for other in combatants where other !== flown && other.team == flown.team && other.role == .unit && other.isTargetable
+        for other in combatants where other !== struck && other.team == team && other.role == .unit && other.isTargetable
             && simd_distance(other.flat, SIMD2<Float>(p.x, p.z)) < Tuning.chargedStunRadius + other.stats.radius {
             other.stun = 0.9
             setState(other, .stunned)
@@ -342,6 +323,10 @@ extension GameController {
         }
         if let breach, isEntity(entity, inside: breach.entity) {
             sealBreach()
+            return
+        }
+        if let rockBin, activeSlot == nil, isEntity(entity, inside: rockBin) {
+            tapRocks()
             return
         }
         // A supply crate: pinch it and it's yours.

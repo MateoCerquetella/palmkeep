@@ -31,6 +31,8 @@ extension Tuning {
     /// The arm has to be up this long to bring the cards out, and down this long to fold them.
     static let armShowDelay: Float = 0.12
     static let armHideDelay: Float = 0.45
+    /// How far the gauntlet sits toward your eyes from the bone ARKit tracks: it goes round the top of your arm.
+    static let gauntletLift: Float = 0.02
     /// How far off where you're looking the arm can be (degrees), and still count as raised.
     static let armViewAngle: Float = 50
     /// A card's size on the arm, in metres across, whatever the board's scale.
@@ -159,8 +161,8 @@ extension GameController {
 
     // MARK: - The gauntlet
 
-    /// Armour along the left forearm, a cyan seam and a magenta stripe, and the wrist screen
-    /// with a light for each of your four cards (lit when you can afford it).
+    /// Armour round the top of the left forearm, and on its wrist screen a light for each of your
+    /// four cards (lit when you can afford it).
     private func drawGauntlet(wrist: SIMD3<Float>, elbow: SIMD3<Float>, eye: SIMD3<Float>) {
         let g = gauntletRoot()
         g.isEnabled = true
@@ -172,7 +174,7 @@ extension GameController {
         y = simd_length(y) > 1e-4 ? simd_normalize(y) : SIMD3<Float>(0, 1, 0)
         let z = simd_cross(x, y)
         g.orientation = basisRotation(x: x, y: y, z: z)
-        g.position = (wrist + elbow) * 0.5 + y * Tuning.gloveLift
+        g.position = (wrist + elbow) * 0.5 + y * Tuning.gauntletLift
         g.scale = SIMD3<Float>(length / 0.24, 1, 1)
         // The screen's lights: one per hand slot, lit when you can afford that card.
         let look = (0..<4).map { i -> String in
@@ -192,23 +194,14 @@ extension GameController {
         if let g = armDeck.gauntlet, g.parent === root { return g }
         let g = Entity()
         g.name = "gauntlet"
-        // Built 24 cm long along x (wrist at +x), its face toward +y; stretched to your forearm.
-        let armor = Models.metal(UIColor(red: 0.26, green: 0.28, blue: 0.34, alpha: 1), roughness: 0.28, metallic: 0.85)
-        let dark = Models.metal(UIColor(red: 0.08, green: 0.09, blue: 0.12, alpha: 1), roughness: 0.4, metallic: 0.6)
-        // Two armour plates, each framed by thin neon edges so they read as lit gear, not slabs.
-        for (x, length, width) in [(Float(-0.055), Float(0.1), Float(0.05)), (0.025, 0.05, 0.046)] {
-            Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(x, 0, 0), scale: SIMD3<Float>(length, 0.008, width))
-            for side: Float in [-1, 1] {
-                Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan, opacity: 0.85),
-                           at: SIMD3<Float>(x, 0.0042, side * (width / 2 - 0.0015)), scale: SIMD3<Float>(length - 0.004, 0.001, 0.0012))
-            }
+        // 24 cm long along x (wrist at +x), its face toward +y; stretched to your forearm.
+        if let art = Art.instance("Gauntlet", team: .player) {
+            g.addChild(art)
+        } else {
+            let armor = Models.metal(UIColor(red: 0.26, green: 0.28, blue: 0.34, alpha: 1), roughness: 0.28, metallic: 0.85)
+            Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(0, 0, 0), scale: SIMD3<Float>(0.24, 0.008, 0.05))
         }
-        // The neon: a cyan seam along the arm and a magenta stripe near the elbow.
-        Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan), at: SIMD3<Float>(-0.03, 0.0045, -0.018), scale: SIMD3<Float>(0.15, 0.0012, 0.0018))
-        Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.magenta), at: SIMD3<Float>(-0.075, 0.0045, 0.012), scale: SIMD3<Float>(0.05, 0.0012, 0.003))
-        // The wrist screen, and its four lights.
-        Models.add(g, Models.box(1, 1, 1, corner: 0.002), dark, at: SIMD3<Float>(0.08, 0.001, 0), scale: SIMD3<Float>(0.05, 0.01, 0.036))
-        Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan, opacity: 0.6), at: SIMD3<Float>(0.08, 0.0062, 0.0165), scale: SIMD3<Float>(0.05, 0.0008, 0.0012))
+        // The wrist screen's four lights.
         armDeck.pips = (0..<4).map { i in
             Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan, opacity: 0.3),
                        at: SIMD3<Float>(0.064 + Float(i) * 0.0105, 0.0062, -0.002), scale: SIMD3<Float>(0.008, 0.0008, 0.016))

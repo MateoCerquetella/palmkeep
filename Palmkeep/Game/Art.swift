@@ -10,12 +10,14 @@ import UIKit
 enum Art {
     /// Every model the game knows. Missing files are skipped (the art agent's newer pieces are
     /// optional): the game asks `has(_:)` and falls back.
-    static let names = ["Keep", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
-                        "ArcherTower", "Archer", "Warden", "Shadow",
+    static let names = ["Core", "Ruins", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
+                        "GunTower", "Archer", "Warden", "Shadow",
                         "Mech", "Soldier", "Turret", "EnemyCore",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: supply crates, the sniper's uplink, drop pods, the launcher map's platforms.
-    static let propNames = ["PropCrate", "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
+    /// Props the game uses: your rocks, the armour on your arm, supply crates, hatch rims, the sniper's
+    /// uplink, drop pods, the launcher map's platforms.
+    static let propNames = ["Rock1", "Rock2", "Rock3", "RockBin", "Gauntlet", "SupplyCrate", "HatchRim",
+                            "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
         + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.

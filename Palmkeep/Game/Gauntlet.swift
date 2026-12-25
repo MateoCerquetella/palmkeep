@@ -68,7 +68,7 @@ enum Augment: String, CaseIterable, Identifiable {
         switch self {
         case .spareCell: return "One more flick charge."
         case .fastCharge: return "Flicks recharge 30% faster."
-        case .ironKnuckles: return "Flicks hit 60% harder."
+        case .ironKnuckles: return "Flicks and rocks hit 60% harder."
         case .bulwark: return "Your turrets and core get 30% more armor."
         case .hotStart: return "Start each round with 3 more energy."
         case .generator: return "15% more energy, all battle."
@@ -175,7 +175,7 @@ enum Gauntlet {
         let boss = n % bossEvery == 0
         let level = Level(id: idBase + n, name: names[(n - 1 + Int(seed % 7)) % names.count],
                           district: min((n - 1) / 3, Campaign.districts.count - 1),
-                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.1 * k, bossAt: boss ? 45 : nil,
+                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.115 * k, bossAt: boss ? 45 : nil,
                           brief: twist?.text ?? "Round one. Warm up.")
         return (level, twist)
     }

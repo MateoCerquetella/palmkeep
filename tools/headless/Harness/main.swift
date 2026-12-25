@@ -443,7 +443,12 @@ func tutorialChecks() {
         g.tapFlick(robot)
         w.step()
     }
-    check(g.tutorialStep == nil && g.ai.enabled, "one flick and the battle is on")
+    check(g.tutorialStep == 2 && g.popups.contains { $0.text == "THROW A ROCK" }, "then on to the rocks")
+    w.idle(2)
+    check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to throw at, and the AI still waiting")
+    g.tapRocks()
+    w.step()
+    check(g.tutorialStep == nil && g.ai.enabled, "one throw and the battle is on")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
     w.idle(3)
     check(g.progress.tutorialDone, "the tutorial is done for good")
@@ -906,7 +911,7 @@ func flickTuningChecks() {
     g.flickCharges = 2
     let near = w.world(target.aimPoint + SIMD3(-0.02, 0, 0))
     for _ in 0..<Int(Tuning.flickChargeTime * 90 + 10) { w.step(right: HandPose(flickAt: near, loaded: true)) }
-    check(g.hands[1].loadedTime >= Tuning.flickChargeTime, "holding the snap charges it")
+    check(g.hands[1].middle.heldTime >= Tuning.flickChargeTime, "holding the snap charges it")
     for k in 1...6 {
         w.step(right: HandPose(flickAt: near + w.board.convert(direction: SIMD3(1, 0, 0), to: nil) * (0.012 * Float(k)), loaded: false))
     }
@@ -1424,10 +1429,12 @@ func featChecks() {
     w.fight()
     g.stats.ringOuts = 3
     g.stats.strikes = 1
+    g.stats.rockKills = 2
     g.finish(won: true)
     w.idle(3)
-    check(g.progress.lifetime(.ringOuts) == 3 && g.progress.lifetime(.strikes) == 1 && g.progress.lifetime(.wins) == 1,
-          "a battle adds its ring-outs, strikes and the win")
+    check(g.progress.lifetime(.ringOuts) == 3 && g.progress.lifetime(.strikes) == 1 && g.progress.lifetime(.wins) == 1
+          && g.progress.lifetime(.rockKills) == 2 && g.result?.rockKills == 2,
+          "a battle adds its ring-outs, strikes, rock kills and the win")
     check(g.result?.feats.contains(.firstOut) == true && g.progress.feats.contains(.firstOut), "and the results show the feat it earned")
 }
 
@@ -2225,8 +2232,16 @@ func artChecks() {
     for name in ArtClips.table.keys.sorted() {
         check((ArtClips.table[name]?.count ?? 0) == Puppet.Clip.allCases.count, "\(name) has all \(Puppet.Clip.allCases.count) clips")
     }
+    let missing = Art.names.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Models/\($0).usdz") }
+    check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
     g.ai.enabled = false
     w.fight()
+    if let heart = w.base(.player, .core)?.head, let crystal = heart.findEntity(named: "CoreSpin") {
+        let turn = heart.orientation
+        w.idle(0.5)
+        check(simd_length(crystal.position) < 1e-4 && crystal.convert(direction: SIMD3(0, 0, 1), to: w.board).y > 0.999 && heart.orientation != turn,
+              "your core's crystal turns upright, about its own middle")
+    } else { check(false, "your core has its crystal") }
     for kind in CardKind.allCases where kind.role == .unit {
         let mine = g.spawn(kind, team: .player, at: SIMD3(0, 0, 0.25), cardLevel: 1)
         let theirs = g.spawn(kind, team: .enemy, at: SIMD3(0, 0, -0.25), cardLevel: 1)
@@ -2287,6 +2302,8 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     var think: Float = 0
     var lane = Int.random(in: 0...2)
     var shotsTaken = Set<String>()
+    // Picking a rock up and lining it up takes a skilled hand about this long.
+    var nextThrow: Double = 0
     // Last Stand's eight waves run longer than a battle's clock.
     while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
@@ -2299,8 +2316,13 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
             think = Float.random(in: 2...4)
             // Now and then they notice the room: a sniper, a breach, a robot climbing back.
             if Float.random(in: 0...1) < 0.3 { handleRoom(g) }
-            if Float.random(in: 0...1) < 0.3, let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement() {
-                g.tapFlick(r)
+            // Or they use a hand on the board: a flick at one that's close, or a rock.
+            if Float.random(in: 0...1) < 0.3 {
+                if let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Bool.random() {
+                    g.tapFlick(r)
+                } else if !w.enemies.isEmpty {
+                    g.tapRocks()
+                }
             }
             if let i = (0..<4).filter({ g.hand[$0] != nil && g.energy >= Float(g.hand[$0]!.cost) }).randomElement() {
                 let card = g.hand[i]!
@@ -2323,6 +2345,11 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
                 let tip = w.world(r.aimPoint + SIMD3(-side * 0.01, 0, 0))
                 g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(side, 0, -0.3), to: nil) * 2)
                 if shots && !shotsTaken.contains("flick") { shotsTaken.insert("flick"); Snapshot.queue("03-flick", w, after: 0.3) }
+            }
+            // A rock for whatever has come furthest.
+            if w.time > nextThrow, w.enemies.contains(where: { $0.position.z > -0.08 && $0.isTargetable }) {
+                nextThrow = w.time + 1.5
+                g.tapRocks()
             }
             let threats = w.enemies.filter { $0.position.z > -0.02 }
             if let lead = threats.max(by: { $0.position.z < $1.position.z }) {
@@ -2363,7 +2390,7 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     if ProcessInfo.processInfo.environment["BATTLE_LOG"] == "1" {
         let bases = g.combatants.filter(\.isBaseBuilding).map { "\($0.team == .player ? "P" : "E")\($0.role):\(Int(max(0, $0.hp)))" }
         print("    L\(level) \(style): won=\(g.result?.won ?? false) t=\(Int(g.battleTime)) bases=[\(bases.joined(separator: " "))] " +
-              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) " +
+              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) rocks=\(g.stats.rocks)/\(g.stats.rockKills) " +
               "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false) room=\(g.roomStats)")
     }
     lastResult = g.result
@@ -2534,6 +2561,8 @@ func main() {
         battleChecks()
         overtimeChecks()
         flickChecks()
+        rockChecks()
+        rockRoomChecks()
         gripChecks()
         difficultyChecks()
         canalChecks()
