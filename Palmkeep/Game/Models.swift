@@ -261,11 +261,11 @@ enum Models {
             visual.addChild(art)
             puppet = Puppet(art, name: name)
             // A gunship's two fans turn (Combatant.tickVisual).
-            for fan in ["FanL", "FanR"].compactMap({ art.findEntity(named: $0) }) {
+            for fan in ["FanL", "FanR"] where card == .gunship {
                 let pivot = Entity()
                 pivot.name = "fan"
                 visual.addChild(pivot)
-                hang(fan, on: pivot)
+                hang(fan, of: art, on: pivot)
             }
         } else {
             add(visual, sphere(0.012), metal(team.color, roughness: 0.4), at: SIMD3<Float>(0, 0.014, 0))
@@ -313,9 +313,9 @@ enum Models {
         let heart = Entity()
         heart.name = "coreHeart"
         root.addChild(heart)
-        if let art = Art.instance(team == .player ? "Core" : "EnemyCore", team: team), let spin = art.findEntity(named: "CoreSpin") {
+        if let art = Art.instance(team == .player ? "Core" : "EnemyCore", team: team) {
             root.addChild(art)
-            hang(spin, on: heart)
+            hang("CoreSpin", of: art, on: heart)
         } else {
             add(root, box(0.09, 0.09, 0.07, corner: 0.006), metal(Palette.steel), at: SIMD3<Float>(0, 0.045, 0))
             heart.position.y = 0.098
@@ -325,8 +325,9 @@ enum Models {
     }
 
     /// Hangs a model's moving part on `pivot`, which has the game's axes. The part's own are Blender's, Z up:
-    /// turning it by those tips it over.
-    private static func hang(_ part: Entity, on pivot: Entity) {
+    /// turning it by those tips it over. A model without that part just doesn't move.
+    private static func hang(_ name: String, of art: Entity, on pivot: Entity) {
+        guard let part = art.findEntity(named: name) else { return }
         pivot.position = part.position(relativeTo: pivot.parent)
         pivot.addChild(part, preservingWorldTransform: true)
     }
@@ -357,9 +358,9 @@ enum Models {
         let head = Entity()
         head.name = "turretHead"
         root.addChild(head)
-        if let art = Art.instance("Turret", team: team), let gun = art.findEntity(named: "TurretHead") {
+        if let art = Art.instance("Turret", team: team) {
             root.addChild(art)
-            hang(gun, on: head)
+            hang("TurretHead", of: art, on: head)
             return (root, head)
         }
         add(root, cylinder(0.012, 0.016), metal(Palette.steel, roughness: 0.4), at: SIMD3<Float>(0, 0.006, 0))

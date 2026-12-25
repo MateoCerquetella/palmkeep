@@ -6,10 +6,12 @@ import bpy
 import math
 import os
 import random
+import re
 import tempfile
 from contextlib import contextmanager
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from pxr import Usd
 
 MM = 0.001
 
@@ -612,6 +614,22 @@ def tris(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == "MESH" else 0
 
 
+@contextmanager
+def plain_names(objects):
+    """The names the game looks parts up by. Blender numbers one that another model has too (CoreSpin.001)."""
+    plain = {o: re.sub(r"\.\d+$", "", o.name) for o in objects}
+    before = {o: o.name for o in bpy.data.objects if o in plain or o.name in plain.values()}
+
+    def rename(names):
+        for o in before:
+            o.name = "away"  # a name has to be free before another object can have it
+        for o, title in names.items():
+            o.name = title
+    rename(plain)
+    yield set(plain.values())
+    rename(before)
+
+
 def export(name, out):
     """<out>/<name>.usdz, with the options import_kaykit.py uses (just this model's objects)."""
     path = os.path.join(out, f"{name}.usdz")
@@ -619,7 +637,7 @@ def export(name, out):
     select_only(list(home.objects))
     root = next(o for o in home.objects if not o.parent)
     stand, root.location = root.location.copy(), (0, 0, 0)  # the .blend stands them side by side
-    with window():
+    with window(), plain_names(list(home.objects)) as names:
         bpy.ops.wm.usd_export(
             filepath=path,
             selected_objects_only=True,
@@ -639,4 +657,8 @@ def export(name, out):
             accessibility_label=name,
         )
     root.location = stand
+    stage = Usd.Stage.Open(path)
+    missing = names - {prim.GetName() for prim in stage.Traverse()}
+    if missing:
+        raise RuntimeError(f"{name}.usdz has no {sorted(missing)}, the names the game looks for")
     print(f"EXPORTED {name}.usdz  {sum(tris(o) for o in home.objects)} tris  {os.path.getsize(path) // 1024} KB")
