@@ -85,6 +85,7 @@ struct ContentView: View {
         if Demo.isShowcase {
             // The launcher's own App Store shots: the level grid, then the other tabs, in Neon City.
             Demo.fillProgress(appModel.game)
+            await Art.preload()  // the level map's islands
             try? await Task.sleep(for: .seconds(4))
             await Demo.shot("0-launcher", appModel.game)
             let shots: [(AppModel.LauncherTab, String)] = [(.deck, "0-deck"), (.feats, "0-feats"), (.settings, "0-settings")]

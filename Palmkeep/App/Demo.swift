@@ -122,6 +122,8 @@ enum Demo {
                     guard let target = foes.min(by: { $0.position.z > $1.position.z }) else { continue }
                     spot = target.position.flat
                 }
+                // No room for a turret there: the next card, then.
+                guard game.canDeploy(card, at: spot, team: .player) else { continue }
                 game.debugDeploy(slot: i, at: spot)
                 lane = (lane + 1) % 3
                 break

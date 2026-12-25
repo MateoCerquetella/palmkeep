@@ -239,7 +239,9 @@ extension GameController {
             return
         }
         guard canDeploy(kind, at: p, team: .player) else {
-            popup("YOUR SIDE ONLY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .red)
+            // A robot could land there, so it's your side: the turret is too close to a building.
+            let yours = canDeploy(.troopers, at: p, team: .player)
+            popup(yours ? "NO ROOM HERE" : "YOUR SIDE ONLY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .red)
             play(.nope, at: p)
             return
         }

@@ -257,7 +257,12 @@ func battleChecks() {
     check(g.hand[0] != .troopers || g.deck.last == .troopers, "the played card goes to the back of the deck")
     w.force(.scrappers)
     w.drag(0, to: SIMD3(0, 0, -0.2))
-    check(w.mine.count == before + 3, "their half is off limits")
+    check(w.mine.count == before + 3 && g.popups.contains { $0.text == "YOUR SIDE ONLY" }, "their half is off limits")
+    w.force(.turret)
+    let standing = g.combatants.count
+    w.drag(0, to: Layout.turretSpot(.player, lane: 0) + SIMD3(0.02, 0, 0))
+    check(g.combatants.count == standing && g.energy > 4 && g.popups.contains { $0.text == "NO ROOM HERE" },
+          "a turret doesn't go up against a building, and the callout says why")
     g.energy = 1
     w.force(.crusher)
     w.drag(0, to: SIMD3(0.15, 0, 0.2))
