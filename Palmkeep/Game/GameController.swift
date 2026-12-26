@@ -225,17 +225,16 @@ final class GameController {
     @ObservationIgnored var comboTimer: Float = 0
     @ObservationIgnored var supply: SupplyDrop?
     @ObservationIgnored var nextSupply = Tuning.firstSupply
-    /// Grid events (GameController+Events): the one running, the last one, when the next comes, the laser wall.
+    /// Grid events (GameController+Events): the one running, the last one, when the next comes.
     @ObservationIgnored var activeEvent: ActiveEvent?
     @ObservationIgnored var lastEvent: GridEvent?
     @ObservationIgnored var nextEvent = Tuning.firstEvent
-    @ObservationIgnored var laser: Entity?
     /// Hover traffic's cars and their lanes, while it runs (GameController+Traffic).
     @ObservationIgnored var traffic: [TrafficRun] = []
     /// Skyway flybys overhead (scenery), and the seconds to the next.
     @ObservationIgnored var flybys: [Flyby] = []
     @ObservationIgnored var nextFlyby: Float = 3
-    /// The running event on the scoreboard ("Laser sweep in 2"), nil when there's none.
+    /// The running event on the scoreboard ("Hover traffic · 4s"), nil when there's none.
     var eventLine: String?
     /// The card whose mod an upgrade just switched on (the deck screen celebrates it).
     var modUnlocked: CardKind?

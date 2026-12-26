@@ -4,15 +4,15 @@ import UIKit
 import simd
 
 /// A sniper nest on your furniture: one of their gunbots sets up on a seat, a shelf or a side
-/// table (or a hovering platform beside the board when ARKit found none) and picks off your
-/// troops with an aimed shot. A red laser shows who it's aiming at. Flick it off its perch, hit it
+/// table (or a hovering platform beside the board when ARKit found none) and takes aimed shots at your
+/// troops. A red mark closes on the one it's aiming at and its lens glints. Flick it off its perch, hit it
 /// with a rock, or look at it and pinch.
 @MainActor
 final class Nest {
     let sniper: Combatant
     /// The platform or antenna that marks the nest.
     let props: Entity
-    /// The aiming laser, while it aims.
+    /// The mark on its target and the glint on its lens, while it aims.
     var sight: Entity?
     var aim: Float?
 
@@ -27,10 +27,10 @@ extension Tuning {
     /// After a nest is cleared, the next one sets up this long later.
     static let nestEvery: Float = 30
     static let sniperHP: Float = 150
-    static let sniperDamage: Float = 75
-    /// Aims this long (the laser on its target) before it fires.
-    static let sniperAim: Float = 1.2
-    static let sniperInterval: Float = 3.4
+    static let sniperDamage: Float = 45
+    /// Aims this long (the mark closing on its target) before it fires.
+    static let sniperAim: Float = 1.8
+    static let sniperInterval: Float = 4.5
     /// What a nest costs the Rogue AI.
     static let nestCost: Float = 3
 }
@@ -110,7 +110,7 @@ extension GameController {
         play(.alarm, at: perch.spot)
     }
 
-    /// The perched sniper's turn: pick one of your troops, hold the laser on it, fire.
+    /// The perched sniper's turn: pick one of your troops, take aim, fire.
     func thinkSniper(_ c: Combatant, dt: Float) {
         guard let nest, nest.sniper === c else { return }
         setState(c, .attacking)
@@ -121,7 +121,7 @@ extension GameController {
                 return
             }
             face(c, toward: t.position, rate: 10 * dt)
-            showSight(nest, from: c.muzzle, to: t.aimPoint)
+            showSight(nest, from: c.muzzle, on: t, left: left)
             nest.aim = left - dt
             guard left - dt <= 0 else { return }
             endAim(nest)
@@ -143,22 +143,27 @@ extension GameController {
         play(.click, at: c.position)
     }
 
-    private func showSight(_ nest: Nest, from a: SIMD3<Float>, to b: SIMD3<Float>) {
-        let length = simd_distance(a, b)
-        guard length > 1e-4, let board else { return }
+    /// A ring on the ground closes round its target while a glint grows on its lens: who, and when.
+    private func showSight(_ nest: Nest, from muzzle: SIMD3<Float>, on t: Combatant, left: Float) {
+        guard let board else { return }
         let sight: Entity
         if let existing = nest.sight {
             sight = existing
         } else {
             sight = Entity()
             sight.name = "sniperSight"
-            Models.add(sight, Models.box(0.0007, 0.0007, 1), Models.glow(Palette.red, opacity: 0.85), at: .zero)
+            Models.add(sight, Models.teamRingMesh, Models.glow(Palette.red), at: .zero)
+            Models.add(sight, Models.sphere(1), Models.glow(Palette.red), at: .zero)
             board.addChild(sight)
             nest.sight = sight
         }
-        sight.position = (a + b) / 2
-        sight.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
-        sight.scale = SIMD3<Float>(1, 1, length)
+        let k = 1 - max(0, left) / Tuning.sniperAim
+        let ring = sight.children[0], glint = sight.children[1]
+        ring.position = SIMD3<Float>(t.position.x, t.position.y + 0.0012, t.position.z)
+        let r = t.stats.radius * (3.2 - 1.8 * k)
+        ring.scale = SIMD3<Float>(r, 1, r)
+        glint.position = muzzle
+        glint.scale = SIMD3<Float>(repeating: 0.001 + 0.0025 * k)
     }
 
     private func endAim(_ nest: Nest) {

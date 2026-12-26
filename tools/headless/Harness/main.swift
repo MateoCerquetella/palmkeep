@@ -971,11 +971,8 @@ func eventChecks() {
     print("Grid events")
     check(GridEvent.pool(for: Campaign.levels[0]).isEmpty && GridEvent.pool(for: Campaign.levels[1]).isEmpty,
           "levels 1 and 2 have no grid events")
-    check(!GridEvent.pool(for: Campaign.levels[2]).contains(.laser) && Campaign.levels.contains { GridEvent.pool(for: $0).contains(.laser) },
-          "the laser waits for the second district")
-    check(!GridEvent.pool(for: Campaign.levels[3]).contains(.traffic) && GridEvent.pool(for: Campaign.levels[4]) == [.emp, .zeroG, .traffic]
-          && GridEvent.pool(for: Campaign.levels[5]).contains(.laser),
-          "each district adds hazards: hover traffic on Skyline, the laser after it")
+    check(GridEvent.pool(for: Campaign.levels[3]) == [.emp, .zeroG] && GridEvent.pool(for: Campaign.levels[4]) == [.emp, .zeroG, .traffic],
+          "hover traffic waits for the second district")
     let gaps = Campaign.levels.dropFirst(2).map { GridEvent.gap(for: $0) }
     check(zip(gaps, gaps.dropFirst()).allSatisfy { $0 > $1 }, "and events come quicker every level (\(Int(gaps.first!)) s to \(Int(gaps.last!)) s)")
 
@@ -987,7 +984,7 @@ func eventChecks() {
     w.idle(Tuning.firstEvent + 0.3)
     check(g.activeEvent != nil && g.eventLine != nil, "an event starts at \(Int(Tuning.firstEvent)) s and shows on the scoreboard")
     g.endEvent()
-    check(g.eventLine == nil && g.laser == nil, "and clears when it ends")
+    check(g.eventLine == nil, "and clears when it ends")
 
     // EMP: every turret goes quiet, then comes back.
     g.startEvent(.emp)
@@ -1010,30 +1007,9 @@ func eventChecks() {
     g.tapFlick(g.spawn(.scrappers, team: .enemy, at: SIMD3(-0.05, 0, -0.05), cardLevel: 1, count: 1).first!)
     check(g.stats.flicks == flicks + 1, "and after it, no charges means no flick")
 
-    // The laser: a warning, then a sweep that burns ground robots once each, both sides, not flyers.
     // (No sniper nest or breach joining in.)
     g.nextNest = .infinity
     g.nextBreach = .infinity
-    for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
-    g.combatants.removeAll { $0.role == .unit }
-    w.idle(0.7)
-    let mine = g.spawn(.crusher, team: .player, at: SIMD3(-0.08, 0, 0.1), cardLevel: 1, count: 1).first!
-    let theirs = g.spawn(.crusher, team: .enemy, at: SIMD3(0.08, 0, -0.1), cardLevel: 1, count: 1).first!
-    let flyer = g.spawn(.drones, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 1, count: 1).first!
-    w.idle(0.7)
-    // Held still (stunned stays targetable) so only the laser touches them.
-    for c in [mine, theirs, flyer] { c.stun = 100; g.setState(c, .stunned) }
-    let hp = (mine.hp, theirs.hp, flyer.hp)
-    g.startEvent(.laser)
-    w.idle(Tuning.laserWarning - 0.2)
-    check(mine.hp == hp.0 && theirs.hp == hp.1 && g.laser != nil, "the laser warns before it fires")
-    w.idle(Tuning.laserSweep + 0.5)
-    let burnt = (hp.0 - mine.hp, hp.1 - theirs.hp)
-    check(abs(burnt.0 - Tuning.laserDamage) < 1 && abs(burnt.1 - Tuning.laserDamage) < 1,
-          "the sweep burns a robot of each side exactly once (\(burnt))")
-    check(flyer.hp == hp.2, "and flies under nothing: drones are above it")
-    check(g.laser == nil && g.activeEvent == nil, "then the wall is gone")
-
     // Hover traffic: a lane blinks, then a car knocks off what's in it, theirs and yours; only
     // theirs pay energy. Robots out of the lane are left alone.
     for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
@@ -1087,9 +1063,9 @@ func eventChecks() {
     check(seen > 0 && overPlay == 0 && overTray == 0, "flybys pass beside and behind the board, never over it or your cards (\(seen) flown)")
     g.clearSkyway()
 
-    g.startEvent(.laser)
+    g.startEvent(.traffic)
     g.prepareLevel(6)
-    check(g.activeEvent == nil && g.laser == nil, "a new battle starts with no event")
+    check(g.activeEvent == nil && g.traffic.isEmpty, "a new battle starts with no event")
 }
 
 @MainActor
@@ -1836,7 +1812,7 @@ func sniperChecks() {
         w.step()
         if g.board?.findEntity(named: "sniperSight") != nil { sawSight = true }
     }
-    check(sawSight && mine.hp < 1000, "it aims with a red laser, then shoots your troops (\(Int(mine.hp)))")
+    check(sawSight && mine.hp < 1000, "it takes aim, then shoots your troops (\(Int(mine.hp)))")
     check(sniper!.inRoom && simd_distance(sniper!.position, g.room.perches.map(\.spot).min { simd_distance($0, sniper!.position) < simd_distance($1, sniper!.position) }!) < 0.001,
           "and never leaves its perch")
     g.flickCharges = 2

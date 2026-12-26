@@ -243,10 +243,6 @@ enum Demo {
         for _ in 0..<30 where game.supply?.landed != true { try? await Task.sleep(for: .seconds(0.1)) }
         try? await Task.sleep(for: .seconds(0.4))
         if game.supply != nil { await shot("4b-supply", game) }
-        // A grid event: the laser wall halfway across the board.
-        game.startEvent(.laser)
-        try? await Task.sleep(for: .seconds(Double(Tuning.laserWarning + Tuning.laserSweep * 0.45)))
-        await shot("4c-laser", game)
         // Hover traffic: a lit lane, and a car halfway through it scattering a squad of theirs.
         game.endEvent()
         _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(0.06, 0, -0.04), cardLevel: 1, count: 3)
