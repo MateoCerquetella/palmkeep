@@ -82,6 +82,9 @@ struct ArenaView: View {
                 .onChanged { value in game.pinchZoom(Float(value.magnification)) }
                 .onEnded { _ in game.endPinchZoom() }
         )
+        // Your room steps back while you fight, and the Home bar stays out from under your hands.
+        .preferredSurroundingsEffect(dimming)
+        .persistentSystemOverlays(game.phase == .battle && !game.paused ? .hidden : .automatic)
         .task {
             await appModel.tracking.start()
         }
@@ -103,6 +106,15 @@ struct ArenaView: View {
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center pauses the battle.
             if newPhase != .active { appModel.game.pause() }
+        }
+    }
+
+    private var dimming: SurroundingsEffect? {
+        guard appModel.game.phase == .battle else { return nil }
+        switch appModel.game.roomLight {
+        case .off: return nil
+        case .soft: return .semiDark
+        case .dark: return .ultraDark
         }
     }
 

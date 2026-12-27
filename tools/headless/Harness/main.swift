@@ -1881,55 +1881,74 @@ func armDeckChecks() {
     w.setUp(level: 2)
     let g = w.game
     g.ai.enabled = false
-    w.fight()
-    check(!g.armDeckActive && g.cards[0]?.home == GameController.cardHome(0), "without hand tracking the cards stay on the tray")
     w.tracking.injectHandsAuthorized(true)
-    defer { w.tracking.injectHandsAuthorized(false) }
-    // Your left forearm, raised in front of you across your view, elbow to the left.
+    defer {
+        w.tracking.injectHandsAuthorized(false)
+        g.cardsOnArm = false
+    }
+    w.fight()
     let eye = g.seatEye
-    let table = w.world(.zero)
-    let look = simd_normalize(table - eye)
-    let mid = eye + look * 0.42
-    let right = w.board.convert(direction: SIMD3(1, 0, 0), to: nil)
-    func arm(at mid: SIMD3<Float>) -> HandPose {
-        var pose = HandPose(flickAt: mid + right * 0.16, loaded: false)
-        pose.wrist = mid + right * 0.11
-        pose.forearm = mid - right * 0.11
-        pose.middleKnuckle = pose.wrist + right * 0.08
+    let look = simd_normalize(w.world(.zero) - eye)
+    let right = simd_normalize(w.board.convert(direction: SIMD3(1, 0, 0), to: nil))
+    /// A forearm centred on `mid`, running along `way` from elbow to wrist.
+    func arm(at mid: SIMD3<Float>, along way: SIMD3<Float>) -> HandPose {
+        var pose = HandPose(flickAt: mid + way * 0.19, loaded: false)
+        pose.wrist = mid + way * 0.11
+        pose.forearm = mid - way * 0.11
+        pose.middleKnuckle = pose.wrist + way * 0.08
         return pose
     }
-    let raisedArm = arm(at: mid)
-    func hold(_ pose: HandPose, _ seconds: Float) { for _ in 0..<Int(seconds / 0.0166) { w.step(left: pose) } }
-    hold(raisedArm, 0.4)
-    check(g.armDeckActive && g.armDeck.raised, "raise your left forearm in front of you: the cards come up on it")
-    let first = g.cards[0].map { w.world($0.root.position) } ?? .zero
-    let last = g.cards[3].map { w.world($0.root.position) } ?? .zero
-    check(first.y > mid.y + 0.05 && simd_distance(first, mid) < 0.16 && simd_dot(last - first, right) > 0.12,
-          "they stand in a row above the forearm, elbow to wrist")
-    check(g.board?.parent?.findEntity(named: "gauntlet")?.isEnabled == true || w.game.armDeck.gauntlet?.isEnabled == true,
-          "and the gauntlet is on the arm")
+    func hold(left: HandPose? = nil, right: HandPose? = nil, _ seconds: Float) {
+        for _ in 0..<Int(seconds / dt) { w.step(left: left, right: right) }
+    }
+    var out: Bool { g.cards.compactMap { $0 }.count == 4 && g.cards.allSatisfy { $0!.root.isEnabled } }
+    var onTray: Bool { out && (0..<4).allSatisfy { simd_distance(g.cards[$0]!.root.position, GameController.cardHome($0)) < 0.02 } }
+    let mid = eye + look * 0.42
+    let across = arm(at: mid, along: right)
+    hold(left: across, 0.5)
+    check(!g.cardsOnArm && !g.armDeck.raised && onTray, "it's an option: until you turn it on, your cards stay on the tray")
+    g.cardsOnArm = true
+    hold(0.5)
+    check(onTray, "turned on, they still wait on the tray")
+    // Reaching over the board, arm pointing away from you: not a raised arm.
+    hold(left: arm(at: mid, along: simd_normalize(look + right * 0.3)), 0.5)
+    check(!g.armDeck.raised && onTray, "an arm reaching for the board doesn't bring them over")
+    hold(left: across, 0.08)
+    hold(0.3)
+    check(!g.armDeck.raised, "nor does one passing by")
+
+    hold(left: across, 0.6)
+    check(g.armDeck.raised && g.armDeck.onLeft && out, "raise your left forearm across your view: the cards hop to it")
+    func at(_ i: Int) -> SIMD3<Float> { w.world(g.cards[i]!.root.position) }
+    check((0..<4).allSatisfy { at($0).y > mid.y + 0.06 && simd_distance(at($0), mid) < 0.2 } && simd_dot(at(3) - at(0), right) > 0.15 && abs(at(3).y - at(0).y) < 0.01,
+          "in a level row above it, left to right")
+    let facing = w.board.convert(direction: g.cards[1]!.root.orientation.act(SIMD3(0, 1, 0)), to: nil)
+    check(simd_dot(simd_normalize(facing), simd_normalize(eye - at(1))) > 0.98, "facing you")
+    // Your other hand comes for one: they hold still, whatever the arm does.
+    let centre = g.armDeck.center
+    hold(left: arm(at: mid + SIMD3(0, 0.03, 0), along: right), right: HandPose(pinchAt: at(0) + SIMD3(0, 0, 0.05)), 0.3)
+    check(g.armDeck.center == centre, "they hold still while your other hand reaches for one")
     // Pinch one off the arm and drop it on the board.
     g.energy = 10
     let units = g.combatants.filter { $0.team == .player && $0.role == .unit }.count
-    let kind = g.hand[0]!
     let from = g.cards[0]!.root.position
     let to = SIMD3<Float>(Layout.lanes[0], 0, Layout.deployFront + 0.06)
     for k in 1...10 {
         g.dragCard(0, to: w.world(lerp(from, SIMD3(to.x, 0.04, to.z), Float(k) / 10)))
-        w.step(left: raisedArm)
+        w.step(left: across)
     }
     g.dropCard(0)
-    w.step(left: raisedArm)
-    check(g.hand[0] != kind || g.combatants.filter { $0.team == .player && $0.role == .unit }.count > units || g.energy < 10,
+    w.step(left: across)
+    check(g.combatants.filter { $0.team == .player && $0.role == .unit }.count > units || g.energy < 10,
           "a card pinched off the arm and dropped on the board plays")
-    // Lower the arm (down by your side): the cards fold away.
-    hold(arm(at: mid - SIMD3(0, 0.45, 0) - look * 0.3), 0.7)
-    check(!g.armDeck.raised && g.cards.compactMap { $0 }.allSatisfy { !$0.root.isEnabled }, "lower it and they fold away")
+    hold(left: arm(at: mid - SIMD3(0, 0.45, 0) - look * 0.3, along: right), 1.4)
+    check(!g.armDeck.raised && onTray, "lower it and they hop back to the tray, never out of sight")
+    hold(right: arm(at: mid, along: -right), 0.6)
+    check(g.armDeck.raised && !g.armDeck.onLeft && simd_dot(at(3) - at(0), right) > 0.15, "the right arm does it too, and the row still reads left to right")
     // Hand tracking off mid-fight: back on the tray.
     w.tracking.injectHandsAuthorized(false)
-    w.idle(0.3)
-    check(!g.armDeckActive && g.cards.compactMap { $0 }.allSatisfy { $0.root.isEnabled } && g.cards[1]?.home == GameController.cardHome(1),
-          "with tracking gone, they're back on the tray")
+    w.idle(1)
+    check(!g.armDeckActive && onTray, "with tracking gone, they're back on the tray")
 }
 
 @MainActor

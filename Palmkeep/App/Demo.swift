@@ -205,7 +205,8 @@ enum Demo {
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
             await slingShots(game)
-            // Your cards on your arm: lend it a left forearm, raised in front of you.
+            // Your cards on your arm (an option): lend it a left forearm, raised in front of you.
+            game.cardsOnArm = true
             game.tracking.injectHandsAuthorized(true)
             let (eye, look) = game.viewer()
             var right = simd_cross(look, SIMD3<Float>(0, 1, 0))
@@ -223,6 +224,7 @@ enum Demo {
             await shot("3c-arm-deck", game)
             game.tracking.injectHands(left: nil, right: nil)
             game.tracking.injectHandsAuthorized(false)
+            game.cardsOnArm = false
         }
         try? await Task.sleep(for: .seconds(8))
         if !game.combatants.contains(where: { $0.team == .enemy && $0.isTargetable && $0.role == .unit }) {

@@ -298,6 +298,8 @@ extension View {
     public func scaledToFit() -> AnyView { AnyView(self) }
     public func saturation(_ s: Double) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
+    public func persistentSystemOverlays(_ v: Visibility) -> AnyView { AnyView(self) }
+    public func preferredSurroundingsEffect(_ e: SurroundingsEffect?) -> AnyView { AnyView(self) }
     public func rotationEffect(_ a: Angle) -> AnyView { AnyView(self) }
     public func allowsHitTesting(_ on: Bool) -> AnyView { AnyView(self) }
     public func lineLimit(_ n: Int?) -> AnyView { AnyView(self) }
@@ -367,6 +369,13 @@ public struct EnvironmentValues {
     public init(_ type: Value.Type) where Value: AnyObject & Observable {}
     public init(_ keyPath: KeyPath<EnvironmentValues, Value>) {}
     public var wrappedValue: Value { fatalError() }
+}
+
+public struct SurroundingsEffect: Sendable, Equatable {
+    public static let systemDark = SurroundingsEffect()
+    public static let semiDark = SurroundingsEffect()
+    public static let dark = SurroundingsEffect()
+    public static let ultraDark = SurroundingsEffect()
 }
 
 // MARK: - App and scenes

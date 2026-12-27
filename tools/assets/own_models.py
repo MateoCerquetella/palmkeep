@@ -1,6 +1,6 @@
 """Palmkeep's own models: every one is built here, in Blender, from nothing.
 
-Each model is a function (rock1, gauntlet, ..., the buildings in own_buildings.py and the ships in
+Each model is a function (rock1, ..., the buildings in own_buildings.py and the ships in
 own_ships.py) that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py). build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
@@ -196,142 +196,6 @@ def rock3():
                  [((-0.25, -0.23, -0.11), 0.54), ((-0.19, -0.23, -0.05), 0.58)]), ROCK
 
 
-# MARK: The rock bin
-
-# MARK: The gauntlet
-
-# Its shell: half an oval over the forearm, from the elbow (x = -120) to the wrist (x = 120). Parts are
-# laid out flat, y running round the arm and z out from the shell, then wrapped onto it.
-def forearm(x):
-    """(half width, height of the crown, where its axis lies) of the shell at x, mm."""
-    t = min(max((x + 120) / 240, 0), 1)
-    return 29.0 - 4.5 * t, 26.5 - 6.6 * t, -20.2 + 2.2 * t
-
-
-def wrap(p):
-    a, b, z0 = forearm(p.x)
-    # Angle from the crown for an arc length y, on the circle whose radius is the mean of the oval's.
-    r = (a + b) / 2
-    t = p.y / r
-    n = Vector((0, math.sin(t) / a, math.cos(t) / b)).normalized()
-    return Vector((p.x, a * math.sin(t), z0 + b * math.cos(t))) + n * p.z
-
-
-def gauntlet():
-    """Armour for the left forearm, facing up (Blender +Z). The wrist screen's glass is flat at z = 6.2,
-    50 x 36 mm round x = 80, with nothing over it: the game draws your cards' lights there."""
-    s = Shape(5)
-    s.bend = (5.0, wrap)
-
-    # Under-sleeve: a thin dark shell the armour sits on.
-    with s.at(z=-1.2):
-        s.extrude([(-118, -37), (110, -32), (110, 32), (-118, 37)], 1.6, "dark", bevel=0)
-
-    # Elbow cuff: two layers, a swept leading edge, the side's colour in the step between them.
-    with s.at(z=0.6):
-        s.extrude([(-120, -33), (-84, -33), (-70, -20), (-62, 0), (-70, 20), (-84, 33), (-120, 33)], 2.4, "grey", bevel=0.8)
-    with s.at(z=2.6):
-        s.extrude([(-121, -24), (-92, -24), (-79, -13), (-73, 0), (-79, 13), (-92, 24), (-121, 24)], 1.6, "accent", bevel=0.4)
-    with s.at(z=3.0):
-        s.extrude([(-122, -21.5), (-95, -21.5), (-83, -11.5), (-77.5, 0), (-83, 11.5), (-95, 21.5), (-122, 21.5)], 2.8, "hull", bevel=0.9,
-                  inset=[(facing((0, 0, 1)), 3.4, -0.7, None)])
-    for y in (-9, 9):
-        with s.at(-114, y, 5.0):
-            s.box(9, 5.0, 1.2, "dark", bevel=0.3)
-        for k in range(3):
-            with s.at(-105 + 4.2 * k, y, 5.0):
-                s.box(1.6, 8.5, 0.7, "dark", bevel=0)
-    for x, y in ((-90, -28.5), (-90, 28.5), (-112, -28.5), (-112, 28.5)):
-        s.bolt(x, y, 2.8, r=1.7, h=1.0)
-
-    # Forearm lames: plates lapped like a lobster's tail, open along the spine.
-    for k in range(4):
-        x = -66 + 23 * k
-        for side in (-1, 1):
-            with s.at(x, 0, 0.6, roll=-2.2, scale=(1, side, 1)):
-                s.extrude([(-3, 11), (19, 11), (24, 17), (24, 30), (18, 35), (-3, 35)], 2.8, "hull", bevel=0.8)
-            with s.at(x, 0, 2.2, scale=(1, side, 1)):
-                s.extrude([(4, 33.2), (15, 33.2), (15, 36.5), (4, 36.5)], 2.2, "dark", bevel=0.4)
-        for side in (-1, 1):
-            with s.at(x + 17.5, side * 23.5, 3.2):
-                s.box(1.6, 9, 1.0, "accent", bevel=0.25)
-
-    # The spine between them: a channel with a power cell, twin cables and a louvred vent.
-    with s.at(-23, 0, 0.6):
-        s.box(92, 20, 1.6, "dark", bevel=0.4)
-    with s.at(-45, 0, 1.6):  # the cell, held at both ends
-        s.box(32, 13, 1.4, "grey", bevel=0.4)
-    with s.at(-61, 0, 5.6), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):
-        s.lathe([(2.4, 0), (4.0, 1.2), (4.0, 6), (3.3, 6.6), (3.3, 25.4), (4.0, 26), (4.0, 30.8), (2.4, 32)], 12,
-                ["steel", "steel", "steel", "light", "steel", "steel", "steel"], bevel=0)
-    for x in (-56.5, -33.5):
-        with s.at(x, 0, 1.6):
-            s.box(3.0, 11, 8.6, "grey", top=(1, 0.8, 0, 0), bevel=0.7)
-    for y in (-4.6, 4.6):  # rails that keep a sleeve from catching on it
-        s.bar((-56, y, 7.4), (-34, y, 7.4), 1.0, 1.0, "dark", bevel=0)
-    for k in range(6):  # vent
-        with s.at(-18 + 4.0 * k, 0, 1.8, roll=-32):
-            s.box(3.4, 14, 0.8, "steel", bevel=0)
-    for y in (-8.6, 8.6):
-        with s.at(-8, y, 1.4):
-            s.box(28, 2.2, 2.6, "grey", bevel=0.5)
-    with s.at(24, 0, 1.6):  # the breaker plate between the vent and the screen
-        s.box(17, 12.5, 1.8, "grey", bevel=0.5, inset=[(facing((0, 0, 1)), 1.6, -0.6, "dark")])
-        for k in range(3):
-            with s.at(-4.4 + 4.4 * k, 0, 1.2):
-                s.box(2.4, 6.4, 1.5, "hull" if k else "accent", top=(0.8, 0.7, 0, 0.4), bevel=0.35)
-    for y, paint in ((-13.2, "copper"), (13.2, "rubber")):
-        with s.at(-74, y * 0.45, 2.4):  # where each cable plugs into the cuff
-            s.box(7, 5.6, 4.2, "dark", bevel=0.7)
-        s.tube([(-72, y * 0.45, 2.8), (-64, y * 0.8, 3.6), (-52, y, 3.7), (-10, y, 3.7), (14, y, 3.7), (30, y * 0.8, 3.4), (46, y * 0.62, 1.4)],
-               1.25, paint, sides=6, smooth=2)
-        for x in (-49, -26, -3, 20):
-            with s.at(x, y, 1.6):
-                s.box(3.0, 4.2, 4.0, "dark", bevel=0.5)
-
-    # Straps: a clamp on each flank where the sleeve closes.
-    for x in (-98, 36):
-        for side in (-1, 1):
-            with s.at(x, side * 34, 0.5):
-                s.box(11, 9, 3.2, "dark", bevel=0.6)
-                with s.at(0, 0, 2.8):
-                    s.box(7.5, 5.0, 1.4, "steel", bevel=0.45)
-                    s.bolt(0, 0, 1.3, r=1.3)
-
-    # Wrist: a flat housing for the screen, framed by armour that slopes away to a cuff.
-    s.bend = None
-    top = 6.2
-    with s.at(80, 0, top - 1.4):
-        s.box(50.6, 36.6, 1.4, "glass", bevel=0)
-    for side in (-1, 1):
-        with s.at(scale=(1, side, 1)):
-            # The long rails beside the glass.
-            with s.at(50), s.frame(*SIDE):
-                s.extrude([(18.2, 4), (18.2, 7.4), (19.6, 8.4), (22.2, 7.6), (26.6, 0.5), (27.4, -7), (25.0, -13), (23.0, -13), (23.0, 0)], 60, "hull", bevel=0.8,
-                          foot=True)
-            with s.at(80, 24.7, 3.4, pitch=-58):
-                s.box(34, 3.4, 1.2, "accent", bevel=0.3)
-            for x in (58, 102):
-                with s.at(x, 26.4, -4.6, pitch=-86):
-                    s.box(7.5, 7.0, 1.5, "grey", bevel=0.5)
-                    s.bolt(0, 0, 1.4, r=1.3)
-    # Hood at the arm side of the screen, sill at the hand side.
-    with s.at(48.5, 0, -3):
-        s.extrude([(-10, -24), (6.2, -23), (6.2, 23), (-10, 24)], 11.8, "hull", top=(0.78, 0.84, 0, 0), bevel=0.9)
-    with s.at(42.4, 0, 6.4):
-        s.box(3.6, 22, 2.6, "accent", top=(0.6, 0.95, 0.5, 0), bevel=0.4)
-    with s.at(111.0, 0, -2):
-        s.extrude([(-5.8, -21.5), (6.5, -20), (6.5, 20), (-5.8, 21.5)], 9.8, "hull", top=(0.7, 0.88, -1.0, 0), bevel=0.9)
-    for y in (-12, 0, 12):
-        with s.at(112.0, y, 7.6):
-            s.box(3.6, 6.0, 0.8, "dark", bevel=0.2)
-    s.bend = (5.0, wrap)
-    with s.at(106, 0, -1.0):  # cuff round the wrist under it
-        s.extrude([(0, -33), (15, -31), (15, 31), (0, 33)], 2.4, "grey", bevel=0.7, foot=True)
-    s.bend = None
-    return s, dict(texture=1024, ao=13.0, roughness=0.40, metallic=0.25, floor=False)
-
-
 # MARK: Board pieces
 
 def hatch_rim():
@@ -403,12 +267,12 @@ def supply_crate():
 MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "Core": core, "Sling": sling, "SlingPouch": sling_pouch, "EnemyCore": enemy_core,
           "GunTower": gun_tower, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
           "ShipPlayer": gunship, "ShipEnemy": raider,
-          "Gauntlet": gauntlet, "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
+          "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
 
 
 # Where each one stands in the .blend, mm (a stone's origin is its middle, and a ship's: lifted off the floor).
 STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "Sling": (0, -95, -79), "SlingPouch": (40, -95, 13), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
-          "Rock3": (-112, -95, 7.4), "Gauntlet": (0, -160, 20), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
+          "Rock3": (-112, -95, 7.4), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
           "EnemyCore": (0, 125, 0), "EnemyTower": (-90, 125, 0), "Turret": (90, 80, 0),
           "Wreck": (-150, 60, 0), "ShipPlayer": (155, 20, 12), "ShipEnemy": (155, 110, 12)}
 

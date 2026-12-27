@@ -23,7 +23,9 @@ struct PalmkeepApp: App {
                 }
         }
         .immersionStyle(selection: .constant(.mixed), in: .mixed)
-        .upperLimbVisibility(.visible)
+        // Hands and the game hide each other by which is nearer: a robot on your hand is on it, a
+        // card behind it is behind it.
+        .upperLimbVisibility(.automatic)
 
         // Neon City round the launcher: through your walls (your room stays, mixed), or all round
         // you (progressive: the Digital Crown dials it back toward your room).

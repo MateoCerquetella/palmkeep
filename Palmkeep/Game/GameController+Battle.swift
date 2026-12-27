@@ -95,10 +95,9 @@ extension GameController {
                 Art.tint(pod, to: Palette.red)
                 rack.addChild(pod)
             }
-            // The first supply drop, a fallen tower's wreck, and the armour on your arm.
+            // The first supply drop, and a fallen tower's wreck.
             rack.addChild(Self.supplyCrate())
             if let wreck = Art.instance("Wreck") { rack.addChild(wreck) }
-            if cardsOnArm, let gauntlet = Art.instance("Gauntlet", team: .player) { rack.addChild(gauntlet) }
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
             // a sniper's crates and a climber's hook.
             // Renamed, so nothing looking up the live ones finds these.

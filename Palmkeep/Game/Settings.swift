@@ -5,7 +5,9 @@ enum Prefs {
     static let soundEffects = "soundEffects"
     static let music = "music"
     static let handGlow = "handGlow"
-    static let cardsOnArm = "cardsOnArm"
+    /// (Not the old "cardsOnArm": that was on unless you turned it off.)
+    static let cardsOnArm = "armCards"
+    static let roomLight = "roomLight"
     static let city = "city"
     static let cityThroughWalls = "cityThroughWalls"
     static let boardSlab = "boardSlab"
@@ -29,6 +31,20 @@ enum Prefs {
 
     static func float(_ key: String, default value: Float) -> Float {
         UserDefaults.standard.object(forKey: key) == nil ? value : UserDefaults.standard.float(forKey: key)
+    }
+}
+
+/// How far your room dims during a fight, so the board stands out.
+enum RoomLight: String, CaseIterable, Identifiable {
+    case off, soft, dark
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .off: return "As it is"
+        case .soft: return "Dimmed"
+        case .dark: return "Dark"
+        }
     }
 }
 

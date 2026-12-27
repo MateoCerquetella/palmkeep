@@ -16,7 +16,7 @@ enum Art {
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: the slingshot and its rocks, the armour on your arm, supply crates, hatch rims, the sniper's
     /// uplink, drop pods, the launcher map's platforms.
-    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "Gauntlet", "SupplyCrate", "HatchRim",
+    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate", "HatchRim",
                             "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
         + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 

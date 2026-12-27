@@ -139,8 +139,8 @@ final class GameController {
     var handGlowOn = Prefs.bool(Prefs.handGlow, default: false) {
         didSet { UserDefaults.standard.set(handGlowOn, forKey: Prefs.handGlow) }
     }
-    /// Your hand of cards rides on your left forearm (GameController+Forearm), not the tray.
-    var cardsOnArm = Prefs.bool(Prefs.cardsOnArm, default: true) {
+    /// Raising a forearm brings your cards to it from the tray (GameController+Forearm).
+    var cardsOnArm = Prefs.bool(Prefs.cardsOnArm, default: false) {
         didSet { UserDefaults.standard.set(cardsOnArm, forKey: Prefs.cardsOnArm) }
     }
     @ObservationIgnored let armDeck = ArmDeck()
@@ -160,6 +160,10 @@ final class GameController {
     /// The board's size, set with the corner handles or the menu; kept for next time.
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
+    }
+    /// How far your room dims while you fight.
+    var roomLight = RoomLight(rawValue: UserDefaults.standard.string(forKey: Prefs.roomLight) ?? "") ?? .soft {
+        didSet { UserDefaults.standard.set(roomLight.rawValue, forKey: Prefs.roomLight) }
     }
     /// Above your table, tilted toward you, rather than lying on it: for a table with things on it.
     var boardFloats = Prefs.bool(Prefs.boardFloats, default: false) {
@@ -550,7 +554,7 @@ final class GameController {
                 entity.position = SIMD3<Float>(0, draft ? 0.36 : 0.335, -Layout.halfDepth - 0.04)
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
-                if let spot = armTraySpot() {
+                if let spot = armTrayPose {
                     // Up on your arm, under the cards.
                     entity.position = spot.position
                     entity.orientation = spot.orientation

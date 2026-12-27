@@ -1,54 +1,51 @@
 import Foundation
-import RealityKit
-import UIKit
 import simd
 
-/// Your hand of cards on your left forearm. Raise the arm in front of you and the four cards
-/// stand in a row above it, facing you, with your energy under them; pinch one off with your
-/// right hand and drop it on the board. Lower the arm and they fold away into the gauntlet's
-/// wrist screen, which always shows which of your four you can afford. Without hand tracking
-/// (or with Settings > Cards on your arm off) the cards stay on the tray past your edge of the board.
+/// The arm deck (optional: Settings > Cards on your arm). Raise either forearm across your view,
+/// like checking a watch, and your four cards hop off the tray to a row above it, facing you, with
+/// your energy under them; pinch one off with your other hand and drop it on the board. Lower the
+/// arm and they hop back to the tray: they're always out somewhere.
 @MainActor
 final class ArmDeck {
-    /// The arm is up and in view: the cards are on it.
+    /// The cards are on an arm, and which.
     var raised = false
-    /// How long the arm has been in (or out of) the pose, for a steady show and hide.
+    var onLeft = true
+    /// How long the arm has been up (or down), for a steady show and hide.
     var pending: Float = 0
-    /// Where the row of cards sits (world), the direction it runs, and the eye it faces.
+    /// Where the row of cards sits, the way it runs (your left to your right), and the eye it faces (world).
     var center = SIMD3<Float>.zero
     var along = SIMD3<Float>(1, 0, 0)
     var eye = SIMD3<Float>.zero
-    /// The gauntlet: armour on the forearm and the wrist screen with a light for each card.
-    var gauntlet: Entity?
-    var pips: [ModelEntity] = []
-    var pipLook = ""
 }
 
 extension Tuning {
     /// Metres between cards on the arm, and how high the row stands above the forearm.
     static let armCardSpacing: Float = 0.068
-    static let armLift: Float = 0.095
-    /// The arm has to be up this long to bring the cards out, and down this long to fold them.
-    static let armShowDelay: Float = 0.12
-    static let armHideDelay: Float = 0.45
-    /// How far the gauntlet sits toward your eyes from the bone ARKit tracks: it goes round the top of your arm.
-    static let gauntletLift: Float = 0.02
-    /// How far off where you're looking the arm can be (degrees), and still count as raised.
-    static let armViewAngle: Float = 50
-    /// A card's size on the arm, in metres across, whatever the board's scale.
-    static let armCardWorldScale: Float = 1.0
-    /// The energy bar on the arm, as a share of its size by the board (it's a hand's width there).
-    static let armTrayWorldScale: Float = 0.3
+    static let armLift: Float = 0.11
+    /// The arm has to be up this long to bring the cards over, and down this long to send them back.
+    static let armShowDelay: Float = 0.15
+    static let armHideDelay: Float = 0.5
+    /// The other hand this near the row holds it still, to pinch a card.
+    static let armFreeze: Float = 0.22
+    /// The cards' size on the arm in metres across, the next card's share of it, and the energy
+    /// bar's share of its size by the board (it's a hand's width there): the board's scale is out of it.
+    static let armCardScale: Float = 1.0
+    static let nextCardScale: Float = 0.58
+    static let armTrayScale: Float = 0.3
+}
+
+/// Where a card, or the energy bar, stands (board space).
+struct CardPose {
+    var position: SIMD3<Float>
+    var orientation: simd_quatf
+    var scale: Float
 }
 
 extension GameController {
-    /// The cards ride on your arm this fight (rather than the tray).
+    /// Raising an arm brings the cards over to it.
     var armDeckActive: Bool {
         cardsOnArm && tracking.handTrackingAvailable && phase == .battle && result == nil
     }
-
-    /// The cards are up on your arm right now.
-    var cardsUpOnArm: Bool { armDeckActive && armDeck.raised }
 
     /// Where you sit, a little behind your edge of the board at head height: the eye the cards
     /// face when ARKit gives no head pose.
@@ -56,46 +53,6 @@ extension GameController {
         let s = max(boardScale, 0.01)
         let seat = SIMD3<Float>(0, 0.38 / s, Layout.halfDepth + 0.42 / s)
         return board?.convert(position: seat, to: nil) ?? seat
-    }
-
-    /// Follows the left forearm: decides whether it's raised and where the cards stand.
-    func updateArmDeck(dt: Float) {
-        guard armDeckActive, let board, let pose = tracking.leftHand else {
-            armDeck.pending = 0
-            if armDeck.raised { armDeck.raised = false }
-            armDeck.gauntlet?.isEnabled = false
-            return
-        }
-        let (eye, look) = viewer()
-        let hand = simd_normalize(pose.middleKnuckle - pose.wrist)
-        let elbow = pose.forearm ?? (pose.wrist - hand * 0.24)
-        let mid = (pose.wrist + elbow) * 0.5
-        let tableCenter = board.convert(position: .zero, to: nil)
-        let toArm = mid - eye
-        let distance = simd_length(toArm)
-        let inView = distance > 0.1 && simd_dot(toArm / distance, look) > cos(Tuning.armViewAngle * .pi / 180)
-        let lifted = mid.y > tableCenter.y + 0.06
-        let up = inView && lifted && distance < 0.8
-        // A steady show and hide: a glance away doesn't drop your cards.
-        if up != armDeck.raised {
-            armDeck.pending += dt
-            if armDeck.pending >= (up ? Tuning.armShowDelay : Tuning.armHideDelay) {
-                armDeck.raised = up
-                armDeck.pending = 0
-                play(up ? .cardLift : .whoosh, at: local(pose.wrist))
-            }
-        } else {
-            armDeck.pending = 0
-        }
-        // The row: above the forearm, leaning toward you, running elbow to wrist across your view.
-        let toEye = simd_normalize(eye - mid)
-        var along = pose.wrist - elbow
-        along -= toEye * simd_dot(along, toEye)
-        along = simd_length(along) > 1e-4 ? simd_normalize(along) : SIMD3<Float>(1, 0, 0)
-        armDeck.along = along
-        armDeck.eye = eye
-        armDeck.center = mid + SIMD3<Float>(0, Tuning.armLift, 0) + toEye * 0.03
-        drawGauntlet(wrist: pose.wrist, elbow: elbow, eye: eye)
     }
 
     /// Your eye and where you're looking (world): the head pose if ARKit has it, else from your
@@ -110,28 +67,79 @@ extension GameController {
         return (eye, simd_normalize(center - eye))
     }
 
-    /// Slot `i`'s spot on the arm and its turn to face you (board space), or nil off the arm.
-    func armSpot(_ i: Int) -> (position: SIMD3<Float>, orientation: simd_quatf, scale: Float)? {
-        guard cardsUpOnArm else { return nil }
-        let world = armDeck.center + armDeck.along * (Float(i) - 1.5) * Tuning.armCardSpacing
-        let p = local(world)
-        return (p, cardFacing(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale / max(boardScale, 0.01))
+    /// Watches both forearms: whether one is up, and where the cards stand over it.
+    func updateArmDeck(dt: Float) {
+        guard armDeckActive, let board else {
+            armDeck.raised = false
+            armDeck.pending = 0
+            return
+        }
+        let (eye, look) = viewer()
+        let deckY = board.position(relativeTo: nil).y
+        // The arm that has the cards keeps them; and once up, it can sag a little.
+        let kept = armDeck.raised
+        let arms = [(left: true, pose: tracking.leftHand), (left: false, pose: tracking.rightHand)]
+        var up: (left: Bool, mid: SIMD3<Float>)?
+        for arm in arms where up == nil && (!kept || arm.left == armDeck.onLeft) {
+            guard let pose = arm.pose else { continue }
+            let elbow = pose.forearm ?? (pose.wrist - simd_normalize(pose.middleKnuckle - pose.wrist) * 0.24)
+            let mid = (pose.wrist + elbow) * 0.5
+            let away = simd_distance(mid, eye)
+            guard away > 0.15, away < (kept ? 0.8 : 0.7), mid.y > deckY + (kept ? 0.04 : 0.08),
+                  simd_dot((mid - eye) / away, look) > (kept ? 0.64 : 0.79),
+                  abs(simd_dot(simd_normalize(pose.wrist - elbow), look)) < (kept ? 0.75 : 0.6) else { continue }
+            up = (arm.left, mid)
+        }
+        // A steady show and hide: an arm passing by does nothing, a glance away doesn't lose them.
+        if (up != nil) != armDeck.raised {
+            armDeck.pending += dt
+            if armDeck.pending >= (up != nil ? Tuning.armShowDelay : Tuning.armHideDelay) {
+                armDeck.raised = up != nil
+                armDeck.onLeft = up?.left ?? armDeck.onLeft
+                armDeck.pending = 0
+                play(up != nil ? .cardLift : .whoosh, at: GameController.cardHome(1))
+            }
+        } else {
+            armDeck.pending = 0
+        }
+        guard let up else { return }
+        // Reaching for a card: they hold still for you.
+        if kept, let other = armDeck.onLeft ? tracking.rightHand : tracking.leftHand,
+           simd_distance(other.pinchPoint, armDeck.center) < Tuning.armFreeze { return }
+        let toEye = simd_normalize(eye - up.mid)
+        let across = simd_cross(SIMD3<Float>(0, 1, 0), toEye)
+        armDeck.along = simd_length(across) > 1e-3 ? simd_normalize(across) : SIMD3<Float>(1, 0, 0)
+        armDeck.eye = eye
+        armDeck.center = up.mid + SIMD3<Float>(0, Tuning.armLift, 0) + toEye * 0.02
     }
 
-    /// The next card, smaller, past the wrist end of the row.
-    func armNextSpot() -> (position: SIMD3<Float>, orientation: simd_quatf, scale: Float)? {
-        guard cardsUpOnArm else { return nil }
-        let world = armDeck.center + armDeck.along * 2.35 * Tuning.armCardSpacing - SIMD3<Float>(0, 0.012, 0)
-        let p = local(world)
-        return (p, cardFacing(from: p, eye: local(armDeck.eye)), Tuning.armCardWorldScale * 0.58 / max(boardScale, 0.01))
+    /// Where slot `i`'s card stands: over the raised arm, or on the tray.
+    func cardPose(_ i: Int) -> CardPose {
+        guard armDeck.raised else {
+            return CardPose(position: GameController.cardHome(i), orientation: GameController.cardTilt, scale: 1)
+        }
+        return onArm((Float(i) - 1.5) * Tuning.armCardSpacing, below: 0, scale: Tuning.armCardScale)
     }
 
-    /// Where the energy bar sits on the arm (board space): under the row, facing you.
-    func armTraySpot() -> (position: SIMD3<Float>, orientation: simd_quatf, scale: Float)? {
-        guard cardsUpOnArm else { return nil }
-        let world = armDeck.center - SIMD3<Float>(0, 0.052, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01
-        let p = local(world)
-        return (p, turnToward(from: p, eye: local(armDeck.eye)), Tuning.armTrayWorldScale / max(boardScale, 0.01))
+    /// The next card, smaller, past the right end of the row.
+    var nextCardPose: CardPose {
+        guard armDeck.raised else {
+            return CardPose(position: SIMD3<Float>(2.5 * Layout.cardSpacing + 0.004, Layout.trayY - 0.012, Layout.trayZ + 0.012),
+                            orientation: GameController.cardTilt, scale: Tuning.nextCardScale)
+        }
+        return onArm(2.35 * Tuning.armCardSpacing, below: 0.012, scale: Tuning.armCardScale * Tuning.nextCardScale)
+    }
+
+    private func onArm(_ x: Float, below: Float, scale: Float) -> CardPose {
+        let p = local(armDeck.center + armDeck.along * x - SIMD3<Float>(0, below, 0))
+        return CardPose(position: p, orientation: cardFacing(from: p, eye: local(armDeck.eye)), scale: scale / max(boardScale, 0.01))
+    }
+
+    /// Where the energy bar sits when the cards are on your arm: under the row, facing you.
+    var armTrayPose: CardPose? {
+        guard armDeck.raised else { return nil }
+        let p = local(armDeck.center - SIMD3<Float>(0, 0.052, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
+        return CardPose(position: p, orientation: turnToward(from: p, eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
     }
 
     /// The turn that shows a card (its face is +y, its top edge -z) to `eye`, top edge up.
@@ -157,58 +165,5 @@ extension GameController {
         x = simd_normalize(x)
         let y = simd_cross(z, x)
         return basisRotation(x: x, y: y, z: z)
-    }
-
-    // MARK: - The gauntlet
-
-    /// Armour round the top of the left forearm, and on its wrist screen a light for each of your
-    /// four cards (lit when you can afford it).
-    private func drawGauntlet(wrist: SIMD3<Float>, elbow: SIMD3<Float>, eye: SIMD3<Float>) {
-        let g = gauntletRoot()
-        g.isEnabled = true
-        // Its frame: x along the forearm, y toward your eyes, so its face is always the one you see.
-        let length = max(simd_length(wrist - elbow), 0.12)
-        let x = simd_normalize(wrist - elbow)
-        var y = eye - (wrist + elbow) * 0.5
-        y -= x * simd_dot(y, x)
-        y = simd_length(y) > 1e-4 ? simd_normalize(y) : SIMD3<Float>(0, 1, 0)
-        let z = simd_cross(x, y)
-        g.orientation = basisRotation(x: x, y: y, z: z)
-        g.position = (wrist + elbow) * 0.5 + y * Tuning.gauntletLift
-        g.scale = SIMD3<Float>(length / 0.24, 1, 1)
-        // The screen's lights: one per hand slot, lit when you can afford that card.
-        let look = (0..<4).map { i -> String in
-            guard let kind = hand[i] else { return "0" }
-            return energy >= Float(kind.cost) - 0.001 ? "2" : "1"
-        }.joined()
-        if look != armDeck.pipLook {
-            armDeck.pipLook = look
-            for (i, pip) in armDeck.pips.enumerated() {
-                let state = look[look.index(look.startIndex, offsetBy: i)]
-                pip.model?.materials = [Models.glow(Palette.cyan, opacity: state == "2" ? 1 : state == "1" ? 0.3 : 0.08)]
-            }
-        }
-    }
-
-    private func gauntletRoot() -> Entity {
-        if let g = armDeck.gauntlet, g.parent === root { return g }
-        let g = Entity()
-        g.name = "gauntlet"
-        // 24 cm long along x (wrist at +x), its face toward +y; stretched to your forearm.
-        if let art = Art.instance("Gauntlet", team: .player) {
-            g.addChild(art)
-        } else {
-            let armor = Models.metal(UIColor(red: 0.26, green: 0.28, blue: 0.34, alpha: 1), roughness: 0.28, metallic: 0.85)
-            Models.add(g, Models.box(1, 1, 1, corner: 0.002), armor, at: SIMD3<Float>(0, 0, 0), scale: SIMD3<Float>(0.24, 0.008, 0.05))
-        }
-        // The wrist screen's four lights.
-        armDeck.pips = (0..<4).map { i in
-            Models.add(g, Models.box(1, 1, 1), Models.glow(Palette.cyan, opacity: 0.3),
-                       at: SIMD3<Float>(0.064 + Float(i) * 0.0105, 0.0062, -0.002), scale: SIMD3<Float>(0.008, 0.0008, 0.016))
-        }
-        armDeck.pipLook = ""
-        root.addChild(g)
-        armDeck.gauntlet = g
-        return g
     }
 }
