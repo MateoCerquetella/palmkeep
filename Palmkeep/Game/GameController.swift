@@ -57,7 +57,7 @@ struct BattleResult: Equatable {
 struct BattleStats {
     var flicks = 0, ringOuts = 0, deployed = 0, strikes = 0, bestCombo = 0, supplies = 0, crateBombs = 0
     var bombTosses = 0, hacks = 0, elites = 0, interrupts = 0, pitDrops = 0
-    /// Rocks thrown, and robots they finished off.
+    /// Rocks shot, and robots they finished off.
     var rocks = 0, rockKills = 0
 }
 
@@ -194,7 +194,7 @@ final class GameController {
     /// Off in the headless placement checks, which place the board themselves.
     static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
-    /// When the tutorial stops waiting for you to throw a rock.
+    /// When the tutorial stops waiting for you to use the slingshot.
     @ObservationIgnored var tutorialRockEnds: Float = 0
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
     @ObservationIgnored var mounted: [String: Entity] = [:]
@@ -262,11 +262,8 @@ final class GameController {
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
     /// Buzzsaws rolling down the board.
     @ObservationIgnored var saws: [Buzzsaw] = []
-    /// Your rocks, the bin beside your core they come up in, and the seconds toward the next
-    /// (GameController+Rocks).
-    @ObservationIgnored var rocks: [Rock] = []
-    @ObservationIgnored var rockBin: Entity?
-    @ObservationIgnored var rockTimer: Float = 0
+    /// The slingshot on your core and its three rocks (GameController+Sling).
+    @ObservationIgnored var sling: Sling?
     /// Moving maps: seconds into the fight, the shutters' doors, the Grinder's belt.
     @ObservationIgnored var mapClock: Float = 0
     @ObservationIgnored var pitDoors: [PitDoors] = []
@@ -559,8 +556,7 @@ final class GameController {
 
 // MARK: - Hand state
 
-/// A fingertip held on your thumb, then snapped off it. The middle finger's is the flick, the
-/// index finger's is the rock throw: the same move, the same feel, one piece of code.
+/// The flick: a fingertip held on your thumb, then snapped off it.
 struct FingerSnap {
     private var motion = MotionSampler()
     /// The fingertip is on the thumb.
@@ -611,10 +607,50 @@ struct FingerSnap {
     }
 }
 
+/// Thumb and index finger closing on something, and opening again. What they close on has a size:
+/// held by its sides, a rock keeps the fingertips a few centimetres apart. So what counts is the
+/// movement, together by a good centimetre and later apart by nearly two, not one fixed gap.
+struct Pinch {
+    enum Change { case closed, opened }
+
+    private(set) var isClosed = false
+    private var gap: Float = 0
+    /// The widest gap lately while open, the narrowest while closed. Both creep toward the gap as
+    /// it is, so fingers that drift are neither closing nor letting go.
+    private var widest: Float = 0
+    private var narrowest: Float = 1
+
+    /// Closed, but on their way apart.
+    var isOpening: Bool { isClosed && gap > narrowest + 0.006 }
+
+    /// One frame. Returns what just happened, if anything did.
+    mutating func track(_ gap: Float, dt: Float) -> Change? {
+        self.gap = gap
+        if isClosed {
+            narrowest = min(gap, narrowest + 0.01 * dt)
+            guard gap > narrowest + 0.015 || gap > 0.06 else { return nil }
+            isClosed = false
+            widest = gap
+            return .opened
+        }
+        widest = max(gap, widest - 0.03 * dt)
+        guard gap < 0.012 || gap < 0.036 && widest - gap > 0.012 else { return nil }
+        close(at: gap)
+        return .closed
+    }
+
+    /// They're closed, whatever it looked like from here (the system saw a pinch).
+    mutating func close(at gap: Float) {
+        self.gap = gap
+        isClosed = true
+        narrowest = gap
+    }
+}
+
 struct HandRuntime {
-    /// The flick's finger, and the rock throw's.
+    /// The flick's finger.
     var middle = FingerSnap()
-    var index = FingerSnap()
-    /// Thumb and index are together (for the moment they close on a rock).
-    var isPinching = false
+    /// Thumb and index finger (the slingshot), and how the spot between them moves.
+    var pinch = Pinch()
+    var reach = MotionSampler()
 }

@@ -49,7 +49,7 @@ extension GameController {
         tutorialStep = nil
         // Last Stand has no enemy base: they come through a gate instead.
         for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) }
-        buildRocks()
+        buildSling()
         applyBulwark()
         rollMap(seed: nextMapSeed)
         buildPits()
@@ -189,7 +189,7 @@ extension GameController {
         projectiles.removeAll()
         pendingSpells.removeAll()
         clearSaws()
-        clearRocks()
+        clearSling()
         closeBreach(sealed: false)
         clearClosedBreaches()
         clearTrophy()
@@ -234,15 +234,11 @@ extension GameController {
         }
         if level.tutorial && !progress.tutorialDone {
             beginTutorial()
-        } else if !Prefs.bool(Prefs.threwRock, default: false) {
-            // Until you've thrown one: what the bin beside your core is for.
-            popup("ROCKS", at: Layout.rockBin + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .cyan,
-                  detail: GameController.rockHint(hands: tracking.handTrackingAvailable), life: 9)
+        } else if !Prefs.bool(Prefs.usedSling, default: false) {
+            // Until you've shot one: what's on top of your core.
+            popup("SLINGSHOT", at: Layout.slingRest + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .cyan,
+                  detail: Self.slingHint, life: 9)
         }
-    }
-
-    static func rockHint(hands: Bool) -> String {
-        hands ? "pinch one, line it up, flick it off your thumb" : "look at them and tap to throw one"
     }
 
     func retry() { prepareLevel(levelID) }
@@ -368,7 +364,7 @@ extension GameController {
         tickTutorial(dt: dt)
         Profile.measure("flicks") {
             updateFlicks(dt: dt)
-            updateRocks(dt: dt)
+            updateSling(dt: dt)
         }
         Profile.measure("combat") { updateCombat(dt: dt) }
         Profile.measure("map") { tickMap(dt: dt) }
@@ -381,7 +377,7 @@ extension GameController {
         Profile.measure("spells") {
             updateSpells(dt: dt)
             updateSaws(dt: dt)
-            moveRocks(dt: dt)
+            moveSling(dt: dt)
         }
     }
 
@@ -512,6 +508,8 @@ extension GameController {
         let tone: Popup.Tone = scorer == .player ? .gold : .red
         let at = c.position + SIMD3<Float>(0, 0.08, 0)
         if c.role == .core {
+            // The slingshot goes down with the core it stands on.
+            if scorer == .enemy { clearSling() }
             if scorer == .player { playerStars = 3 } else { enemyStars = 3 }
             popup(scorer == .player ? "CORE DESTROYED" : "CORE LOST", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: tone, life: 2.5)
             slowMo = (1.4, 0.2)
@@ -653,7 +651,7 @@ extension GameController {
                 c.entity.removeFromParent()
             }
         }
-        for rock in rocks where rock.place == .air { rock.move(to: .gone) }
+        for rock in sling?.rocks ?? [] where rock.place == .air { rock.move(to: .gone) }
     }
 
     // MARK: - Upgrades

@@ -6,7 +6,7 @@ import simd
 /// A sniper nest on your furniture: one of their gunbots sets up on a seat, a shelf or a side
 /// table (or a hovering platform beside the board when ARKit found none) and takes aimed shots at your
 /// troops. A red mark closes on the one it's aiming at and its lens glints. Flick it off its perch, hit it
-/// with a rock, or look at it and pinch.
+/// with the slingshot, or look at it and pinch.
 @MainActor
 final class Nest {
     let sniper: Combatant

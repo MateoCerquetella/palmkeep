@@ -146,34 +146,30 @@ enum Demo {
         game.photoFreeze = false
     }
 
-    /// A rock pinched out of the bin and lined up with a robot, then on its way.
-    private static func rockShots(_ game: GameController) async {
-        guard let board = game.board else { return }
-        let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, 0), cardLevel: 1).first
-        target?.stats.speed = 0
-        game.refillRocks()
+    /// The slingshot drawn back between finger and thumb, on a robot, then its rock landing.
+    private static func slingShots(_ game: GameController) async {
+        guard let board = game.board,
+              let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, -0.02), cardLevel: 1).first else { return }
+        target.stats.speed = 0
+        game.buildSling()
         game.handGlowOn = true
         try? await Task.sleep(for: .seconds(0.8))
-        func hold(_ p: SIMD3<Float>, pinching: Bool, for seconds: Double) async {
-            game.tracking.injectHands(left: nil, right: HandPose(demoPinchAt: p, closed: pinching))
+        func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Double) async {
+            game.tracking.injectHands(left: nil, right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed))
             try? await Task.sleep(for: .seconds(seconds))
         }
-        let bin = board.convert(position: Layout.rockCradle(1), to: nil)
-        await hold(bin, pinching: false, for: 0.3)
-        await hold(bin, pinching: true, for: 0.3)
-        if let target {
-            // Between your eyes and the robot, low enough to see both.
-            let eye = game.viewer().eye
-            let at = eye + (board.convert(position: target.aimPoint, to: nil) - eye) * 0.42 - SIMD3<Float>(0, 0.035, 0)
-            for k in 1...8 { await hold(lerp(bin, at, Float(k) / 8), pinching: true, for: 0.06) }
-            await hold(at, pinching: true, for: 0.35)
-            await shot("3d-rock", game)
+        let rest = Layout.slingRest, back = game.slingDraw(for: target.position)
+        await hold(rest, closed: false, for: 0.3)
+        await hold(rest, closed: true, for: 0.3)
+        for k in 1...8 { await hold(lerp(rest, back, Float(k) / 8), closed: true, for: 0.06) }
+        await hold(back, closed: true, for: 0.4)
+        await shot("3d-slingshot", game)
+        await hold(back, closed: false, for: 0.1)
+        for _ in 0..<40 where game.stats.rocks > 0 && game.sling?.rocks.contains(where: { $0.place == .air }) == true {
+            try? await Task.sleep(for: .seconds(0.02))
         }
-        if let rock = game.rock(inHand: 1) {
-            game.throwRock(rock, velocity: board.convert(direction: SIMD3<Float>(0, 0.3, -2), to: nil), charge: 1)
-            try? await Task.sleep(for: .seconds(0.14))
-            await shot("3e-rock-thrown", game)
-        }
+        try? await Task.sleep(for: .seconds(0.06))
+        await shot("3e-rock-lands", game)
         game.handGlowOn = false
         game.tracking.injectHands(left: nil, right: nil)
     }
@@ -208,7 +204,7 @@ enum Demo {
             game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
-            await rockShots(game)
+            await slingShots(game)
             // Your cards on your arm: lend it a left forearm, raised in front of you.
             game.tracking.injectHandsAuthorized(true)
             let (eye, look) = game.viewer()

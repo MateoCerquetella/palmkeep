@@ -5,7 +5,7 @@ import simd
 
 /// A hole the Rogue AI burns into one of your real walls. Robots pour out of it and leap or fly
 /// to the board until it closes; look at it and pinch (or touch it) to seal it early for a flick,
-/// or throw a rock into it.
+/// or shoot a rock into it.
 @MainActor
 final class Breach {
     let entity: Entity

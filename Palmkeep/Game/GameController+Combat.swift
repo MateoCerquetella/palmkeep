@@ -295,11 +295,9 @@ extension GameController {
         }
     }
 
-    /// What robots walk round and nothing can be built on: the standing buildings and your rock bin.
+    /// What robots walk round and nothing can be built on: the standing buildings.
     var solids: [(at: SIMD2<Float>, radius: Float)] {
-        var solids = combatants.filter { $0.isStructure && $0.isAlive }.map { (at: $0.flat, radius: $0.stats.radius) }
-        if rockBin != nil { solids.append((at: Layout.rockBin.xz, radius: 0.028)) }
-        return solids
+        combatants.filter { $0.isStructure && $0.isAlive }.map { (at: $0.flat, radius: $0.stats.radius) }
     }
 
     /// Pushes friends apart so squads spread out instead of stacking.

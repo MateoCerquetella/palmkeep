@@ -66,11 +66,14 @@ struct ArenaView: View {
                 }
                 .onEnded { value in game.handleDragEnded(on: value.entity) }
         )
-        // Your rocks: look at the bin and pinch, and one jumps to your fingers the moment they close.
+        // The slingshot on your core: it's in your fingers the moment they close.
         .simultaneousGesture(
             DragGesture(minimumDistance: 0)
                 .targetedToAnyEntity()
-                .onChanged { value in game.pinchRocks(on: value.entity) }
+                .onChanged { value in
+                    game.dragSling(on: value.entity, to: value.convert(value.location3D, from: .local, to: .scene))
+                }
+                .onEnded { _ in game.endSlingDrag() }
         )
         // Look at the board and pinch with both hands, then pull apart or together: resize it.
         .simultaneousGesture(

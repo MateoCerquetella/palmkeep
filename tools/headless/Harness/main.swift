@@ -453,12 +453,12 @@ func tutorialChecks() {
         g.tapFlick(robot)
         w.step()
     }
-    check(g.tutorialStep == 2 && g.popups.contains { $0.text == "THROW A ROCK" }, "then on to the rocks")
+    check(g.tutorialStep == 2 && g.popups.contains { $0.text == "SLINGSHOT" }, "then on to the slingshot")
     w.idle(2)
-    check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to throw at, and the AI still waiting")
-    g.tapRocks()
+    check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to shoot at, and the AI still waiting")
+    if let robot = w.enemies.first { g.shootRock(at: robot) }
     w.step()
-    check(g.tutorialStep == nil && g.ai.enabled, "one throw and the battle is on")
+    check(g.tutorialStep == nil && g.ai.enabled, "one shot and the battle is on")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
     w.idle(3)
     check(g.progress.tutorialDone, "the tutorial is done for good")
@@ -2342,8 +2342,8 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     var think: Float = 0
     var lane = Int.random(in: 0...2)
     var shotsTaken = Set<String>()
-    // Picking a rock up and lining it up takes a skilled hand about this long.
-    var nextThrow: Double = 0
+    /// Their robots within a rock's blast of `c`: worth one of your three when it's a crowd or a big one.
+    func crowd(_ c: Combatant) -> Int { w.enemies.filter { simd_distance($0.flat, c.flat) < Tuning.rockBlastRadius }.count }
     // Last Stand's eight waves run longer than a battle's clock.
     while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
@@ -2356,12 +2356,12 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
             think = Float.random(in: 2...4)
             // Now and then they notice the room: a sniper, a breach, a robot climbing back.
             if Float.random(in: 0...1) < 0.3 { handleRoom(g) }
-            // Or they use a hand on the board: a flick at one that's close, or a rock.
+            // Or they use a hand on the board: a flick at one that's close, or now and then the slingshot.
             if Float.random(in: 0...1) < 0.3 {
-                if let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Bool.random() {
+                if let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Float.random(in: 0...1) < 0.7 {
                     g.tapFlick(r)
-                } else if !w.enemies.isEmpty {
-                    g.tapRocks()
+                } else if let r = w.enemies.filter(\.isTargetable).randomElement() {
+                    g.shootRock(at: r)
                 }
             }
             if let i = (0..<4).filter({ g.hand[$0] != nil && g.energy >= Float(g.hand[$0]!.cost) }).randomElement() {
@@ -2386,10 +2386,10 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
                 g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(side, 0, -0.3), to: nil) * 2)
                 if shots && !shotsTaken.contains("flick") { shotsTaken.insert("flick"); Snapshot.queue("03-flick", w, after: 0.3) }
             }
-            // A rock for whatever has come furthest.
-            if w.time > nextThrow, w.enemies.contains(where: { $0.position.z > -0.08 && $0.isTargetable }) {
-                nextThrow = w.time + 1.5
-                g.tapRocks()
+            // One of the three rocks for a crowd, or a big one closing in.
+            if let r = w.enemies.filter({ $0.position.z > -0.15 && $0.isTargetable }).max(by: { crowd($0) < crowd($1) }),
+               crowd(r) >= 3 || r.stats.heavy && r.position.z > 0 {
+                g.shootRock(at: r, full: true)
             }
             let threats = w.enemies.filter { $0.position.z > -0.02 }
             if let lead = threats.max(by: { $0.position.z < $1.position.z }) {
@@ -2601,8 +2601,9 @@ func main() {
         battleChecks()
         overtimeChecks()
         flickChecks()
-        rockChecks()
-        rockRoomChecks()
+        pinchChecks()
+        slingChecks()
+        slingRoomChecks()
         gripChecks()
         difficultyChecks()
         canalChecks()

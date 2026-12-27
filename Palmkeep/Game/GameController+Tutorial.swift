@@ -3,7 +3,7 @@ import RealityKit
 import simd
 
 /// Level 1's first run teaches by showing: a ghost fingertip drags a card onto the board, two
-/// robots walk in and a gold ring says "flick me", then a ring round the bin says "throw one".
+/// robots walk in and a gold ring says "flick me", then the fingertip pulls the slingshot back.
 /// Two short words each, no paragraphs.
 extension GameController {
     func beginTutorial() {
@@ -63,16 +63,22 @@ extension GameController {
                 tutorialStep = 2
                 tutorialRockEnds = battleTime + 25
                 for p in popups where p.style == .hint { removePopup(p.id) }
-                popup("THROW A ROCK", at: Layout.rockBin + SIMD3<Float>(0, 0.06, 0), style: .hint, tone: .gold,
-                      detail: GameController.rockHint(hands: tracking.handTrackingAvailable))
+                tutorialProps.forEach { $0.removeFromParent() }
+                let finger = Models.ghostFinger()
+                board?.addChild(finger)
+                tutorialProps = [finger]
+                popup("SLINGSHOT", at: Layout.slingRest + SIMD3<Float>(0, 0.06, 0), style: .hint, tone: .gold, detail: Self.slingHint)
             }
         case 2:
-            if let cue = tutorialProps.first {
-                cue.position = Layout.rockBin + SIMD3<Float>(0, 0.002, 0)
-                let pulse = 1 + sin(t * 7) * 0.12
-                cue.scale = SIMD3<Float>(0.044 * pulse, 1, 0.044 * pulse)
+            // The ghost fingertip closes on the rock, draws it back and lets go. Not while your own hand is on it.
+            if let finger = tutorialProps.first {
+                let k = (t * 0.55).truncatingRemainder(dividingBy: 1)
+                let e = min(max((k - 0.15) / 0.55, 0), 1)
+                finger.position = Layout.slingRest + SIMD3<Float>(0, -0.015, 0.085) * (e * e * (3 - 2 * e))
+                finger.scale = SIMD3<Float>(repeating: k < 0.8 ? 1 : max(0.01, 1 - (k - 0.8) * 8))
+                finger.isEnabled = sling?.grip == nil
             }
-            // Always something to throw it at.
+            // Always something to shoot at.
             if !combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isAlive }) {
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.1), cardLevel: 1, count: 2)
             }

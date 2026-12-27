@@ -522,6 +522,37 @@ def s_rockHit():
     return finish(reverb(x, wet=0.12, size=0.35, decay=0.7, tail=0.06), D, sat=1.7)
 
 
+def s_slingStretch():
+    """One notch of the slingshot's bands taking the strain: a short rubbery creak, rising."""
+    D = 0.13
+    slips = [0.0] * n(D)
+    t, gap = 0.004, 0.011
+    while t < 0.085:  # rubber sticks and slips, faster and faster
+        tick = mul(svf(noise(0.012, R), 1150 + 5200 * t, 3.2, "bp"), perc(0.012, 0.0004, 0.0028))
+        i0, g = n(t), R.uniform(0.55, 1.0)
+        for i, v in enumerate(tick):
+            if i0 + i < len(slips):
+                slips[i0 + i] += v * g
+        t += gap * R.uniform(0.8, 1.2)
+        gap = max(0.004, gap * 0.86)
+    pull = mul(osc(seg([(0, 210), (0.09, 330), (D, 340)], D, "exp"), D, "saw"), seg([(0, 0), (0.03, 1), (0.09, 0.7), (D, 0)], D))
+    pull = svf(pull, 900, 1.4, "lp")
+    x = mix((norm(slips), 1.0), (norm(pull), 0.28))
+    return finish(reverb(x, wet=0.05, size=0.2, decay=0.6, tail=0.02), D, loud=-21, fade=0.02)
+
+
+def s_slingShot():
+    """The bands let go: a hard elastic slap, the twang behind it and the rock leaving."""
+    D = 0.42
+    slap = mix((burst(0.02, 1800, 11000, 0.0002, 0.0035), 1.0), (thump(330, 95, 0.12, glide=0.02, decay=0.03, click=0.2), 0.9))
+    wobble = [f * (1 + 0.05 * math.exp(-i / RATE / 0.09) * math.sin(TAU * 26 * i / RATE)) for i, f in enumerate(seg([(0, 262), (0.05, 176), (D, 158)], D, "exp"))]
+    twang = mix((osc(wobble, D, "saw"), 1.0), (osc([v * 2.01 for v in wobble], D, "saw"), 0.4))
+    twang = mul(svf(twang, seg([(0, 4200), (0.08, 1300), (D, 420)], D, "exp"), 1.6, "lp"), perc(D, 0.0008, 0.085))
+    rush = mul(sweep_noise(D, [(0, 900), (0.1, 3600), (D, 1100)], q=1.4), seg([(0, 0), (0.02, 0.25), (0.1, 1), (D, 0)], D))
+    x = mix((norm(slap), 1.0), (norm(twang), 0.62), (rush, 0.42))
+    return finish(reverb(x, wet=0.09, size=0.3, decay=0.65, tail=0.05), D, loud=-12, sat=1.6)
+
+
 def s_whoosh():
     D = 0.3
     air = mul(sweep_noise(D, [(0, 500), (0.15, 2600), (D, 800)], q=1.3), seg([(0, 0), (0.13, 1), (D, 0)], D))
@@ -596,6 +627,7 @@ SOUNDS = {
     "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
     "build": s_build, "roar": s_roar, "upgrade": s_upgrade, "rockPick": s_rockPick, "rockHit": s_rockHit,
+    "slingStretch": s_slingStretch, "slingShot": s_slingShot,
 }
 
 if __name__ == "__main__":

@@ -183,9 +183,9 @@ extension GameController {
         tryDeploy(slot: i, at: drop)
     }
 
-    /// Lets go of whatever is carried (a card, a rock) without playing it.
+    /// Lets go of whatever is carried (a card, the slingshot) without playing it.
     func cancelDrag() {
-        dropRocks()
+        dropSling()
         for slot in cards { slot?.carried = nil }
         activeSlot = nil
         hideGhost()

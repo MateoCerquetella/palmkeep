@@ -33,8 +33,6 @@ enum FakeArt {
             + Art.propNames {
             Art.install(model(name, joints: []), as: name)
         }
-        // The rock bin's lights go on and off one by one.
-        Art.install(model("RockBin", joints: (0..<3).map { ("BinLight\($0)", nil, SIMD3(Float($0 - 1) * 0.019, -0.02, 0.006), .zero) }), as: "RockBin")
     }
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)

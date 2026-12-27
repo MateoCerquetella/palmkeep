@@ -26,8 +26,8 @@ extension GameController {
         }
         let poses = [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            // A hand with a rock in it is busy.
-            guard let pose = poses[i], rock(inHand: i) == nil else {
+            // A hand on the slingshot is busy.
+            guard let pose = poses[i], !isSlinging(i) else {
                 hands[i].middle.cancel()
                 continue
             }
@@ -288,7 +288,7 @@ extension GameController {
         play(.zap, at: c.position)
     }
 
-    /// Where a charged flick or rock lands: every robot of `team` close by is stunned (but the one it came down on).
+    /// Where a charged flick lands: every robot of `team` close by is stunned (but the one it came down on).
     func chargedShock(at p: SIMD3<Float>, team: Team, sparing struck: Combatant) {
         effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: Tuning.chargedStunRadius, color: Palette.magenta, life: 0.4)
         effects.sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: Palette.magenta, count: 10, speed: 0.12)
@@ -325,8 +325,8 @@ extension GameController {
             sealBreach()
             return
         }
-        if let rockBin, activeSlot == nil, isEntity(entity, inside: rockBin) {
-            tapRocks()
+        if let sling, activeSlot == nil, isEntity(entity, inside: sling.pouch) {
+            tapSling()
             return
         }
         // A supply crate: pinch it and it's yours.

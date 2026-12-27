@@ -48,7 +48,8 @@ extension GameController {
             let team: Team = k < 3 ? .player : .enemy
             let slot = k % 3
             let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
-            bar.position = spot + SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0)
+            // Yours clears the slingshot on top of your core.
+            bar.position = spot + SIMD3<Float>(0, k == 1 ? 0.165 : slot == 1 ? 0.135 : 0.125, 0)
             // A fallen building's wreck says it all: its bar goes.
             // Last Stand has no enemy base to show.
             bar.isEnabled = shown && value > 0 && (team == .player || siege == nil)

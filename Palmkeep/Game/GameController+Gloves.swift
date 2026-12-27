@@ -5,8 +5,8 @@ import simd
 
 /// A cyberpunk glove drawn over one tracked hand: armour plates along each finger bone with a
 /// neon edge, lit joints and fingertips, a back plate whose lights show your flick charges, and
-/// a wrist bracer. The fingertips that flick (or hold a rock) go gold when a flick is loaded and pulse
-/// magenta once it's charged. Everything sits a centimetre toward your eyes so your real hand can't hide it.
+/// a wrist bracer. The fingertips that flick (or pull the slingshot) go gold when it's ready to let
+/// go and pulse magenta at full charge. Everything sits a centimetre toward your eyes so your real hand can't hide it.
 @MainActor
 final class Glove {
     var root: Entity?
@@ -138,12 +138,13 @@ extension GameController {
         for k in bones.count..<glove.plates.count {
             glove.plates[k].isEnabled = false; glove.strips[k].isEnabled = false; glove.joints[k].isEnabled = false
         }
-        // Fingertips: the thumb and the finger on it (the middle for a flick, the index with a rock) show the snap's state.
-        let throwing = rock(inHand: i) != nil
-        let snap = throwing ? hands[i].index : hands[i].middle
-        let finger = throwing ? 1 : 2
-        let charged = snap.isCharged
-        let state = flickCharges == 0 && !zeroG && !throwing ? "empty" : (charged ? "charged" : (snap.loaded ? "loaded" : "idle"))
+        // Fingertips: the thumb and the finger on it (the middle for a flick, the index on the slingshot) show what's ready.
+        let slinging = isSlinging(i)
+        let finger = slinging ? 1 : 2
+        let snap = hands[i].middle
+        let charged = slinging ? sling?.aim?.isFull ?? false : snap.isCharged
+        let loaded = slinging ? sling?.aim != nil : snap.loaded
+        let state = flickCharges == 0 && !zeroG && !slinging ? "empty" : (charged ? "charged" : (loaded ? "loaded" : "idle"))
         let tipColor: UIColor = state == "charged" ? Palette.magenta : (state == "loaded" ? Palette.gold : (state == "empty" ? Palette.smoke : Palette.cyan))
         for (c, chain) in chains.prefix(5).enumerated() {
             guard let last = chain.last else { continue }
@@ -153,7 +154,7 @@ extension GameController {
             let pulse: Float = charged && flicking ? 1 + 0.35 * sin(Float(clock) * 18) : 1
             tip.scale = SIMD3<Float>(repeating: (flicking ? 0.0052 : 0.0038) * pulse)
         }
-        let look = state + (throwing ? "-rock" : "")
+        let look = state + (slinging ? "-sling" : "")
         if look != glove.look {
             glove.look = look
             for (c, tip) in glove.tips.enumerated() {
