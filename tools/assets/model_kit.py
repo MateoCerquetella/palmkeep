@@ -90,9 +90,13 @@ class Shape:
 
     @contextmanager
     def child(self, name, pivot=(0, 0, 0)):
-        """Parts made inside become a child object of their own, turning about pivot (model space, mm)."""
-        self.nodes.append((name, Vector(pivot)))
-        before, self.current = self.current, len(self.nodes) - 1
+        """Parts made inside become a child object of their own, turning about pivot (model space, mm). A name
+        used before carries on with that child."""
+        known = next((i for i, n in enumerate(self.nodes) if n and n[0] == name), None)
+        if known is None:
+            self.nodes.append((name, Vector(pivot)))
+            known = len(self.nodes) - 1
+        before, self.current = self.current, known
         yield
         self.current = before
 
@@ -243,6 +247,56 @@ class Shape:
                 paints.append(colour)
         self.solid(verts, faces, paints, **({"sharp": 50, "curved": True} | kw))
 
+    def pod(self, rx, ry, rz, paint, n=16, rings=8, square=0.0, low=-90.0, high=90.0, turn=0.0, **kw):
+        """A rounded body round the current origin: an egg (square 0) to a soft-cornered box (0.7), cut flat at
+        the latitudes low and high (degrees). paint: a name, or one per ring from the bottom up."""
+        sides = [2 * math.pi * i / n + math.radians(turn) for i in range(n)]
+        verts, rows = [], []
+        for k in range(rings + 1):
+            tilt = math.radians(low + (high - low) * k / rings)
+            if abs(math.cos(tilt)) < 1e-4:
+                rows.append([len(verts)] * n)
+                verts.append((0, 0, rz * math.copysign(1, tilt)))
+            else:
+                rows.append(list(range(len(verts), len(verts) + n)))
+                verts += [egg(rx, ry, rz, a, tilt, square) for a in sides]
+        bands = paint if isinstance(paint, list) else [paint] * rings
+        faces, paints = [], []
+        for a, b, colour in zip(rows, rows[1:], bands):
+            for i in range(n):
+                f = list(dict.fromkeys((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])))
+                if len(f) > 2:
+                    faces.append(tuple(f))
+                    paints.append(colour)
+        for row, flip, colour in ((rows[0], True, bands[0]), (rows[-1], False, bands[-1])):
+            if len(set(row)) > 2:
+                faces.append(tuple(row[::-1] if flip else row))
+                paints.append(colour)
+        self.solid(verts, faces, paints, **({"sharp": 50, "curved": True, "foot": True, "bevel": 0.4} | kw))
+
+    def plate(self, rx, ry, rz, thick, paint, across=(-150.0, -30.0), up=(-20.0, 45.0), n=8, rings=4, square=0.0, **kw):
+        """A piece of a pod's shell with a thickness, for armour, visors and lids. across: from and to round the
+        vertical axis (degrees; -90 is the front, 0 is +X), up: from and to in latitude. It grows inward."""
+        verts = []
+        for t in (0.0, thick):
+            for k in range(rings + 1):
+                tilt = math.radians(up[0] + (up[1] - up[0]) * k / rings)
+                verts += [egg(rx - t, ry - t, rz - t, math.radians(across[0] + (across[1] - across[0]) * i / n), tilt, square)
+                          for i in range(n + 1)]
+        w, layer = n + 1, (n + 1) * (rings + 1)
+        faces = []
+        for k in range(rings):
+            for i in range(n):
+                a = k * w + i
+                faces += [(a, a + 1, a + w + 1, a + w), (layer + a, layer + a + w, layer + a + w + 1, layer + a + 1)]
+        for i in range(n):
+            for a, b in ((i, i + 1), (rings * w + i + 1, rings * w + i)):
+                faces.append((b, a, layer + a, layer + b))
+        for k in range(rings):
+            for a, b in ((k * w + w, k * w), (k * w + n, k * w + w + n)):
+                faces.append((b, a, layer + a, layer + b))
+        self.solid(verts, faces, paint, **({"sharp": 50, "curved": True, "foot": True, "bevel": min(0.4, thick * 0.35)} | kw))
+
     def tube(self, points, r, paint, sides=6, smooth=4, **kw):
         """A pipe or cable through points; smooth: how many pieces each bend is drawn in."""
         p = [Vector(q) for q in points]
@@ -305,6 +359,14 @@ FRONT = ((1, 0, 0), (0, 0, 1), (0, -1, 0))
 SIDE = ((0, 1, 0), (0, 0, 1), (1, 0, 0))
 
 
+def egg(rx, ry, rz, a, tilt, square):
+    """A point on a pod: longitude a, latitude tilt (radians)."""
+    def soft(v):
+        return math.copysign(abs(v) ** (1 - square), v)
+    c = soft(math.cos(tilt))
+    return (rx * c * soft(math.cos(a)), ry * c * soft(math.sin(a)), rz * soft(math.sin(tilt)))
+
+
 def facing(axis, least=0.9):
     """A face test for inset: faces that look along axis."""
     a = Vector(axis).normalized()
@@ -313,11 +375,20 @@ def facing(axis, least=0.9):
 
 # MARK: From shape to finished model
 
-def drop_buried(shape, floor=True):
-    """Removes faces nobody can see: wholly inside another part, or lying on the board."""
+def drop_buried(shape, floor=True, jointed=False):
+    """Removes faces nobody can see: wholly inside another part, or lying on the board. jointed: the children
+    move about, so a part only hides what moves with it."""
     bm = shape.bm
     bm.normal_update()
-    tree = BVHTree.FromBMesh(bm, epsilon=0)
+    if jointed:
+        trees = {}
+        for k in range(len(shape.nodes)):
+            own = [f for f in bm.faces if f[shape.node] == k]
+            verts = {}
+            polys = [tuple(verts.setdefault(v, len(verts)) for v in f.verts) for f in own]
+            trees[k] = BVHTree.FromPolygons([v.co for v in verts], polys, epsilon=0)
+    else:
+        whole = BVHTree.FromBMesh(bm, epsilon=0)
     rays = [Vector(v).normalized() for v in ((0.31, 0.22, 0.92), (-0.73, 0.41, 0.55), (0.52, -0.80, 0.30))]
     gone = []
     for f in bm.faces:
@@ -328,6 +399,7 @@ def drop_buried(shape, floor=True):
         if floor and n.z < -0.99 and c.z < 0.02:
             gone.append(f)
             continue
+        tree = trees[f[shape.node]] if jointed else whole
         probes = [c] + [c + (v.co - c) * 0.94 for v in f.verts] + \
             [c + ((a.co + b.co) / 2 - c) * 0.94 for a, b in zip(f.verts, f.verts[1:] + f.verts[:1])]
         for p in probes:
@@ -483,9 +555,9 @@ def select_only(objects):
     layer.objects.active = objects[0]
 
 
-def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, stone=False, floor=True):
+def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, stone=False, floor=True, jointed=False):
     """Turns a Shape into objects in a collection called name: an unwrapped, baked body plus flat accents."""
-    dropped = drop_buried(shape, floor)
+    dropped = drop_buried(shape, floor, jointed)
     bm = shape.bm
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
     bm.normal_update()
