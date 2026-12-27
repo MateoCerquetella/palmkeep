@@ -1,6 +1,6 @@
 """Palmkeep's own models: every one is built here, in Blender, from nothing.
 
-Each model is a function (rock1, rock_bin, gauntlet, ..., the buildings in own_buildings.py and the ships in
+Each model is a function (rock1, gauntlet, ..., the buildings in own_buildings.py and the ships in
 own_ships.py) that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py). build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
@@ -32,7 +32,7 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 
-from own_buildings import core, enemy_core, enemy_tower, gun_tower, turret, wreck  # noqa: E402
+from own_buildings import core, enemy_core, enemy_tower, gun_tower, sling, sling_pouch, turret, wreck  # noqa: E402
 from own_ships import gunship, raider  # noqa: E402
 from model_kit import FRONT, LIGHT, MM, PAINTS, SIDE, Shape, export, facing, finish, flat_material, select_only  # noqa: E402
 
@@ -197,71 +197,6 @@ def rock3():
 
 
 # MARK: The rock bin
-
-def rock_bin():
-    """An open hopper with three cradles. A stone's centre rests at x = -19, 0, 19, y = 0, z = 13.5; it
-    comes up through the hatch under the cradle. Open to the player (front, -Y) and above."""
-    s = Shape(2)
-    s.extrude([(-31, -17), (-27, -21.5), (27, -21.5), (31, -17), (31, 18), (27, 22), (-27, 22), (-31, 18)], 3.2, "grey", bevel=0.7)
-    with s.at(0, -0.5, 3.2):
-        s.box(55, 35, 0.5, "dark", bevel=0)
-    for side in (-1, 1):
-        with s.at(scale=(side, 1, 1)):
-            # Side wall, low by your fingers and rising to the back, ribbed outside.
-            with s.at(28.2), s.frame(*SIDE):
-                s.extrude([(-17.5, 2), (-17, 7.6), (-7, 8.6), (5, 12.5), (12, 18), (21, 18.6), (21, 2)], 2.4, "hull", bevel=0.7,
-                          inset=[(facing((0, 0, 1)), 2.0, -0.45, "grey")])
-            for y, z in ((-11.5, 7.6), (11.5, 16.2)):
-                with s.at(29.9, y, 1.5):
-                    s.box(1.6, 2.6, z - 1.5, "grey", bevel=0.35)
-            # Hinge block and bolt where the wall meets the lip.
-            with s.at(28.6, -18.6, 1.0):
-                s.box(4.4, 4.6, 7.2, "dark", bevel=0.7)
-                s.bolt(0, 0, 7.2, r=1.2)
-    # Back wall: three recessed bays, a rail in the side's colour on top.
-    with s.at(0, 21.2), s.frame(*FRONT):
-        s.extrude([(-29, 2), (29, 2), (29, 15.5), (25.5, 18.4), (-25.5, 18.4), (-29, 15.5)], 3.0, "hull", bevel=0.7)
-    for x in (-19, 0, 19):
-        with s.at(x, 18.4, 9.0), s.frame(*FRONT):
-            s.extrude([(-7.2, -4.2), (7.2, -4.2), (7.2, 3.6), (5.0, 5.6), (-5.0, 5.6), (-7.2, 3.6)], 0.9, "grey", bevel=0.35,
-                      inset=[(facing((0, 0, 1)), 1.1, -0.8, "dark")])
-        for dx in (-1, 1):  # two feed hoses from each bay into its cradle
-            s.tube([(x + 3.2 * dx, 17.6, 10.6), (x + 3.2 * dx, 14.4, 10.2), (x + 3.4 * dx, 11.0, 7.0), (x + 3.4 * dx, 8.2, 4.4)],
-                   1.1, "copper" if dx > 0 else "rubber", sides=5, smooth=2)
-    for x in (-9.5, 9.5):
-        with s.at(x, 18.0, 3.0):
-            s.box(2.6, 2.2, 15.6, "grey", bevel=0.45)
-    with s.at(0, 19.7, 18.0):
-        s.box(43, 2.9, 1.6, "accent", bevel=0.45)
-        for x in (-23.4, 23.4):
-            with s.at(x):
-                s.box(2.6, 3.6, 1.7, "steel", bevel=0.4)
-    # Front lip: a ramp you can see over, a lamp for each cradle set into it.
-    with s.at(-26.5), s.frame(*SIDE):
-        s.extrude([(-21.8, 1), (-21.8, 3.0), (-18.4, 6.6), (-15.6, 6.6), (-14.6, 2)], 53, "hull", bevel=0.5)
-    for i, x in enumerate((-19, 0, 19)):
-        with s.at(x, -20.1, 4.8, pitch=46.6):
-            s.box(11.4, 3.2, 0.55, "dark", bevel=0.25)
-            with s.child(f"BinLight{i}", (x, -20.1, 4.8)):
-                with s.at(0, 0, 0.3):
-                    s.box(8.6, 1.2, 0.6, "light", bevel=0.2)
-    for x in (-9.5, 9.5):
-        with s.at(x, -20.1, 4.8, pitch=46.6):
-            s.box(3.2, 3.0, 0.4, "grey", bevel=0.2)
-            s.bolt(0, 0, 0.4, r=0.95)
-    # Cradles.
-    for x in (-19, 0, 19):
-        with s.at(x, 0, 3.4):
-            s.prism(12, 6.2, 0.5, "dark", bevel=0)
-            for side in (-1, 1):  # the hatch's two leaves
-                with s.at(side * 2.75, 0, 0.3):
-                    s.box(5.0, 7.6, 0.5, "steel", bevel=0.25)
-            s.ring(10, 6.0, 8.8, 3.0, "grey", top0=6.8, top1=8.2, bevel=0.45)
-            for _ in s.around(3, start=30):
-                with s.at(8.0, 0, 0.4):
-                    s.box(2.7, 3.6, 4.8, "steel", top=(0.55, 0.75, 0.35, 0), bevel=0.45)
-    return s, dict(texture=512, ao=11.0, roughness=0.45, metallic=0.2)
-
 
 # MARK: The gauntlet
 
@@ -465,14 +400,14 @@ def supply_crate():
 
 # MARK: Build
 
-MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "RockBin": rock_bin, "Core": core, "EnemyCore": enemy_core,
+MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "Core": core, "Sling": sling, "SlingPouch": sling_pouch, "EnemyCore": enemy_core,
           "GunTower": gun_tower, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
           "ShipPlayer": gunship, "ShipEnemy": raider,
           "Gauntlet": gauntlet, "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
 
 
 # Where each one stands in the .blend, mm (a stone's origin is its middle, and a ship's: lifted off the floor).
-STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "RockBin": (0, -95, 0), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
+STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "Sling": (0, -95, -79), "SlingPouch": (40, -95, 13), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
           "Rock3": (-112, -95, 7.4), "Gauntlet": (0, -160, 20), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
           "EnemyCore": (0, 125, 0), "EnemyTower": (-90, 125, 0), "Turret": (90, 80, 0),
           "Wreck": (-150, 60, 0), "ShipPlayer": (155, 20, 12), "ShipEnemy": (155, 110, 12)}

@@ -123,6 +123,95 @@ def core():
     return s, dict(texture=1024, ao=16.0, roughness=0.42, metallic=0.2)
 
 
+# MARK: The slingshot on the player's core
+
+def sling():
+    """The fork that stands on the core's pylons, its origin the core's: two armoured prongs on the front pair,
+    tied by a yoke, and a cup on each of the back pair for the rocks that wait. The game hangs the pouch at
+    (0, -16, 118) and runs its bands from the rollers at (+-27, -10, 128); the rocks (r 10.5) sit in the cups
+    with their middles at (+-19.5, 19.5, 103)."""
+    s = Shape(15)
+    for side in (-1, 1):
+        with s.at(scale=(side, 1, 1)):
+            # Clamped over the front pylon's shoulder.
+            with s.at(yaw=-45), s.at(25.4, 0, 79.6):
+                s.box(11.6, 14.2, 9.4, "dark", top=(0.9, 0.94, -0.4, 0), bevel=0.7, foot=True)
+                with s.at(0.2, 0, 2.4):
+                    s.box(12.6, 15.4, 3.4, "grey", bevel=0.5, foot=True)
+                for y in (-5.4, 5.4):
+                    with s.at(6.2, y, 4.1), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):
+                        s.bolt(0, 0, 0, r=1.1, h=0.7)
+                with s.at(-0.6, 0, 9.0):
+                    s.prism(8, 6.2, 2.4, "steel", top=0.9, turn=22.5, bevel=0.5)
+            # The prong: a bone bent out and back in, with a joint at each bend.
+            a, b, c, d = (17.6, -17.6, 90.0), (25.6, -15.2, 101.5), (30.2, -12.2, 115.0), (27.0, -10.0, 128.0)
+            s.tube([a, b, c, d], 2.3, "dark", sides=8, smooth=3)
+            for p, r in ((b, 3.9), (c, 3.5)):
+                with s.at(p[0], p[1] - 3.3, p[2]), s.frame((1, 0, 0), (0, 0, -1), (0, 1, 0)):
+                    s.prism(12, r, 6.6, "steel", bevel=0.4, foot=True)
+                    with s.at(z=-0.5):
+                        s.prism(8, r * 0.55, 0.9, "dark", turn=22.5, bevel=0, foot=True)
+
+            def between(p, q, u, v):
+                return tuple(p[i] + (q[i] - p[i]) * u for i in range(3)), tuple(p[i] + (q[i] - p[i]) * v for i in range(3))
+
+            # Armour lapped up its outside, the side's colour on the last plate.
+            for (p, q), out, w, h, paint in (((a, b), (0.8, 0.1, -0.6), 9.4, 4.4, "hull"), ((b, c), (1, 0.1, -0.35), 8.4, 4.0, "hull"),
+                                             ((c, d), (1, 0.1, 0.25), 7.0, 3.6, "hull")):
+                e, g = between(p, q, 0.12, 0.90)
+                s.bar(e, g, w, h, paint, up=out, sink=-0.6, bevel=0.8, foot=True, top=(0.86, 0.74, 0, 0))
+            for (p, q), out, off in (((b, c), (1, 0.1, -0.35), -4.1), ((c, d), (1, 0.1, 0.25), -3.7)):
+                e, g = between(p, q, 0.28, 0.74)
+                s.bar(e, g, 3.4, 1.0, "accent", up=out, sink=off, bevel=0.3)
+            # A light up the edge that faces you.
+            e, g = between(b, c, 0.2, 0.84)
+            s.bar(e, g, 1.3, 0.9, "light", up=(0, -1, 0.2), sink=-1.9, bevel=0)
+            # The roller its band runs from.
+            with s.at(27.0, -14.6, 128.0), s.frame((1, 0, 0), (0, 0, -1), (0, 1, 0)):
+                s.lathe([(1.6, 0), (4.0, 0.6), (4.0, 2.2), (2.7, 3.2), (2.7, 6.0), (4.0, 7.0), (4.0, 8.6), (1.6, 9.2)], 12,
+                        ["steel", "hull", "hull", "dark", "hull", "hull", "steel"], bevel=0)
+                with s.at(z=-0.5):
+                    s.prism(12, 2.1, 0.8, "light", bevel=0, foot=True)
+            # A cup on the back pylon: three claws round a dish.
+            with s.at(yaw=45), s.at(25.0, 0, 80.0):
+                s.box(11.0, 13.4, 8.4, "dark", top=(0.86, 0.9, 0, 0), bevel=0.7, foot=True)
+                with s.at(0.2, 0, 2.2):
+                    s.box(12.0, 14.6, 3.0, "grey", bevel=0.5, foot=True)
+            with s.at(19.5, 19.5, 87.6):
+                s.lathe([(4.8, 0), (4.2, 2.6), (8.2, 6.2), (9.6, 9.0), (9.6, 10.6), (8.5, 10.6), (7.2, 7.6), (3.6, 5.4), (0, 5.0)], 14,
+                        ["steel", "steel", "hull", "accent", "hull", "dark", "dark", "dark"], bevel=0)
+                for _ in s.around(3, start=45):
+                    s.bar((8.4, 0, 4.4), (11.2, 0, 14.6), 3.6, 1.7, "hull", up=(1, 0, -0.3), sink=0.6, bevel=0.45, foot=True, top=(0.9, 0.7, 0, 0))
+    # The yoke that ties the prongs, under where the pouch hangs.
+    s.bar((-13.5, -18.4, 87.2), (13.5, -18.4, 87.2), 5.6, 4.6, "grey", up=(0, -1, 0.25), sink=2.4, bevel=0.6, foot=True)
+    with s.at(0, -20.3, 87.4, pitch=-14), s.frame(*FRONT):
+        s.extrude([(-9.0, -3.4), (9.0, -3.4), (11.0, 0), (8.0, 4.4), (-8.0, 4.4), (-11.0, 0)], 2.4, "hull", top=(0.9, 0.84, 0, 0), bevel=0.6, foot=True)
+        with s.at(0, 0.5, 2.2):
+            s.box(9.6, 1.5, 0.7, "light", bevel=0)
+    return s, dict(texture=512, ao=10.0, roughness=0.42, metallic=0.2, floor=False)
+
+
+def sling_pouch():
+    """What you pinch: a cradle round the back half of a rock (its middle is the origin), an eye on each side
+    for a band at (+-10.8, -1, 0), and a tab for thumb and finger."""
+    s = Shape(16)
+    s.plate(12.6, 12.6, 12.6, 1.7, "rubber", across=(-168, -12), up=(-36, 22), n=12, rings=5)
+    s.plate(13.7, 13.7, 13.7, 1.5, "hull", across=(-128, -52), up=(-26, 15), n=8, rings=4)
+    for side in (-1, 1):
+        s.plate(13.4, 13.4, 13.4, 1.3, "accent", across=(-90 + side * 45, -90 + side * 60) if side > 0 else (-150, -135), up=(-22, 11), n=3, rings=3)
+        with s.at(side * 10.2, -1.0, 0), s.frame((0, 0, 1), (0, side, 0), (side, 0, 0)):  # the band's eye
+            s.lathe([(3.0, 0), (3.0, 2.2), (1.7, 2.8), (1.7, 3.4)], 10, "steel", bevel=0, foot=True)
+    # The tab, ribbed so it reads as something to hold.
+    with s.at(0, -12.6, -1.0), s.frame(*FRONT):
+        s.extrude([(-4.6, -3.4), (4.6, -3.4), (5.4, 0), (4.6, 3.4), (-4.6, 3.4), (-5.4, 0)], 8.2, "dark", top=(0.86, 0.8, 0, 0), bevel=0.7, foot=True)
+        for z in (2.6, 4.6, 6.6):
+            with s.at(0, 0, z):
+                s.box(9.4, 7.0, 0.8, "rubber", bevel=0.2, foot=True)
+        with s.at(0, 0, 8.0):
+            s.prism(6, 1.9, 0.7, "light", bevel=0)
+    return s, dict(texture=256, ao=7.0, roughness=0.45, metallic=0.15, floor=False)
+
+
 # MARK: The Rogue AI's core
 
 def enemy_core():
