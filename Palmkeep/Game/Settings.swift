@@ -11,6 +11,7 @@ enum Prefs {
     static let boardSlab = "boardSlab"
     static let boardLook = "boardLook"
     static let boardSize = "boardSize"
+    static let boardFloats = "boardFloats"
     static let flickSensitivity = "flickSensitivity"
     static let difficulty = "difficulty"
     /// Set once you've shot the slingshot: until then each fight points at it.

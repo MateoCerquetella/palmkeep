@@ -152,8 +152,7 @@ final class GameController {
     var boardLook = Prefs.savedBoardLook() {
         didSet {
             UserDefaults.standard.set(boardLook.rawValue, forKey: Prefs.boardLook)
-            let was = oldValue == .board
-            applyBoardLook(lifting: boardSlabOn == was ? 0 : (boardSlabOn ? 1 : -1))
+            applyBoardLook()
         }
     }
     /// Whether the slab is out (the deck sits its thickness above the table).
@@ -162,6 +161,12 @@ final class GameController {
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
     }
+    /// Above your table, tilted toward you, rather than lying on it: for a table with things on it.
+    var boardFloats = Prefs.bool(Prefs.boardFloats, default: false) {
+        didSet { UserDefaults.standard.set(boardFloats, forKey: Prefs.boardFloats) }
+    }
+    /// How big it is in your room, in whole centimetres: across, and from you to them.
+    var boardSpan = SIMD2<Int>(0, 0)
     /// 0.5 (needs a sharp snap) ... 1.5 (a lazy flick will do).
     var flickSensitivity: Float = Prefs.float(Prefs.flickSensitivity, default: 1) {
         didSet { UserDefaults.standard.set(flickSensitivity, forKey: Prefs.flickSensitivity) }
@@ -187,10 +192,23 @@ final class GameController {
     @ObservationIgnored var gloves = [Glove(), Glove()]
     /// Without the gloves: a light between thumb and middle finger while a flick is loaded.
     @ObservationIgnored var flickTips: [ModelEntity?] = [nil, nil]
+    @ObservationIgnored var boardPose = BoardPose(position: .zero, yaw: 0, scale: 1)
+    /// 0 lying on the table, 1 floating, or on its way.
+    @ObservationIgnored var floating: Float = 0
+    /// How wide the board in the scene was built (`Layout.halfWidth` runs ahead of it mid-drag).
+    @ObservationIgnored var builtHalfWidth = Layout.defaultHalfWidth
     @ObservationIgnored var handleDrag: HandleDrag?
     @ObservationIgnored var boardGrab: BoardGrab?
+    /// Both hands had the board: what's left of a one-hand drag doesn't count until it's let go.
+    @ObservationIgnored var dragSpent = false
     @ObservationIgnored var pinchStart: Float?
     @ObservationIgnored var placingTime: Float = 0
+    /// The table the board was fitted to, as ARKit had it then, and how long ago the board went down.
+    @ObservationIgnored var fittedTable: TableSurface?
+    @ObservationIgnored var tableWatch = TableWatch()
+    @ObservationIgnored var sincePlaced: Float = 0
+    /// You've moved, sized or turned it: it's yours now, and stays where you put it.
+    @ObservationIgnored var boardMoved = false
     /// Off in the headless placement checks, which place the board themselves.
     static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
@@ -373,7 +391,9 @@ final class GameController {
             return
         }
         guard board != nil else { return }
-        updateTwoHandGrab()
+        followTable(dt: realDT)
+        updateTwoHandGrab(dt: realDT)
+        updateFloating(dt: realDT)
         Profile.measure("tray") {
             updateArmDeck(dt: realDT)
             animateTray(dt: realDT)

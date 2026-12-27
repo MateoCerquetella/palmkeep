@@ -223,32 +223,46 @@ enum Models {
 
     // MARK: - Board handles
 
-    /// Glowing corner brackets you pinch and drag to resize and turn the board, and a bar along
-    /// your edge to slide it. Children of the board, named `handle-corner-<i>` and `handle-move`.
+    /// What you pinch to set the board up, outside a fight: a bracket on each corner to resize it
+    /// (`handle-corner-<i>`), a bar on your edge to move it (`handle-move`) and beside that a knob to
+    /// turn it (`handle-turn`). In metres: `layoutHandles` places them and keeps them that size.
     static func handles() -> Entity {
         let root = Entity()
         root.name = "handles"
-        let w = Layout.halfWidth
-        let d = Layout.halfDepth
         let mat = glow(Palette.white, opacity: 0.9)
-        let corners: [SIMD2<Float>] = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
-        for (i, c) in corners.enumerated() {
+        for (i, c) in GameController.boardCorners.enumerated() {
             let handle = Entity()
             handle.name = "handle-corner-\(i)"
-            handle.position = SIMD3<Float>(c.x * (w + 0.014), 0.004, c.y * (d + 0.014))
-            let arm: Float = 0.032
-            add(handle, box(arm, 0.006, 0.006, corner: 0.002), mat, at: SIMD3<Float>(-c.x * arm / 2, 0, 0))
-            add(handle, box(0.006, 0.006, arm, corner: 0.002), mat, at: SIMD3<Float>(0, 0, -c.y * arm / 2))
-            add(handle, sphere(0.006), glow(Palette.cyan), at: .zero)
-            interactive(handle, size: SIMD3<Float>(0.05, 0.03, 0.05), center: SIMD3<Float>(-c.x * 0.012, 0, -c.y * 0.012))
+            if let art = Art.instance("HandleCorner", team: .player) {
+                // Built for the near right corner: its arms run left and away from you.
+                art.orientation = yawRotation([-.pi / 2, 0, .pi / 2, .pi][i])
+                handle.addChild(art)
+            } else {
+                let arm: Float = 0.032
+                add(handle, box(arm, 0.006, 0.006, corner: 0.002), mat, at: SIMD3<Float>(-c.x * arm / 2, 0, 0))
+                add(handle, box(0.006, 0.006, arm, corner: 0.002), mat, at: SIMD3<Float>(0, 0, -c.y * arm / 2))
+            }
+            interactive(handle, size: SIMD3<Float>(0.055, 0.035, 0.055), center: SIMD3<Float>(-c.x * 0.01, 0, -c.y * 0.01))
             root.addChild(handle)
         }
         let bar = Entity()
         bar.name = "handle-move"
-        bar.position = SIMD3<Float>(0, 0.006, d + 0.03)
-        add(bar, box(0.1, 0.007, 0.011, corner: 0.0035), mat, at: .zero)
-        interactive(bar, size: SIMD3<Float>(0.14, 0.03, 0.04))
+        if let art = Art.instance("HandleBar", team: .player) {
+            bar.addChild(art)
+        } else {
+            add(bar, box(0.1, 0.007, 0.011, corner: 0.0035), mat, at: .zero)
+        }
+        interactive(bar, size: SIMD3<Float>(0.12, 0.035, 0.04))
         root.addChild(bar)
+        let knob = Entity()
+        knob.name = "handle-turn"
+        if let art = Art.instance("HandleTurn", team: .player) {
+            knob.addChild(art)
+        } else {
+            add(knob, cylinder(0.006, 0.011), mat, at: .zero)
+        }
+        interactive(knob, size: SIMD3<Float>(0.04, 0.035, 0.04))
+        root.addChild(knob)
         return root
     }
 

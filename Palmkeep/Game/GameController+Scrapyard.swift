@@ -74,12 +74,11 @@ extension GameController {
             if c.position.y < -0.08 { kill(c, by: nil) }
             return
         }
-        // Still over the real table: it comes down on the tabletop beside the board (the slab's
-        // underside is a slab's thickness below the deck).
-        let ground = overTable(c.position) ? -deckLift : room.floorY
+        let ground = groundY(at: c.position)
         guard c.position.y <= ground else { return }
         c.position.y = ground
-        if c.toughFall {
+        // (Past the table a floating board hangs over, it's too far to climb.)
+        if c.toughFall, room.below.map({ Room.inside($0, c.position) }) ?? true {
             startClimb(c)
             return
         }
@@ -103,7 +102,8 @@ extension GameController {
             let edge = tableEdge(near: c.position)
             var out = (c.position - edge).flat
             out = simd_length(out) > 1e-4 ? simd_normalize(out) : SIMD3<Float>(0, 0, -1)
-            c.climbTo = SIMD3<Float>(edge.x, c.position.y, edge.z) + out * 0.008
+            let foot = edge + out * 0.008
+            c.climbTo = SIMD3<Float>(foot.x, groundY(at: foot + out * 0.002), foot.z)
         } else {
             // On the tabletop: straight back to the board.
             c.climbTo = edgePoint(near: c.position)
@@ -124,9 +124,11 @@ extension GameController {
             return
         }
         let gap = (foot - c.position).flat
-        if c.position.y <= foot.y + 0.001 && simd_length(gap) > 0.003 {
+        let below = c.position.y < lipY - 0.002
+        if c.hook == nil && (below || c.position.y <= foot.y + 0.001) && simd_length(gap) > 0.003 {
             let step = min(simd_length(gap), max(c.stats.speed * 1.5, Tuning.scrambleSpeed) * dt)
             c.position += simd_normalize(gap) * step
+            if below { c.position.y = groundY(at: c.position) }
             face(c, toward: foot, rate: 10 * dt)
             return
         }

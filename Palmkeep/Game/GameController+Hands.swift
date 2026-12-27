@@ -312,7 +312,7 @@ extension GameController {
         if phase == .placing {
             if let table = tableHighlights.first(where: { isEntity(entity, inside: $0.value) })?.key,
                let surface = tracking.tables[table] {
-                placeOnTable(surface, near: worldPoint)
+                placeOnTable(surface)
             }
             return
         }

@@ -24,8 +24,7 @@ struct Room {
         var stack: Float = 0
     }
 
-    /// The real table under the board, when ARKit found it: robots knocked off the board but
-    /// still over it land on the tabletop, and climbers scale its edge, not the board's.
+    /// A real table, in board space.
     struct Tabletop {
         var center: SIMD3<Float>
         var yaw: Float
@@ -39,8 +38,15 @@ struct Room {
         return abs(q.x) <= t.halfWidth && abs(q.z) <= t.halfDepth
     }
 
+    /// The floor's height under the middle of the board.
     var floorY: Float = -0.74
+    /// Straight up: a floating board hangs tilted.
+    var up = SIMD3<Float>(0, 1, 0)
+    /// The table the board lies on, when ARKit found it: robots knocked off the board but still
+    /// over it land on the tabletop, and climbers scale its edge, not the board's.
     var table: Tabletop?
+    /// The table a floating board hangs over: they fall onto it, and climb straight up to the board.
+    var below: Tabletop?
     var ceilingY: Float = 1.6
     var walls: [Wall] = []
     var perches: [Perch] = []
@@ -97,10 +103,16 @@ extension GameController {
         let ceiling = tracking.ceilings.values.filter { $0 > origin.y + 0.4 }.min() ?? floor + 2.5
         room.floorY = (floor - origin.y) / s
         room.ceilingY = (ceiling - origin.y) / s
-        if let t = table(under: origin) {
-            var c = board.convert(position: t.center, from: nil)
-            c.y = 0
-            room.table = Room.Tabletop(center: c, yaw: t.yaw - boardYaw, halfWidth: t.width / 2 / s, halfDepth: t.depth / 2 / s)
+        room.up = simd_normalize(board.convert(direction: SIMD3<Float>(0, 1, 0), from: nil))
+        if let t = table(under: origin, reach: boardFloats ? 0.7 : 0.05) {
+            var top = Room.Tabletop(center: board.convert(position: t.center, from: nil), yaw: t.yaw - boardYaw,
+                                    halfWidth: t.width / 2 / s, halfDepth: t.depth / 2 / s)
+            if boardFloats {
+                room.below = top
+            } else {
+                top.center.y = 0
+                room.table = top
+            }
         }
 
         // Walls: a breach spot on each, facing the board.
@@ -182,10 +194,14 @@ extension GameController {
         return e
     }
 
-    /// Whether `p` is over the real table (the board itself when ARKit found no table).
-    func overTable(_ p: SIMD3<Float>) -> Bool {
-        guard let t = room.table else { return Layout.inBounds(p) }
-        return Room.inside(t, p)
+    /// How high the ground is where something falling at `p` lands: the tabletop beside the board,
+    /// the table under a floating one, or your floor.
+    func groundY(at p: SIMD3<Float>) -> Float {
+        /// A level surface that passes through `c`, seen from a board that may be tilted.
+        func level(_ c: SIMD3<Float>) -> Float { c.y - (room.up.x * (p.x - c.x) + room.up.z * (p.z - c.z)) / max(room.up.y, 0.1) }
+        if let below = room.below, Room.inside(below, p) { return level(below.center) }
+        let beside = room.table.map { Room.inside($0, p) } ?? (room.below == nil && Layout.inBounds(p))
+        return beside ? -deckLift : level(SIMD3<Float>(0, room.floorY, 0))
     }
 
     /// The nearest point on the real table's edge to `p` (the board's, with no table), at table height.

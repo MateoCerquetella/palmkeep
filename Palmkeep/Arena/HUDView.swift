@@ -1014,28 +1014,43 @@ struct BoardLookPicker: View {
     }
 }
 
-/// The board's look, size and turn, as buttons (the corner handles do the size by hand).
+/// The board on your table, as buttons (its corners, bar and knob do the same by hand).
 struct BoardControls: View {
     let game: GameController
 
     var body: some View {
-        VStack(spacing: 8) {
-            BoardLookPicker(game: game)
-            HStack(spacing: 16) {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                if game.phase == .ready {
+                    Button("Fit to table", systemImage: "arrow.up.left.and.arrow.down.right") { game.fitToTable() }
+                        .buttonStyle(.hud(.secondary))
+                }
+                Button(game.boardFloats ? "Set it down" : "Float", systemImage: game.boardFloats ? "arrow.down.to.line" : "arrow.up.to.line") {
+                    game.floatBoard(!game.boardFloats)
+                }
+                .buttonStyle(.hud(.secondary))
+            }
+            HStack(spacing: 14) {
+                Button { game.turnBoard(by: 0.26) } label: { Image(systemName: "rotate.left") }
+                    .buttonStyle(.hud(.icon))
+                    .accessibilityLabel("Turn the board left")
                 Button { game.setBoardSize(game.boardSize - 0.1) } label: { Image(systemName: "minus") }
                     .buttonStyle(.hud(.icon))
                     .accessibilityLabel("Smaller board")
                 VStack(spacing: 0) {
-                    Text("\(Int((game.boardSize * 100).rounded()))%")
+                    Text("\(game.boardSpan.x) × \(game.boardSpan.y)")
                         .font(Look.font(22, .semibold)).monospacedDigit().foregroundStyle(.white)
-                    Text("Board size").font(Look.font(14)).foregroundStyle(Look.secondary)
+                    Text("cm").font(Look.font(14)).foregroundStyle(Look.secondary)
                 }
-                .frame(width: 96)
+                .frame(width: 124)
                 Button { game.setBoardSize(game.boardSize + 0.1) } label: { Image(systemName: "plus") }
                     .buttonStyle(.hud(.icon))
                     .accessibilityLabel("Bigger board")
+                Button { game.turnBoard(by: -0.26) } label: { Image(systemName: "rotate.right") }
+                    .buttonStyle(.hud(.icon))
+                    .accessibilityLabel("Turn the board right")
             }
-            Text("Or pinch with both hands to resize and turn it. Pinch the board to slide it.")
+            Text("Or by hand: pinch a corner to match your table, or the board with both hands.")
                 .font(Look.font(15))
                 .foregroundStyle(Look.secondary)
                 .multilineTextAlignment(.center)

@@ -146,68 +146,6 @@ final class World {
 // MARK: - Scenarios
 
 @MainActor
-func placementChecks() {
-    print("Placement and the board")
-    let w = World()
-    w.setUp()
-    let g = w.game
-    check(g.phase == .ready, "placing the board shows the level brief")
-    check(g.combatants.filter { $0.isBaseBuilding }.count == 6, "two turrets and a core each side")
-    check(g.board?.findEntity(named: "handle-corner-0") != nil && g.board?.findEntity(named: "handle-move") != nil,
-          "the board has corner handles and a move bar")
-    check(g.handles?.isEnabled == true, "handles show before the fight")
-
-    // Resize by dragging a corner outward, and turn it.
-    let scale0 = g.boardScale
-    let corner = w.world(SIMD3(Layout.halfWidth + 0.014, 0.004, Layout.halfDepth + 0.014))
-    let center = g.board!.position
-    g.dragHandle(named: "handle-corner-1", to: corner)
-    let out = center + (corner - center) * 1.3
-    g.dragHandle(named: "handle-corner-1", to: out)
-    check(abs(g.boardScale - scale0 * 1.3) < 0.02, "dragging a corner 30% further out makes the board 30% bigger (\(g.boardScale))")
-    g.endHandleDrag()
-    check(abs(g.boardSize - g.boardScale) < 0.001, "the new size is remembered")
-    g.dragHandle(named: "handle-corner-1", to: corner)
-    g.dragHandle(named: "handle-corner-1", to: center + (corner - center) * 20)
-    check(g.boardScale <= Tuning.boardScaleRange.upperBound + 0.001, "size is capped")
-    g.endHandleDrag()
-    let yaw0 = g.boardYaw
-    let c1 = w.world(SIMD3(Layout.halfWidth + 0.014, 0.004, Layout.halfDepth + 0.014))
-    let twist = simd_quatf(angle: 0.3, axis: SIMD3(0, 1, 0)).act(c1 - g.board!.position) + g.board!.position
-    g.dragHandle(named: "handle-corner-1", to: c1)
-    g.dragHandle(named: "handle-corner-1", to: twist)
-    g.endHandleDrag()
-    var turn = g.boardYaw - yaw0
-    while turn > .pi { turn -= 2 * .pi }
-    while turn < -.pi { turn += 2 * .pi }
-    check(abs(turn - 0.3) < 0.03, "swinging a corner around turns the board (\(turn))")
-    let p0 = g.board!.position
-    g.dragHandle(named: "handle-move", to: p0)
-    g.dragHandle(named: "handle-move", to: p0 + SIMD3(0.1, 0, -0.05))
-    g.endHandleDrag()
-    check(simd_distance(g.board!.position, p0 + SIMD3(0.1, 0, -0.05)) < 0.002, "the move bar slides the board")
-    g.setBoardSize(1.0)
-    check(abs(g.boardScale - 1) < 0.001, "the size buttons set the size")
-
-    // Touch-the-table placement.
-    let t = World()
-    t.game.boardSize = 1
-    let tip = SIMD3<Float>(0.1, 0.75, -0.4)
-    var pose = HandPose(flickAt: tip, loaded: false)
-    pose.indexTip = tip
-    pose.indexKnuckle = tip + SIMD3(0, 0.02, 0.08)
-    pose.middleTip = pose.middleKnuckle + SIMD3(0, -0.02, 0.01)
-    pose.ringTip = pose.ringKnuckle + SIMD3(0, -0.02, 0.01)
-    pose.littleTip = pose.littleKnuckle + SIMD3(0, -0.02, 0.01)
-    t.idle(1.0, right: pose)
-    check(t.game.board != nil && t.game.phase == .ready, "pointing and holding a fingertip on the table drops the board")
-    if let b = t.game.board {
-        let near = b.convert(position: SIMD3(0, 0, Layout.halfDepth), to: nil)
-        check(simd_distance(SIMD2(near.x, near.z), SIMD2(tip.x, tip.z)) < 0.04, "your edge of the board is where you touched")
-    }
-}
-
-@MainActor
 func popupChecks() {
     print("Labels")
     let w = World()
@@ -823,65 +761,6 @@ func warmUpChecks() {
     check(first != nil && second != nil && third != nil && first !== second && second !== third,
           "a deck that comes back, or a new board, has textures loaded just then")
     FakeArt.install()
-}
-
-@MainActor
-func tableFitChecks() {
-    print("The table is the board")
-    // A 0.9 x 1.5 m table, you at its short end.
-    let table = TableSurface(center: SIMD3(0, 0.75, -1), yaw: 0, width: 0.9, depth: 1.5)
-    let end = Layout.fit(table, viewer: SIMD3(0, 1.6, 0), scaleRange: Tuning.boardScaleRange)
-    check(abs(end.yaw) < 0.01, "your side faces you")
-    check((Layout.halfDepth + Slab.rim) * end.scale <= 0.75 && (Layout.halfDepth + Slab.rim) * end.scale > 0.72, "the board runs the table's length (\(end.scale))")
-    check(end.halfWidth * end.scale <= 0.45 && end.halfWidth * end.scale > 0.4, "and fills its width (\(end.halfWidth * end.scale) m of 0.45)")
-    // The same table, you at its long side: the board turns and its width is capped.
-    let side = Layout.fit(table, viewer: SIMD3(2, 1.6, -1), scaleRange: Tuning.boardScaleRange)
-    check(abs(side.yaw - .pi / 2) < 0.01, "sit at the long side and the board turns to face you")
-    check(Layout.halfDepth * side.scale <= 0.45 && side.halfWidth <= Layout.widthRange.upperBound, "and still fits (\(side.scale), \(side.halfWidth))")
-    // A turned table.
-    let turned = TableSurface(center: SIMD3(1, 0.7, -1), yaw: 0.5, width: 0.8, depth: 1.2)
-    let t = Layout.fit(turned, viewer: SIMD3(1 + sin(0.5) * 2, 1.6, -1 + cos(0.5) * 2), scaleRange: Tuning.boardScaleRange)
-    check(abs(t.yaw - 0.5) < 0.01, "a turned table turns the board with it")
-
-    // Pick the table in the game: the board lands on it, fitted, and the lanes spread to match.
-    let w = World()
-    w.setUp()
-    let g = w.game
-    g.resetToPlacement()
-    g.tracking.injectTable(table)
-    g.placeOnTable(table, near: table.center)
-    check(g.phase == .ready && simd_distance(g.board!.position, table.center + SIMD3(0, Tuning.tableLift + Slab.thickness * g.boardScale, 0)) < 0.001,
-          "picking a table puts the board on it, a hair above ARKit's plane")
-    check(abs(Layout.halfWidth - end.halfWidth) < 0.001 && abs(g.boardScale - end.scale) < 0.001, "fitted edge to edge")
-    let towers = g.combatants.filter { if case .tower = $0.role { return true } else { return false } }
-    check(towers.allSatisfy { Layout.inBounds($0.position) } && towers.contains { abs(abs($0.position.x) - Layout.halfWidth * 0.625) < 0.001 },
-          "the side lanes and turrets spread with the width")
-    check(g.board?.findEntity(named: "handle-corner-0") != nil, "the corners can still resize it")
-
-    // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
-    let onTable = g.board!.position.y
-    g.boardLook = .lanes
-    check(g.board?.findEntity(named: "slab") == nil && g.board?.findEntity(named: "bareEdge")?.isEnabled == true,
-          "the Lanes look hides the slab and draws the lanes and an outline on the table")
-    check(abs(g.board!.position.y - (onTable - Slab.thickness * g.boardScale)) < 1e-5 && g.deckLift == 0 && g.lipY == 0,
-          "and the deck comes down onto the table, so robots stand on it")
-    g.placeOnTable(table, near: table.center)
-    check(g.board?.findEntity(named: "slab") == nil && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
-          "a board placed again stays off and sits on the table")
-    g.boardLook = .none
-    check(g.board?.findEntity(named: "slab") == nil && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
-          && abs(g.board!.position.y - (table.center.y + Tuning.tableLift)) < 0.001,
-          "the None look draws nothing and the deck stays on the table")
-    g.boardLook = .board
-    check(g.board?.findEntity(named: "slab")?.isEnabled == true && g.board?.findEntity(named: "bareEdge")?.isEnabled == false
-          && abs(g.board!.position.y - onTable) < 1e-5, "and turning it back on brings the slab back at its height")
-    w.fight()
-    w.idle(3)
-    check(g.combatants.filter { $0.isAlive && $0.role == .unit }.allSatisfy { Layout.inBounds($0.position, margin: 0.01) }, "units stay on the wider board")
-    g.tracking.injectTable(nil)
-    g.resetToPlacement()
-    g.placeInFront()
-    check(abs(Layout.halfWidth - Layout.defaultHalfWidth) < 0.001, "placing in the air goes back to the standard board")
 }
 
 @MainActor
@@ -1919,67 +1798,6 @@ func labChecks() {
 }
 
 @MainActor
-func grabChecks() {
-    print("Board: two-hand grab, auto placement")
-    let w = World()
-    w.setUp(level: 2)
-    let g = w.game
-    let board = g.board!
-    let s0 = g.boardScale
-    let p0 = board.position
-    let y0 = g.boardYaw
-    let c = p0 + SIMD3<Float>(0, 0.1, 0.2)
-    // Both hands pinch 20 cm apart, then pull to 30 cm apart, both moved 10 cm right.
-    w.step(left: HandPose(pinchAt: c + SIMD3(-0.1, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.1, 0, 0)))
-    check(g.boardGrab != nil, "pinching with both hands grabs the board")
-    for k in 1...10 {
-        let t = Float(k) / 10
-        let shift = SIMD3<Float>(0.1 * t, 0, 0)
-        w.step(left: HandPose(pinchAt: c + shift + SIMD3(-0.1 - 0.05 * t, 0, 0)),
-               right: HandPose(pinchAt: c + shift + SIMD3(0.1 + 0.05 * t, 0, 0)))
-    }
-    check(abs(g.boardScale - min(Tuning.boardScaleRange.upperBound, s0 * 1.5)) < 0.02, "pulling the hands apart grows it (\(s0) -> \(g.boardScale))")
-    check(abs(board.position.x - p0.x - 0.1) < 0.01, "moving both hands slides it")
-    // Turn the hands: the board turns with them.
-    let l = c + SIMD3<Float>(0.1, 0, 0) + SIMD3(-0.15 * cos(0.4), 0, 0.15 * sin(0.4))
-    let r = c + SIMD3<Float>(0.1, 0, 0) + SIMD3(0.15 * cos(0.4), 0, -0.15 * sin(0.4))
-    w.step(left: HandPose(pinchAt: l), right: HandPose(pinchAt: r))
-    check(abs(abs(g.boardYaw - y0) - 0.4) < 0.05, "turning the hands turns it (\(g.boardYaw - y0))")
-    w.step()
-    check(g.boardGrab == nil && abs(g.boardSize - g.boardScale) < 1e-4, "letting go keeps the new size")
-    // Mid-battle it stays put.
-    w.fight()
-    let held = board.position
-    w.step(left: HandPose(pinchAt: c + SIMD3(-0.1, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.1, 0, 0)))
-    w.step(left: HandPose(pinchAt: c + SIMD3(-0.2, 0, 0)), right: HandPose(pinchAt: c + SIMD3(0.2, 0, 0.1)))
-    check(g.boardGrab == nil && board.position == held, "not during a fight")
-    g.dragHandle(named: "handle-surface", to: board.position + SIMD3(0.1, 0, 0))
-    check(g.handleDrag == nil, "dragging the board mid-fight does nothing")
-    g.pause()
-    g.dragHandle(named: "handle-surface", to: board.position(relativeTo: nil))
-    g.dragHandle(named: "handle-surface", to: board.position(relativeTo: nil) + SIMD3(0.05, 0, 0))
-    g.endHandleDrag()
-    check(abs(board.position.x - held.x - 0.05) < 0.005, "paused, pinch the board and drag to slide it")
-    g.resume()
-
-    // Auto placement: a table in front gets the board at once; with none, it lands in front after a moment.
-    GameController.autoPlaces = true
-    g.resetToPlacement()
-    let table = TableSurface(center: SIMD3(0, 0.72, -0.8), yaw: 0, width: 1.0, depth: 0.7)
-    g.tracking.injectTable(table)
-    w.step()
-    check(g.phase == .ready && simd_distance(g.board!.position(relativeTo: nil), table.center + SIMD3(0, Tuning.tableLift + Slab.thickness * g.boardScale, 0)) < 0.01,
-          "a table in front gets the board on its own")
-    g.tracking.injectTable(nil)
-    g.resetToPlacement()
-    w.idle(1)
-    check(g.phase == .placing, "no table: it waits a moment")
-    w.idle(Tuning.autoPlaceAfter)
-    check(g.phase == .ready && g.board != nil, "then puts the board in front of you")
-    GameController.autoPlaces = false
-}
-
-@MainActor
 func mapChecks() {
     print("Random maps")
     GameController.randomMaps = true
@@ -2595,55 +2413,64 @@ func main() {
     } else if env["SHOTS"] == "1" {
         if env["SHOT_SET"] == "room" { Snapshot.room() } else { Snapshot.staged() }
     } else {
-        placementChecks()
-        tableFitChecks()
-        popupChecks()
-        battleChecks()
-        overtimeChecks()
-        flickChecks()
-        pinchChecks()
-        slingChecks()
-        slingRoomChecks()
-        gripChecks()
-        difficultyChecks()
-        canalChecks()
-        armDeckChecks()
-        cityChecks()
-        feelChecks()
-        soundLoadChecks()
-        landingChecks()
-        tutorialChecks()
-        aiChecks()
-        progressChecks()
-        challengeChecks()
-        dropChecks()
-        flickTuningChecks()
-        gloveChecks()
-        eventChecks()
-        bombChecks()
-        hackChecks()
-        gauntletChecks()
-        siegeChecks()
-        featChecks()
-        bossChecks()
-        pitChecks()
-        grabChecks()
-        mapChecks()
-        movingMapChecks()
-        modChecks()
-        sawChecks()
-        roomChecks()
-        breachChecks()
-        scrapyardChecks()
-        sniperChecks()
-        podChecks()
-        labChecks()
-        warmUpChecks()
-        performanceChecks()
-        artChecks()
-        balanceReport(runs: runs)
-        gauntletReport(runs: runs)
-        siegeReport(runs: runs)
+        // ONLY=placement,float runs just those.
+        let only = (env["ONLY"] ?? "").split(separator: ",").map(String.init)
+        let all: [(name: String, run: @MainActor () -> Void)] = [
+            ("placement", placementChecks),
+            ("handle", handleChecks),
+            ("tableFit", tableFitChecks),
+            ("float", floatChecks),
+            ("popup", popupChecks),
+            ("battle", battleChecks),
+            ("overtime", overtimeChecks),
+            ("flick", flickChecks),
+            ("pinch", pinchChecks),
+            ("sling", slingChecks),
+            ("slingRoom", slingRoomChecks),
+            ("grip", gripChecks),
+            ("difficulty", difficultyChecks),
+            ("canal", canalChecks),
+            ("armDeck", armDeckChecks),
+            ("city", cityChecks),
+            ("feel", feelChecks),
+            ("soundLoad", soundLoadChecks),
+            ("landing", landingChecks),
+            ("tutorial", tutorialChecks),
+            ("ai", aiChecks),
+            ("progress", progressChecks),
+            ("challenge", challengeChecks),
+            ("drop", dropChecks),
+            ("flickTuning", flickTuningChecks),
+            ("glove", gloveChecks),
+            ("event", eventChecks),
+            ("bomb", bombChecks),
+            ("hack", hackChecks),
+            ("gauntlet", gauntletChecks),
+            ("siege", siegeChecks),
+            ("feat", featChecks),
+            ("boss", bossChecks),
+            ("pit", pitChecks),
+            ("grab", grabChecks),
+            ("map", mapChecks),
+            ("movingMap", movingMapChecks),
+            ("mod", modChecks),
+            ("saw", sawChecks),
+            ("room", roomChecks),
+            ("breach", breachChecks),
+            ("scrapyard", scrapyardChecks),
+            ("sniper", sniperChecks),
+            ("pod", podChecks),
+            ("lab", labChecks),
+            ("warmUp", warmUpChecks),
+            ("performance", performanceChecks),
+            ("art", artChecks),
+        ]
+        for checks in all where only.isEmpty || only.contains(checks.name) { checks.run() }
+        if only.isEmpty {
+            balanceReport(runs: runs)
+            gauntletReport(runs: runs)
+            siegeReport(runs: runs)
+        }
     }
     if failures.isEmpty {
         print("ALL CHECKS PASSED")

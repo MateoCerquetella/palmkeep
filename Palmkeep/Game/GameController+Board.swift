@@ -11,20 +11,80 @@ final class TableTouch {
     var ring: Entity?
 }
 
-/// A corner or edge handle being dragged.
+/// Where the board sits: the middle of its underside, its turn, and its size. (Its width is
+/// `Layout.halfWidth`.) Resizing keeps the underside on your table; floating lifts the board off it.
+struct BoardPose {
+    var position: SIMD3<Float>
+    var yaw: Float
+    var scale: Float
+}
+
+/// A handle in your fingers: a corner to resize, the bar (or the board itself) to move, the knob to turn.
 struct HandleDrag {
-    enum Kind { case corner(Int), move }
+    enum Kind: Equatable { case corner(Int), move, turn }
     let kind: Kind
     let startPoint: SIMD3<Float>
-    let startPosition: SIMD3<Float>
-    let startScale: Float
-    let startYaw: Float
+    let start: BoardPose
+    let halfWidth: Float
+    /// How high the deck was, floating included.
+    let deckY: Float
+}
+
+/// Both hands pinching: the board is in your hands. Pull them apart or together to resize it, turn
+/// them to turn it, move them to slide it. What's between your hands stays between them.
+struct BoardGrab {
+    let distance: Float
+    let angle: Float
+    let start: BoardPose
+    let deckY: Float
+    let midY: Float
+    /// The spot on the board under the middle of your hands (its own axes, unscaled).
+    let spot: SIMD3<Float>
+    /// Your hands, steadied.
+    var hands: (distance: Float, mid: SIMD3<Float>, turn: Float)
+}
+
+/// ARKit's idea of a table grows while you look along it: this waits for one to hold still.
+struct TableWatch {
+    var id: UUID?
+    var seen: TableSurface?
+    var steady: Float = 0
+}
+
+extension TableSurface {
+    /// How far apart two readings of a table are: the most its size or its middle moved (metres).
+    func change(from other: TableSurface) -> Float {
+        max(abs(width - other.width), abs(depth - other.depth), simd_distance(center, other.center))
+    }
 }
 
 extension Tuning {
     static let touchHoldTime: Float = 0.8
     static let touchStill: Float = 0.012
     static let fingerPad: Float = 0.007
+    /// Thumb to index closer than this on both hands starts a grab; further than `grabRelease` ends it.
+    static let grabPinch: Float = 0.02
+    static let grabRelease: Float = 0.035
+    /// Hands further than this from the board (metres) aren't grabbing it.
+    static let grabReach: Float = 0.3
+    /// With no table found by then, the board goes down in front of you on its own.
+    static let autoPlaceAfter: Float = 2.5
+    /// A table has to hold still this long (seconds, to `tableStill` metres) before the board takes
+    /// it, but never keeps you waiting longer than `tableWait`.
+    static let tableSteady: Float = 0.6
+    static let tableStill: Float = 0.02
+    static let tableWait: Float = 4
+    /// For this long after the board is down it still follows ARKit's better idea of the table.
+    static let tableFollow: Float = 8
+    /// A board on a detected table sits this far above ARKit's plane, so feet never dip below it.
+    static let tableLift: Float = 0.004
+    /// Lifted this far off its table, the board floats. It hangs tilted toward you by this much
+    /// (radians), its near edge this far clear of whatever is on the table.
+    static let floatPull: Float = 0.07
+    static let floatTilt: Float = 0.17
+    static let floatClear: Float = 0.07
+    /// Within this of square to the table (radians), the board turns square to it.
+    static let squareSnap: Float = 0.07
 }
 
 extension GameController {
@@ -34,6 +94,9 @@ extension GameController {
         let f = board.orientation.act(SIMD3<Float>(0, 0, 1))
         return atan2(f.x, f.z)
     }
+
+    /// Whether the board can be grabbed, dragged or resized right now (not mid-fight).
+    var boardAdjustable: Bool { board != nil && (phase != .battle || paused) }
 
     /// Where "Place it in front of me" puts the board when there is no head pose (the simulator).
     static var fallbackBoardPoint = SIMD3<Float>(0, 0.8, -0.75)
@@ -67,13 +130,85 @@ extension GameController {
         tableHighlights.removeAll()
     }
 
+    /// The nearest table roughly ahead of you, within reach of a seated or standing player.
+    func tableInFront() -> (id: UUID, surface: TableSurface)? {
+        let tables = tracking.tables.map { (id: $0.key, surface: $0.value) }
+        guard let head = tracking.devicePose() else { return tables.first }
+        let eye = head.translation
+        var forward = -SIMD3<Float>(head.columns.2.x, 0, head.columns.2.z)
+        if simd_length(forward) < 0.01 { forward = SIMD3<Float>(0, 0, -1) }
+        forward = simd_normalize(forward)
+        return tables
+            .filter {
+                let to = ($0.surface.center - eye).flat
+                return simd_length(to) < 2.2 && $0.surface.center.y < eye.y - 0.2
+                    && simd_dot(simd_normalize(to + SIMD3<Float>(0, 0, 1e-5)), forward) > 0.2
+            }
+            .min { simd_distance($0.surface.center.flat, eye.flat) < simd_distance($1.surface.center.flat, eye.flat) }
+    }
+
+    /// The table in front of you, once ARKit has stopped changing its mind about it.
+    private func steadyTable(dt: Float) -> TableSurface? {
+        guard let found = tableInFront() else {
+            tableWatch = TableWatch()
+            return nil
+        }
+        if tableWatch.id == found.id, let seen = tableWatch.seen, found.surface.change(from: seen) < Tuning.tableStill {
+            tableWatch.steady += dt
+        } else {
+            tableWatch = TableWatch(id: found.id, seen: found.surface)
+        }
+        return tableWatch.steady >= Tuning.tableSteady ? found.surface : nil
+    }
+
+    /// No board yet: a table in front of you gets it as soon as ARKit has the whole of it; with none
+    /// it goes down in front of you after a moment. Move or resize it after.
+    func autoPlace(dt: Float) {
+        guard GameController.autoPlaces, phase == .placing, board == nil else { return }
+        placingTime += dt
+        let late = placingTime >= (tracking.tables.isEmpty ? Tuning.autoPlaceAfter : Tuning.tableWait)
+        if let table = steadyTable(dt: dt) ?? (late ? tableInFront()?.surface : nil) {
+            placeOnTable(table)
+        } else if late {
+            placeInFront()
+        }
+    }
+
+    /// Just placed, and you haven't touched it: the board still goes along with what ARKit learns
+    /// about your table, or moves onto one it finds only now.
+    func followTable(dt: Float) {
+        guard GameController.autoPlaces, phase == .ready, !boardMoved, handleDrag == nil, boardGrab == nil else { return }
+        sincePlaced += dt
+        guard sincePlaced < Tuning.tableFollow, let table = steadyTable(dt: dt) else { return }
+        if let fitted = fittedTable, table.change(from: fitted) < 0.03 { return }
+        let waited = sincePlaced
+        placeOnTable(table)
+        sincePlaced = waited
+    }
+
+    /// The table `point` lies on, or, with a longer `reach`, hangs over (metres).
+    func table(under point: SIMD3<Float>, reach: Float = 0.05) -> TableSurface? {
+        for table in tracking.tables.values {
+            let offset = point - table.center
+            let local = yawRotation(-table.yaw).act(offset)
+            if abs(local.x) <= table.width / 2 + 0.03, abs(local.z) <= table.depth / 2 + 0.03,
+               offset.y > -0.03, offset.y < reach {
+                return table
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Placing the board
+
     func placeInFront() {
         guard phase == .placing else { return }
         if let table = tableInFront() {
-            placeOnTable(table, near: table.center)
+            placeOnTable(table.surface)
             return
         }
         Layout.halfWidth = Layout.defaultHalfWidth
+        fittedTable = nil
         var point = GameController.fallbackBoardPoint
         if let head = tracking.devicePose() {
             let position = head.translation
@@ -83,6 +218,7 @@ extension GameController {
             point = position + forward * (0.32 + Layout.halfDepth * boardSize)
             point.y = position.y - 0.55
         }
+        point.y -= deckLift * boardSize
         placeBoard(at: point)
     }
 
@@ -93,15 +229,25 @@ extension GameController {
         return abs(toHead.x) + abs(toHead.z) > 0.01 ? atan2(toHead.x, toHead.z) : 0
     }
 
-    /// Looked at a glowing table and pinched: the table becomes the board, edge to edge, with
-    /// your side nearest you.
-    func placeOnTable(_ table: TableSurface, near point: SIMD3<Float>) {
+    /// The table becomes the board, edge to edge, with your side nearest you.
+    func placeOnTable(_ table: TableSurface) {
         let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: Tuning.boardScaleRange)
         Layout.halfWidth = fit.halfWidth
         boardSize = fit.scale
-        // The slab's underside on the table: its deck (y = 0) sits a slab's thickness up.
-        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift + deckLift * fit.scale, 0), yaw: fit.yaw)
+        fittedTable = table
+        placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift, 0), yaw: fit.yaw)
         say("Fitted to your table", for: 2)
+    }
+
+    /// The table the board could be fitted to: the one under it, else the one in front of you.
+    var tableToFit: TableSurface? { table(under: boardPose.position, reach: 0.7) ?? tableInFront()?.surface }
+
+    /// "Fit to table", on the brief.
+    func fitToTable() {
+        guard phase == .ready, let table = tableToFit else { return }
+        boardFloats = false
+        placeOnTable(table)
+        boardMoved = true
     }
 
     /// Point at your table and hold a fingertip still on it: that's where your side of the board
@@ -139,27 +285,18 @@ extension GameController {
         ring.isEnabled = false
         // Touched a table ARKit has found: the whole table becomes the board.
         if let found = table(under: SIMD3<Float>(tip.x, surface, tip.z)) {
-            placeOnTable(found, near: tip)
+            placeOnTable(found)
             return
         }
         Layout.halfWidth = Layout.defaultHalfWidth
+        fittedTable = nil
         let yaw = yawToward(head: tip)
         // Your edge sits at the fingertip; the rest of the board runs away from you.
         let away = yawRotation(yaw).act(SIMD3<Float>(0, 0, -1))
-        let center = SIMD3<Float>(tip.x, surface, tip.z) + away * (Layout.halfDepth * boardSize + 0.02)
+        let center = SIMD3<Float>(tip.x, surface + Tuning.tableLift, tip.z) + away * (Layout.halfDepth * boardSize + 0.02)
         placeBoard(at: center, yaw: yaw)
-    }
-
-    func table(under point: SIMD3<Float>) -> TableSurface? {
-        for table in tracking.tables.values {
-            let offset = point - table.center
-            let local = yawRotation(-table.yaw).act(offset)
-            if abs(local.x) <= table.width / 2 + 0.03, abs(local.z) <= table.depth / 2 + 0.03,
-               offset.y > -0.03, offset.y < 0.05 {
-                return table
-            }
-        }
-        return nil
+        // You showed it where: it stays there.
+        boardMoved = true
     }
 
     private func touchRing() -> Entity {
@@ -174,33 +311,66 @@ extension GameController {
 
     // MARK: - The board
 
-    /// How far the deck (y = 0) sits above the table: the slab's thickness, or nothing without it.
+    /// How far the deck (y = 0) sits above the board's underside: the slab's thickness, or nothing without it.
     var deckLift: Float { boardSlabOn ? Slab.thickness : 0 }
 
-    /// Shows the parts of the board its look asks for, and (`lifting` ±1) raises or lowers the
-    /// board by the slab's thickness so the robots stay standing on whatever is under them.
-    func applyBoardLook(lifting: Float) {
+    /// How far a floating board of this size hangs above where it would lie: its near edge, tilted
+    /// down, still clears the table.
+    static func floatHeight(_ scale: Float) -> Float { Tuning.floatClear + sin(Tuning.floatTilt) * 0.45 * scale }
+
+    /// Puts the board where `boardPose` says, lying there or (`floating`, 0...1) above it.
+    func poseBoard() {
+        guard let board else { return }
+        let p = boardPose
+        board.position = p.position + SIMD3<Float>(0, deckLift * p.scale + floating * Self.floatHeight(p.scale), 0)
+        board.orientation = yawRotation(p.yaw) * simd_quatf(angle: floating * Tuning.floatTilt, axis: SIMD3<Float>(1, 0, 0))
+        board.scale = SIMD3<Float>(repeating: p.scale)
+        let rim = Slab.rim
+        let span = SIMD2<Int>(Int((200 * (Layout.halfWidth + rim) * p.scale).rounded()), Int((200 * (Layout.halfDepth + rim) * p.scale).rounded()))
+        if span != boardSpan { boardSpan = span }
+    }
+
+    /// Rises off the table, or comes down onto it, over a moment.
+    func updateFloating(dt: Float) {
+        let goal: Float = boardFloats ? 1 : 0
+        guard board != nil, floating != goal, boardAdjustable else { return }
+        floating += (goal - floating) * (1 - exp(-dt * 9))
+        if abs(floating - goal) < 0.002 { floating = goal }
+        poseBoard()
+    }
+
+    /// Shows the parts of the board its look asks for. The deck goes up or down with the slab.
+    func applyBoardLook() {
         guard let board else { return }
         // A new slab, not one kept hidden: its textures don't last out of sight (Slab.loadTextures).
         board.findEntity(named: "slab")?.removeFromParent()
         if boardLook == .board { board.addChild(Models.slab()) }
         board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
-        if lifting != 0 {
-            board.position.y += lifting * Slab.thickness * board.scale.y
-        }
+        poseBoard()
     }
 
+    /// A new board with the middle of its underside at `point`.
     func placeBoard(at point: SIMD3<Float>, yaw fixedYaw: Float? = nil) {
         clearHighlights()
         touch.ring?.isEnabled = false
+        boardPose = BoardPose(position: point, yaw: fixedYaw ?? yawToward(head: point), scale: boardSize)
+        floating = boardFloats ? 1 : 0
+        boardMoved = false
+        sincePlaced = 0
+        buildBoard()
+        play(.build, at: .zero)
+        effects.shockwave(at: .zero, radius: 0.35, color: Palette.cyan, life: 0.6)
+        prepareLevel(levelID)
+    }
+
+    /// Builds the board at `boardPose`, as wide as `Layout.halfWidth`.
+    private func buildBoard() {
         board?.removeFromParent()
         let newBoard = Models.board()
-        newBoard.position = point
-        newBoard.orientation = yawRotation(fixedYaw ?? yawToward(head: point))
-        newBoard.scale = SIMD3<Float>(repeating: boardSize)
         root.addChild(newBoard)
         board = newBoard
-        applyBoardLook(lifting: 0)
+        builtHalfWidth = Layout.halfWidth
+        applyBoardLook()
         // On the left rim, where nothing ever stands in front of it.
         let keeper = Models.textureKeeper()
         keeper.position = SIMD3<Float>(-(Layout.halfWidth + Slab.rim / 2), Slab.rimHeight, 0)
@@ -215,25 +385,26 @@ extension GameController {
                            center: SIMD3<Float>(0, -0.001, 0), hover: false)
         newBoard.addChild(surface)
         handles = grips
+        layoutHandles()
         let newTray = Entity()
         newTray.name = "tray"
         newBoard.addChild(newTray)
         tray = newTray
         mounted.removeAll()
         boardVersion += 1
-        play(.build, at: .zero)
-        effects.shockwave(at: .zero, radius: 0.35, color: Palette.cyan, life: 0.6)
-        prepareLevel(levelID)
     }
 
     /// Back to picking a table ("Move the board" with a fresh spot).
     func resetToPlacement() {
         placingTime = 0
+        tableWatch = TableWatch()
         clearBattlefield()
         board?.removeFromParent()
         board = nil
         handles = nil
         tray = nil
+        handleDrag = nil
+        boardGrab = nil
         mounted.removeAll()
         popups.removeAll()
         popupAnchors.removeAll()
@@ -244,70 +415,290 @@ extension GameController {
         sounds.stopAll()
     }
 
-    // MARK: - Resizing and moving
+    // MARK: - The handles
 
-    /// A corner or the move bar is being dragged (pinch it directly, or look at it and pinch).
-    /// `world` is the drag point in scene space.
+    /// The corners, in the order of their handles: near left, near right, far right, far left.
+    static let boardCorners: [SIMD2<Float>] = [SIMD2(-1, 1), SIMD2(1, 1), SIMD2(1, -1), SIMD2(-1, -1)]
+
+    /// Half the board from its middle to the slab's outer edges, `halfWidth` wide (board units).
+    private static func reach(_ halfWidth: Float) -> SIMD2<Float> {
+        SIMD2<Float>(halfWidth + Slab.rim, Layout.halfDepth + Slab.rim)
+    }
+
+    /// Each handle at its place round the board, the size of your fingertips whatever the board's.
+    func layoutHandles(held: Bool = false) {
+        guard let handles else { return }
+        let s = max(boardPose.scale, 0.01)
+        let edge = Self.reach(Layout.halfWidth)
+        for handle in handles.children {
+            switch handle.name {
+            case "handle-move": handle.position = SIMD3<Float>(0, 0.004, edge.y + 0.02 / s)
+            case "handle-turn": handle.position = SIMD3<Float>(0.085 / s, 0.004, edge.y + 0.02 / s)
+            default:
+                guard let i = Int(handle.name.split(separator: "-").last ?? "") else { continue }
+                let c = Self.boardCorners[i]
+                handle.position = SIMD3<Float>(c.x * (edge.x + 0.008 / s), 0.004, c.y * (edge.y + 0.008 / s))
+            }
+            handle.scale = SIMD3<Float>(repeating: (held ? 1.2 : 1) / s)
+        }
+    }
+
+    /// A handle is being dragged (pinch it directly, or look at it and pinch). `world` is the drag
+    /// point in scene space.
     func dragHandle(named name: String, to world: SIMD3<Float>) {
         guard let board, let parent = board.parent else { return }
-        // Mid-fight the board stays put: pinch-drags on it there are for cards and flicks.
-        guard boardAdjustable else { return }
+        // Mid-fight the board stays put: pinch-drags on it there are for cards and flicks. And once
+        // both hands have had hold of it, one of them letting go doesn't leave it to the other.
+        guard boardAdjustable, boardGrab == nil, !dragSpent else { return }
         let p = parent.convert(position: world, from: nil)
         if handleDrag == nil {
             let kind: HandleDrag.Kind
-            if name == "handle-move" || name == "handle-surface" {
-                kind = .move
-            } else if let i = Int(name.split(separator: "-").last ?? "") {
+            switch name {
+            case "handle-move", "handle-surface": kind = .move
+            case "handle-turn": kind = .turn
+            default:
+                guard let i = Int(name.split(separator: "-").last ?? ""), Self.boardCorners.indices.contains(i) else { return }
                 kind = .corner(i)
-            } else {
-                return
             }
-            handleDrag = HandleDrag(kind: kind, startPoint: p, startPosition: board.position,
-                                    startScale: boardScale, startYaw: boardYaw)
-            highlightHandles(true)
+            handleDrag = HandleDrag(kind: kind, startPoint: p, start: boardPose, halfWidth: Layout.halfWidth, deckY: board.position.y)
+            boardMoved = true
+            layoutHandles(held: true)
             play(.click, at: .zero)
         }
         guard let drag = handleDrag else { return }
         switch drag.kind {
         case .move:
-            let delta = p - drag.startPoint
-            // Slide along the table; a little lift or drop is allowed to match its height.
-            board.position = drag.startPosition + SIMD3<Float>(delta.x, delta.y * 0.6, delta.z)
-        case .corner:
-            let center = drag.startPosition
-            let from = (drag.startPoint - center).flat
-            let to = (p - center).flat
-            let a = simd_length(from)
-            let b = simd_length(to)
-            guard a > 0.02, b > 0.01 else { return }
-            let scale = min(max(drag.startScale * b / a, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
-            let turn = atan2(to.x, to.z) - atan2(from.x, from.z)
-            board.scale = SIMD3<Float>(repeating: scale)
-            board.orientation = yawRotation(drag.startYaw + turn)
-            let percent = Int((scale * 100).rounded())
-            if toast != "Board \(percent)%" { say("Board \(percent)%", for: 0.8) }
+            let by = p - drag.startPoint
+            boardPose.position.x = drag.start.position.x + by.x
+            boardPose.position.z = drag.start.position.z + by.z
+            liftBoard(deckTo: drag.deckY + by.y)
+        case .turn:
+            let from = (drag.startPoint - drag.start.position).flat, to = (p - drag.start.position).flat
+            guard simd_length(to) > 0.02 else { return }
+            boardPose.yaw = squared(drag.start.yaw + atan2(to.x, to.z) - atan2(from.x, from.z))
+        case .corner(let i):
+            dragCorner(i, drag, by: p - drag.startPoint)
         }
+        poseBoard()
+    }
+
+    /// The corner goes where your fingers go and the one across from it stays where it is. Before a
+    /// fight the board changes shape with them; during one (paused) only its size.
+    private func dragCorner(_ i: Int, _ drag: HandleDrag, by: SIMD3<Float>) {
+        let c = Self.boardCorners[i]
+        let turn = yawRotation(drag.start.yaw)
+        func corner(_ sign: SIMD2<Float>, _ halfWidth: Float, _ scale: Float) -> SIMD3<Float> {
+            let r = Self.reach(halfWidth) * scale * sign
+            return turn.act(SIMD3<Float>(r.x, 0, r.y))
+        }
+        let across = drag.start.position + corner(-c, drag.halfWidth, drag.start.scale)
+        let was = 2 * Self.reach(drag.halfWidth) * drag.start.scale
+        let pulled = yawRotation(-drag.start.yaw).act(by.flat)
+        let now = pointwiseMax(was + SIMD2<Float>(pulled.x, pulled.z) * c, SIMD2<Float>(repeating: 0.05))
+        let range = Tuning.boardScaleRange
+        var halfWidth = drag.halfWidth
+        var scale: Float
+        if phase == .ready {
+            scale = now.y / (2 * Self.reach(0).y)
+            scale = min(max(scale, range.lowerBound), range.upperBound)
+            halfWidth = min(max(now.x / (2 * scale) - Slab.rim, Layout.widthRange.lowerBound), Layout.widthRange.upperBound)
+        } else {
+            scale = drag.start.scale * simd_dot(now, was) / simd_dot(was, was)
+            scale = min(max(scale, range.lowerBound), range.upperBound)
+        }
+        boardPose.scale = scale
+        let middle = across + corner(c, halfWidth, scale)
+        boardPose.position.x = middle.x
+        boardPose.position.z = middle.z
+        stretch(to: halfWidth)
+        layoutHandles(held: true)
+        saySize()
+    }
+
+    /// The board wider or narrower while you drag: the slab stretches and the buildings keep to
+    /// their lanes. Letting go builds it properly at that width.
+    private func stretch(to halfWidth: Float) {
+        guard let board, abs(halfWidth - Layout.halfWidth) > 1e-5 else { return }
+        Layout.halfWidth = halfWidth
+        let k = Self.reach(halfWidth).x / Self.reach(builtHalfWidth).x
+        for part in board.children {
+            switch part.name {
+            case "slab", "bareEdge": part.scale.x = k
+            // What the map cuts into the deck comes back with the new board.
+            case "pit", "canal", "belt", "gate": part.isEnabled = false
+            default: break
+            }
+        }
+        for c in combatants {
+            if case .tower(let lane) = c.role { c.position = Layout.turretSpot(c.team, lane: lane) }
+        }
+    }
+
+    /// The drag brings the deck to this height. Lying on a table it stays there until you mean it,
+    /// then it floats; brought back down it lies on the table again.
+    private func liftBoard(deckTo y: Float) {
+        let lift = Self.floatHeight(boardPose.scale)
+        let deck = deckLift * boardPose.scale
+        // (Your hand may well go lower than the table; the board doesn't.)
+        let over = SIMD3<Float>(boardPose.position.x, max(y, boardPose.position.y), boardPose.position.z)
+        guard let table = table(under: over, reach: 1.2) else {
+            boardPose.position.y = y - deck - (boardFloats ? lift : 0)
+            return
+        }
+        let rest = table.center.y + Tuning.tableLift
+        let up = y - deck - rest
+        if boardFloats != (up > Tuning.floatPull) {
+            boardFloats.toggle()
+            say(boardFloats ? "Floating" : "On the table", for: 1)
+            play(.click, at: .zero)
+        }
+        boardPose.position.y = boardFloats ? max(rest, y - deck - lift) : rest
+    }
+
+    /// Nearly square to the table it's on: square to it.
+    private func squared(_ yaw: Float) -> Float {
+        guard let table = table(under: boardPose.position, reach: 0.7) else { return yaw }
+        let off = (yaw - table.yaw).remainder(dividingBy: .pi / 2)
+        return abs(off) < Tuning.squareSnap ? yaw - off : yaw
     }
 
     func endHandleDrag() {
+        if boardGrab == nil { dragSpent = false }
         guard handleDrag != nil else { return }
         handleDrag = nil
-        boardSize = boardScale
-        highlightHandles(false)
+        settleBoard()
     }
 
-    private func highlightHandles(_ on: Bool) {
-        guard let handles else { return }
-        for handle in handles.children {
-            handle.scale = SIMD3<Float>(repeating: on ? 1.25 : 1)
+    /// You've let go of it: the size is kept, and a new width gets its own board.
+    private func settleBoard() {
+        boardSize = boardPose.scale
+        layoutHandles()
+        guard abs(Layout.halfWidth - builtHalfWidth) > 5e-4, phase == .ready else { return }
+        buildBoard()
+        prepareLevel(levelID)
+    }
+
+    private func saySize() {
+        let text = "\(boardSpan.x) × \(boardSpan.y) cm"
+        if toast != text { say(text, for: 0.8) }
+    }
+
+    // MARK: - Both hands
+
+    func updateTwoHandGrab(dt: Float) {
+        guard boardAdjustable, let board, let parent = board.parent,
+              let left = tracking.leftHand, let right = tracking.rightHand else {
+            endTwoHandGrab()
+            if tracking.leftHand == nil && tracking.rightHand == nil && handleDrag == nil { dragSpent = false }
+            return
         }
+        let limit = boardGrab == nil ? Tuning.grabPinch : Tuning.grabRelease
+        let pinching = [left, right].map { $0.pinchDistance < limit || $0.isThreeFingerPinch }
+        guard pinching[0], pinching[1] else {
+            endTwoHandGrab()
+            if !pinching[0] && !pinching[1] { dragSpent = false }
+            return
+        }
+        let l = parent.convert(position: left.pinchPoint, from: nil)
+        let r = parent.convert(position: right.pinchPoint, from: nil)
+        let distance = simd_distance(l, r)
+        let mid = (l + r) * 0.5
+        let angle = atan2(r.x - l.x, r.z - l.z)
+        guard var grab = boardGrab else {
+            guard distance > 0.05, isNearBoard(left.pinchPoint), isNearBoard(right.pinchPoint) else { return }
+            // Whatever one hand had begun, both hands take over.
+            handleDrag = nil
+            dragSpent = true
+            boardMoved = true
+            let start = boardPose
+            boardGrab = BoardGrab(distance: distance, angle: angle, start: start, deckY: board.position.y, midY: mid.y,
+                                  spot: yawRotation(-start.yaw).act((mid - start.position).flat) / start.scale,
+                                  hands: (distance, mid, 0))
+            layoutHandles(held: true)
+            play(.click, at: .zero)
+            return
+        }
+        // Steadied: a hand's tremble is a lot of board.
+        let k = 1 - exp(-dt / 0.045)
+        let turn = (angle - grab.angle).remainder(dividingBy: 2 * .pi)
+        grab.hands.distance += (distance - grab.hands.distance) * k
+        grab.hands.mid += (mid - grab.hands.mid) * k
+        grab.hands.turn += (turn - grab.hands.turn).remainder(dividingBy: 2 * .pi) * k
+        boardGrab = grab
+        let range = Tuning.boardScaleRange
+        boardPose.scale = min(max(grab.start.scale * grab.hands.distance / grab.distance, range.lowerBound), range.upperBound)
+        boardPose.yaw = squared(grab.start.yaw + grab.hands.turn)
+        let middle = grab.hands.mid - yawRotation(boardPose.yaw).act(grab.spot * boardPose.scale)
+        boardPose.position.x = middle.x
+        boardPose.position.z = middle.z
+        liftBoard(deckTo: grab.deckY + grab.hands.mid.y - grab.midY)
+        poseBoard()
+        layoutHandles(held: true)
+        saySize()
     }
 
-    /// Menu presets.
+    /// Whether a hand (world) is at the board: over it or by its edge.
+    private func isNearBoard(_ p: SIMD3<Float>) -> Bool {
+        let q = local(p) * boardScale
+        let edge = Self.reach(Layout.halfWidth) * boardScale + Tuning.grabReach
+        return abs(q.x) < edge.x && abs(q.z) < edge.y && q.y > -0.2 && q.y < 0.5
+    }
+
+    private func endTwoHandGrab() {
+        guard boardGrab != nil else { return }
+        boardGrab = nil
+        settleBoard()
+    }
+
+    /// The system's two-hand pinch while looking at the board: only without hand tracking, which
+    /// does it better (and both at once pulled the board two ways).
+    func pinchZoom(_ magnification: Float) {
+        guard boardAdjustable, !tracking.handTrackingAvailable else { return }
+        if pinchStart == nil { pinchStart = boardPose.scale }
+        handleDrag = nil
+        dragSpent = true
+        boardMoved = true
+        boardPose.scale = min(max((pinchStart ?? 1) * magnification, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
+        poseBoard()
+        layoutHandles(held: true)
+        saySize()
+    }
+
+    func endPinchZoom() {
+        guard pinchStart != nil else { return }
+        pinchStart = nil
+        dragSpent = false
+        settleBoard()
+    }
+
+    // MARK: - Buttons
+
+    /// The size buttons and the slider: bigger or smaller round its middle.
     func setBoardSize(_ size: Float) {
         boardSize = min(max(size, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
-        board?.scale = SIMD3<Float>(repeating: boardSize)
-        say("Board \(Int((boardSize * 100).rounded()))%", for: 1)
+        guard board != nil else { return }
+        boardMoved = true
+        boardPose.scale = boardSize
+        poseBoard()
+        layoutHandles()
+        saySize()
+    }
+
+    /// "Float" and "Set it down": off your table, or back onto it.
+    func floatBoard(_ on: Bool) {
+        guard boardAdjustable, boardFloats != on else { return }
+        boardMoved = true
+        boardFloats = on
+        if !on, let table = table(under: boardPose.position, reach: 0.7) { boardPose.position.y = table.center.y + Tuning.tableLift }
+        play(.whoosh, at: .zero)
+    }
+
+    /// The turn buttons.
+    func turnBoard(by angle: Float) {
+        guard boardAdjustable else { return }
+        boardMoved = true
+        boardPose.yaw = squared(boardPose.yaw + angle)
+        poseBoard()
     }
 
     /// Board space from scene space.
