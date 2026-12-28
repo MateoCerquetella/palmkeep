@@ -1360,7 +1360,13 @@ func bossChecks() {
     let p0 = mine.position
     w.idle(Tuning.firstStomp)
     check(boss.windup != nil && boss.telegraph != nil, "the boss winds up a stomp (a red ring) \(Int(Tuning.firstStomp)) s in")
-    w.idle(Tuning.stompWindup + 0.1)
+    boss.stats.speed = 0.02
+    mine.stats.damage = 0
+    let stand = boss.position
+    w.idle(Tuning.stompWindup - 0.2)
+    check(boss.puppet?.current == .attack && simd_distance(boss.position, stand) < 0.002, "it stands its ground and heaves its hammer up")
+    boss.stats.speed = 0
+    w.idle(0.3)
     check(boss.windup == nil && boss.telegraph == nil && boss.stompCount == 1, "then stomps")
     check(mine.hp < hp0 && simd_distance(mine.position, p0) > 0.01, "hurting and knocking back your robots nearby (\(hp0) -> \(mine.hp))")
 
@@ -2478,6 +2484,24 @@ func feelChecks() {
     check(abs(peak - 1) < 1e-3 && robot.puppet != nil && abs(robot.visual.scale.x - robot.stats.scale) < 1e-3, "a robot lands at its own size and gets up (peak \(peak))")
     check(shipPeak > 1.05 && abs(ship.visual.scale.x - ship.stats.scale) < 1e-3, "a ship, with no clip for it, pops in past its size and settles (peak \(shipPeak))")
     g.kill(ship, by: nil)
+    // A blow lands when the fist does, and a flick in the middle of the swing stops it.
+    let target = g.spawn(.crusher, team: .player, at: SIMD3(-0.1, 0, 0.1), cardLevel: 1).first!
+    let brawler = g.spawn(.titan, team: .enemy, at: SIMD3(-0.1, 0, 0.055), cardLevel: 1).first!
+    target.stats.speed = 0
+    brawler.stats.speed = 0
+    let contact = Combatant.blows["Overlord"]!.time / brawler.attackPace
+    for _ in 0..<Int(3 / dt) where brawler.attacks == 0 { w.step() }
+    var swing: Float = 0
+    while target.hp == target.maxHP && swing < 2 { w.step(); swing += dt }
+    check(brawler.attacks == 1 && abs(swing - contact) < 0.03, "a hammer hurts when it lands, \(contact) s into the swing (\(swing))")
+    for _ in 0..<Int(3 / dt) where brawler.attacks < 2 { w.step() }
+    let hurt = target.hp
+    g.launch(brawler, along: SIMD3(1, 0, 0), power: 1)
+    check(brawler.blow == nil && brawler.state == .stunned, "a flick in mid-swing stops the blow")
+    w.idle(contact + 0.1)
+    check(target.hp == hurt, "and it never lands")
+    g.kill(target, by: nil)
+    g.kill(brawler, by: nil)
     robot.stats.speed = 0
     robot.shield = false
     g.damage(robot, 1, from: nil, team: .player)

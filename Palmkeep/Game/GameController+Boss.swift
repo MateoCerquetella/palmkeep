@@ -9,6 +9,9 @@ extension Tuning {
     static let firstStomp: Float = 4
     /// The red ring grows this long before the stomp lands: flick the boss in time to stop it.
     static let stompWindup: Float = 1.3
+    /// The last of it is the hammer coming down; before that it goes up, slowly. Then it stands a moment.
+    static let stompFall: Float = 0.11
+    static let stompRest: Float = 0.7
     static let stompRadius: Float = 0.075
     static let stompDamage: Float = 70
     static let stompKnock: Float = 0.025
@@ -34,6 +37,7 @@ extension GameController {
                 let k = 1 - max(0, left) / Tuning.stompWindup
                 boss.telegraph?.scale = SIMD3<Float>(Tuning.stompRadius * (0.25 + 0.75 * k), 1, Tuning.stompRadius * (0.25 + 0.75 * k))
                 boss.windup = left - dt
+                if left > Tuning.stompFall && left - dt <= Tuning.stompFall { boss.puppet?.pace(1, busy: Tuning.stompFall + Tuning.stompRest) }
                 if left - dt <= 0 { stomp(boss) }
                 continue
             }
@@ -49,6 +53,10 @@ extension GameController {
     func windUp(_ boss: Combatant) {
         boss.bossClock = 0
         boss.windup = Tuning.stompWindup
+        boss.blow = nil
+        if let puppet = boss.puppet, let contact = Combatant.blows[puppet.name]?.time {
+            puppet.once(.attack, speed: (contact - Tuning.stompFall) / (Tuning.stompWindup - Tuning.stompFall), blend: 0.2)
+        }
         boss.telegraph?.removeFromParent()
         let ring = Entity()
         ring.name = "stompTelegraph"
@@ -64,6 +72,7 @@ extension GameController {
 
     func stomp(_ boss: Combatant) {
         boss.windup = nil
+        boss.rooted = Tuning.stompRest
         boss.stompCount += 1
         boss.telegraph?.removeFromParent()
         boss.telegraph = nil
@@ -98,6 +107,7 @@ extension GameController {
         boss.telegraph = nil
         boss.stun = max(boss.stun, Tuning.interruptStun)
         setState(boss, .stunned)
+        boss.puppet?.once(.hit)
         stats.interrupts += 1
         popup("INTERRUPTED!", at: boss.aimPoint + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .gold, detail: "STOMP CANCELLED", life: 1.4)
         effects.sparks(at: boss.aimPoint, color: Palette.gold, count: 14, speed: 0.18)

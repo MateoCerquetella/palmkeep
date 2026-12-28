@@ -268,6 +268,12 @@ final class Puppet {
         if busy <= 0 { start(clip, speed: speed, blend: 0.06) }
     }
 
+    /// Changes the pace of the clip that's playing, and how long it still holds up the next one.
+    func pace(_ speed: Float, busy left: Float) {
+        controller?.speed = speed
+        busy = left
+    }
+
     private func start(_ clip: Clip, speed: Float, blend: TimeInterval) {
         guard let built = clips[clip] else { return }
         busy = 0

@@ -68,7 +68,10 @@ final class Combatant {
     /// Seconds left of a landing squash.
     var squash: Float = 0
     static let squashTime: Float = 0.32
-    var lunge: Float = 0
+    /// A melee blow on its way: the swing has begun, and it lands when the fist does.
+    var blow: (target: Combatant, left: Float)?
+    /// Seconds a boss stands where it is after a stomp, getting its hammer back up.
+    var rooted: Float = 0
     var bowled: Set<Int> = []
     /// Set for the boss Overlord.
     var isBoss = false
@@ -192,8 +195,21 @@ final class Combatant {
         "Gunbot": [SIMD3<Float>(-0.0077, 0.0184, 0.0186)],
         "Gunner": [SIMD3<Float>(-0.0061, 0.0158, 0.0386)],
         "Hazmat": [SIMD3<Float>(-0.0048, 0.0227, 0.0270)],
+        "Mech": [SIMD3<Float>(0.0172, 0.0470, 0.0202)],
         "Drone": [SIMD3<Float>(0.0039, 0.0277, 0.0075), SIMD3<Float>(-0.0041, 0.0299, 0.0072)],
     ]
+
+    /// The moment each brawler's attack lands: seconds into the clip, and where (as `muzzles`). The big ones hit the
+    /// floor in front of them.
+    static let blows: [String: (time: Float, at: SIMD3<Float>)] = [
+        "Scrapper": (0.27, SIMD3<Float>(0, 0.018, 0.022)),
+        "Crusher": (0.30, SIMD3<Float>(0, 0, 0.0236)),
+        "Overlord": (0.30, SIMD3<Float>(-0.0119, 0, 0.0229)),
+    ]
+    /// Where its blow lands, on the board.
+    var blowPoint: SIMD3<Float>? {
+        puppet.flatMap { Combatant.blows[$0.name] }.map { entity.position + entity.orientation.act($0.at * stats.scale) }
+    }
 
     func distance(to other: Combatant) -> Float {
         max(0, simd_distance(flat, other.flat) - stats.radius - other.stats.radius)
@@ -214,7 +230,6 @@ final class Combatant {
 
     func tickVisual(dt: Float) {
         hitFlash = max(0, hitFlash - dt)
-        lunge = max(0, lunge - dt)
         squash = max(0, squash - dt)
         let base = stats.scale
         // Squash and stretch, volume kept: wide and low on a hit or a landing, then back.
@@ -247,8 +262,6 @@ final class Combatant {
         let scale = SIMD3<Float>(s * wide, s * tall, s * wide)
         if visual.scale != scale { visual.scale = scale }
         if role == .unit {
-            let z = 0.006 * base * (lunge / 0.18)
-            if visual.position.z != z { visual.position.z = z }
             if isFlying && state != .airborne && state != .falling {
                 // Ships (no clips) are modelled round their middle: that flies where shots aim.
                 visual.position.y = (puppet == nil ? aimPoint.y - position.y : 0.012) + sin(age * 3 + walkPhase) * 0.003

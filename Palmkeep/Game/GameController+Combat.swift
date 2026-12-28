@@ -137,7 +137,11 @@ extension GameController {
             case .latched:
                 updateLatched(c, dt: dt)
             case .moving, .attacking:
-                if c.isStructure {
+                if c.blow != nil { tickBlow(c, dt: dt) }
+                if c.rooted > 0 { c.rooted -= dt }
+                if c.windup != nil || c.rooted > 0 {
+                    // A boss mid-stomp stands its ground.
+                } else if c.isStructure {
                     thinkStructure(c, dt: dt)
                 } else if c.perched {
                     thinkSniper(c, dt: dt)
@@ -171,6 +175,8 @@ extension GameController {
         guard c.state != state else { return }
         // Knocked off the cable (or the battle's over): the hook drops away with it.
         if c.state == .climbing, c.hook != nil { stowHook(c) }
+        // Stunned, flicked or gone in the middle of a swing: it never lands.
+        if state != .moving && state != .attacking { c.blow = nil }
         c.state = state
         c.stateTime = 0
     }
@@ -355,30 +361,14 @@ extension GameController {
     // MARK: - Attacks
 
     private func attack(_ c: Combatant, _ t: Combatant) {
-        let color = c.team.color
         let card = c.card
         c.attacks += 1
+        c.puppet?.beat(.attack, speed: c.attackPace)
         if c.role == .unit && !c.stats.ranged {
-            // Melee: a lunge and a clank.
-            c.lunge = 0.18
-            c.puppet?.once(.attack, speed: 1.6)
-            var hit = c.stats.damage
-            if c.modded && card == .crusher && t.isStructure && !c.rammed.contains(t.id) {
-                // Battering Ram: the first blow on each building.
-                c.rammed.insert(t.id)
-                hit *= Tuning.ramMultiplier
-                modFlash(at: t.position, radius: 0.035)
-                effects.debris(at: t.aimPoint, color: Palette.gold, count: 6)
-                play(.bigExplode, at: t.position)
-            }
-            if c.modded && card == .titan && c.attacks % 3 == 0 { quake(c) }
-            damage(t, hit, from: c)
-            if c.stats.splash > 0 { splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.6, team: c.team, except: t, airToo: false) }
-            effects.impact(at: t.aimPoint, color: color)
-            play(.punch, at: t.position)
+            // Melee: it swings now, and hits when the swing gets there.
+            c.blow = (t, (c.puppet.flatMap { Combatant.blows[$0.name]?.time } ?? 0) / c.attackPace)
             return
         }
-        c.puppet?.beat(.attack, speed: c.attackPace)
         if card == .hazmat {
             effects.flame(from: c.muzzle, to: t.aimPoint)
             if c.modded && !t.isStructure {
@@ -399,6 +389,32 @@ extension GameController {
             for other in others.prefix(2) { fire(c, at: other) }
             if !others.isEmpty { modFlash(at: c.position, radius: 0.02) }
         }
+    }
+
+    /// A brawler's swing gets where it's going.
+    private func tickBlow(_ c: Combatant, dt: Float) {
+        guard let (t, left) = c.blow else { return }
+        c.blow = left > dt ? (t, left - dt) : nil
+        // It may have stepped back in time.
+        guard left <= dt, t.isTargetable, c.distance(to: t) <= c.stats.range + 0.02 else { return }
+        var hit = c.stats.damage
+        if c.modded && c.card == .crusher && t.isStructure && !c.rammed.contains(t.id) {
+            // Battering Ram: the first blow on each building.
+            c.rammed.insert(t.id)
+            hit *= Tuning.ramMultiplier
+            modFlash(at: t.position, radius: 0.035)
+            effects.debris(at: t.aimPoint, color: Palette.gold, count: 6)
+            play(.bigExplode, at: t.position)
+        }
+        if c.modded && c.card == .titan && c.attacks % 3 == 0 { quake(c) }
+        if c.stats.heavy, let floor = c.blowPoint {
+            effects.puff(at: floor, color: Palette.smoke, count: 4, size: 0.004, speed: 0.06)
+            effects.sparks(at: floor + SIMD3<Float>(0, 0.002, 0), color: Palette.orange, count: 4, speed: 0.14)
+        }
+        effects.impact(at: t.aimPoint, color: c.team.color)
+        play(.punch, at: t.position)
+        damage(t, hit, from: c)
+        if c.stats.splash > 0 { splash(at: t.position, radius: c.stats.splash, damage: c.stats.damage * 0.6, team: c.team, except: t, airToo: false) }
     }
 
     /// A bolt or shell from `c` at `t`.
