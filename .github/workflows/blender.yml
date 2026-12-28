@@ -1,0 +1,67 @@
+# Runs one of tools/assets' Blender scripts on GitHub's machines and keeps what it makes (models,
+# previews, film frames): every model here is built by a script, so no Blender is needed at home.
+#   gh workflow run blender.yml --ref <branch> -f script=tools/assets/own_models.py -f vars="ONLY=Rock1" -f args="@OUT@"
+# @OUT@ is the folder that's kept (the artifact "out"), @REPO@ the checkout.
+name: Blender
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "The script, from the top of the repo"
+        required: true
+      vars:
+        description: "NAME=value, separated by spaces"
+        default: ""
+      args:
+        description: "What the script gets after --"
+        default: "@OUT@"
+      overlay:
+        description: "A .tar.gz in base64, unpacked over the checkout first (work that isn't pushed yet)"
+        default: ""
+  push:
+    paths: [.github/workflows/blender.yml]
+permissions:
+  contents: read
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      BLENDER: blender-5.3.0-linux-x64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/blender
+          key: blender-5.3.0-linux-x64
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mkdir -p ~/blender && curl -fsSL "https://download.blender.org/release/Blender5.3/$BLENDER.tar.xz" | tar -xJ -C ~/blender --strip-components 1
+      - name: Libraries Blender draws with (no screen, no graphics card)
+        run: sudo apt-get update -qq && sudo apt-get install -qq -y libegl1 libgl1 libgl1-mesa-dri libxkbcommon0 libxi6 libxrender1 libxxf86vm1 libxfixes3 libsm6 libice6 > /dev/null
+      - name: Run it
+        env:
+          SCRIPT: ${{ inputs.script || 'tools/assets/own_models.py' }}
+          VARS: ${{ inputs.vars || 'ONLY=Rock1' }}
+          ARGS: ${{ inputs.args || '@OUT@' }}
+          OVERLAY: ${{ inputs.overlay }}
+        run: |
+          out="$PWD/out"; mkdir -p "$out"
+          if [ -n "$OVERLAY" ]; then
+            printf %s "$OVERLAY" | base64 -d | tar -xzv | while read -r f; do
+              case "$f" in *.py) sed -i "s#@OUT@#$out#g; s#@REPO@#$PWD#g" "$f";; esac
+            done
+          fi
+          fill() { printf %s "$1" | sed "s#@OUT@#$out#g; s#@REPO@#$PWD#g"; }
+          read -ra vars <<< "$(fill "$VARS")"
+          read -ra args <<< "$(fill "$ARGS")"
+          for v in "${vars[@]}"; do case "$v" in *=$out/*) mkdir -p "$(dirname "${v#*=}")";; esac; done
+          status=0
+          env "${vars[@]}" ~/blender/blender -b --factory-startup -noaudio --python-exit-code 1 --python "$(fill "$SCRIPT")" -- "${args[@]}" > "$out/blender.log" 2>&1 || status=$?
+          tail -60 "$out/blender.log"
+          exit $status
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: out
+          path: out
