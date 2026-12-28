@@ -462,6 +462,12 @@ func progressChecks() {
     check(g.progress.activeDeck.count == 8 && !g.progress.activeDeck.contains(.mech), "the deck holds eight")
     g.toggleDeck(.titan)
     check(!g.progress.activeDeck.contains(.titan), "cards come out of the deck")
+    g.toggleDeck(.titan)
+    let before = g.progress.activeDeck
+    g.swapDeck(before[2], for: .mech)
+    check(g.progress.activeDeck[2] == .mech && g.progress.activeDeck.count == 8 && !g.progress.activeDeck.contains(before[2]), "a full deck swaps a card in, in the old one's place")
+    g.swapDeck(.mech, for: before[0])
+    check(g.progress.activeDeck[2] == .mech && Set(g.progress.activeDeck).count == 8, "never the same card twice")
     let data = try? JSONEncoder().encode(g.progress)
     let back = data.flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }
     check(back == g.progress, "progress survives a save and load")

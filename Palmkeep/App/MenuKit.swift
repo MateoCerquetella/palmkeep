@@ -1,0 +1,241 @@
+import SwiftUI
+import RealityKit
+import UIKit
+
+// The launcher's look: pictures of our own robots, big type, and dark panels with two corners cut off. Solid on purpose:
+// no glass, and nothing framed in neon. One bright button per screen says what's next.
+
+enum Menu {
+    /// The window, in points: everything is laid out for this size, so it isn't resizable.
+    static let width: CGFloat = 1280
+    static let height: CGFloat = 800
+    static let margin: CGFloat = 56
+    /// Where a screen's own things start, under the navigation.
+    static let top: CGFloat = 112
+    static let ink = Color(red: 0.027, green: 0.024, blue: 0.059)
+    static let panel = Color.white.opacity(0.07)
+    static let soft = Color.white.opacity(0.62)
+    static let scrap = Color(red: 1.0, green: 0.62, blue: 0.35)
+    /// A change of screen, or of what's picked on it.
+    static let change = Animation.spring(duration: 0.4, bounce: 0.12)
+}
+
+/// A rectangle with its top left and bottom right corners cut off: the shape of everything in the launcher.
+struct Cut: Shape {
+    var corner: CGFloat = 14
+
+    func path(in rect: CGRect) -> Path {
+        let c = min(corner, rect.width / 2, rect.height / 2)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + c, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - c))
+        path.addLine(to: CGPoint(x: rect.maxX - c, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + c))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// `main` is the one bright button on a screen; the rest are quiet.
+struct MenuButtonStyle: ButtonStyle {
+    enum Kind { case main, quiet, danger }
+    var kind: Kind = .quiet
+    var size: CGFloat = 19
+    var height: CGFloat = 60
+    /// Fills the width it's given.
+    var wide = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        MenuButtonBody(label: configuration.label, pressed: configuration.isPressed, style: self)
+    }
+}
+
+private struct MenuButtonBody: View {
+    let label: ButtonStyleConfiguration.Label
+    let pressed: Bool
+    let style: MenuButtonStyle
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let main = style.kind == .main
+        let shape = Cut(corner: style.height * 0.26)
+        label
+            .font(main ? Look.logo(style.size) : Look.font(style.size, .semibold))
+            .foregroundStyle(main ? Menu.ink : style.kind == .danger ? Look.red : Color.white)
+            .lineLimit(1)
+            .padding(.horizontal, style.height * 0.4)
+            .frame(maxWidth: style.wide ? CGFloat.infinity : nil, minHeight: style.height, maxHeight: style.height)
+            .background { MenuButtonFill(main: main).clipShape(shape) }
+            .contentShape(.hoverEffect, shape)
+            .hoverEffect()
+            .scaleEffect(pressed ? 0.97 : 1)
+            .opacity(enabled ? 1 : 0.4)
+            .animation(.spring(duration: 0.2, bounce: 0.2), value: pressed)
+    }
+}
+
+private struct MenuButtonFill: View {
+    let main: Bool
+
+    var body: some View {
+        if main {
+            LinearGradient(colors: [Color(red: 0.65, green: 0.93, blue: 1), Look.cyan, Color(red: 0.18, green: 0.7, blue: 0.92)],
+                           startPoint: .top, endPoint: .bottom)
+        } else {
+            Color.white.opacity(0.13)
+        }
+    }
+}
+
+/// A few choices side by side, one of them on.
+struct Segments<Option: Identifiable & Equatable>: View {
+    let label: String
+    let options: [Option]
+    let title: (Option) -> String
+    @Binding var selection: Option
+    var height: CGFloat = 60
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let on = option == selection
+                Button {
+                    UISounds.play(.click, volume: 0.6)
+                    selection = option
+                } label: {
+                    Text(title(option))
+                        .font(Look.font(17, .semibold))
+                        .foregroundStyle(on ? Menu.ink : Color.white.opacity(0.75))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: height - 10)
+                        .background { Color.white.opacity(on ? 0.94 : 0).clipShape(Cut(corner: 9)) }
+                        .contentShape(.hoverEffect, Cut(corner: 9))
+                        .hoverEffect()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(label): \(title(option))\(on ? ", on" : "")")
+            }
+        }
+        .padding(5)
+        .background { Color.white.opacity(0.1).clipShape(Cut(corner: 12)) }
+        .animation(Look.panelOut, value: selection)
+    }
+}
+
+extension View {
+    /// The dark panel things sit on.
+    func menuPanel(corner: CGFloat = 16, fill: Color = Menu.panel) -> some View {
+        background { fill.clipShape(Cut(corner: corner)) }
+    }
+
+    /// Comes a little toward you when you look at it (cards and posters).
+    func leansIn(_ scale: CGFloat = 1.04) -> some View {
+        hoverEffect { effect, isActive, _ in
+            effect.animation(.easeOut(duration: 0.18)) { $0.scaleEffect(isActive ? scale : 1) }
+        }
+    }
+}
+
+/// Stars taken, out of three.
+struct Stars: View {
+    let count: Int
+    var size: CGFloat = 13
+    var off = Color.white.opacity(0.2)
+    var on = Look.gold
+
+    var body: some View {
+        HStack(spacing: size * 0.22) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: "star.fill").font(.system(size: size, weight: .bold)).foregroundStyle(i < count ? on : off)
+            }
+        }
+        .accessibilityLabel("\(count) of 3 stars")
+    }
+}
+
+/// What scrap looks like: a nut.
+struct ScrapIcon: View {
+    var color = Menu.scrap
+
+    var body: some View { Image(systemName: "hexagon.fill").foregroundStyle(color).accessibilityLabel("scrap") }
+}
+
+/// The launcher's pictures: key art, posters, cards and portraits, all rendered from our own models
+/// (tools/assets/render_key.py and render_cards.py).
+@MainActor
+enum Pictures {
+    private static var loaded: [String: UIImage] = [:]
+
+    static func image(_ name: String) -> UIImage? {
+        if let hit = loaded[name] { return hit }
+        let image = UIImage(named: name + ".jpg") ?? UIImage(named: name)
+        if let image { loaded[name] = image }
+        return image
+    }
+
+    /// One of theirs, head and shoulders.
+    static func portrait(_ card: CardKind) -> UIImage? {
+        let art = card.artName(for: .enemy)
+        return art.isEmpty ? nil : image("portrait-" + art)
+    }
+
+    static func card(_ card: CardKind) -> UIImage? { image("card-" + card.rawValue) }
+}
+
+/// A picture that fills its frame; a quiet gradient while there's none.
+struct Picture: View {
+    let name: String
+
+    var body: some View {
+        if let image = Pictures.image(name) {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.3), Color(red: 0.05, green: 0.04, blue: 0.11)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// One of theirs on a tile, for "who you're up against".
+struct EnemyChip: View {
+    let card: CardKind
+    var size: CGFloat = 60
+
+    var body: some View {
+        Group {
+            if let portrait = Pictures.portrait(card) {
+                Image(uiImage: portrait).resizable().scaledToFit()
+            } else {
+                Image(systemName: card.symbol).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(Look.red)
+            }
+        }
+        .frame(width: size, height: size)
+        .background {
+            LinearGradient(colors: [Color(red: 0.36, green: 0.09, blue: 0.16), Color(red: 0.14, green: 0.05, blue: 0.1)],
+                           startPoint: .topTrailing, endPoint: .bottomLeading)
+        }
+        .clipShape(Cut(corner: size * 0.17))
+        .accessibilityLabel(card.title(for: .enemy))
+    }
+}
+
+/// Holds the models' textures while no board is out, whichever screen is up (see `Models.textureKeeper`).
+struct TextureKeeper: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        RealityView { content in
+            await Art.preload()
+            content.add(Models.textureKeeper())
+            appModel.launcherKeepsTextures = true
+        }
+        .frame(width: 1, height: 1)
+        .frame(depth: 1)
+        .accessibilityHidden(true)
+        .onDisappear { appModel.launcherKeepsTextures = false }
+    }
+}

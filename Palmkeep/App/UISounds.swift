@@ -3,13 +3,37 @@ import Foundation
 import AVFoundation
 #endif
 
-/// Sounds for the launcher window. The game's sounds play from the board, which only exists
+/// Sounds and music for the launcher window. The game's own play from the board, which only exists
 /// while the arena is open, so a deck upgrade bought between fights would be silent.
 @MainActor
 enum UISounds {
     #if canImport(AVFoundation)
     private static var players: [String: AVAudioPlayer] = [:]
+    private static var song: AVAudioPlayer?
     #endif
+
+    /// The menu's music, faded in and out. Whatever you were already listening to keeps playing under it.
+    static func music(_ on: Bool) {
+        #if canImport(AVFoundation)
+        if on {
+            if song == nil, let url = Bundle.main.url(forResource: "music_menu", withExtension: "m4a") {
+                try? AVAudioSession.sharedInstance().setCategory(.ambient)
+                song = try? AVAudioPlayer(contentsOf: url)
+                song?.numberOfLoops = -1
+                song?.volume = 0
+            }
+            song?.play()
+            song?.setVolume(0.3, fadeDuration: 2)
+        } else if let song, song.isPlaying {
+            song.setVolume(0, fadeDuration: 0.8)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.9))
+                // Unless it was asked for again meanwhile.
+                if song.volume < 0.01 { song.pause() }
+            }
+        }
+        #endif
+    }
 
     static func play(_ sound: Sound, after delay: Double = 0, volume: Float = 0.8) {
         #if canImport(AVFoundation)

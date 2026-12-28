@@ -624,6 +624,14 @@ open class PointLight: Entity {
 
 // MARK: - Events
 
+public struct DirectionalLightComponent: Component { public init(color: UIColor = .white, intensity: Float = 2145) {} }
+public final class EnvironmentResource { public init(equirectangular image: CGImage, withName name: String? = nil) async throws {} }
+public struct ImageBasedLightComponent: Component {
+    public enum Source { case none, single(EnvironmentResource) }
+    public init(source: Source, intensityExponent: Float = 0) {}
+}
+public struct ImageBasedLightReceiverComponent: Component { public init(imageBasedLight: Entity) {} }
+
 public final class EventSubscription {
     public init() {}
     public func cancel() {}

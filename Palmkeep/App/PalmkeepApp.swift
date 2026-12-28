@@ -6,12 +6,14 @@ struct PalmkeepApp: App {
 
     var body: some Scene {
         WindowGroup(id: AppModel.launcherID) {
-            ContentView()
+            LauncherView()
                 .environment(appModel)
                 .font(Look.text(.body))
         }
-        .defaultSize(width: 880, height: 780)
-        .windowResizability(.contentMinSize)
+        // No glass: the launcher is a solid picture, laid out for one size.
+        .windowStyle(.plain)
+        .defaultSize(width: Menu.width, height: Menu.height)
+        .windowResizability(.contentSize)
 
         ImmersiveSpace(id: AppModel.arenaID) {
             ArenaView()

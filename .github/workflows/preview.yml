@@ -1,0 +1,79 @@
+# Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the
+# whole showcase: the launcher's screens (menu) or the arenas.
+#   gh workflow run preview.yml --ref <branch> -f stage=menu
+name: Preview
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "menu, arenas or showcase"
+        default: "menu"
+  push:
+    paths: [.github/workflows/preview.yml]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      STAGE: ${{ inputs.stage || 'menu' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pick the newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -showsdks | grep -qi xrsimulator || xcodebuild -downloadPlatform visionOS
+      - name: Build for the simulator
+        run: |
+          brew install xcodegen && xcodegen generate
+          set -o pipefail
+          xcodebuild -project Palmkeep.xcodeproj -scheme Palmkeep \
+            -destination 'generic/platform=visionOS Simulator' -configuration Debug \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Take the pictures
+        run: |
+          mkdir -p shots
+          runtime() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if ("visionOS" in x.get("name","") or "xrOS" in x.get("identifier","")) and x.get("isAvailable")]; print(r[-1]["identifier"] if r else "")'; }
+          rt=$(runtime)
+          if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
+          dev=$(xcrun simctl create palmkeep "Apple Vision Pro" "$rt")
+          app=$(find build/Build/Products -name Palmkeep.app -path "*xrsimulator*" | head -1)
+          taken=""
+          # The simulator's own display service sometimes dies and takes the app with it: reboot, go on.
+          for attempt in 1 2 3; do
+            xcrun simctl boot "$dev" || true
+            xcrun simctl bootstatus "$dev" -b
+            xcrun simctl install "$dev" "$app"
+            log="shots/console-$attempt.log"
+            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo "$STAGE" > "$log" 2>&1 &
+            docs="$(xcrun simctl get_app_container "$dev" dev.palmkeep.app data)/Documents"
+            mkdir -p "$docs"
+            name=""
+            for i in $(seq 1 1800); do
+              sleep 0.5
+              if [ "$i" = 240 ] && [ ! -s "$log" ]; then echo "no output from the launch"; break; fi
+              if grep -q "Terminating app\|terminating due to\|Fatal error" "$log"; then grep -m1 "Terminating app\|Fatal error" "$log" || true; break; fi
+              name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" "$log" | awk '{print $2}' | tail -1)
+              [ -z "$name" ] && continue
+              [ "$name" = "done" ] && break
+              case " $taken " in *" $name "*) touch "$docs/ack-$name"; continue;; esac
+              sleep 0.6
+              xcrun simctl io "$dev" screenshot "shots/$name.png" || true
+              taken="$taken $name"
+              touch "$docs/ack-$name"
+            done
+            [ "$name" = "done" ] && break
+            xcrun simctl shutdown "$dev" || true
+          done
+          echo "taken:$taken"
+          tail -25 "$log"
+          [ "$name" = "done" ]
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: preview
+          path: |
+            build.log
+            shots/

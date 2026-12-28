@@ -1,0 +1,216 @@
+import SwiftUI
+
+/// The launcher window: the navigation along the top and one screen under it. It opens your room's board (`play`), and
+/// Neon City round itself in between.
+struct LauncherView: View {
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.openImmersiveSpace) private var openImmersiveSpace
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
+
+    var body: some View {
+        let game = appModel.game
+        ZStack(alignment: .top) {
+            Group {
+                switch appModel.launcherTab {
+                case .campaign: CampaignScreen(game: game, play: start, leave: leave)
+                case .modes: ModesScreen(game: game, play: start)
+                case .deck: DeckScreen(game: game)
+                case .feats: FeatsScreen(game: game)
+                case .settings: SettingsScreen(game: game)
+                }
+            }
+            .transition(.opacity)
+            MenuBar(game: game, tab: Binding(get: { appModel.launcherTab }, set: { appModel.launcherTab = $0 }))
+        }
+        .frame(width: Menu.width, height: Menu.height)
+        .animation(.easeInOut(duration: 0.22), value: appModel.launcherTab)
+        .background(TextureKeeper())
+        .onAppear {
+            appModel.launcherOpen = true
+            Task { await openCity() }
+        }
+        .onDisappear { appModel.launcherOpen = false }
+        .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
+        // Back from a fight (the arena closed): Neon City comes back round the launcher.
+        .onChange(of: appModel.immersiveState) { _, state in
+            if state == .closed && appModel.launcherOpen { Task { await openCity() } }
+        }
+        .onChange(of: appModel.cityOn) { _, on in
+            Task { if on { await openCity() } else if appModel.cityOpen { await dismissImmersiveSpace() } }
+        }
+        // Through the walls or all round you: open it again the other way.
+        .onChange(of: appModel.cityThroughWalls) { _, _ in
+            Task {
+                guard appModel.cityOpen else { return }
+                await dismissImmersiveSpace()
+                await openCity()
+            }
+        }
+        #if DEBUG
+        .task { await enterForDemo() }
+        #endif
+    }
+
+    /// The arena has its own.
+    private var musicWanted: Bool { appModel.launcherOpen && appModel.immersiveState == .closed && appModel.game.musicOn }
+
+    private func start() {
+        if appModel.game.board == nil { Task { await play() } }
+    }
+
+    private func leave() { Task { await dismissImmersiveSpace() } }
+
+    /// Neon City round the launcher, if it's on and no fight is open.
+    private func openCity() async {
+        #if DEBUG
+        // The demo runs straight into fights; the showcase opens the city only for its last shot.
+        if Demo.enabled && !Demo.cityPending { return }
+        #endif
+        guard appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
+        appModel.cityOpening = true
+        defer { appModel.cityOpening = false }
+        print("Palmkeep: opening Neon City")
+        let result = await openImmersiveSpace(id: AppModel.cityID)
+        print("Palmkeep: Neon City \(result == .opened ? "open" : "didn't open")")
+        // A fight was asked for while the city was opening: make way for it.
+        if appModel.immersiveState != .closed { await dismissImmersiveSpace() }
+    }
+
+    private func play() async {
+        guard appModel.immersiveState == .closed else { return }
+        appModel.immersiveState = .inTransition
+        // One space at a time: the city goes (once it has finished opening, if it was), then your
+        // room comes back with the board.
+        for _ in 0..<40 where appModel.cityOpening { try? await Task.sleep(for: .seconds(0.1)) }
+        if appModel.cityOpen {
+            await dismissImmersiveSpace()
+            for _ in 0..<30 where appModel.cityOpen { try? await Task.sleep(for: .seconds(0.1)) }
+        }
+        switch await openImmersiveSpace(id: AppModel.arenaID) {
+        case .opened: break
+        default: appModel.immersiveState = .closed
+        }
+    }
+
+    #if DEBUG
+    private func enterForDemo() async {
+        guard Demo.enabled else { return }
+        if Demo.cityPending {
+            // Back from the last fight: Neon City behind the launcher, then into another (Demo.secondFight).
+            for _ in 0..<100 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }
+            await openCity()
+            try? await Task.sleep(for: .seconds(6))
+            await Demo.shot("0-city", appModel.game)
+            await play()
+            return
+        }
+        guard !Demo.launcherShotsTaken else { return }
+        Demo.launcherShotsTaken = true
+        if Demo.isShowcase || Demo.menuOnly {
+            // The launcher's own App Store shots.
+            Demo.fillProgress(appModel.game)
+            await Art.preload()
+            try? await Task.sleep(for: .seconds(5))
+            await Demo.shot("0-campaign", appModel.game)
+            appModel.mission = 4
+            try? await Task.sleep(for: .seconds(4))
+            await Demo.shot("0-campaign-boss", appModel.game)
+            let shots: [(AppModel.LauncherTab, String)] = [(.modes, "0-modes"), (.deck, "0-deck"), (.feats, "0-feats"), (.settings, "0-settings")]
+            for (tab, name) in shots {
+                appModel.launcherTab = tab
+                try? await Task.sleep(for: .seconds(3.5))
+                await Demo.shot(name, appModel.game)
+            }
+            appModel.launcherTab = .campaign
+            appModel.mission = nil
+            if Demo.menuOnly {
+                print("PALMKEEP_SHOT done")
+                return
+            }
+        }
+        await play()
+    }
+    #endif
+}
+
+/// The logo, the five screens, your stars and your scrap.
+struct MenuBar: View {
+    let game: GameController
+    @Binding var tab: AppModel.LauncherTab
+    @Namespace private var line
+
+    var body: some View {
+        ZStack {
+            HStack {
+                Text("PALMKEEP").font(Look.logo(23)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Wallet(progress: game.progress)
+            }
+            HStack(spacing: 2) {
+                ForEach(AppModel.LauncherTab.allCases) { item($0) }
+            }
+        }
+        .padding(.horizontal, Menu.margin)
+        .frame(width: Menu.width, height: 64)
+        .padding(.top, 20)
+    }
+
+    private func item(_ item: AppModel.LauncherTab) -> some View {
+        let on = item == tab
+        let ready = item == .deck ? game.upgradesReady.count : 0
+        return Button {
+            UISounds.play(.click, volume: 0.6)
+            tab = item
+        } label: {
+            Text(item.title)
+                .font(Look.font(19, .semibold))
+                .foregroundStyle(on ? Color.white : Menu.soft)
+                .padding(.horizontal, 20)
+                .frame(height: 60)
+                .overlay(alignment: .bottom) {
+                    if on {
+                        Cut(corner: 2).fill(Look.cyan).frame(height: 4).padding(.horizontal, 20).padding(.bottom, 8)
+                            .matchedGeometryEffect(id: "line", in: line)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if ready > 0 {
+                        Text("\(ready)").font(Look.digits(12)).foregroundStyle(Menu.ink)
+                            .frame(width: 22, height: 20)
+                            .background { Look.gold.clipShape(Cut(corner: 5)) }
+                            .offset(x: 2, y: 6)
+                            .accessibilityLabel("\(ready) upgrades ready")
+                    }
+                }
+                .contentShape(.hoverEffect, Cut(corner: 14))
+                .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .animation(Menu.change, value: tab)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Stars taken and scrap to spend.
+struct Wallet: View {
+    let progress: Progress
+
+    var body: some View {
+        HStack(spacing: 24) {
+            HStack(spacing: 8) {
+                Image(systemName: "star.fill").foregroundStyle(Look.gold)
+                Text("\(progress.totalStars)").font(Look.digits(18)).foregroundStyle(.white)
+                Text("/ \(Campaign.levels.count * 3)").font(Look.font(16)).foregroundStyle(Menu.soft)
+            }
+            HStack(spacing: 8) {
+                ScrapIcon()
+                Text("\(progress.scrap)").font(Look.digits(18)).foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                    .animation(.easeOut(duration: 0.5), value: progress.scrap)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(progress.totalStars) stars, \(progress.scrap) scrap")
+    }
+}

@@ -10,8 +10,12 @@ final class AppModel {
     static let cityID = "City"
 
     enum ImmersiveState { case closed, inTransition, open }
-    /// The launcher window's tabs.
-    enum LauncherTab: Hashable { case play, deck, feats, settings }
+    /// The launcher's screens, in the order they stand along its top.
+    enum LauncherTab: String, CaseIterable, Identifiable {
+        case campaign, modes, deck, feats, settings
+        var id: String { rawValue }
+        var title: String { rawValue.capitalized }
+    }
 
     var immersiveState: ImmersiveState = .closed
     /// Neon City is open (the arena and the city are never open together).
@@ -32,8 +36,10 @@ final class AppModel {
     var launcherOpen = false
     /// The launcher is up far enough to hold the models' textures (TextureKeeper).
     var launcherKeepsTextures = false
-    /// The launcher's tab. Leaving a battle for the levels sets it to `.play`.
-    var launcherTab: LauncherTab = .play
+    /// The launcher's screen. Leaving a fight brings you back to `.campaign`.
+    var launcherTab: LauncherTab = .campaign
+    /// The mission you're looking at on the campaign screen; nil is the next one to win.
+    var mission: Int?
     let tracking: TrackingService
     let game: GameController
 

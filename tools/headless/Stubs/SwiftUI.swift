@@ -58,23 +58,29 @@ extension ShapeStyle where Self == HierarchicalShapeStyle {
 }
 public struct UnitPoint {
     public static let top = UnitPoint(), bottom = UnitPoint(), leading = UnitPoint(), trailing = UnitPoint(), center = UnitPoint()
+    public static let topLeading = UnitPoint(), topTrailing = UnitPoint(), bottomLeading = UnitPoint(), bottomTrailing = UnitPoint()
 }
+public struct Gradient { public struct Stop { public init(color: Color, location: CGFloat) {} } }
 public struct LinearGradient: ShapeStyle, View {
     public typealias Body = Never
     public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {}
+    public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) {}
 }
 public struct Angle {
     public static func degrees(_ d: Double) -> Angle { Angle() }
 }
 
-public protocol Shape: ShapeStyle, View {}
+public protocol Shape: ShapeStyle, View { func path(in rect: CGRect) -> Path }
+/// The shapes that come with SwiftUI draw themselves.
+public protocol BuiltInShape: Shape {}
+extension BuiltInShape { public func path(in rect: CGRect) -> Path { Path() } }
 public struct Path {
     public init() {}
     public mutating func move(to p: CGPoint) {}
     public mutating func addLine(to p: CGPoint) {}
     public mutating func closeSubpath() {}
 }
-public struct Rectangle: Shape { public typealias Body = Never; public init() {} }
+public struct Rectangle: BuiltInShape { public typealias Body = Never; public init() {} }
 public struct ContentShapeKinds { public static let hoverEffect = ContentShapeKinds(), interaction = ContentShapeKinds() }
 extension Shape {
     public func fill<S: ShapeStyle>(_ s: S) -> AnyView { AnyView(EmptyView()) }
@@ -83,12 +89,12 @@ extension Shape {
     public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> AnyView { AnyView(EmptyView()) }
     public func trim(from: CGFloat = 0, to: CGFloat = 1) -> TrimmedShape { TrimmedShape() }
 }
-public struct TrimmedShape: Shape { public typealias Body = Never }
+public struct TrimmedShape: BuiltInShape { public typealias Body = Never }
 public enum RoundedCornerStyle { case circular, continuous }
-public struct RoundedRectangle: Shape { public typealias Body = Never; public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .circular) {} }
-public struct Capsule: Shape { public typealias Body = Never; public init() {} }
-public struct Circle: Shape { public typealias Body = Never; public init() {} }
-public struct Ellipse: Shape { public typealias Body = Never; public init() {} }
+public struct RoundedRectangle: BuiltInShape { public typealias Body = Never; public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .circular) {} }
+public struct Capsule: BuiltInShape { public typealias Body = Never; public init() {} }
+public struct Circle: BuiltInShape { public typealias Body = Never; public init() {} }
+public struct Ellipse: BuiltInShape { public typealias Body = Never; public init() {} }
 public struct RadialGradient: ShapeStyle, View {
     public typealias Body = Never
     public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {}
@@ -116,12 +122,18 @@ public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom, firstTextBaseline, lastTextBaseline }
 public struct Alignment {
     public static let leading = Alignment(), center = Alignment(), trailing = Alignment(), top = Alignment(), bottom = Alignment(), topLeading = Alignment()
+    public static let topTrailing = Alignment(), bottomLeading = Alignment(), bottomTrailing = Alignment()
 }
 public enum Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
     public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2), top = Set(rawValue: 4), bottom = Set(rawValue: 8), leading = Set(rawValue: 16), trailing = Set(rawValue: 32) } }
 public enum ControlSize { case small, regular, large, extraLarge }
 public enum ButtonRole { case destructive, cancel }
-public struct AnyTransition { public static let opacity = AnyTransition() }
+public struct AnyTransition {
+    public static let opacity = AnyTransition()
+    public static func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyTransition { AnyTransition() }
+    public static func asymmetric(insertion: AnyTransition, removal: AnyTransition) -> AnyTransition { AnyTransition() }
+    public func combined(with other: AnyTransition) -> AnyTransition { self }
+}
 public struct Animation {
     public static func easeInOut(duration: Double) -> Animation { Animation() }
     public static func easeIn(duration: Double) -> Animation { Animation() }
@@ -129,6 +141,7 @@ public struct Animation {
     public static func spring(response: Double = 0.5, dampingFraction: Double = 0.8) -> Animation { Animation() }
     public static func spring(duration: Double = 0.5, bounce: Double = 0, blendDuration: Double = 0) -> Animation { Animation() }
     public func delay(_ d: Double) -> Animation { self }
+    public func repeatForever(autoreverses: Bool = true) -> Animation { self }
 }
 public struct ContentTransition {
     public static let identity = ContentTransition(), opacity = ContentTransition()
@@ -136,7 +149,7 @@ public struct ContentTransition {
 }
 public struct AccessibilityTraits: OptionSet {
     public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let isHeader = AccessibilityTraits(rawValue: 1), isButton = AccessibilityTraits(rawValue: 2)
+    public static let isHeader = AccessibilityTraits(rawValue: 1), isButton = AccessibilityTraits(rawValue: 2), isSelected = AccessibilityTraits(rawValue: 4)
 }
 @MainActor public func withAnimation<R>(_ a: Animation? = nil, _ body: () throws -> R) rethrows -> R { try body() }
 public enum Visibility { case automatic, visible, hidden }
@@ -168,6 +181,8 @@ public struct Text: View {
     public func monospacedDigit() -> Text { self }
     public func tracking(_ t: CGFloat) -> Text { self }
     public func strikethrough(_ on: Bool = true) -> Text { self }
+    public func foregroundStyle<S: ShapeStyle>(_ s: S) -> Text { self }
+    public static func + (a: Text, b: Text) -> Text { a }
     public enum Case { case uppercase, lowercase }
 }
 public enum AccessibilityChildBehavior { case ignore, contain, combine }
@@ -240,6 +255,7 @@ public struct Slider: View {
 }
 public struct Toggle: View {
     public init(_ title: String, isOn: Binding<Bool>) {}
+    public init(isOn: Binding<Bool>, @ViewBuilder label: () -> AnyView) {}
     public typealias Body = Never
 }
 public struct ProgressView: View {
@@ -296,6 +312,14 @@ extension View {
     public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat, anchor: UnitPoint) -> AnyView { AnyView(self) }
     public func scaledToFit() -> AnyView { AnyView(self) }
+    public func scaledToFill() -> AnyView { AnyView(self) }
+    public func clipShape<S: Shape>(_ shape: S) -> AnyView { AnyView(self) }
+    public func contentShape<S: Shape>(_ shape: S) -> AnyView { AnyView(self) }
+    public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> AnyView { AnyView(self) }
+    public func labelsHidden() -> AnyView { AnyView(self) }
+    public func matchedGeometryEffect<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> AnyView { AnyView(self) }
+    public func alert(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> AnyView, @ViewBuilder message: () -> AnyView) -> AnyView { AnyView(self) }
+    public func hoverEffect<C: HoverEffectContent>(isEnabled: Bool = true, body: @escaping @Sendable (EmptyHoverEffectContent, Bool, GeometryProxy) -> C) -> AnyView { AnyView(self) }
     public func saturation(_ s: Double) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
     public func persistentSystemOverlays(_ v: Visibility) -> AnyView { AnyView(self) }
@@ -324,7 +348,22 @@ extension View {
     public func help(_ text: String) -> AnyView { AnyView(self) }
 }
 
+public protocol HoverEffectContent {}
+public struct EmptyHoverEffectContent: HoverEffectContent {
+    public func scaleEffect(_ s: CGFloat) -> EmptyHoverEffectContent { self }
+    public func opacity(_ o: Double) -> EmptyHoverEffectContent { self }
+}
+extension HoverEffectContent {
+    public func animation<V: HoverEffectContent>(_ a: Animation?, body: (EmptyHoverEffectContent) -> V) -> V { body(EmptyHoverEffectContent()) }
+}
+
 // MARK: - State and environment
+
+@propertyWrapper public struct Namespace {
+    public struct ID: Hashable {}
+    public init() {}
+    public var wrappedValue: ID { ID() }
+}
 
 @propertyWrapper public struct State<Value> {
     private let box: Box
@@ -337,10 +376,13 @@ extension View {
     public var projectedValue: Binding<Value> { Binding(get: { box.value }, set: { box.value = $0 }) }
 }
 
-public struct Binding<Value> {
-    public init() {}
-    public init(get: @escaping () -> Value, set: @escaping (Value) -> Void) {}
-    public static func constant(_ v: Value) -> Binding<Value> { Binding() }
+@propertyWrapper public struct Binding<Value> {
+    private let get: () -> Value
+    private let set: (Value) -> Void
+    public init(get: @escaping () -> Value, set: @escaping (Value) -> Void) { self.get = get; self.set = set }
+    public static func constant(_ v: Value) -> Binding<Value> { Binding(get: { v }, set: { _ in }) }
+    public var wrappedValue: Value { get { get() } nonmutating set { set(newValue) } }
+    public var projectedValue: Binding<Value> { self }
 }
 public enum ScenePhase: Equatable { case active, inactive, background }
 
@@ -410,7 +452,9 @@ extension Scene {
     public func immersionStyle(selection: Binding<any ImmersionStyle>, in styles: any ImmersionStyle...) -> AnyScene { AnyScene() }
     public func upperLimbVisibility(_ v: Visibility) -> AnyScene { AnyScene() }
     public func windowResizability(_ r: WindowResizability) -> AnyScene { AnyScene() }
+    public func windowStyle(_ s: PlainWindowStyle) -> AnyScene { AnyScene() }
 }
+public struct PlainWindowStyle { public static let plain = PlainWindowStyle() }
 
 public struct WindowResizability: Sendable {
     public static let automatic = WindowResizability()

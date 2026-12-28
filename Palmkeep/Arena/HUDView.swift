@@ -774,20 +774,7 @@ struct BriefView: View {
                 RowDivider()
                 InfoRow(symbol: "exclamationmark.shield.fill", label: "They bring", tint: Look.red) {
                     HStack(spacing: 6) {
-                        ForEach(level.enemyDeck) { card in
-                            Group {
-                                if let portrait = Portrait.image(card) {
-                                    Image(uiImage: portrait).resizable().scaledToFit().padding(2)
-                                } else {
-                                    Image(systemName: card.symbol)
-                                        .font(Look.font(15, .semibold))
-                                        .foregroundStyle(Look.red)
-                                }
-                            }
-                            .frame(width: 40, height: 40)
-                            .background(Look.red.opacity(0.14), in: Circle())
-                            .accessibilityLabel(card.title(for: .enemy))
-                        }
+                        ForEach(level.enemyDeck) { EnemyChip(card: $0, size: 44) }
                     }
                 }
                 RowDivider()

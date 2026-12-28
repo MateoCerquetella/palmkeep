@@ -10,6 +10,8 @@ public final class UIColor: @unchecked Sendable {
     public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     public static let black = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
     public static let yellow = UIColor(red: 1, green: 1, blue: 0, alpha: 1)
+    public convenience init(white: CGFloat, alpha: CGFloat) { self.init(red: white, green: white, blue: white, alpha: alpha) }
+    public func setFill() {}
     @discardableResult
     public func getRed(_ r: inout CGFloat, green g: inout CGFloat, blue b: inout CGFloat, alpha a: inout CGFloat) -> Bool {
         r = CGFloat(rgba.x); g = CGFloat(rgba.y); b = CGFloat(rgba.z); a = CGFloat(rgba.w); return true
@@ -35,8 +37,17 @@ public final class CGImage {
     init(path: String) { self.path = path }
 }
 
+/// Drawing: nothing is drawn here, it's for the launcher's type checks.
+public final class UIGraphicsImageRendererFormat { public var scale: CGFloat = 1; public init() {} }
+public final class UIGraphicsImageRendererContext { public func fill(_ rect: CGRect) {} }
+public final class UIGraphicsImageRenderer {
+    public init(size: CGSize, format: UIGraphicsImageRendererFormat) {}
+    public func image(actions: (UIGraphicsImageRendererContext) -> Void) -> UIImage { UIImage() }
+}
+
 public final class UIImage {
     public let cgImage: CGImage?
+    init() { cgImage = nil }
     /// Finds `<name>.png` among the app's textures (the harness runs from the repo root).
     public init?(named name: String) {
         let path = "Palmkeep/Resources/Textures/" + (name.contains(".") ? name : "\(name).png")

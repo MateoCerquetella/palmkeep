@@ -704,6 +704,16 @@ extension GameController {
         if GameController.persistsProgress { p.save() }
     }
 
+    /// Puts `new` in your deck in `old`'s place.
+    func swapDeck(_ old: CardKind, for new: CardKind) {
+        var p = progress
+        p.deck = p.activeDeck
+        guard p.unlocked.contains(new), !p.deck.contains(new), let i = p.deck.firstIndex(of: old) else { return }
+        p.deck[i] = new
+        progress = p
+        if GameController.persistsProgress { p.save() }
+    }
+
     func resetProgress() {
         progress = Progress()
         if GameController.persistsProgress { progress.save() }

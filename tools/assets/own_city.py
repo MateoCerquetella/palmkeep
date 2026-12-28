@@ -692,15 +692,15 @@ def stripes(s, x0, x1, y0, y1, n, paint="deep", z=0.12):
               for i in range(n)], paint, z)
 
 
-def fan(s):
+def fan(s, n=14, bevel=0.45):
     """A big fan in a wall, in a FRONT frame, 15 mm across: coils glowing behind the blades, a guard over them."""
-    s.ring(14, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=0.45)
-    s.prism(14, 5.8, 0.3, "deep", bevel=0)
+    s.ring(n, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=bevel)
+    s.prism(n, 5.8, 0.3, "deep", bevel=0)
     panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.5, math.sqrt(5.2 ** 2 - y * y), y + 0.5) for y in (-3.3, -1.1, 1.1, 3.3)], "warm", 0.45)
     for _ in s.around(5, start=20):
         with s.at(3.2, 0, 1.0, pitch=28):
             s.box(4.8, 3.0, 0.5, "deep", top=(1, 0.8, 0, 0), bevel=0)
-    s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=0.35)
+    s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=min(bevel, 0.35))
     for yaw in (0, 90):
         with s.at(0, 0, 3.0, yaw=yaw + 45):
             s.box(12.6, 0.6, 0.6, "trim", bevel=0)
@@ -959,7 +959,7 @@ def windows(s, w, h, cols, rows, pick, post=2.4, sill=2.6):
 
 def cowl(s, r, h, lamp="cyan"):
     """A mushroom of a vent, a line of light under its cap."""
-    s.lathe([(r * 0.8, 0), (r * 0.72, h * 0.5), (r, h * 0.56), (r, h * 0.76), (r * 0.6, h)], 10, ["trim", lamp, "wall", "wall"], bevel=0)
+    s.lathe([(r * 0.8, 0), (r * 0.72, h * 0.5), (r, h * 0.56), (r, h * 0.76), (r * 0.6, h)], 8, ["trim", lamp, "wall", "wall"], bevel=0)
 
 
 def lift_pad(s, r, h):
@@ -990,7 +990,7 @@ def landing_pad():
             stripes(s, -29, 29, -2.8, 2.8, 8, "hazard", 2.12)
         for x in (-44, 44):
             with s.at(x, -99.6, -4.6), s.frame(*FRONT):
-                s.box(13, 6.0, 1.4, "deep", bevel=0.5)
+                s.box(13, 6.0, 1.4, "deep", bevel=0)
                 panes(s, [(-4.6, -1.3, 4.6, 1.3)], "magenta", 1.52)
         with s.at(0, -94, -15.6):
             s.box(116, 3.4, 3.8, "cyan", bevel=0)
@@ -1002,10 +1002,10 @@ def landing_pad():
         for x in (-56, -19, 19, 56):
             with s.at(x, -83, -28):
                 s.box(9, 9, 16.6, "trim", bevel=0)
-    s.tube([(-74, -89, -30), (-74, -91, -23), (-66, -91.4, -21.5), (0, -91.4, -21.5), (34, -91.4, -21.5), (43, -90, -25), (44, -84, -36)], 3.6, "copper", sides=7, smooth=2)
-    s.tube([(89, -60, -36), (91, -52, -23), (91.4, -40, -21.5), (91.4, 34, -21.5), (90, 44, -25), (84, 45, -38)], 3.0, "hazard", sides=7, smooth=2)
+    s.tube([(-74, -89, -30), (-74, -91, -23), (-66, -91.4, -21.5), (0, -91.4, -21.5), (34, -91.4, -21.5), (43, -90, -25), (44, -84, -36)], 3.6, "copper", sides=6, smooth=2)
+    s.tube([(89, -60, -36), (91, -52, -23), (91.4, -40, -21.5), (91.4, 34, -21.5), (90, 44, -25), (84, 45, -38)], 3.0, "hazard", sides=6, smooth=1)
 
-    # The machine room: walls that lean in to its foot, a fan or two and somebody's windows in each.
+    # The machine room: walls that lean in to its foot, somebody's windows in each, a fan in front and one behind.
     foot, flare, tall = 62.0, 1.22, 39.0
     with s.at(z=-66):
         s.extrude(square(foot * 2, 24), tall, "wall", top=flare, bevel=1.8, foot=True)
@@ -1018,13 +1018,10 @@ def landing_pad():
                 with s.at(-15, 20.5):
                     windows(s, 44, 26, 3, 2, pick)
                 with s.at(27, 20.5, scale=(1.9, 1.9, 1.9)):
-                    fan(s)
+                    fan(s, 12, 0)
             else:
-                for x in (-27, 27):
-                    with s.at(x, 20.5, scale=(1.8, 1.8, 1.8)):
-                        fan(s)
                 with s.at(0, 20.5):
-                    windows(s, 17, 26, 1, 3, pick)
+                    windows(s, 70, 26, 5, 2, pick)
 
     # Under it the gearing, pipes down its sides, and the engine: a lit collar and a bell you can see the fire in.
     with s.at(z=-102):
@@ -1033,7 +1030,7 @@ def landing_pad():
         with s.at(43, 0, -99):
             s.prism(7, 4.8 if i % 2 else 3.6, 30, "copper" if i % 2 else "deep", bevel=0)
     with s.at(z=-140):
-        s.lathe([(0, 22), (18, 22), (32.5, 1.4), (37, 0), (39.5, 3.6), (37.5, 7), (25, 26), (25, 29), (22, 29.6), (22, 34), (30, 34.6), (31, 40)], 14,
+        s.lathe([(0, 22), (18, 22), (32.5, 1.4), (37, 0), (39.5, 3.6), (37.5, 7), (25, 26), (25, 29), (22, 29.6), (22, 34), (30, 34.6), (31, 40)], 12,
                 ["cyan", "deep", "cyan", "trim", "trim", "wall", "trim", "trim", "cyan", "trim", "trim"], bevel=0)
     for _ in s.around(4, start=45):
         with s.at(0, 6.5), s.frame(*FRONT):
@@ -1044,14 +1041,14 @@ def landing_pad():
     for a, r, drop, thick, paint in ((-66, 53, 26, 4.4, "copper"), (-104, 52, 40, 5.4, "deep"), (-8, 52, 34, 4.4, "rust"), (188, 53, 30, 5.0, "copper"), (84, 52, 44, 4.6, "deep")):
         with s.at(yaw=a), s.at(r, 0, -70 - drop):
             s.prism(8, thick, drop, paint, bevel=0)
-            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0.5, foot=True)
+            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0)
 
     # On the roof, in its back corners: a cooling unit and two vents.
     with s.at(60, 70):
         s.box(28, 18, 10, "trim", top=0.95, bevel=1.4)
         for x in (-6.6, 6.6):
             with s.at(x, 0, 9.8):
-                s.prism(10, 5.6, 0.6, "deep", bevel=0)
+                s.prism(8, 5.6, 0.6, "deep", bevel=0)
                 for yaw in (20, 110):
                     with s.at(yaw=yaw):
                         s.box(10.6, 1.8, 1.0, "wall", bevel=0)
@@ -1067,7 +1064,7 @@ def landing_pad():
 
 def torn_roof():
     """IslandB: a corner torn off a tower, still lived in. Its storeys hang under the roof, each smaller than the last,
-    three lift pads hold it up, and somebody's car is still in the garage. The deck is clear to 80 mm out."""
+    three lift pads hold it up, and somebody's car is out in front of the garage. The deck is clear to 80 mm out."""
     s = Shape(46)
     s.night = 0.4
     rng = random.Random(17)
@@ -1083,9 +1080,14 @@ def torn_roof():
     with s.at(z=-18):
         s.extrude([(x * 0.93, y * 0.93) for x, y in rim], 9, "deep", bevel=0)
     panes(s, [(-88, y - 0.6, 88, y + 0.6) for y in (-22, 26)] + [(-34.6, -84, -33.4, 86), (27.4, -86, 28.6, 82)], "deep", 0.12)
-    with s.at(-16, -88.6, -3.4, yaw=-4.7), s.frame(*FRONT):
-        s.box(70, 8.0, 2.6, "teal", bevel=0.8)
-        stripes(s, -32, 32, -2.5, 2.5, 9, "hazard", 2.72)
+    with s.at(-13, -89.6, -3.4, yaw=-4.67), s.frame(*FRONT):
+        s.box(84, 7.4, 1.8, "teal", bevel=0.8)
+        for x in (-31.5, -10.5, 10.5, 31.5):
+            with s.at(x, 0, 1.6):
+                s.box(12, 4.4, 1.6, "deep", bevel=0)
+                panes(s, [(-4.6, -1.1, 4.6, 1.1)], "warm", 1.72)
+    with s.at(-13, -84.6, -14.4, yaw=-4.67):
+        s.box(88, 3.4, 3.6, "magenta", bevel=0)
 
     # First storey: a row of big windows, and who's home.
     with s.at(-2, 2, -52):
@@ -1103,7 +1105,7 @@ def torn_roof():
         with s.at(yaw=90 * side), s.at(2 * side, -x, -33.5), s.frame(*FRONT):
             windows(s, 84, 23, 4, 1, pick, post=4.0)
 
-    # Second storey, set off to the left; the garage on its right.
+    # Second storey, set off to the left; on its right the garage, a ledge hung from the storey above, and the car.
     with s.at(-20, 4, -90):
         s.extrude(square(110, 12, 100), 34, "wall", bevel=1.6, foot=True)
     with s.at(-20, 4, -95):
@@ -1114,11 +1116,20 @@ def torn_roof():
         windows(s, 80, 24, 5, 2, pick)
     with s.at(yaw=-90), s.at(-4, -75, -74), s.frame(*FRONT):
         windows(s, 72, 24, 4, 2, pick)
-    with s.at(34, -8, -74), s.frame(*RIGHT):
-        s.box(46, 28, 11, "trim", bevel=1.6, inset=[(facing((0, 0, 1)), 3.4, -10.0, "deep")])
-        panes(s, [(-18.5, -7, 18.5, 9.6)], "warm", 1.15)
-        with s.at(0, -10.4, 9.0), s.frame((1, 0, 0), (0, 0, -1), (0, 1, 0)):
-            parked(s, 17, "cab")
+    with s.at(34, -26, -73.6), s.frame(*RIGHT):
+        s.box(38, 29, 7, "trim", bevel=1.4, inset=[(facing((0, 0, 1)), 3.2, -6.0, "deep")])
+        panes(s, [(-14.6, -8, 14.6, 10)], "warm", 1.15)
+    with s.at(60, -26, -92):
+        s.box(42, 38, 5, "trim", bevel=1.0, foot=True)
+        with s.at(0, -19, 2.5), s.frame(*FRONT):
+            panes(s, [(-17, -0.9, 17, 0.9)], "cyan", 0.12)
+        with s.at(1.0, 0, 5):
+            s.box(25, 11, 1.8, "cyan", bevel=0)
+            with s.at(z=1.6, yaw=90):
+                parked(s, 18, "cab")
+    for y in (-42, -10):
+        with s.at(76, y, -92):
+            s.box(2.2, 2.2, 38, "deep", bevel=0)
 
     # Third, and the stump of the lift shaft.
     with s.at(-28, 4, -118):
@@ -1134,14 +1145,13 @@ def torn_roof():
         with s.at(x, y, -16):
             lift_pad(s, 13, 26)
 
-    # Pipes: down the front, a loop round the garage, and what's left of the mains.
+    # Pipes: down the front, from the ledge into the storey below it, and what's left of the mains.
     s.tube([(-62, -60, -54), (-64, -58, -66), (-64, -51, -78), (-63, -48, -92), (-56, -36, -106), (-44, -26, -112)], 4.4, "rust", sides=7, smooth=2)
-    s.tube([(62, -44, -54), (64, -44, -70), (64, -42, -96), (56, -38, -110), (36, -30, -114), (2, -20, -112)], 5.0, "copper", sides=7, smooth=2)
-    s.tube([(86, -30, -20), (82, -46, -46), (62, -54, -70), (35, -45, -64)], 1.9, "deep", sides=5, smooth=3)
+    s.tube([(60, -32, -90), (60, -32, -101), (55, -30, -108.5), (45, -27, -110), (2, -16, -110)], 4.6, "copper", sides=7, smooth=2)
     for x, y, drop, thick, paint in ((-44, -6, 22, 4.6, "copper"), (-26, 12, 32, 6.0, "deep"), (-12, -8, 16, 4.0, "rust")):
         with s.at(x, y, -124 - drop):
             s.prism(8, thick, drop, paint, bevel=0)
-            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0.5, foot=True)
+            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0)
             with s.at(z=6.0):
                 s.prism(8, thick + 0.5, 2.6, "magenta", bevel=0)
 

@@ -7,11 +7,13 @@ import UIKit
 /// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator).
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
-/// waits for before it captures the screen.
+/// waits for before it captures the screen. `-demo menu` (the launcher) and `-demo arenas` (the
+/// three arenas and a boss) are short versions of it, for a quick look (preview.yml).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     static var isShowcase: Bool { enabled && stage == "showcase" }
+    static var menuOnly: Bool { enabled && stage == "menu" }
     /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false
@@ -43,10 +45,8 @@ enum Demo {
         print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
         fillProgress(game)
         placeForCamera(game)
-        if stage == "showcase" {
-            await showcase(game)
-            return
-        }
+        if stage == "showcase" { return await showcase(game) }
+        if stage == "arenas" { return await arenas(game) }
         try? await Task.sleep(for: .seconds(6))
         game.startBattle()
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -272,6 +272,29 @@ enum Demo {
         for _ in 0..<100 where robot.position.y > -0.035 && robot.state != .dead { try? await Task.sleep(for: .seconds(0.01)) }
     }
 
+    /// The docks' open deck, Chrome Heights' gap and The Core's shaft, a robot of theirs just flicked in.
+    private static func arenaShots(_ game: GameController) async {
+        for (layout, name) in [(MapLayout.docks, "4i-docks"), (.heights, "4k-heights"), (.core, "4l-core")] {
+            game.mapLayout = layout
+            game.buildArena()
+            await fall(game)
+            await shot(name, game)
+        }
+    }
+
+    /// Just the arenas, with a fight going on, and a boss.
+    private static func arenas(_ game: GameController) async {
+        game.startBattle()
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(14))
+        await arenaShots(game)
+        game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
+        try? await Task.sleep(for: .seconds(5))
+        await shot("6-boss", game)
+        pilot.cancel()
+        print("PALMKEEP_SHOT done")
+    }
+
     private static func showcase(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
@@ -403,13 +426,7 @@ enum Demo {
         game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(Layout.lanes[1], 0, 0.1), cardLevel: 3)
         try? await Task.sleep(for: .seconds(0.38))
         await shot("4h-buzzsaw", game)
-        // The other arenas: the docks' open deck, Chrome Heights' gap and The Core's shaft, a robot of theirs just flicked in.
-        for (layout, name) in [(MapLayout.docks, "4i-docks"), (.heights, "4k-heights"), (.core, "4l-core")] {
-            game.mapLayout = layout
-            game.buildArena()
-            await fall(game)
-            await shot(name, game)
-        }
+        await arenaShots(game)
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)
@@ -454,7 +471,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(Double(Siege.firstWave) + 9))
         await shot("10b-last-stand-wave", game)
         defender.cancel()
-        // Last, Neon City round the launcher (ContentView takes that shot), then a second fight.
+        // Last, Neon City round the launcher (LauncherView takes that shot), then a second fight.
         if let finish = finishInCity {
             cityPending = true
             finish()

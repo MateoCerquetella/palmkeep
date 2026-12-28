@@ -127,12 +127,12 @@ struct ArenaView: View {
     }
 
     /// "Levels" on the results and "Quit to levels" on the pause panel: close the battle and land
-    /// on the launcher's level grid. The window opens first (an app can't dismiss its last scene);
+    /// on the launcher's campaign. The window opens first (an app can't dismiss its last scene);
     /// the space's onDisappear then tears the board down.
     private func quitToLevels() {
         guard appModel.immersiveState == .open else { return }
         appModel.immersiveState = .inTransition
-        appModel.launcherTab = .play
+        appModel.launcherTab = .campaign
         showLauncher()
         Task {
             // The launcher holds the models' textures by the time the arena lets go of them.
