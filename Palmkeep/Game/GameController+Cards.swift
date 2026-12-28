@@ -156,6 +156,7 @@ extension GameController {
         if activeSlot != i {
             if let other = activeSlot, other != i { cards[other]?.carried = nil }
             activeSlot = i
+            noteCarryingHand()
             play(.cardLift, at: slot.home)
             // The robot on the card reacts to being picked up.
             slot.puppet?.once(.taunt)
@@ -171,6 +172,7 @@ extension GameController {
         guard let slot = cards[i], slot.carried != nil else { return }
         let drop = deployPoint(below: slot.carried!)
         slot.carried = nil
+        carryingHand = nil
         hideGhost()
         showZones(false)
         activeSlot = nil
@@ -182,6 +184,7 @@ extension GameController {
     /// Lets go of whatever is carried (a card, the slingshot) without playing it.
     func cancelDrag() {
         dropSling()
+        carryingHand = nil
         for slot in cards { slot?.carried = nil }
         activeSlot = nil
         hideGhost()

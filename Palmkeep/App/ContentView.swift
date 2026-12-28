@@ -984,6 +984,8 @@ struct SettingsView: View {
                     RowDivider(inset: 64)
                     HowTo(symbol: "burst.fill", title: "Bombs", detail: "A robot with a blinking red light carries a bomb. Flick it into its friends before it reaches your turret.")
                     RowDivider(inset: 64)
+                    HowTo(symbol: "ant.fill", title: "Crawlers", detail: "They jump on your hands. A hand with one on it can't flick, shoot or hold a card: shake it off, or swat it, crush it or flick it with the other hand.")
+                    RowDivider(inset: 64)
                     HowTo(symbol: "star.fill", title: "Win", detail: "Each turret you take is a star. Their core is all three.")
                 }
                 SettingsGroup("Progress", footer: "Clears your stars, scrap, cards and feats. This can't be undone.") {

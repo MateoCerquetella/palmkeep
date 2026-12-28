@@ -1,0 +1,593 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+/// Crawlers: small spider robots that don't want your base, they want your hands. They come over the
+/// edge of the board in twos and threes, run at a hand that's near, crouch and leap. While one is on
+/// a hand that hand does nothing: no flick, no slingshot, no cards. Shake it off, or use your other
+/// hand: swat it, crush it between two fingers, or flick it away. Left alone, it burns out.
+extension Tuning {
+    /// Board units a second: on the march, and after a hand.
+    static let crawlerSpeed: Float = 0.11
+    static let crawlerChase: Float = 0.155
+    /// A hand this near draws them, this near they leap at, and this far off by then they miss (metres of your room).
+    static let crawlerSense: Float = 0.22
+    static let crawlerPounce: Float = 0.1
+    static let crawlerMiss: Float = 0.2
+    /// Crouched before the leap (time to pull your hand away, or flick it), and the leap (seconds).
+    static let crawlerCrouch: Float = 0.3
+    static let crawlerLeap: Float = 0.3
+    /// On your hand: how fast it walks (m/s), how long it digs in at each stop, and when it burns out.
+    static let crawlerWalk: Float = 0.07
+    static let crawlerBite: ClosedRange<Float> = 0.9...1.6
+    static let crawlerHold: Float = 10
+    static let crawlersPerHand = 3
+    /// A hand that just got rid of them is left alone this long.
+    static let crawlerRest: Float = 2.5
+    /// Its length on the board at scale 1, and on your hand whatever the board's size (metres).
+    static let crawlerLength: Float = 0.024
+    static let crawlerOnHand: ClosedRange<Float> = 0.022...0.03
+
+    /// A shake: strokes faster than this (m/s), each turning back on the last, and how many it takes.
+    static let shakeSpeed: Float = 0.45
+    static let shakeStrokes: Float = 2.5
+    /// Your other hand this fast and this near swats one; closing two fingers this near crushes it.
+    static let swatSpeed: Float = 0.4
+    static let swatReach: Float = 0.04
+    static let crushReach: Float = 0.032
+
+    /// The first pack, the next one after the last is dealt with, and what one costs the Rogue AI.
+    static let firstCrawlers: Float = 20
+    static let crawlersEvery: Float = 30
+    static let crawlerCost: Float = 2
+}
+
+/// What makes a robot a crawler: what it's doing about your hands.
+@MainActor
+final class Crawler {
+    /// Which hand: 0 left, 1 right.
+    enum Phase: Equatable { case loose, crouch(Int), leap(Int), on(Int) }
+
+    private(set) var phase = Phase.loose
+    /// Seconds in that phase.
+    var time: Float = 0
+    /// Where it leapt from, and how it stood (world).
+    var from = SIMD3<Float>.zero
+    var stance = yawRotation(0)
+    /// Its spot on the hand: whose finger's line (0 index ... 3 little), and how far past the wrist
+    /// toward that fingertip (metres; below 0 it's on the forearm). Where it's walking to on it.
+    var finger = 0
+    var reach: Float = 0
+    var goal: Float = 0
+    /// Which way it faces there: 0 the fingertip, pi the elbow.
+    var heading: Float = 0
+    /// How far round the bone it is from the back of the hand, and a little of its own (radians).
+    var round: Float = 0
+    var lean: Float = 0
+    /// Seconds left of digging in, and whether that's round a finger.
+    var bite: Float = 0
+    var onFinger = false
+
+    func enter(_ phase: Phase) {
+        self.phase = phase
+        time = 0
+    }
+
+    /// The hand it's after, or on.
+    var hand: Int? {
+        switch phase {
+        case .loose: return nil
+        case .crouch(let i), .leap(let i), .on(let i): return i
+        }
+    }
+    var isOn: Bool { if case .on = phase { true } else { false } }
+}
+
+/// A hand being shaken: quick strokes, each turning back on the last.
+struct Shake {
+    private var stroke = SIMD3<Float>.zero
+    private var strokes: Float = 0
+
+    /// One frame. True once it's a real shake, not just a hand on its way somewhere.
+    mutating func track(_ velocity: SIMD3<Float>, dt: Float) -> Bool {
+        strokes = max(0, strokes - 1.5 * dt)
+        let speed = simd_length(velocity)
+        guard speed > Tuning.shakeSpeed else { return false }
+        let way = velocity / speed
+        if simd_dot(way, stroke) < 0.2 {
+            strokes += 1
+            stroke = way
+        }
+        return strokes > Tuning.shakeStrokes
+    }
+}
+
+// MARK: - A hand to climb on
+
+extension HandPose {
+    /// What a crawler leaps at, and what swats one: fingertips, knuckles and wrist.
+    var touchPoints: [SIMD3<Float>] {
+        [thumbTip, indexTip, middleTip, ringTip, littleTip, indexKnuckle, middleKnuckle, ringKnuckle, littleKnuckle, wrist]
+    }
+
+    /// The middle of the hand, fingers and all: it moves with a wave and with a flick of the wrist.
+    var middle: SIMD3<Float> { (indexKnuckle + littleKnuckle + indexTip + littleTip) * 0.25 }
+
+    /// The joints from the wrist to a fingertip, and how far under the skin the bone runs at each (metres).
+    private func line(_ finger: Int) -> [(at: SIMD3<Float>, deep: Float)] {
+        let knuckle = [indexKnuckle, middleKnuckle, ringKnuckle, littleKnuckle][finger]
+        let tip = [indexTip, middleTip, ringTip, littleTip][finger]
+        // ARKit's two joints in between, when it gave us the whole hand (the outline starts with the thumb).
+        let between = outline.count > finger + 1 ? Array(outline[finger + 1].suffix(3).dropLast()) : []
+        return [(wrist, 0.02), (knuckle, 0.013)] + between.map { (at: $0, deep: 0.0095) } + [(tip, 0.008)]
+    }
+
+    /// How far past the wrist a finger's tip is, and its knuckle.
+    func tipReach(_ finger: Int) -> Float {
+        let line = line(finger)
+        return zip(line, line.dropFirst()).reduce(0) { $0 + simd_distance($1.0.at, $1.1.at) }
+    }
+    func knuckleReach(_ finger: Int) -> Float {
+        let line = line(finger)
+        return simd_distance(line[0].at, line[1].at)
+    }
+
+    private func bone(_ finger: Int, _ reach: Float) -> (at: SIMD3<Float>, deep: Float) {
+        if reach < 0 {
+            // Up the forearm, thicker toward the elbow.
+            let elbow = forearm ?? wrist - (middleKnuckle - wrist)
+            return (wrist - simd_normalize(elbow - wrist) * reach, 0.02 - 0.1 * reach)
+        }
+        let line = line(finger)
+        var left = reach
+        for (a, b) in zip(line, line.dropFirst()) {
+            let length = max(simd_distance(a.at, b.at), 1e-5)
+            if left <= length { return (lerp(a.at, b.at, left / length), a.deep + (b.deep - a.deep) * left / length) }
+            left -= length
+        }
+        return line[line.count - 1]
+    }
+
+    /// The way the bone runs there, toward the fingertip: over a crawler's own length, so it bends over a joint.
+    func boneWay(_ finger: Int, _ reach: Float) -> SIMD3<Float> {
+        let ahead = min(reach + 0.009, tipReach(finger))
+        return simd_normalize(bone(finger, ahead).at - bone(finger, ahead - 0.018).at)
+    }
+
+    /// The side of a bone that the back of the hand is on (on one hand, the palm: all it has to do is
+    /// stay put as the hand turns and the fingers curl).
+    private func back(of way: SIMD3<Float>) -> SIMD3<Float> {
+        let ahead = simd_normalize(middleKnuckle - wrist)
+        var side = littleKnuckle - indexKnuckle
+        side = simd_normalize(side - ahead * simd_dot(side, ahead))
+        let up = simd_cross(ahead, side)
+        let curl = atan2(simd_dot(way, up), simd_dot(way, ahead))
+        let back = up * cos(curl) - ahead * sin(curl)
+        return simd_normalize(back - way * simd_dot(back, way))
+    }
+
+    /// Where a crawler stands on that line `round` the bone, and the way out of the skin there.
+    func footing(_ finger: Int, _ reach: Float, round: Float) -> (at: SIMD3<Float>, up: SIMD3<Float>) {
+        let bone = bone(finger, reach)
+        let way = boneWay(finger, reach)
+        let back = back(of: way)
+        let up = back * cos(round) + simd_cross(way, back) * sin(round)
+        return (bone.at + up * bone.deep, up)
+    }
+
+    /// How far round the bone the side facing `eye` is. Nil looking along it, where there's no telling.
+    func roundFacing(_ eye: SIMD3<Float>, _ finger: Int, _ reach: Float) -> Float? {
+        let way = boneWay(finger, reach)
+        let to = eye - bone(finger, reach).at
+        let out = to - way * simd_dot(to, way)
+        guard simd_length(out) > 0.25 * simd_length(to) else { return nil }
+        let back = back(of: way)
+        return atan2(simd_dot(out, simd_cross(way, back)), simd_dot(out, back))
+    }
+}
+
+/// The short way round from one angle to another.
+private func turn(from a: Float, to b: Float) -> Float { atan2(sin(b - a), cos(b - a)) }
+
+extension GameController {
+    func handPose(_ i: Int) -> HandPose? { i == 0 ? tracking.leftHand : tracking.rightHand }
+
+    /// What each hand is doing this frame, for everything that asks after.
+    func trackHands(dt: Float) {
+        for i in 0..<2 {
+            hands[i].rest = max(0, hands[i].rest - dt)
+            hands[i].change = nil
+            hands[i].isShaken = false
+            guard let pose = handPose(i) else { continue }
+            hands[i].reach.add(pose.pinchPoint, at: clock)
+            hands[i].change = hands[i].pinch.track(pose.pinchDistance, dt: dt)
+            if hands[i].change == .closed { hands[i].closedAt = clock }
+            hands[i].palm.add(pose.middle, at: clock)
+            hands[i].isShaken = hands[i].shake.track(hands[i].palm.velocity(over: 0.04), dt: dt)
+        }
+    }
+
+    // MARK: - Where they come from
+
+    /// They come after hands, so only when the game can see yours; never in the tutorial or the first two levels.
+    var crawlersCome: Bool {
+        guard tracking.handTrackingAvailable, tutorialStep == nil else { return false }
+        return lab || siege != nil || gauntlet != nil || level.id >= 3
+    }
+
+    func tickCrawlers() {
+        guard crawlersCome else { return }
+        if combatants.contains(where: { $0.crawler != nil && $0.isAlive }) {
+            nextCrawlers = max(nextCrawlers, battleTime + Tuning.crawlersEvery)
+            return
+        }
+        // Not in the first round of a run, nor the first two waves.
+        guard battleTime >= nextCrawlers, (gauntlet?.round ?? 2) >= 2, (siege?.wave ?? 3) >= 3 else { return }
+        if aiAfford(Tuning.crawlerCost) {
+            sendCrawlers(level.district == 0 || difficulty == .easy ? 2 : 3)
+        } else {
+            nextCrawlers = battleTime + 3
+        }
+    }
+
+    /// Up over one side of the board, about halfway along it.
+    @discardableResult
+    func sendCrawlers(_ n: Int) -> [Combatant] {
+        let side: Float = Bool.random() ? 1 : -1
+        let middle = Float.random(in: -0.12...0.02)
+        var made: [Combatant] = []
+        for k in 0..<n {
+            let z = middle + (Float(k) - Float(n - 1) / 2) * 0.036
+            let spot = avoidPits(SIMD3<Float>(side * (Layout.halfWidth - 0.022), 0, z), radius: 0.012)
+            guard let c = spawn(.scrappers, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness, count: 1,
+                                fromRoom: true, art: "Crawler").first else { continue }
+            c.crawler = Crawler()
+            c.stats.speed = Tuning.crawlerSpeed
+            // Until its own model is in: a scrapper half the size.
+            c.stats.scale = Art.has("Crawler") ? 1 : 0.5
+            // Off the table is the end of one, whatever the level.
+            c.survivedFall = true
+            c.healthBar?.holder.position.y = 0.02
+            Models.interactive(c.entity, size: SIMD3<Float>(0.03, 0.024, 0.03), center: SIMD3<Float>(0, 0.01, 0), hover: false)
+            c.inbound = (from: SIMD3<Float>(side * (Layout.halfWidth + 0.012), -0.02, z), to: spot,
+                         time: 0, duration: 0.45 + 0.12 * Float(k), arc: 0.014)
+            made.append(c)
+        }
+        stats.crawlerPacks += 1
+        let edge = SIMD3<Float>(side * Layout.halfWidth, 0.03, middle)
+        play(.crawlerSkitter, at: edge)
+        if stats.crawlerPacks == 1 {
+            popup("CRAWLERS", at: edge, style: .callout, tone: .red, detail: "they jump on your hands", life: 2.4)
+        }
+        return made
+    }
+
+    // MARK: - After a hand
+
+    /// The ones on that hand.
+    func clinging(to hand: Int) -> [Combatant] { combatants.filter { $0.state == .latched && $0.crawler?.phase == .on(hand) } }
+
+    /// One of them is on that hand: it can't do anything else.
+    func isJammed(_ hand: Int) -> Bool { combatants.contains { $0.state == .latched && $0.crawler?.phase == .on(hand) } }
+
+    /// The nearest hand it could go for: close by, with room on it, and not one that just got rid of some.
+    private func prey(of c: Combatant) -> (hand: Int, at: SIMD3<Float>, off: Float)? {
+        let p = c.entity.position(relativeTo: nil)
+        var best: (hand: Int, at: SIMD3<Float>, off: Float)?
+        for i in 0..<2 {
+            guard let pose = handPose(i), hands[i].rest <= 0,
+                  combatants.filter({ $0.state == .latched && $0.crawler?.hand == i }).count < Tuning.crawlersPerHand else { continue }
+            for point in pose.touchPoints {
+                let off = simd_distance(point, p)
+                if off < best?.off ?? Tuning.crawlerSense { best = (i, point, off) }
+            }
+        }
+        return best
+    }
+
+    /// Loose on the board with a hand in reach: it runs at it, crouches and leaps. False with none
+    /// about; then it goes for your base like the rest of them.
+    func stalk(_ c: Combatant, _ crawler: Crawler, dt: Float) -> Bool {
+        guard c.team == .enemy, endTimer == nil, let prey = prey(of: c) else {
+            if crawler.phase != .loose { crawler.enter(.loose) }
+            c.stats.speed = Tuning.crawlerSpeed
+            return false
+        }
+        crawler.time += dt
+        c.target = nil
+        setState(c, .moving)
+        if case .crouch(let i) = crawler.phase, i == prey.hand, prey.off < Tuning.crawlerPounce * 1.4 {
+            // Down low, facing you, before it goes.
+            c.guarding = true
+            c.squash = Combatant.squashTime * 0.8
+            face(c, toward: local(prey.at), rate: 14 * dt)
+            if crawler.time >= Tuning.crawlerCrouch { leap(c, crawler, at: i) }
+            return true
+        }
+        if prey.off < Tuning.crawlerPounce {
+            crawler.enter(.crouch(prey.hand))
+            play(.crawlerSkitter, at: c.position)
+            return true
+        }
+        if crawler.phase != .loose { crawler.enter(.loose) }
+        c.stats.speed = Tuning.crawlerChase
+        let to = local(prey.at)
+        // Under a hand that's too high for it, it waits.
+        c.guarding = simd_distance(c.flat, to.xz) < 0.012
+        if !c.guarding { walk(c, toward: to, dt: dt) }
+        return true
+    }
+
+    private func leap(_ c: Combatant, _ crawler: Crawler, at i: Int) {
+        guard let pose = handPose(i) else { return }
+        crawler.from = c.entity.position(relativeTo: nil)
+        crawler.stance = c.entity.orientation(relativeTo: nil)
+        // For the nearest part of the hand.
+        var best = Float.infinity
+        for finger in 0..<4 {
+            let tip = pose.tipReach(finger)
+            for k in 0..<6 {
+                let reach = (tip - 0.012) * Float(k) / 5
+                let off = simd_distance(pose.footing(finger, reach, round: 0).at, crawler.from)
+                if off < best { (best, crawler.finger, crawler.reach) = (off, finger, reach) }
+            }
+        }
+        crawler.goal = crawler.reach
+        crawler.heading = Bool.random() ? 0 : .pi
+        crawler.lean = Float.random(in: -0.5...0.5)
+        crawler.round = (pose.roundFacing(viewer().eye, crawler.finger, crawler.reach) ?? 0) + crawler.lean
+        crawler.enter(.leap(i))
+        c.guarding = false
+        setState(c, .latched)
+        play(.crawlerSkitter, at: c.position)
+    }
+
+    /// Leaping at a hand, or on it: walking up and down it, digging in, and in the end burning out.
+    func updateLatched(_ c: Combatant, dt: Float) {
+        guard let crawler = c.crawler, let i = crawler.hand else { return setState(c, .moving) }
+        crawler.time += dt
+        let pose = handPose(i)
+        guard crawler.isOn else {
+            guard let pose, simd_distance(pose.footing(crawler.finger, crawler.reach, round: crawler.round).at, crawler.from) < Tuning.crawlerMiss else {
+                miss(c)
+                return
+            }
+            if crawler.time >= Tuning.crawlerLeap { latch(c, crawler, on: i) }
+            return
+        }
+        guard crawler.time < Tuning.crawlerHold else {
+            burnOut(c, on: i)
+            return
+        }
+        // Out of ARKit's sight it just holds on.
+        guard let pose else { return }
+        if crawler.bite > 0 {
+            if Int(crawler.bite / 0.4) != Int((crawler.bite - dt) / 0.4) {
+                effects.sparks(at: c.position, color: Palette.red, count: 3, speed: 0.1)
+                play(.crawlerBite, at: c.position)
+            }
+            crawler.bite -= dt
+            if crawler.bite <= 0 { wander(crawler, over: pose, hand: i) }
+            return
+        }
+        let gap = crawler.goal - crawler.reach
+        let turning = (gap >= 0 ? 0 : .pi) - crawler.heading
+        crawler.heading += min(max(turning, -10 * dt), 10 * dt)
+        guard abs(turning) < 0.6 else { return }
+        let step = Tuning.crawlerWalk * dt
+        if abs(gap) > step {
+            crawler.reach += gap > 0 ? step : -step
+        } else {
+            crawler.reach = crawler.goal
+            crawler.bite = .random(in: Tuning.crawlerBite)
+            crawler.onFinger = crawler.reach > pose.knuckleReach(crawler.finger) + 0.01
+        }
+    }
+
+    /// Its next stop: somewhere else on the hand, clear of the others on it.
+    private func wander(_ crawler: Crawler, over pose: HandPose, hand i: Int) {
+        // The fingers' lines meet at the wrist: that's where it can take another.
+        if crawler.reach < 0.004 { crawler.finger = Int.random(in: 0...3) }
+        let others = combatants.compactMap(\.crawler).filter { $0 !== crawler && $0.hand == i }
+            .map { pose.footing($0.finger, $0.goal, round: 0).at }
+        let tip = pose.tipReach(crawler.finger)
+        func room(_ reach: Float) -> Float {
+            let p = pose.footing(crawler.finger, reach, round: 0).at
+            return min(others.map { simd_distance($0, p) }.min() ?? 1, abs(reach - crawler.reach))
+        }
+        crawler.goal = (0..<4).map { _ in Float.random(in: -0.05...max(tip - 0.012, 0)) }.max { room($0) < room($1) } ?? 0
+    }
+
+    /// It has you.
+    private func latch(_ c: Combatant, _ crawler: Crawler, on i: Int) {
+        let first = !isJammed(i)
+        crawler.enter(.on(i))
+        crawler.bite = .random(in: Tuning.crawlerBite)
+        c.squash = Combatant.squashTime
+        hands[i].middle.cancel()
+        if isSlinging(i) { dropSling() }
+        if carryingHand == i {
+            cancelDrag()
+            pinchRefused = true
+        }
+        effects.sparks(at: c.position, color: Palette.red, count: 6, speed: 0.14)
+        play(.crawlerLatch, at: c.position)
+        if first { popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.8) }
+    }
+
+    /// Every frame, paused or not: the ones at a hand or on it stay with it as it moves.
+    func poseCrawlers(dt: Float) {
+        guard let board, combatants.contains(where: { $0.state == .latched }) else { return }
+        let eye = viewer().eye
+        let size = min(max(boardScale * Tuning.crawlerLength, Tuning.crawlerOnHand.lowerBound), Tuning.crawlerOnHand.upperBound)
+        let grown = size / (Tuning.crawlerLength * max(boardScale, 0.01))
+        for c in combatants where c.state == .latched {
+            guard let crawler = c.crawler, let i = crawler.hand else { continue }
+            guard let pose = handPose(i) else {
+                if crawler.isOn && c.entity.isEnabled { c.entity.isEnabled = false }
+                continue
+            }
+            if !c.entity.isEnabled { c.entity.isEnabled = true }
+            // It keeps to the side of your hand you see, running round to it as you turn your hand over.
+            if let seen = pose.roundFacing(eye, crawler.finger, crawler.reach) {
+                let way = turn(from: crawler.round, to: seen + crawler.lean)
+                crawler.round += min(max(way, -5 * dt), 5 * dt)
+            }
+            let foot = pose.footing(crawler.finger, crawler.reach, round: crawler.round)
+            let way = pose.boneWay(crawler.finger, crawler.reach)
+            let ahead = way * cos(crawler.heading) + simd_cross(foot.up, way) * sin(crawler.heading)
+            var at = foot.at
+            var stance = basisRotation(x: simd_cross(foot.up, ahead), y: foot.up, z: ahead)
+            var k: Float = 1
+            if !crawler.isOn {
+                k = min(crawler.time / Tuning.crawlerLeap, 1)
+                at = lerp(crawler.from, foot.at, k) + SIMD3<Float>(0, sin(k * .pi) * 0.03, 0)
+                stance = simd_slerp(crawler.stance, stance, k * k)
+            }
+            c.position = board.convert(position: at, from: nil)
+            c.entity.setOrientation(stance, relativeTo: nil)
+            c.entity.scale = SIMD3<Float>(repeating: 1 + (grown - 1) * k)
+        }
+    }
+
+    // MARK: - Getting rid of them
+
+    /// What your hands do about the ones on them.
+    func fightCrawlers() {
+        for i in 0..<2 where isJammed(i) {
+            let moving = hands[i].palm.velocity(over: 0.05)
+            if hands[i].isShaken {
+                shakeOff(i, along: moving)
+                continue
+            }
+            guard let other = handPose(1 - i) else { continue }
+            let swing = hands[1 - i].palm.velocity(over: 0.05) - moving
+            for c in clinging(to: i) {
+                let p = c.entity.position(relativeTo: nil)
+                if hands[1 - i].change == .closed, simd_distance(other.pinchPoint, p) < Tuning.crushReach {
+                    letGo(c)
+                    kill(c, by: nil)
+                    freed(1, "CRUSHED", from: i, at: c.position)
+                } else if simd_length(swing) > Tuning.swatSpeed, other.touchPoints.contains(where: { simd_distance($0, p) < Tuning.swatReach }) {
+                    throwOff(c, along: swing, power: min(max(simd_length(swing) * 1.8, 1.4), 2.4))
+                    play(.punch, at: c.position)
+                    freed(1, "SWATTED", from: i, at: c.position)
+                }
+            }
+        }
+    }
+
+    /// All of them off that hand at once, the way it was going.
+    private func shakeOff(_ i: Int, along way: SIMD3<Float>) {
+        let off = clinging(to: i)
+        for c in off { throwOff(c, along: rotateY(way, by: .random(in: -0.5...0.5)), power: 1.9) }
+        hands[i].shake = Shake()
+        play(.whoosh, at: off[0].position)
+        freed(off.count, "SHAKEN OFF", from: i, at: off[0].position)
+    }
+
+    /// A flick at one on your other hand: off it goes, and it costs no charge.
+    func flickOff(hand i: Int, at tip: SIMD3<Float>, velocity: SIMD3<Float>) -> Bool {
+        let near = clinging(to: i).map { (c: $0, off: simd_distance($0.entity.position(relativeTo: nil), tip)) }.min { $0.off < $1.off }
+        guard let near, near.off < Tuning.flickReach * boardScale + 0.01 else { return false }
+        knockOff(near.c, along: velocity)
+        return true
+    }
+
+    /// Flicked, or tapped with your free hand.
+    func knockOff(_ c: Combatant, along way: SIMD3<Float>) {
+        guard let i = c.crawler?.hand else { return }
+        throwOff(c, along: way, power: 2.2)
+        effects.sparks(at: c.position, color: Palette.gold, count: 6, speed: 0.2)
+        play(.flick, at: c.position)
+        freed(1, "KNOCKED OFF", from: i, at: c.position)
+    }
+
+    /// Off the hand, on its feet and its own size again.
+    private func letGo(_ c: Combatant) {
+        c.crawler?.enter(.loose)
+        c.entity.isEnabled = true
+        c.entity.scale = .one
+        c.entity.orientation = facing(c.entity.orientation.act(SIMD3<Float>(0, 0, 1)))
+    }
+
+    private func throwOff(_ c: Combatant, along way: SIMD3<Float>, power: Float) {
+        letGo(c)
+        let dir = (board?.convert(direction: way, from: nil) ?? way).flat
+        launch(c, along: simd_length(dir) > 1e-4 ? simd_normalize(dir) : SIMD3<Float>(0, 0, -1), power: power)
+    }
+
+    /// Your hand had gone by the time it got there.
+    private func miss(_ c: Combatant) {
+        letGo(c)
+        c.velocity = c.entity.orientation.act(SIMD3<Float>(0, 0, 0.08))
+        c.spin = SIMD3<Float>(8, 0, 0)
+        c.bowled = []
+        c.age = 0
+        setState(c, .airborne)
+    }
+
+    private func burnOut(_ c: Combatant, on i: Int) {
+        if c.entity.isEnabled {
+            letGo(c)
+            kill(c, by: nil)
+        } else {
+            // On a hand that's out of sight: gone with no fuss.
+            c.entity.removeFromParent()
+            setState(c, .dead)
+        }
+        if !isJammed(i) { hands[i].rest = Tuning.crawlerRest }
+    }
+
+    private func freed(_ n: Int, _ word: String, from i: Int, at p: SIMD3<Float>) {
+        stats.crawlers += n
+        if !isJammed(i) { hands[i].rest = Tuning.crawlerRest }
+        hitStop(0.06)
+        popup(n > 1 ? "\(word) ×\(n)" : word, at: p + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .cyan, life: 1)
+    }
+
+    /// The fight's over: they let go of your hands.
+    func clearHands() {
+        for c in combatants where c.state == .latched {
+            letGo(c)
+            kill(c, by: nil)
+        }
+        pinchRefused = false
+    }
+
+    // MARK: - What a jammed hand can't do
+
+    /// The hand behind the system's pinch: whichever closed last, just now. Nil if neither did.
+    private var pinchingHand: Int? {
+        [0, 1].filter { handPose($0) != nil && clock - hands[$0].closedAt < 1 }.max { hands[$0].closedAt < hands[$1].closedAt }
+    }
+
+    /// Picking something up with a jammed hand does nothing, until it lets go and pinches again.
+    func refusesPinch() -> Bool {
+        if pinchRefused { return true }
+        guard let i = pinchingHand, isJammed(i) else { return false }
+        pinchRefused = true
+        jamHint(i)
+        return true
+    }
+
+    /// The same for a tap, which is over as soon as it's made.
+    func refusesTap() -> Bool {
+        guard let i = pinchingHand, isJammed(i) else { return false }
+        jamHint(i)
+        return true
+    }
+
+    /// Notes whose hand a card is in.
+    func noteCarryingHand() { carryingHand = pinchingHand }
+
+    /// Why nothing happened, over that hand.
+    func jamHint(_ i: Int) {
+        guard clock - lastJamHint > 1.6, let pose = handPose(i) else { return }
+        lastJamHint = clock
+        let p = local(pose.middleKnuckle)
+        popup("HAND JAMMED", at: p + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.2)
+        play(.nope, at: p)
+    }
+}

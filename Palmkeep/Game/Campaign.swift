@@ -110,7 +110,7 @@ enum Campaign {
               unlocks: .emp, brief: "They come in swarms. Flick the strays."),
         Level(id: 3, name: "Crane Yard", district: 0, enemyDeck: [.scrappers, .troopers, .drones, .turret],
               ai: AIProfile(style: .turtler, income: 0.82, reaction: 1.8, pushAt: 8), toughness: 0.92,
-              unlocks: .crusher, brief: "They dig in behind turrets."),
+              unlocks: .crusher, brief: "They dig in behind turrets, and send crawlers after your hands."),
         Level(id: 4, name: "The Foreman", district: 0, enemyDeck: [.scrappers, .troopers, .crusher],
               ai: AIProfile(style: .balanced, income: 0.78, reaction: 1.6, pushAt: 7), toughness: 0.86,
               bossAt: 50, unlocks: .buzzsaw, brief: "The Overlord's foreman walks the docks."),

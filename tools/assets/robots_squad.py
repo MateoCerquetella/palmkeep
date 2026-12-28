@@ -1,4 +1,5 @@
-"""The people of the war, in powered suits: Trooper. (Each function returns shape, parents, clips and look: see rig_kit.py.)
+"""The people of the war, in powered suits: Trooper and Hazmat. (Each function returns shape, parents, clips and look: see
+rig_kit.py.)
 
 What they fire is a bone hanging from the chest, and each hand is modelled closed round its grip. A clip says where the gun
 is and the arms follow (Squaddie), so the weapon always sits in the hands.
@@ -26,21 +27,45 @@ def rounded(points, r, steps=2):
     return out
 
 
-def loft(s, rings, paint, n=12, **kw):
-    """A skin over soft-cornered ovals stacked along +Z: (x, y, z, rx, ry, square) each, closed at both ends. paint: a
-    name, or a function of (band, degrees round it: -90 is the front) that gives one."""
-    turn = [2 * math.pi * (i + 0.5) / n for i in range(n)]
+def skin(rows, n):
+    """The faces over rows of n points each, closed at both ends."""
+    return [tuple(range(n))[::-1], tuple(range((rows - 1) * n, rows * n))] \
+        + [(k * n + i, k * n + (i + 1) % n, k * n + n + (i + 1) % n, k * n + n + i) for k in range(rows - 1) for i in range(n)]
+
+
+def loft(s, rings, paint, n=12, quilt=0.0, **kw):
+    """A skin over soft-cornered ovals stacked along +Z: (x, y, z, rx, ry, square) each, closed at both ends. quilt: how
+    far (a share of the radius) every other point sinks in, for padding."""
     verts = []
     for x, y, z, rx, ry, square in rings:
-        verts += [(x + px, y + py, z) for px, py, _ in (egg(rx, ry, 0, a, 0, square) for a in turn)]
-    colour = paint if callable(paint) else lambda band, degrees: paint
-    faces, paints = [tuple(range(n))[::-1], tuple(range(len(verts) - n, len(verts)))], [colour(0, 0), colour(len(rings) - 2, 0)]
-    for k in range(len(rings) - 1):
         for i in range(n):
-            j = (i + 1) % n
-            faces.append((k * n + i, k * n + j, k * n + n + j, k * n + n + i))
-            paints.append(colour(k, (360 * (i + 1) / n + 180) % 360 - 180))
-    s.solid(verts, faces, paints, **({"sharp": 50, "curved": True, "foot": True, "bevel": 0.4} | kw))
+            k = 1 - quilt * (i % 2)
+            px, py, _ = egg(rx * k, ry * k, 0, 2 * math.pi * (i + 0.5) / n, 0, square)
+            verts.append((x + px, y + py, z))
+    s.solid(verts, skin(len(rings), n), paint, **({"sharp": 50, "curved": True, "foot": True, "bevel": 0.4} | kw))
+
+
+def pillows(count, a, b, thin, fat, x=0.0, y=0.0, square=0.2):
+    """Rings for a loft of quilted padding from z = a to z = b."""
+    step = (b - a) / (2 * count)
+    return [(x, y, a + step * i, fat if i % 2 else thin, fat if i % 2 else thin, square) for i in range(2 * count + 1)]
+
+
+def hose(s, points, r, folds, paint="rubber", sides=7):
+    """A corrugated pipe along the Bezier curve through these control points."""
+    def at(t):
+        row = [Vector(q) for q in points]
+        while len(row) > 1:
+            row = [a.lerp(b, t) for a, b in zip(row, row[1:])]
+        return row[0]
+    verts, side, n = [], Vector((0.3, 0.2, 1)), 2 * folds
+    for i in range(n + 1):
+        along = (at(min(1.0, (i + 1) / n)) - at(max(0.0, (i - 1) / n))).normalized()
+        side = (side - along * side.dot(along)).normalized()
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            verts.append(at(i / n) + (side * math.cos(a) + along.cross(side) * math.sin(a)) * (r if i % 2 else r * 0.76))
+    s.solid(verts, skin(n + 1, sides), paint, bevel=0, curved=True)
 
 
 def shell(s, radii, thick, paint, across, low, high, n=10, rings=4, square=0.2, **kw):
@@ -100,6 +125,15 @@ def limb(s, a, b, out):
         yield (Vector(b) - a).length
 
 
+def joined(**own):
+    """Who hangs from whom, in everyone here."""
+    up = {"Chest": "Hips", "Head": "Chest", "Eyes": "Head", "Gun": "Chest"}
+    for side in "LR":
+        up |= {f"Thigh{side}": "Hips", f"Shin{side}": f"Thigh{side}", f"Foot{side}": f"Shin{side}",
+               f"Arm{side}": "Chest", f"Forearm{side}": f"Arm{side}", f"Hand{side}": f"Forearm{side}"}
+    return up | own
+
+
 def elbow_at(shoulder, wrist, upper, lower, bend):
     """Where the elbow between two points sits, pointing along bend."""
     way = Vector(wrist) - Vector(shoulder)
@@ -114,15 +148,22 @@ def elbow_at(shoulder, wrist, upper, lower, bend):
 WRIST = Vector((-1.1, 4.2, -0.6))  # where a fist's wrist is, seen from the grip it holds
 
 
-def fist(s, plate="hull"):
+def two_fists(hold, right, left, turn=0.0):
+    """Both hands closed round a gun's upright grips (points in the gun's own space), the left one from its left side and
+    the right one from behind it, or turned outward."""
+    return {"R": hold @ Matrix.Translation(right) @ turned(0, 0, turn),
+            "L": hold @ Matrix.Translation(left) @ turned(0, 0, -62) @ Matrix.Diagonal((-1, 1, 1, 1))}
+
+
+def fist(s, plate="hull", fingers=(2.05, 0.0, -2.05), r=1.05):
     """A right hand closed round an upright grip at the origin."""
     with s.at(*WRIST):
         s.pod(2.2, 2.1, 2.2, "dark", n=8, rings=3, bevel=0)
     with s.at(-1.5, 1.8, 0, yaw=10), s.frame((1, 0, 0), (0, 0, 1), (0, -1, 0)):  # the palm, widening to the knuckles
         loft(s, [(0, 0, -1.7, 1.6, 2.2, 0.45), (0, 0, 0.7, 1.9, 3.0, 0.5), (-0.1, 0, 2.7, 1.5, 2.9, 0.5)], "grey", n=8, bevel=0)
-    for z in (2.05, 0.0, -2.05):
-        s.tube([(-2.2, 0.6, z), (-1.9, -1.95, z), (0.7, -2.45, z), (2.1, -0.7, z * 0.95)], 1.05, "dark", sides=7, smooth=1)
-    s.tube([(-0.4, 3.1, 1.6), (1.7, 1.9, 2.2), (2.2, 0.2, 2.2)], 1.05, "dark", sides=7, smooth=1)
+    for z in fingers:
+        s.tube([(-2.2, 0.6, z), (-1.9, -1.95, z), (0.7, -2.45, z), (2.1, -0.7, z * 0.95)], r, "dark", sides=7, smooth=1)
+    s.tube([(-0.4, 3.1, 1.6), (1.7, 1.9, 2.2), (2.2, 0.2, 2.2)], r, "dark", sides=7, smooth=1)
     with s.at(-3.0, 1.5, 0.1, yaw=10), s.frame((0, 1, 0), (0, 0, 1), (-1, 0, 0)):
         s.extrude(rounded([(-2.3, -2.3), (1.9, -1.7), (1.9, 1.7), (-2.3, 2.3)], 0.7, 1), 0.9, plate, top=0.82, bevel=0.3, foot=True)
 
@@ -138,14 +179,14 @@ def arm(s, side, m, shoulder, wrist, upper, lower, bend):
         with limb(s, elbow, wrist, (m, 0, 0)) as l:
             loft(s, [(0, 0, 0.6, 2.6, 2.6, 0.3), (0.1, 0, 1.2, 3.2, 3.1, 0.35), (0.2, 0, 2.8, 3.6, 3.5, 0.35), (0.1, 0, l - 2.2, 3.2, 3.1, 0.3)],
                  "hull", n=12, bevel=0)
-            loft(s, [(0, 0, l - 2.6, 3.4, 3.3, 0.3), (0, 0, l - 1.0, 3.1, 3.0, 0.3), (0, 0, l - 0.5, 2.6, 2.6, 0.3)], "grey", n=12, bevel=0)
+            loft(s, [(0, 0, l - 2.6, 3.4, 3.3, 0.3), (0, 0, l - 0.7, 2.9, 2.8, 0.3)], "grey", n=12, bevel=0)
             with s.at(3.35, 0, 1.7), s.frame((0, -1, 0), (0, 0, 1), (1, 0, 0)):
                 s.extrude([(-1.2, 0), (1.2, 0), (0.85, 4.2), (-0.85, 4.2)], 0.9, "accent", top=0.85, bevel=0.35, foot=True)
 
 
 class Squaddie(Biped):
     """A Biped with a gun in its fists. A clip says where the gun is (carry) and when a hand leaves it (free); once the body
-    is posed the arms follow. It has Pad{L,R} (shoulder shells that follow the arms halfway) and Eyes (they blink) too."""
+    is posed the arms follow. It has Eyes (they blink) and may have Pad{L,R}, shoulder shells that go halfway with the arms."""
 
     def __init__(self, bones, ready, fists, ankle=4.2, toes=8.0, **kw):
         """ready: the gun as modelled: its grip (x, y, z), and (pitch, roll, yaw) from level and forward. fists: how
@@ -201,7 +242,7 @@ class Squaddie(Biped):
             gun = goal if gun is None or k >= 1 else blend(gun, goal, k)
         gun = gun @ self.modelled
         p.fixed["Gun"] = p.world("Chest").inverted() @ gun
-        ride, turn = p.world("Chest").to_quaternion(), {}
+        ride = p.world("Chest").to_quaternion()
         for side, m in SIDES:
             at, k, on, thumb, bend = p.let_go.get(side, (None, 0.0, None, None, None))
             wrist, bend = gun @ self.hands[side], bend or self.elbows
@@ -218,10 +259,11 @@ class Squaddie(Biped):
                 up = (thumb - back * back.dot(thumb)).normalized()
                 q = q.slerp(Matrix((back.cross(up), back, up)).transposed().to_quaternion() @ self.fists[side].inverted(), min(1.0, k))
             p.fixed[f"Hand{side}"] = fore.inverted() @ Matrix.Translation(now) @ q.to_matrix().to_4x4() @ Matrix.Translation(-hand)
-            top, bottom = self.bones.pivot[f"Arm{side}"], self.bones.pivot[f"Forearm{side}"]
-            now = p.local(f"Arm{side}").to_3x3() @ (bottom - top)
-            half = Quaternion().slerp((bottom - top).rotation_difference(now), 0.45)
-            p.fixed[f"Pad{side}"] = Matrix.Translation(top) @ half.to_matrix().to_4x4() @ Matrix.Translation(-top)
+            if self.has(f"Pad{side}"):
+                top = self.bones.pivot[f"Arm{side}"]
+                down = self.bones.pivot[f"Forearm{side}"] - top
+                half = Quaternion().slerp(down.rotation_difference(p.local(f"Arm{side}").to_3x3() @ down), 0.45)
+                p.fixed[f"Pad{side}"] = Matrix.Translation(top) @ half.to_matrix().to_4x4() @ Matrix.Translation(-top)
 
     def walk(self, p, t):
         super().walk(p, t)
@@ -288,7 +330,7 @@ def rifle(s):
     with s.at(0, 3.4, -2.0, pitch=172):  # magazine
         s.box(2.3, 2.8, 3.6, "accent", top=0.92, bevel=0.35)
         with s.at(z=3.1):
-            s.box(2.7, 3.2, 0.9, "dark", bevel=0.25)
+            s.box(2.7, 3.2, 0.9, "dark", bevel=0)
     for y in (0.0, -6.2):  # grips
         with s.at(0, y, -7.2):
             s.prism(6, 1.25, 6.2, "dark", bevel=0)
@@ -298,7 +340,8 @@ def boot(s, x, y):
     """A heavy left boot: ankle over (x, y), 12.6 mm long."""
     with s.at(x, y, 0):
         s.extrude(rounded([(-3.3, 4.0), (-3.6, -5.0), (-2.6, -8.5), (2.6, -8.5), (4.0, -5.0), (3.5, 4.0)], 1.9, 2), 1.6, "dark", bevel=0.4)
-        loft(s, [(0.1, -2.2, 1.4, 3.6, 5.9, 0.35), (0.1, -2.0, 3.1, 3.5, 5.4, 0.35), (0.05, -0.9, 4.8, 3.1, 3.8, 0.3)], "hull", n=12, bevel=0.6)
+        loft(s, [(0.1, -2.2, 1.5, 3.6, 5.9, 0.35), (0.1, -2.0, 3.0, 3.5, 5.4, 0.35), (0.05, -1.3, 4.3, 3.2, 4.3, 0.3), (0.05, -0.9, 4.9, 2.6, 3.2, 0.3)],
+             "hull", n=12, bevel=0)
         loft(s, [(0, 0.3, 1.5, 3.7, 3.7, 0.3), (0, 0.2, 5.6, 3.6, 3.6, 0.3), (0, 0.1, 6.3, 3.1, 3.1, 0.3)], "grey", n=12, bevel=0)
 
 
@@ -307,18 +350,17 @@ def trooper():
     s = Shape(21)
     ready = (-4.4, -11.0, 26.4, -17, 0, 60)  # the rifle across its chest
     hold = Squaddie.placing(ready)
-    fists = {"R": hold @ Matrix.Translation((0, 0, -4.0)),
-             "L": hold @ Matrix.Translation((0, -6.2, -4.0)) @ turned(0, 0, -62) @ Matrix.Diagonal((-1, 1, 1, 1))}
+    fists = two_fists(hold, (0, 0, -4.0), (0, -6.2, -4.0))
     glass, square = (8.55, 9.1, 7.9), 0.15
 
     with s.child("Hips", (0, 0.3, 20.0)):
         loft(s, [(0, 0.3, 15.2, 3.4, 3.0, 0.4), (0, 0.3, 17.2, 5.4, 4.2, 0.4), (0, 0.3, 20.6, 5.9, 4.5, 0.35)], "grey", bevel=0)
-        loft(s, [(0, 0.3, 19.3, 6.6, 5.1, 0.35), (0, 0.3, 21.3, 6.4, 5.0, 0.35)], "dark", bevel=0.5)
+        loft(s, [(0, 0.3, 19.0, 6.2, 4.7, 0.35), (0, 0.3, 19.5, 6.6, 5.1, 0.35), (0, 0.3, 21.3, 6.4, 5.0, 0.35)], "dark", bevel=0)
         with s.at(0, -4.6, 18.0), s.frame(*FRONT):
             s.extrude([(-2.4, 3.6), (-2.7, 0.6), (-1.3, -2.5), (1.3, -2.5), (2.7, 0.6), (2.4, 3.6)], 1.4, "hull", bevel=0.5)
         for m in (1, -1):  # pouches
             with s.at(6.6 * m, 0.4, 17.2, yaw=8 * m):
-                s.box(2.4, 4.4, 4.4, "grey", top=(0.85, 0.94, 0, 0), bevel=0.5, foot=True)
+                s.box(2.4, 4.4, 4.4, "grey", top=(0.85, 0.94, 0, 0), bevel=0)
                 with s.at(0, 0, 2.8):
                     s.box(2.9, 4.9, 1.9, "hull", top=(0.85, 0.94, 0, 0), bevel=0.45, foot=True)
         with s.at(0, 0.3, 20.8), s.at(scale=(1, 0.8, 1)):  # the waist folds
@@ -329,8 +371,8 @@ def trooper():
              "dark", n=12, bevel=0)
         with s.at(0, 0.2, 29.2):  # breastplate, coming to a point at the belt
             shell(s, (9.0, 7.6, 7.6), 1.7, "hull", (-166, -14), lambda u: -38 + 16 * abs(u) ** 1.5, lambda u: 34 + 14 * abs(u),
-                  n=10, rings=4, square=0.3, bevel=0.5)
-            shell(s, (9.0, 7.4, 7.4), 1.6, "hull", (18, 162), -34, 44, n=6, rings=2, square=0.3, bevel=0.5)
+                  n=10, rings=3, square=0.3, bevel=0.5)
+            shell(s, (9.0, 7.4, 7.4), 1.6, "hull", (18, 162), -34, 44, n=6, rings=2, square=0.3, bevel=0)
             for m in (1, -1):
                 shell(s, (9.6, 8.2, 8.2), 1.0, "accent", (-90 + 24 * m, -90 + 60 * m), 12, 32, n=3, rings=1, square=0.3, bevel=0.35)
         with s.at(0, -7.1, 31.2, pitch=-16), s.frame(*FRONT):  # emblem
@@ -338,17 +380,17 @@ def trooper():
             with s.at(0, 0, 0.9):
                 s.extrude([(-1.7, -1.1), (0, 0.4), (1.7, -1.1), (1.7, 0.1), (0, 1.6), (-1.7, 0.1)], 0.5, "light", bevel=0)
         with s.at(0, 0.4, 33.4):
-            s.lathe([(5.4, 0), (5.9, 0.7), (5.6, 2.3), (4.5, 2.4)], 14, "grey", bevel=0)
+            s.lathe([(5.4, 0), (5.9, 0.7), (5.6, 2.3), (4.5, 2.4)], 12, "grey", bevel=0)
         for m in (1, -1):
             with s.at(8.4 * m, 0.4, 31.0):
-                s.pod(2.9, 3.1, 3.1, "dark", n=8, rings=4, bevel=0)
+                s.pod(2.9, 3.1, 3.1, "dark", n=8, rings=3, bevel=0)
 
     with s.child("Head", (0, 0.4, 35.2)):
         with s.at(0, 0.4, 33.8):
-            s.prism(12, 3.7, 3.0, "rubber", bevel=0)
+            s.prism(9, 3.7, 3.0, "rubber", bevel=0)
         with s.at(0, -0.2, 42.4):
-            s.pod(8.0, 8.5, 7.7, "hull", n=20, rings=10, square=square)
-            shell(s, glass, 1.0, "glass", (-162, -18), lambda u: -28 + 6 * u * u, lambda u: 24 + 7 * abs(u) ** 1.5, n=12, rings=4, square=square)
+            s.pod(8.0, 8.5, 7.7, "hull", n=20, rings=9, square=square, bevel=0)
+            shell(s, glass, 1.0, "glass", (-162, -18), lambda u: -28 + 6 * u * u, lambda u: 24 + 7 * abs(u) ** 1.5, n=12, rings=4, square=square, bevel=0)
             # Brow, chin guard, and the stripe over the crown.
             shell(s, (8.9, 9.5, 8.3), 1.5, "hull", (-168, -12), lambda u: 24 + 7 * abs(u) ** 1.5, lambda u: 40 + 4 * abs(u),
                   n=12, rings=1, square=square, bevel=0.5)
@@ -357,7 +399,7 @@ def trooper():
                 s.plate(8.6, 9.4, 8.9, 1.6, "accent", across=(-62, 112), up=(-13, 13), n=13, rings=1, square=square, bevel=0.5)
             for m in (1, -1):
                 with s.at(7.6 * m, 1.0, -0.6, roll=90 * m):
-                    s.lathe([(3.1, 0), (3.1, 1.1), (2.6, 1.6)], 12, "grey", bevel=0)
+                    s.lathe([(3.1, 0), (3.1, 1.1), (2.6, 1.6)], 10, "grey", bevel=0)
                     with s.at(z=1.5):
                         s.lathe([(2.1, 0), (2.1, 0.6), (1.7, 1.0)], 10, "accent" if m < 0 else "hull", bevel=0)
             with s.at(8.7, 1.4, 0.0, pitch=-24), s.frame(*SIDE):  # antenna fin
@@ -368,7 +410,7 @@ def trooper():
         with s.at(0, -0.2, 42.4):
             for m in (1, -1):  # tall and round, under a brow that dips toward the middle
                 eye = [(m * x, z) for x, z in ((1.4, -2.9), (4.9, -2.9), (5.1, 1.7), (1.4, 0.6))]
-                decal(s, glass, rounded(eye, 1.4), "light", square=square)
+                decal(s, glass, rounded(eye, 1.5, 3), "light", square=square)
 
     shoulders = {side: Vector((9.9 * m, 0.4, 31.0)) for side, m in SIDES}
     for side, m in SIDES:
@@ -378,8 +420,8 @@ def trooper():
             fist(s)
         with s.child(f"Pad{side}", shoulders[side]):
             with s.at(10.4 * m, 0.4, 31.6, roll=16 * m), s.at(scale=(m, 1, 1)):
-                s.pod(5.1, 5.6, 5.2, "hull", n=16, rings=4, square=0.25, low=-8, bevel=0)
-                s.pod(4.9, 5.4, 5.2, "grey", n=16, rings=1, square=0.25, low=-28, high=-6, bevel=0)
+                s.pod(5.1, 5.6, 5.2, "hull", n=14, rings=4, square=0.25, low=-8, bevel=0)
+                s.pod(4.9, 5.4, 5.2, "grey", n=14, rings=1, square=0.25, low=-28, high=-6, bevel=0)
                 shell(s, (5.6, 6.1, 5.7), 1.1, "accent", (-40, 40), 8, 50, n=5, rings=2, square=0.25, bevel=0.35)
     with s.child("Gun", ready[:3]), placed(s, hold):
         rifle(s)
@@ -395,11 +437,11 @@ def trooper():
         for m in (1, -1):
             with s.at(5.0 * m, 8.8, 25.0, roll=-7 * m, pitch=3):
                 s.lathe([(2.4, -0.4), (3.0, 0.5), (3.0, 7.8)], 10, "hull", bevel=0)
-                s.lathe([(3.2, 7.2), (3.2, 8.7), (2.3, 10.5), (0.0, 11.2)], 10, "accent", bevel=0.3)
+                s.lathe([(3.2, 7.2), (3.2, 8.7), (2.3, 10.5), (0.0, 11.2)], 10, "accent", bevel=0)
                 with s.at(z=-4.0):
-                    s.lathe([(1.9, 0.5), (2.7, 0), (2.7, 0.7), (1.8, 3.8)], 10, "dark", bevel=0)
+                    s.lathe([(1.9, 0.5), (2.7, 0), (2.7, 0.7), (1.8, 3.8)], 9, "dark", bevel=0)
                     with s.at(z=0.3):
-                        s.prism(8, 1.9, 0.3, "light", bevel=0)
+                        s.prism(6, 1.8, 0.3, "light", bevel=0)
 
     for side, m in SIDES:
         with s.child(f"Thigh{side}", (4.1 * m, 0.2, 18.0)), s.at(scale=(m, 1, 1)):
@@ -413,22 +455,17 @@ def trooper():
                 s.pod(2.8, 2.9, 2.8, "rubber", n=8, rings=4, bevel=0)
             loft(s, [(6.1, 0.8, 5.4, 3.0, 3.2, 0.3), (6.0, 0.6, 6.0, 3.6, 3.8, 0.35), (5.9, 0.4, 8.4, 3.9, 4.1, 0.35), (5.6, -0.1, 10.0, 3.6, 3.8, 0.35),
                      (5.6, -0.2, 10.6, 2.9, 3.1, 0.3)], "hull", n=12, bevel=0)
-            with s.at(5.55, -3.6, 11.2, pitch=8):
-                s.pod(2.8, 1.9, 2.9, "accent", n=12, rings=4, square=0.35, bevel=0)
+            with s.at(5.55, -3.4, 11.2, pitch=8):
+                s.pod(2.9, 2.2, 3.0, "accent", n=10, rings=5, square=0.12, bevel=0)
         with s.child(f"Foot{side}", (6.1 * m, 0.8, 4.2)), s.at(scale=(m, 1, 1)):
             boot(s, 6.1, 0.8)
 
-    parents = {"Chest": "Hips", "Head": "Chest", "Eyes": "Head", "Gun": "Chest", "Pack": "Chest", "ThighL": "Hips", "ThighR": "Hips"}
-    for side in "LR":
-        parents |= {f"Arm{side}": "Chest", f"Pad{side}": "Chest", f"Forearm{side}": f"Arm{side}", f"Hand{side}": f"Forearm{side}",
-                    f"Shin{side}": f"Thigh{side}", f"Foot{side}": f"Shin{side}"}
-
     def clips(bones):
-        b = Squaddie(bones, ready, fists, elbows=(0.75, 0.7, -0.6), crouch=1.2, lean=3, stride=10.0, lift=5.0, duty=0.52, bob=1.35,
+        b = Squaddie(bones, ready, fists, elbows=(0.75, 0.7, -0.6), crouch=1.2, lean=3, stride=9.2, lift=5.0, duty=0.52, bob=1.35,
                      sway=1.0, twist=9, walk_lean=11, toe=8.5, heel=4.0)
         return trooper_clips(b)
 
-    return s, parents, clips, dict(texture=512, ao=7.0, roughness=0.4, metallic=0.25)
+    return s, joined(Pack="Chest", PadL="Chest", PadR="Chest"), clips, dict(texture=512, ao=4.5, roughness=0.4, metallic=0.25)
 
 
 def trooper_clips(b):
@@ -479,7 +516,7 @@ def trooper_clips(b):
 
     def held(p, t):
         """Hung up by its back: legs run on air, one arm snatches at whatever has it."""
-        b.dangle(p, t, up=3.0)
+        b.dangle(p, t, up=4.8)
         p.turn("Hips", pitch=-7 + 4 * wave(t), roll=5 * wave(t, 1, 0.25))
         p.turn("Chest", pitch=-4 + 4 * wave(t, 1, 0.1), roll=-7 * wave(t, 1, 0.2))
         b.head(p, pitch=-10 + 8 * wave(t, 2), yaw=16 + 12 * wave(t))
@@ -489,7 +526,7 @@ def trooper_clips(b):
 
     def fly(p, t):
         """Knocked for miles: everything flails, but it keeps hold of the rifle."""
-        b.dangle(p, t, swing=0.9, up=2.4)
+        b.dangle(p, t, swing=0.9, up=5.2)
         p.turn("Chest", pitch=-12 + 6 * wave(t), roll=6 * wave(t, 1, 0.3))
         b.head(p, pitch=-14 + 8 * wave(t, 2))
         b.carry(p, (-15.0, -2.0 + 4 * wave(t, 1, 0.2), 32 + 3.5 * wave(t), 20 + 30 * wave(t, 1, 0.9), 0, -50))
@@ -516,19 +553,19 @@ def trooper_clips(b):
             pitch = 122 * knees + 18 * fall
             b.foot(p, side, x=0.6 * m * knees, y=stepped + (6.9 - stepped) * knees, z=max(-0.9, b.roll(pitch)) + (2.4 * hump(s, 0.08, 0.24) if back else 0), pitch=pitch)
         # Over the knees, then over them like a felled tree.
-        lean, tilt = math.radians(75 * fall), 86 * fall - 7 * knees * (1 - fall)
+        lean, tilt = math.radians(55 * fall), 80 * fall - 7 * knees * (1 - fall)
         y, z = 1.2 - 7.2 * math.sin(lean) - 2 * math.sin(math.radians(tilt)), 2.9 + 7.2 * math.cos(lean) + 2 * math.cos(math.radians(tilt))
         p.move("Hips", y=2.6 * jolt * (1 - knees) + (y - 0.3) * knees, z=(z - 20.0 + b.crouch) * knees - 0.8 * jolt)
         p.turn("Hips", pitch=tilt)
         p.turn("Chest", pitch=-20 * jolt + 9 * knees * (1 - fall) - b.lean * knees, yaw=8 * jolt)
-        b.head(p, pitch=track(s, (0, 0), (0.035, 10), (0.12, -20, "out"), (0.30, 4), (0.50, 16), (0.58, 26), (0.80, -4), (0.86, -10), (0.92, -20, "out"), (1.02, -13)),
+        b.head(p, pitch=track(s, (0, 0), (0.035, 10), (0.12, -20, "out"), (0.30, 4), (0.50, 16), (0.58, 26), (0.80, 0), (0.86, -2), (0.92, -12, "out"), (1.02, -4)),
                yaw=34 * track(s, (0.84, 0), (1.0, 1)), roll=10 * track(s, (0.84, 0), (1.0, 1)))
         # The left hand goes to the wound, then both reach for the floor.
         chest, floor = p.world("Chest"), track(s, (0.64, 0), (0.84, 1))
-        b.free(p, "L", (chest @ Vector((3.4, -11.4, 28))).lerp(Vector((14.5, -26.0, 3.6)), floor), k=track(s, (0.04, 0), (0.20, 1)), on=None,
-               thumb=(-0.5, 0, 1), bend=(1, 0.6, 0.5 * floor))
-        b.free(p, "R", (chest @ Vector((-13, -4, 17))).lerp(Vector((-16.0, -14.0, 3.6)), floor), k=track(s, (0.38, 0), (0.48, 1)), on=None,
-               thumb=(0.5, 0, 1), bend=(1, 0.6, 0.5 * floor))
+        b.free(p, "L", (chest @ Vector((3.4, -11.4, 28))).lerp(Vector((13.5, -27.0, 3.4)), floor), k=track(s, (0.04, 0), (0.20, 1)), on=None,
+               thumb=(-0.5, 0, 1), bend=(1, 0.6 - 0.8 * floor, 0.3 * floor))
+        b.free(p, "R", (chest @ Vector((-13, -4, 17))).lerp(Vector((-16.5, -8.0, 3.4)), floor), k=track(s, (0.38, 0), (0.48, 1)), on=None,
+               thumb=(0.5, 0, 1), bend=(1, 0.6 - 0.8 * floor, 0.3 * floor))
         b.carry(p, more(ready, -2.0, 1.0, -2, 40, 0, -40, k=track(s, (0.05, 0), (0.36, 1))))
         slide = track(s, (0.50, 0), (0.95, 1, "out"))
         b.carry(p, (-9 - 10 * slide, -11 - 13 * slide, track(s, (0.36, 15), (0.52, 2.3, "in"), (0.58, 3.6, "out"), (0.64, 2.3, "in")), 0,
@@ -560,8 +597,8 @@ def trooper_clips(b):
         p.turn("Chest", pitch=-7 * up, yaw=16 * max(0.0, up) - 15 * point)
         b.head(p, pitch=track(s, (0.1, 0), (0.28, -8), (0.46, 2), (0.60, 0), (0.70, 15), (0.80, -3), (0.88, 9), (1.0, 0)), yaw=-12 * max(0.0, up) + 13 * point)
         hand = track(s, (0.0, (3.5, -12.0, 27.0)), (0.10, (9.0, -10.0, 25.0)), (0.26, (14.5, -2.5, 43.0), "out"), (0.36, (14.5, -1.0, 44.0)),
-                     (0.41, (12.5, -11.5, 42.0)), (0.46, (7.5, -16.6, 34.0)), (0.52, (7.0, -17.0, 31.0), "out"), (0.60, (7.0, -17.0, 32.6)),
-                     (0.92, (7.0, -16.8, 32.2)), (1.08, (6.0, -15.0, 27.0)))
+                     (0.41, (13.5, -11.5, 42.0)), (0.46, (11.2, -16.4, 35.5)), (0.52, (11.0, -16.8, 32.0), "out"), (0.60, (11.0, -16.8, 33.6)),
+                     (0.92, (11.0, -16.6, 33.2)), (1.08, (6.0, -15.0, 27.0)))
         b.free(p, "L", hand, k=track(s, (0.0, 0), (0.12, 1), (0.98, 1), (1.18, 0)), thumb=(-0.5, 0.2, 1), bend=(1, 0.4, -0.5))
         b.carry(p, (-11.6, -6.6, 27.0, -64, 0, -8), k=track(s, (0.04, 0), (0.28, 1, "back"), (0.96, 1), (1.24, 0)))
         b.eyes(p, blink(s, 0.14, 1.05) * track(s, (0.36, 1), (0.46, 0.7), (0.9, 0.7), (1.1, 1)))
@@ -587,4 +624,353 @@ def trooper_clips(b):
                    rise=(0.72, rise), taunt=(1.4, taunt), cheer=(0.8, cheer))
 
 
-ROBOTS = {"Trooper": trooper}
+# MARK: Hazmat
+
+def flamethrower(s):
+    """Grip under the origin, nozzle toward -Y, 23 mm long. The pilot light burns on top of it, on a bone of its own."""
+    with s.at(pitch=90):  # its length along +Z
+        s.lathe([(1.3, -6.4), (2.0, -6.0), (2.0, -4.6), (2.6, -4.0), (2.6, 4.8), (1.6, 5.6)], 12, "grey", bevel=0)
+        s.lathe([(1.4, 5.0), (1.4, 6.2), (2.4, 6.4), (2.4, 7.4), (1.4, 7.6), (1.4, 8.6), (2.4, 8.8), (2.4, 9.8), (1.4, 10.0), (1.4, 11.2)], 10, "dark", bevel=0)
+        s.lathe([(1.8, 10.6), (2.0, 11.6), (3.7, 15.6), (3.7, 16.4), (3.0, 16.4), (1.2, 12.8)], 12, ["copper"] * 4 + ["dark"], bevel=0)
+    with s.at(-2.4), s.frame(*SIDE):  # cover
+        s.extrude([(4.6, 0.2), (4.6, 2.4), (3.4, 3.6), (-3.2, 3.6), (-4.8, 2.0), (-4.8, 0.2)], 4.8, "hull", bevel=0.55, foot=True)
+    with s.at(0, 0.4, 4.4, pitch=90):  # fuel bottle
+        s.lathe([(0.9, -4.0), (1.8, -3.2), (1.8, 2.4), (0.9, 3.4), (0.9, 4.2)], 10, "accent", bevel=0)
+    s.tube([(0, -3.6, 4.2), (0, -8.0, 3.6), (0, -12.6, 4.4)], 0.6, "dark", sides=7, smooth=1)
+    with s.at(0, -12.8, 3.6):
+        s.lathe([(0.8, 0), (1.35, 0.5), (1.35, 1.7)], 8, "steel", bevel=0)
+    for y in (0.0, -7.0):  # grips
+        with s.at(0, y, -7.4):
+            s.prism(6, 1.3, 6.2, "dark", bevel=0)
+    with s.child("Flame", s.matrix @ Vector((0, -12.8, 5.0))), s.at(0, -12.8, 4.8, pitch=22):
+        s.lathe([(0.7, 0), (1.35, 1.0), (1.1, 2.3), (0.5, 3.7), (0, 5.0)], 7, "light", bevel=0)
+
+
+def tank(s):
+    """A pressure bottle standing on the origin, 20 mm tall with its valve wheel, its gauge toward +Y."""
+    s.lathe([(2.0, 0), (3.8, 0.7), (4.6, 2.4), (4.6, 13.4), (3.8, 15.3), (2.0, 16.2)], 12, "hull", bevel=0)
+    for z in (2.9, 10.3):
+        with s.at(z=z):
+            s.lathe([(4.55, 0), (5.0, 0.35), (5.0, 2.05), (4.55, 2.4)], 12, "accent", bevel=0)
+    s.lathe([(2.5, 15.2), (2.5, 16.9), (1.1, 17.3), (1.1, 19.0)], 8, "grey", bevel=0)
+    with s.at(z=17.9):
+        s.ring(9, 1.6, 2.7, 0.9, "copper", curved=True, sharp=50, bevel=0)
+        s.box(4.0, 0.8, 0.6, "copper", bevel=0)
+    with s.at(0, 4.3, 7.7), s.frame((-1, 0, 0), (0, 0, 1), (0, 1, 0)):
+        s.lathe([(2.0, 0), (2.0, 0.9), (1.5, 1.2)], 10, "dark", bevel=0)
+        with s.at(z=1.05):
+            s.prism(8, 1.35, 0.3, "light", bevel=0)
+
+
+def hazmat():
+    """The flamer: a diver-sized quilted suit, two fat tanks, and a slightly mad face in a fishbowl."""
+    s = Shape(22)
+    ready = (-4.4, -12.4, 22.2, 4, 0, 45)  # across its belly
+    hold = Squaddie.placing(ready)
+    fists = two_fists(hold, (0, 0, -4.2), (0, -7.0, -4.2), turn=35)
+    bowl, outlet, sag = 9.0, Vector((-7.4, 13.6, 14.0)), Vector((-15.6, 2.4, 12.8))
+
+    with s.child("Hips", (0, 0, 16.0)):
+        loft(s, [(0, 0.2, 10.2, 5.6, 5.0, 0.2), (0, 0.1, 11.2, 8.4, 7.4, 0.2), (0, 0, 13.4, 9.9, 8.7, 0.2), (0, 0, 16.0, 9.6, 8.4, 0.2),
+                 (0, 0, 18.0, 8.8, 7.6, 0.2)], "hazard", n=16, quilt=0.03, bevel=0)
+        loft(s, [(0, 0, 14.7, 9.8, 8.6, 0.2), (0, 0, 15.1, 10.6, 9.3, 0.2), (0, 0, 17.1, 10.6, 9.3, 0.2), (0, 0, 17.5, 9.8, 8.6, 0.2)], "grey", n=16, bevel=0)
+        with s.at(0, -8.9, 16.1), s.frame(*FRONT):
+            s.extrude(rounded([(-2.6, -1.7), (2.6, -1.7), (2.6, 1.7), (-2.6, 1.7)], 0.6, 1), 1.3, "dark", bevel=0.3)
+        with s.at(9.9, 0.6, 13.2):  # a pouch on its left
+            s.box(2.8, 5.4, 4.8, "grey", top=(0.9, 0.95, 0, 0), bevel=0.4, foot=True)
+
+    with s.child("Chest", (0, 0, 17.0)):
+        loft(s, [(0, 0, 15.4, 8.6, 7.4, 0.2), (0, -0.1, 16.8, 10.2, 8.9, 0.2), (0, -0.3, 19.0, 10.9, 9.6, 0.2), (0, -0.1, 21.2, 10.2, 8.8, 0.2),
+                 (0, 0, 23.4, 10.6, 9.0, 0.2), (0, 0.1, 25.6, 9.8, 8.3, 0.2), (0, 0.1, 27.4, 9.6, 8.0, 0.2), (0, 0.1, 29.4, 7.0, 6.2, 0.2)],
+             "hazard", n=16, quilt=0.03, bevel=0)
+        with s.at(0, 0.1, 26.6):  # collar
+            s.lathe([(8.6, 0), (9.6, 0.5), (9.4, 1.9), (8.2, 2.5), (8.2, 4.6), (7.0, 4.6)], 16, "grey", bevel=0)
+        with s.at(3.4, -8.0, 23.7, yaw=20, pitch=-4), s.frame(*FRONT):  # the gauge it keeps an eye on
+            s.lathe([(2.9, 0), (2.9, 1.5), (2.3, 1.9)], 12, "grey", bevel=0)
+            with s.at(z=1.75):
+                s.prism(10, 2.1, 0.35, "light", bevel=0)
+                with s.at(0, -0.5, 0.2, yaw=-38):
+                    s.extrude([(-0.5, -0.5), (0.5, -0.5), (0.0, 1.9)], 0.45, "dark", bevel=0)
+        with s.at(-3.6, -8.0, 24.0, yaw=-22, pitch=-4), s.frame(*FRONT):
+            s.extrude(rounded([(-2.6, -1.8), (2.6, -1.8), (2.6, 1.8), (-2.6, 1.8)], 0.5, 1), 1.2, "accent", bevel=0.35)
+        with s.at(0, 8.0, 17.0):  # what the tanks hang on
+            loft(s, [(0, 0, 0, 5.4, 1.8, 0.5), (0, 0.4, 1.4, 6.6, 2.6, 0.5), (0, 0.4, 10.6, 6.6, 2.6, 0.5), (0, 0, 12.0, 5.4, 1.8, 0.5)], "grey", n=8, bevel=0)
+
+    with s.child("Head", (0, 0.4, 30.6)):
+        with s.at(0, -0.2, 38.0):
+            s.pod(bowl, bowl, bowl, "glass", n=20, rings=9, low=-62, bevel=0)
+            with s.at(pitch=-68):  # the hood, open to the front and a little down
+                s.pod(9.7, 9.7, 9.6, "hazard", n=16, rings=4, low=6, high=90, bevel=0)
+                s.lathe([(8.9, -0.9), (10.0, -0.9), (10.6, -0.2), (10.6, 1.6), (9.6, 2.2)], 18, "grey", bevel=0)
+                for i in s.around(8, start=22.5):
+                    with s.at(9.75, 0, -0.75, pitch=180):
+                        s.prism(5, 0.8, 0.6, "steel", bevel=0)
+                shell(s, (10.3, 10.3, 10.3), 1.2, "grey", (78, 102), 10, 80, n=2, rings=4, square=0, bevel=0)
+            with s.at(9.0, 3.0, -2.6, roll=78, yaw=18):  # filter
+                s.lathe([(3.0, 0), (3.0, 1.6), (2.5, 2.1)], 12, "grey", bevel=0)
+                with s.at(z=2.0):
+                    s.lathe([(2.2, 0), (2.2, 1.0), (1.7, 1.5)], 10, "accent", bevel=0)
+            for i in range(5):  # a grin like a radiator
+                x = 2.0 * (i - 2)
+                z, tall = -4.0 + 0.10 * x * x + 0.10 * x, (0.9, 1.35, 1.5, 1.3, 0.8)[i]
+                decal(s, (bowl, bowl, bowl), [(x - 0.62, z - tall), (x + 0.62, z - tall), (x + 0.62, z + tall), (x - 0.62, z + tall)], "light", square=0)
+    with s.child("Eyes", (0, -8.6, 39.0)), s.at(0, -0.2, 38.0):
+        for x, r in ((3.7, 2.55), (-3.5, 1.9)):
+            decal(s, (bowl, bowl, bowl), [(x + r * math.cos(a * math.pi / 6), 1.3 + r * math.sin(a * math.pi / 6)) for a in range(12)], "light", square=0)
+
+    shoulders = {side: Vector((9.8 * m, -0.4, 25.6)) for side, m in SIDES}
+    for side, m in SIDES:
+        wrist = fists[side] @ WRIST
+        elbow = elbow_at(shoulders[side], wrist, 9.0, 9.2, (0.9 * m, 0.1, -0.45))
+        with s.child(f"Arm{side}", shoulders[side]):
+            with limb(s, shoulders[side], elbow, (m, 0, 0)) as l:
+                loft(s, pillows(2, 0.4, l + 0.6, 3.2, 3.9), "hazard", n=10, quilt=0.04, bevel=0)
+            with s.at(*shoulders[side], roll=38 * m):
+                s.pod(4.6, 4.8, 4.4, "grey", n=12, rings=4, low=-20, bevel=0)
+        with s.child(f"Forearm{side}", elbow), limb(s, elbow, wrist, (m, 0, 0)) as l:
+            s.pod(3.3, 3.3, 3.2, "hazard", n=10, rings=4, bevel=0)
+            loft(s, pillows(1, 0.4, 4.4, 3.2, 3.9), "hazard", n=10, quilt=0.04, bevel=0)
+            loft(s, [(0, 0, 3.6, 3.6, 3.6, 0.2), (0, 0, 4.0, 4.5, 4.5, 0.2), (0, 0, 5.0, 4.4, 4.4, 0.2), (0, 0, l, 2.7, 2.7, 0.2)], "dark", n=12, bevel=0)
+        with s.child(f"Hand{side}", wrist), placed(s, fists[side]):
+            fist(s, "grey", fingers=(1.6, -1.45), r=1.45)
+    with s.child("Gun", ready[:3]), placed(s, hold):
+        flamethrower(s)
+
+    for side, m in SIDES:
+        with s.child(f"Tank{side}", (5.3 * m, 12.4, 22.0)), s.at(5.3 * m, 13.6, 14.6, roll=4 * m, pitch=-3, yaw=-12 * m):
+            tank(s)
+    # The hose sags from the right tank to the gun: two pieces, jointed at the bottom of the loop.
+    port = hold @ Vector((0, 6.2, 0))
+    into = hold.to_3x3() @ Vector((0, 1, 0))
+    with s.child("HoseA", outlet):
+        hose(s, [outlet + Vector((0.6, 0.2, 1.6)), outlet + Vector((-1.6, 1.0, -3.6)), sag + Vector((0.6, 6.0, -1.4)), sag], 1.55, 5)
+    with s.child("HoseB", sag):
+        with s.at(*sag):
+            s.pod(1.9, 1.9, 1.9, "grey", n=8, rings=4, bevel=0)
+        hose(s, [sag, sag + Vector((-0.4, -4.0, 0.9)), port + into * 5.5, port], 1.55, 5)
+
+    for side, m in SIDES:
+        with s.child(f"Thigh{side}", (5.2 * m, 0.2, 14.6)), s.at(scale=(m, 1, 1)), limb(s, (5.2, 0.2, 14.6), (6.2, -0.8, 9.2), (1, 0, 0)) as l:
+            loft(s, [(0, 0, -0.6, 3.4, 3.6, 0.2), (0, 0, 1.4, 4.3, 4.5, 0.2), (0, 0, 3.6, 3.7, 3.9, 0.2), (0, 0, l + 0.8, 3.4, 3.4, 0.2)], "hazard", n=12, quilt=0.04, bevel=0)
+        with s.child(f"Shin{side}", (6.2 * m, -0.8, 9.2)), s.at(scale=(m, 1, 1)):
+            loft(s, [(6.5, 0.2, 4.6, 3.6, 3.8, 0.2), (6.5, 0.1, 6.4, 4.5, 4.6, 0.2), (6.3, -0.3, 8.4, 4.2, 4.3, 0.2), (6.2, -0.7, 10.4, 3.4, 3.6, 0.2), (6.2, -0.8, 11.4, 2.0, 2.2, 0.2)],
+                 "hazard", n=12, quilt=0.04, bevel=0)
+            with s.at(6.2, -4.0, 9.0, pitch=6):
+                s.pod(3.1, 1.8, 2.7, "grey", n=10, rings=4, square=0.25, bevel=0)
+        with s.child(f"Foot{side}", (6.6 * m, 0.4, 4.2)), s.at(scale=(m, 1, 1)), s.at(6.6, 0.4, 0):
+            s.extrude(rounded([(-3.6, 4.4), (-4.0, -5.0), (-2.8, -8.6), (3.0, -8.6), (4.6, -5.0), (3.9, 4.4)], 2.2, 2), 1.7, "rubber", bevel=0)
+            loft(s, [(0.1, -1.8, 1.6, 4.0, 5.9, 0.3), (0.1, -1.6, 3.2, 4.0, 5.5, 0.3), (0.0, -0.9, 4.9, 3.5, 4.0, 0.25), (0.0, -0.4, 5.6, 2.6, 2.9, 0.25)], "dark", n=12, bevel=0)
+            with s.at(0.1, -5.6, 1.6):  # toe cap
+                s.pod(3.7, 2.9, 2.9, "grey", n=12, rings=3, square=0.2, low=0, bevel=0)
+            loft(s, [(0, 0, 4.4, 3.9, 4.1, 0.2), (0, 0, 5.8, 4.1, 4.3, 0.2), (0, 0, 6.4, 3.5, 3.7, 0.2)], "grey", n=12, bevel=0)
+
+    def clips(bones):
+        b = Hazmat(bones, ready, fists, elbows=(0.9, 0.1, -0.45), crouch=0.7, lean=2, stride=10.0, lift=3.4, duty=0.56, bob=0.7, sway=1.5, twist=7,
+                   walk_lean=3, toe=8.6, heel=4.4, toes=12, knees=(0.35, -1.0, 0.0))
+        b.port, b.end = b.modelled @ port, port
+        return hazmat_clips(b)
+
+    return s, joined(Flame="Gun", TankL="Chest", TankR="Chest", HoseA="Chest", HoseB="HoseA"), clips, dict(texture=512, ao=4.5, roughness=0.42, metallic=0.2)
+
+
+class Hazmat(Squaddie):
+    """A Squaddie whose gun hangs on a hose."""
+
+    def settle(self, p):
+        super().settle(p)
+        gun = p.world("Gun")
+        p.goals.clear()
+        p.reach("HoseA", "HoseB", tuple(self.end), tuple(gun @ self.end), bend=p.world("Chest").to_3x3() @ Vector((-1, 0.2, -0.8)))
+        p.solve()
+
+    def tanks(self, p, z=0.0, pitch=0.0, roll=0.0):
+        for side in "LR":
+            p.move(f"Tank{side}", z=z)
+            p.turn(f"Tank{side}", pitch=pitch, roll=roll)
+
+    def flame(self, p, tall, wide=1.0):
+        p.grow("Flame", wide, wide, tall)
+
+
+def hazmat_clips(b):
+    ready = b.ready
+    aim = (-4.0, -14.8, 23.0, 0, 0, 0)               # in the world: the body leans about behind it
+    raised = (-13.5, -4.0, 34.0, -58, 0, 10)         # in the right hand alone, nozzle up
+
+    def idle(p, t):
+        """Rocks on its heels, then has a word with its gauge."""
+        s = t * 3.0
+        rock = track(t, (0, 0), (0.07, 1), (0.16, -0.9), (0.26, 0.9), (0.36, -0.5), (0.44, 0))
+        breath = wave(t, 3)
+        for side in "LR":
+            pitch = -11 * max(0.0, rock) + 9 * max(0.0, -rock)
+            b.foot(p, side, z=b.roll(pitch), pitch=pitch)
+        p.move("Hips", y=1.9 * rock, z=0.5 * abs(rock) - 0.15 * breath)
+        p.turn("Hips", pitch=-2.5 * rock)
+        look = track(t, (0.44, 0), (0.52, 1, "back"), (0.80, 1), (0.88, 0))
+        tap = hump(t, 0.58, 0.64) + hump(t, 0.65, 0.71)
+        p.turn("Chest", pitch=1.0 * breath + 4 * look, roll=1.5 * wave(t, 1, 0.1), yaw=-6 * look)
+        b.head(p, pitch=-1.5 * rock - 0.8 * breath + 15 * look - 3 * tap, yaw=20 * look + track(t, (0.02, 0), (0.10, -16), (0.24, -16), (0.32, 14), (0.42, 0)),
+               roll=8 * look + 5 * hump(t, 0.72, 0.84))
+        b.carry(p, more(ready, 0, 0, 0.3 * wave(t, 3, -0.08) + 0.4 * rock, 3 * look))
+        b.free(p, "L", (8.6 - 1.9 * tap, -14.4 + 1.6 * tap, 24.6), k=track(t, (0.46, 0), (0.55, 1), (0.74, 1), (0.86, 0)), thumb=(-0.3, 0.2, 1), bend=(1, -0.8, -0.3))
+        b.tanks(p, z=0.25 * wave(t, 3, -0.2), pitch=-1.5 * rock)
+        b.eyes(p, blink(s, 0.42, 1.45, 2.32) * (1 + 0.18 * hump(t, 0.60, 0.80)))
+        b.flame(p, 1 + 0.16 * wave(t, 7) + 0.10 * wave(t, 11, 0.3), 1 + 0.06 * wave(t, 9))
+
+    def walk(p, t):
+        """A waddle: the whole suit tips over the leg it stands on, and the tanks arrive late."""
+        b.walk(p, t)
+        over, late = wave(t, 1, 0.02), wave(t, 1, -0.08)
+        p.turn("Hips", roll=4.5 * over)
+        p.turn("Chest", roll=5.5 * over)
+        b.head(p, roll=-6.5 * late, pitch=1.5 * math.cos(4 * math.pi * (t - 0.08)))
+        b.carry(p, more(ready, 0.6 * late, 0, -0.5 * math.cos(4 * math.pi * (t - 0.10)), 2, 0, 5 * math.cos(2 * math.pi * (t - 0.08))))
+        b.tanks(p, z=-0.9 * math.cos(4 * math.pi * (t - 0.17)), roll=4.5 * wave(t, 1, -0.14))
+        b.eyes(p, 0.9)
+        b.flame(p, 1.05 + 0.18 * wave(t, 3), 1.0)
+
+    def attack(p, t):
+        """A steady stream: dug in, leaning back against the push, everything rattling."""
+        shake, sweep = wave(t, 5), wave(t)
+        b.foot(p, "L", x=1.2, y=-4.4, yaw=-8)
+        b.foot(p, "R", x=-1.0, y=4.6, yaw=-16)
+        p.move("Hips", y=1.8 + 0.2 * wave(t, 4, 0.2), z=-1.7 + 0.2 * shake)
+        p.turn("Hips", pitch=-3, yaw=-12 + 2 * sweep)
+        p.turn("Chest", pitch=-6 + 0.7 * wave(t, 5, 0.3), yaw=-20 + 3 * sweep, roll=-2 + 0.8 * shake)
+        b.head(p, pitch=10 + 1.2 * wave(t, 5, 0.6), yaw=30 - 2 * sweep, roll=-5 - 1.0 * wave(t, 4, 0.1))
+        b.carry(p, more(aim, 0.8 * sweep, 0.35 * wave(t, 5, 0.25), 0.25 * shake, -1 + 0.9 * wave(t, 4, 0.4), 0, 6.5 * sweep), on=None)
+        b.tanks(p, z=0.35 * wave(t, 4, 0.55), pitch=1.2 * wave(t, 5, 0.1))
+        b.eyes(p, 0.62 + 0.06 * wave(t, 3), 1.06)
+        b.flame(p, 1.35 + 0.25 * wave(t, 4), 1.15)
+
+    def held(p, t):
+        """Hung up like a sack: short legs paddle, the free arm paddles too."""
+        b.dangle(p, t, up=4.0)
+        p.turn("Hips", pitch=-6 + 4 * wave(t), roll=7 * wave(t, 1, 0.25))
+        p.turn("Chest", pitch=-4 + 3 * wave(t, 1, 0.1), roll=-6 * wave(t, 1, 0.2))
+        b.head(p, pitch=12 + 6 * wave(t, 2), yaw=14 * wave(t))
+        b.carry(p, (-12.0, -7.0, 20.0, 50 + 12 * wave(t, 1, 0.6), 0, 4 + 10 * wave(t, 1, 0.35)))
+        b.free(p, "L", (18.0 + 1.6 * wave(t, 2), -3 + 3 * wave(t, 2, 0.25), 31.0 + 4 * wave(t, 2)), bend=(0.6, 1, -0.4), thumb=(-0.4, 0, 1))
+        b.tanks(p, roll=6 * wave(t, 1, 0.1), pitch=4 * wave(t, 2, 0.2))
+        b.eyes(p, 1.12, 1.1)
+        b.flame(p, 0.9 + 0.2 * wave(t, 3))
+
+    def fly(p, t):
+        b.dangle(p, t, swing=0.9, up=4.0)
+        p.turn("Chest", pitch=-10 + 5 * wave(t), roll=7 * wave(t, 1, 0.3))
+        b.head(p, pitch=-10 + 8 * wave(t, 2), roll=8 * wave(t, 1, 0.1))
+        b.carry(p, (-14.5, -5.0 + 4 * wave(t, 1, 0.2), 27 + 4 * wave(t), 10 + 28 * wave(t, 1, 0.9), 0, -40))
+        b.free(p, "L", (18.0, -1 + 6 * wave(t, 1, 0.25), 28 + 7 * wave(t)), bend=(0.2, 1, 0.2))
+        b.tanks(p, z=0.6 * wave(t, 2), pitch=7 * wave(t, 1, 0.4))
+        b.eyes(p, 1.16, 1.12)
+        b.flame(p, 0.6 + 0.2 * wave(t, 3))
+
+    def hit(p, t):
+        """The belly takes it, and wobbles."""
+        s = t * 0.42
+        k = track(s, (0, 0), (0.05, 1, "snap"), (0.14, 0.75), (0.30, -0.18), (0.42, 0))
+        wobble = track(s, (0.03, 0), (0.09, 1), (0.17, -0.8), (0.26, 0.5), (0.35, -0.2), (0.42, 0))
+        p.move("Hips", y=2.8 * k, z=-0.8 * abs(k))
+        p.turn("Chest", pitch=-15 * k, roll=5 * wobble)
+        b.head(p, pitch=track(s, (0, 0), (0.04, 10), (0.12, -16, "out"), (0.30, 5), (0.42, 0)), roll=-9 * wobble)
+        b.carry(p, more(ready, 0, 0.8, 2.6, -14, 0, -6, k=k))
+        b.tanks(p, z=1.0 * wobble, pitch=6 * wobble)
+        b.eyes(p, track(s, (0, 1), (0.03, 0.12), (0.17, 0.12), (0.26, 1)))
+        b.flame(p, 1 - 0.7 * max(0.0, k))
+
+    def die(p, t):
+        """A tank goes off: it takes to the air by itself, and the other way goes its owner, on to its face."""
+        s = t * 1.08
+        fuse = track(s, (0, 0), (0.03, 0.5, "snap"), (0.07, 0.3), (0.12, 1))
+        thrown = track(s, (0.11, 0), (0.46, 1, "linear"))
+        flat = track(s, (0.11, 0), (0.44, 1, "in"), (0.52, 0.93, "out"), (0.60, 1, "in"))
+        up = 6.0 * hump(s, 0.11, 0.46) + 1.0 * hump(s, 0.46, 0.60)
+        lie = 9.4 - 16.0 + b.crouch
+        p.move("Hips", y=-1.5 * fuse - 11.5 * thrown, z=lie * track(s, (0.16, 0), (0.46, 1, "in")) + up)
+        p.turn("Hips", pitch=6 * fuse * (1 - flat) + 89 * flat)
+        p.turn("Chest", pitch=(-14 * fuse * (1 - flat)) - b.lean * flat, roll=0)
+        b.head(p, pitch=track(s, (0, 0), (0.12, -10), (0.20, 16, "out"), (0.42, -14), (0.48, 2, "in"), (0.60, 0)),
+               yaw=track(s, (0.50, 0), (0.80, 68), (0.90, 60), (0.98, 62)))
+        for side, m, off in (("L", 1, 0.0), ("R", -1, 0.03)):
+            drag = track(s, (0.13 + off, 0), (0.46 + off, 1))
+            pitch = 100 * drag
+            b.foot(p, side, x=1.5 * m * drag, y=2.4 * drag, z=b.roll(pitch) + 2.5 * hump(s, 0.13, 0.42), pitch=pitch)
+        # Arms out in front to break the fall, too late.
+        chest, floor = p.world("Chest"), track(s, (0.16, 0), (0.44, 1, "in"))
+        for side, m in SIDES:
+            b.free(p, side, (chest @ Vector((14.0 * m, -9, 30))).lerp(Vector((16.5 * m, -31.0 + 3 * m, 3.4)), floor), k=track(s, (0.10, 0), (0.20, 1)), on=None,
+                   thumb=(-0.6 * m, 0, 1), bend=(1, 0.2, 0.3 * floor))
+        slide = track(s, (0.40, 0), (0.90, 1, "out"))
+        b.carry(p, (-15.0 - 4 * slide, -20 - 5 * slide, track(s, (0.10, 24), (0.24, 25, "out"), (0.42, 2.8, "in"), (0.49, 4.4, "out"), (0.56, 2.8, "in")), 0,
+                    track(s, (0.12, 0), (0.42, 88)), 30 - 70 * slide), k=track(s, (0.12, 0), (0.24, 1)), on=None)
+        # The tank: it swells, and it's gone.
+        p.grow("TankL", 1 + 0.16 * fuse * track(s, (0.12, 1), (0.15, 0)))
+        away = track(s, (0.12, 0), (0.80, 1, "linear"))
+        if away > 0:
+            high = track(s, (0.12, 22), (0.36, 62, "out"), (0.74, 5.0, "in"), (0.81, 8.0, "out"), (0.88, 5.0, "in"))
+            goal = Matrix.Translation((5.3 + 11 * away, 13 + 13 * away, high)) @ turned(-450 * away, 0, -12 - 40 * away)
+            p.fixed["TankL"] = p.world("Chest").inverted() @ goal @ Matrix.Translation(-b.bones.pivot["TankL"])
+        b.eyes(p, track(s, (0, 1), (0.10, 1.25), (0.40, 1.15), (0.47, 0.1, "snap"), (0.58, 0.8), (0.75, 0.45), (0.98, 0.10)))
+        b.flame(p, track(s, (0.1, 1), (0.5, 0.4), (0.8, 0.05)), track(s, (0.5, 1), (0.8, 0.2)))
+
+    def rise(p, t):
+        """Lands like a dropped barrel, wobbles, and springs up."""
+        s = t * 0.74
+        low = track(s, (0, 1.0), (0.05, 1), (0.16, 0.92), (0.36, -0.30, "out"), (0.50, 0.18), (0.62, -0.05), (0.74, 0))
+        wide = track(s, (0.18, 1), (0.42, 0))
+        air = 2.2 * hump(s, 0.28, 0.44)
+        for side, m in SIDES:
+            b.foot(p, side, x=1.8 * m * wide, z=air)
+        p.move("Hips", y=0.8 * wide, z=-4.6 * low + 0.6 * air)
+        p.turn("Hips", pitch=5 * max(0.0, low))
+        p.turn("Chest", pitch=16 * low, roll=5 * track(s, (0.04, 1), (0.10, -1), (0.18, 0.6), (0.26, 0)))
+        b.head(p, pitch=track(s, (0.02, 16), (0.12, -20, "back"), (0.24, -18), (0.44, 5), (0.6, 0)), roll=-6 * track(s, (0.04, 1), (0.10, -1), (0.18, 0.6), (0.26, 0)))
+        b.free(p, "L", (15.5, -9.0, 14.0), k=track(s, (0.16, 1), (0.36, 0)), bend=(1, 0.3, 0.2), thumb=(-1, 0, 0.3))
+        b.carry(p, more(ready, -5, 2, 3, -10, 0, -20), k=track(s, (0.14, 1), (0.40, 0)))
+        b.tanks(p, z=track(s, (0, -0.6), (0.06, 1.6, "out"), (0.14, -0.4), (0.20, 0.4), (0.28, 0), (0.40, 1.3), (0.52, -0.3), (0.62, 0)))
+        b.eyes(p, track(s, (0.05, 0.12), (0.12, 1.15), (0.3, 1)))
+        b.flame(p, track(s, (0, 0.2), (0.2, 0.3), (0.36, 1.7, "out"), (0.6, 1)), 1)
+
+    def taunt(p, t):
+        """A wheezing laugh, then a puff of flame to go with the joke."""
+        s = t * 1.55
+        back = track(s, (0, 0), (0.18, 1, "back"), (0.80, 1), (0.98, -0.35), (1.18, -0.2), (1.50, 0))
+        heave = track(s, (0.18, 0), (0.24, 1), (0.92, 1), (1.0, 0)) * abs(math.sin(math.pi * (s - 0.18) / 0.155))
+        puff = track(s, (0.96, 0), (1.04, 1, "snap"), (1.20, 0.5), (1.40, 0))
+        p.move("Hips", y=1.6 * back, z=-1.1 * heave - 0.6 * max(0.0, -back))
+        p.turn("Chest", pitch=-11 * back + 7 * heave - 7 * puff, roll=3 * wave(s / 0.62) * max(0.0, back))
+        b.head(p, pitch=-17 * back + 11 * heave + 6 * puff, roll=7 * max(0.0, back) * wave(s / 0.62, 1, 0.2))
+        b.free(p, "L", (8.4, -13.2 + 0.8 * heave, 20.0 - 0.8 * heave), k=track(s, (0.02, 0), (0.18, 1), (0.90, 1), (1.10, 0)), thumb=(-0.2, 0.3, 1), bend=(1, -0.3, -0.4))
+        lift = track(s, (0.70, 0), (0.96, 1, "back"), (1.16, 1), (1.44, 0))
+        b.carry(p, more(ready, 1.0, 0.6, 4.5, -42, 0, -32, k=lift))
+        b.carry(p, more(ready, 1.0, 2.6, 5.5, -52, 0, -32), k=0.8 * puff * lift)
+        b.tanks(p, z=0.9 * heave * wave(s / 0.31), pitch=-4 * puff)
+        b.eyes(p, blink(s, 0.12, 1.40) * track(s, (0.12, 1), (0.22, 0.38), (0.88, 0.38), (0.96, 1.15), (1.2, 1.1), (1.4, 1)), 1.0)
+        b.flame(p, 1 + 1.9 * puff + 0.2 * wave(s, 5), 1 + 0.9 * puff)
+
+    def cheer(p, t):
+        """Hops from foot to foot like a penguin with good news."""
+        half, side = (2 * t) % 1, 1 if t < 0.5 else -1
+        air = hump(half, 0.26, 0.80)
+        down = track(half, (0, 0.8), (0.14, 1), (0.28, -0.3, "out"), (0.76, -0.1), (0.90, 1, "out"), (1, 0.8))
+        lean = wave(t, 1, -0.02)
+        p.move("Hips", x=1.8 * lean, z=5.6 * air - 2.0 * max(0.0, down))
+        p.turn("Hips", roll=8 * lean)
+        p.turn("Chest", pitch=5 * down - 6 * air, roll=5 * lean)
+        b.head(p, pitch=-10 * air, roll=-9 * wave(t, 1, -0.10))
+        for name, m in SIDES:
+            kick = 1.0 if m != side else 0.35
+            b.foot(p, name, x=2.4 * m * air * kick, z=(5.4 + 2.4 * kick) * air, pitch=16 * air)
+        pump = hump((half - 0.06) % 1, 0.2, 0.95)
+        b.carry(p, more(raised, 0, 0, 6.0 * pump, 10 * pump))
+        b.free(p, "L", (17.0, -3.0, 30.0 + 8.0 * pump), bend=(1, 0.3, -0.2), thumb=(-1, 0, 0.2))
+        b.tanks(p, z=-1.0 * down + 0.6 * air, roll=-5 * wave(t, 1, -0.12))
+        b.eyes(p, 0.55, 1.12)
+        b.flame(p, 1.2 + 0.7 * pump, 1.1)
+
+    return b.clips(idle=(3.0, idle), walk=(0.62, walk), attack=(0.45, attack), held=(0.8, held), fly=(0.55, fly), hit=(0.42, hit), die=(1.08, die),
+                   rise=(0.74, rise), taunt=(1.55, taunt), cheer=(1.1, cheer))
+
+
+ROBOTS = {"Trooper": trooper, "Hazmat": hazmat}

@@ -27,6 +27,7 @@ extension GameController {
         nextBreach = .infinity
         nextNest = .infinity
         nextPod = .infinity
+        nextCrawlers = .infinity
         nextEvent = .infinity
         ai.enabled = labAI
     }
@@ -64,6 +65,12 @@ extension GameController {
         guard labReady else { return }
         let x = Layout.lanes[[0, 2].randomElement()!]
         spawn(.troopers, team: .enemy, at: SIMD3<Float>(x, 0, 0.02), cardLevel: 1, toughness: level.toughness, count: 3)
+    }
+
+    /// Three over the side, after your hands.
+    func labCrawlers() {
+        guard labReady, combatants.filter({ $0.crawler != nil && $0.isAlive }).count < 4 else { return }
+        sendCrawlers(3)
     }
 
     func labRefill() {

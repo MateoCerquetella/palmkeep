@@ -26,14 +26,16 @@ extension GameController {
         }
         let poses = [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            // A hand on the slingshot is busy.
-            guard let pose = poses[i], !isSlinging(i) else {
+            // A hand on the slingshot is busy, and one with a crawler on it is no use.
+            guard let pose = poses[i], !isSlinging(i), !isJammed(i) else {
+                if let pose = poses[i], isJammed(i), pose.middleThumb < 0.022, pose.pinchDistance > 0.03 { jamHint(i) }
                 hands[i].middle.cancel()
                 continue
             }
             // The middle finger on the thumb, the index clear of it (that's a pinch), then let go.
             if let snap = hands[i].middle.track(pose.middleTip, held: pose.middleThumb < 0.022 && pose.pinchDistance > 0.03,
-                                                free: pose.middleThumb > 0.03, at: clock, dt: dt, threshold: snapThreshold) {
+                                                free: pose.middleThumb > 0.03, at: clock, dt: dt, threshold: snapThreshold),
+               !flickOff(hand: 1 - i, at: pose.middleTip, velocity: snap.velocity) {
                 fingerFlick(at: pose.middleTip, velocity: snap.velocity, charge: snap.charge)
             }
         }
@@ -316,9 +318,13 @@ extension GameController {
             }
             return
         }
-        guard phase == .battle else { return }
+        guard phase == .battle, !refusesTap() else { return }
         if let slot = cardIndex(of: entity) {
             tapCard(slot)
+            return
+        }
+        if let crawler = combatant(owning: entity), crawler.state == .latched {
+            knockOff(crawler, along: board?.convert(direction: SIMD3<Float>(Float.random(in: -0.6...0.6), 0, -1), to: nil) ?? .zero)
             return
         }
         if let breach, isEntity(entity, inside: breach.entity) {
@@ -371,6 +377,7 @@ extension GameController {
     /// Routes a drag from the view: cards and the board's handles.
     func handleDrag(on entity: Entity, to world: SIMD3<Float>) {
         if let slot = cardIndex(of: entity) {
+            if activeSlot != slot && refusesPinch() { return }
             dragCard(slot, to: world)
             return
         }
@@ -385,6 +392,7 @@ extension GameController {
     }
 
     func handleDragEnded(on entity: Entity) {
+        pinchRefused = false
         if let slot = cardIndex(of: entity) {
             dropCard(slot)
             return

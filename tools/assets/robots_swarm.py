@@ -1,4 +1,4 @@
-"""The small fast robots: Scrapper, Gunbot. (Each function returns shape, parents, clips and look: see rig_kit.py.)"""
+"""The small fast robots: Scrapper, Gunbot, Crawler. (Each function returns shape, parents, clips and look: see rig_kit.py.)"""
 import math
 
 from model_kit import FRONT, SIDE, Shape, egg, facing
@@ -44,6 +44,30 @@ def iris(s, r, inner, outer, paint="light", n=20, proud=0.2):
                         for a in range(m) for i in range(n)], paint, bevel=0, curved=True)
 
 
+def horn(s, points, radii, paint, sides=6, smooth=3):
+    """A tube through points that is as thick as radii says at each: claws, prongs, feelers, thorns."""
+    p, r = [Vector(q) for q in points], list(radii)
+    p, r, path = [2 * p[0] - p[1]] + p + [2 * p[-1] - p[-2]], r[:1] + r + r[-1:], []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for k in range(smooth):
+            t = k / smooth
+            path.append((0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3),
+                         r[i] + (r[i + 1] - r[i]) * t))
+    path.append((p[-2], r[-1]))
+    verts, side = [], None
+    for i, (q, w) in enumerate(path):
+        along = (path[min(i + 1, len(path) - 1)][0] - path[max(i - 1, 0)][0]).normalized()
+        side = along.orthogonal() if side is None else side - along * side.dot(along)
+        side = side.normalized()
+        up = along.cross(side)
+        verts += [q + (side * math.cos(2 * math.pi * k / sides) + up * math.sin(2 * math.pi * k / sides)) * w for k in range(sides)]
+    faces = [tuple(range(sides))[::-1], tuple(range(len(verts) - sides, len(verts)))]
+    faces += [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+              for i in range(len(path) - 1) for k in range(sides)]
+    s.solid(verts, faces, paint, bevel=0, curved=True)
+
+
 # MARK: Motion they share
 
 def face(p, bone, turn, k=1.0):
@@ -53,9 +77,9 @@ def face(p, bone, turn, k=1.0):
     p.fixed[bone] = above.inverted() @ Matrix.Translation(now @ at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-at)
 
 
-def trail(bones, clips, chains, swing=30.0, damp=0.2, most=40.0):
-    """Follow-through: antennas and tails swing behind whatever carries them, as damped springs would. chains: (bone, the
-    point at its end), nearest the body first. swing: how fast they ring (radians a second), most: how far they bend."""
+def trail(bones, clips, chains, damp=0.25):
+    """Follow-through: antennas and tails swing behind whatever carries them, as damped springs would. chains: (bone, the point
+    at its end, how fast it rings (radians a second), how far it bends (degrees)), nearest the body first."""
     made = {}
     for clip, (seconds, fn) in clips.items():
         n, loops, kept = max(2, round(seconds * FPS)), clip in LOOPS, {}
@@ -64,7 +88,7 @@ def trail(bones, clips, chains, swing=30.0, damp=0.2, most=40.0):
             p = Pose(bones)
             fn(p, i / n)
             poses.append(p.solve())
-        for bone, end in chains:
+        for bone, end, swing, most in chains:
             root = [p.spot(bone) for p in poses]
             rest = [p.spot(bone, end) for p in poses]
             x, v, dt = rest[0].copy(), Vector(), 1 / FPS / 8
@@ -728,9 +752,365 @@ def gunbot():
         made = dict(idle=(2.8, idle), walk=(0.5, walk), attack=(0.85, attack), held=(0.7, held), fly=(0.5, fly), hit=(0.4, hit),
                     die=(1.1, die), rise=(0.7, rise), taunt=(1.5, taunt), cheer=(0.8, cheer))
         return trail(bones, {k: (seconds, posed(fn)) for k, (seconds, fn) in made.items()},
-                     (("Whip", (-4.05, 4.3, 35.0)), ("Whip2", (-5.0, 6.9, 43.2))))
+                     (("Whip", (-4.05, 4.3, 35.0), 42, 14), ("Whip2", (-5.0, 6.9, 43.2), 34, 22)))
 
     return s, parents, clips, dict(texture=512, ao=6.0, roughness=0.4, metallic=0.25, floating=("held", "fly"))
 
 
-ROBOTS = {"Scrapper": scrapper, "Gunbot": gunbot}
+# MARK: Crawler
+
+LEGS = {1: ((3.2, -3.4, 4.0), (6.2, -7.0, 9.0), (8.8, -10.2, 0.0)),   # hip, knee and claw on its left, front to back
+        2: ((3.8, 0.8, 4.0), (8.2, 0.9, 9.6), (13.0, 1.0, 0.0)),
+        3: ((3.3, 4.8, 4.0), (6.4, 8.2, 8.8), (9.4, 11.4, 0.0))}
+
+
+def crawler():
+    """The one that gets on your hand: a beetle no longer than a thumb joint, all claws and armour, with a taser for a mouth."""
+    s = Shape(31)
+    skull = (0, -7.8, 4.2)
+
+    def shell(r, low, high, side=14, thick=0.9, paint="hull", n=12, rings=4, **kw):
+        """A band of armour across its back round the current origin, from low to high degrees toward its head. r: half its
+        width, height and length."""
+        with s.frame(*FRONT):
+            s.plate(*r, thick, paint, across=(side, 180 - side), up=(low, high), n=n, rings=rings, **kw)
+
+    def gills(r, rows, reach):
+        """Dark slots either side of its spine, reach: from and to in degrees round its back."""
+        with s.frame(*FRONT):
+            for low in rows:
+                for a, b in (reach, (180 - reach[1], 180 - reach[0])):
+                    s.plate(*r, 0.5, "rubber", across=(a, b), up=(low, low + 4.5), n=2, rings=1, bevel=0)
+
+    def thorns(*spikes):
+        for m in (1, -1):
+            with s.at(scale=(m, 1, 1)):
+                for a, b, r in spikes:
+                    horn(s, [a, b], [r, 0.08], "steel", sides=5, smooth=1)
+
+    with s.child("Body", (0, 0.6, 4.2)):
+        with s.at(0, 0.8, 4.0):
+            s.pod(3.4, 6.4, 2.4, "dark", n=12, rings=6, square=0.15, bevel=0)
+        with s.at(0, -5.6, 4.3):
+            s.pod(1.9, 1.9, 1.9, "dark", n=10, rings=5, bevel=0)
+        for y in (-3.0, 3.8):  # ribs under its belly, and the plug it feeds through
+            with s.at(0, y, 1.5):
+                s.box(4.0, 1.5, 1.4, "grey", bevel=0.35, foot=True)
+        with s.at(0, 0.5, 2.0, pitch=180):
+            s.prism(12, 1.7, 0.8, "grey", bevel=0.25)
+            s.prism(12, 1.0, 1.0, "light", bevel=0)
+        with s.at(0, 1.8, 3.2):
+            shell((5.7, 5.3, 4.6), -14, 28, rings=3)
+            shell((5.95, 5.55, 4.8), -16, -6, side=17, paint="grey", rings=1)
+            shell((6.0, 5.65, 4.9), -4, 22, side=79, thick=0.7, paint="accent", n=2, rings=2)
+            gills((5.75, 5.35, 4.65), (2, 12), (40, 56))
+        thorns(((5.2, 1.6, 4.6), (7.3, 3.4, 4.2), 0.6))
+        for m in (1, -1):
+            for hip, knee, _ in LEGS.values():
+                out = Vector((knee[0] - hip[0], knee[1] - hip[1], 1.5)).normalized()
+                with s.at(scale=(m, 1, 1)), s.at(*(Vector(hip) - out * 1.6)), s.frame(out.orthogonal().normalized(), out.cross(out.orthogonal().normalized()), out):
+                    s.prism(8, 1.35, 2.2, "steel", bevel=0.25)
+    with s.child("Core", (0, 1.0, 4.4)):
+        with s.at(0, 1.0, 4.2):
+            s.pod(3.7, 4.6, 3.2, "light", n=14, rings=4, low=8, bevel=0)
+    with s.child("Shell", (0, -6.0, 5.8)):
+        with s.at(0, -2.4, 3.4):
+            shell((5.2, 5.6, 4.8), -10, 58)
+            shell((5.45, 5.85, 5.0), -12, -3, side=17, paint="grey", rings=1)
+            shell((5.5, 5.95, 5.1), 0, 44, side=79, thick=0.7, paint="accent", n=2, rings=3)
+            gills((5.25, 5.65, 4.85), (8, 18, 28), (38, 58))
+        thorns(((4.7, -2.6, 4.9), (6.9, -0.8, 4.6), 0.6), ((4.0, -4.6, 5.0), (5.5, -6.9, 4.9), 0.55))
+    with s.child("Tail", (0, 4.4, 4.4)):
+        with s.at(0, 6.2, 4.0):
+            s.pod(2.9, 4.0, 2.2, "dark", n=10, rings=5, square=0.1, bevel=0)
+        with s.at(0, 5.8, 3.2):
+            shell((4.7, 4.6, 4.9), -62, 20, n=10, rings=5)
+            shell((5.0, 4.95, 5.25), -50, 13, side=78, thick=0.7, paint="accent", n=2, rings=4)
+            gills((4.75, 4.65, 4.95), (4, -8, -20, -32), (38, 56))
+        with s.at(0, 9.2, 4.7), s.frame((-1, 0, 0), (0, 0, 1), (0, 1, 0)):
+            s.prism(12, 1.9, 1.1, "grey", bevel=0.3)
+            s.prism(12, 1.15, 1.3, "light", bevel=0)
+        thorns(((4.0, 6.4, 4.3), (5.8, 8.3, 3.9), 0.55), ((2.7, 8.6, 4.3), (4.0, 10.6, 4.0), 0.5))
+
+    # A black glass head with four eyes that don't match, under a helmet.
+    with s.child("Head", (0, -5.4, 4.4)), s.at(*skull):
+        with s.frame(*FRONT):
+            s.pod(2.8, 2.8, 2.8, "glass", n=16, rings=6, low=-15, bevel=0)
+        lid(s, 3.25, 0.8, "hull", 40, 150, half=70, n=6, rings=8)
+        lid(s, 3.15, 0.8, "grey", -150, -44, half=64, n=5, rings=6)
+        for m in (1, -1):
+            with s.at(2.3 * m, -0.9, -2.7):
+                s.prism(10, 1.2, 1.9, "dark", bevel=0.3, foot=True)
+    with s.child("Eyes", skull), s.at(*skull):
+        for yaw, up, r in ((26, 8, 17.5), (-21, 13, 12.5), (-44, 0, 8.0), (1, 27, 7.0)):
+            with s.at(yaw=yaw, pitch=-up):
+                if r > 15:
+                    iris(s, 2.8, 9.5, r, n=16)
+                    iris(s, 2.8, 0, 5, n=8)
+                else:
+                    iris(s, 2.8, 0, r, n=12)
+    for side, m in (("L", 1), ("R", -1)):
+        with s.child(f"Mandible{side}", (2.3 * m, -8.8, 2.5)), s.at(scale=(m, 1, 1)):
+            horn(s, [(2.3, -8.6, 2.7), (5.0, -9.9, 3.3), (4.9, -12.3, 3.2), (2.5, -13.8, 2.3)], [0.95, 1.15, 0.9, 0.45], "steel", sides=8, smooth=4)
+            horn(s, [(3.0, -8.9, 2.75), (4.6, -9.7, 3.2)], [1.25, 1.42], "dark", sides=8, smooth=1)
+            horn(s, [(2.8, -13.65, 2.42), (1.2, -14.2, 1.6)], [0.58, 0.16], "light", sides=8, smooth=1)
+            horn(s, [(4.6, -11.9, 3.2), (2.7, -12.0, 2.6)], [0.5, 0.08], "steel", sides=5, smooth=1)
+        with s.child(f"Feeler{side}", (1.3 * m, -8.0, 6.8)), s.at(scale=(m, 1, 1)):
+            horn(s, [(1.3, -8.0, 6.6), (2.2, -9.6, 8.6), (3.8, -11.2, 9.4)], [0.42, 0.32, 0.22], "dark", sides=5)
+            with s.at(3.9, -11.3, 9.45):
+                s.pod(0.5, 0.5, 0.5, "light", n=6, rings=3, bevel=0)
+
+    # Six legs that stand taller than it does: an armoured thigh, a lit knee, a hooked claw.
+    for i, (hip, knee, claw) in LEGS.items():
+        hip, knee, claw = Vector(hip), Vector(knee), Vector(claw)
+        out = Vector((claw.x - hip.x, claw.y - hip.y, 0)).normalized()
+        along = (knee - hip).normalized()
+        top = (Vector((0, 0, 1)) - along * along.z).normalized()
+        across = out.cross(Vector((0, 0, 1)))
+        for side, m in (("L", 1), ("R", -1)):
+            with s.child(f"Leg{side}{i}", (hip.x * m, hip.y, hip.z)), s.at(scale=(m, 1, 1)):
+                limb(s, hip, knee, (1.3, 1.5), (1.1, 1.2), "dark", front=top, bevel=0.3)
+                limb(s, hip + along * 1.0 + top * 0.55, knee - along * 0.5 + top * 0.45, (2.0, 1.2), (1.6, 1.0), "hull", front=top, bevel=0.38)
+            with s.child(f"Shin{side}{i}", (knee.x * m, knee.y, knee.z)), s.at(scale=(m, 1, 1)):
+                with s.at(*(knee - across * 0.95)), s.frame(out, Vector((0, 0, 1)), across):
+                    s.prism(10, 1.15, 1.9, "accent", bevel=0.25, foot=True)
+                    with s.at(z=-0.25):
+                        s.prism(8, 0.6, 2.4, "dark", bevel=0)
+                down = claw - knee
+                horn(s, [knee, knee + down * 0.3 + out * 0.9, knee + down * 0.62 + out * 0.75], [0.8, 0.95, 0.6], "dark", smooth=2)
+                horn(s, [knee + down * 0.56 + out * 0.85, knee + down * 0.8 + out * 0.75, claw], [0.75, 0.5, 0.1], "steel", sides=5)
+                limb(s, knee + down * 0.12 + out * 1.35, knee + down * 0.52 + out * 1.6, (1.9, 0.9), (1.2, 0.7), "hull", front=out, bevel=0.28)
+                horn(s, [knee + down * 0.62 + out * 0.6, knee + down * 0.7 + out * 2.0], [0.4, 0.08], "steel", sides=5, smooth=1)
+
+    parents = {"Core": "Body", "Shell": "Body", "Tail": "Body", "Head": "Body", "Eyes": "Head"}
+    for side in "LR":
+        parents |= {f"Mandible{side}": "Head", f"Feeler{side}": "Head"}
+        for i in LEGS:
+            parents |= {f"Leg{side}{i}": "Body", f"Shin{side}{i}": f"Leg{side}{i}"}
+
+    pairs = [(side, m, i) for i in LEGS for side, m in (("L", 1), ("R", -1))]
+    first = {"L1", "L3", "R2"}   # the three that step together; the other three follow
+
+    def clips(bones):
+        def leg(p, side, i, x=0.0, y=0.0, z=0.0, on=None, at=None, bend=None):
+            """Puts a claw this far from where it stands (x outward), or at a point; on: a bone that carries the goal along."""
+            m = 1 if side == "L" else -1
+            hip, _, claw = LEGS[i]
+            spot = Vector((claw[0] + x, claw[1] + y, claw[2] + z) if at is None else at)
+            spot.x *= m
+            way = Vector(bend or (0.5, 0.25 * (claw[1] - hip[1]) / 6, 1.0))
+            way.x *= m
+            p.reach(f"Leg{side}{i}", f"Shin{side}{i}", (claw[0] * m, claw[1], claw[2]), (on, tuple(spot)) if on else tuple(spot),
+                    bend=p.world(on).to_3x3() @ way if on else way)
+            p.wants[(f"Shin{side}{i}", (claw[0] * m, claw[1], claw[2]))] = (on, tuple(spot)) if on else tuple(spot)
+
+        def bite(p, wide, nod=0.0):
+            """Mandibles, degrees open from where they rest (they touch at about -9)."""
+            p.turn("MandibleL", yaw=wide, pitch=nod)
+            p.turn("MandibleR", yaw=-wide, pitch=nod)
+
+        def glow(p, k):
+            p.grow("Core", 0.5 + 0.5 * k, k, k)
+
+        def curl(p, k, i, kick=0.0):
+            """Where a claw goes when the leg folds in under its belly, carried by the body, k: 0 stood to 1 shut."""
+            _, _, claw = LEGS[i]
+            shut = Vector((1.5 + 0.5 * (i % 2), (claw[1] + 0.8) * 0.42, -4.6 - 0.5 * (i % 2)))
+            return Vector(claw).lerp(shut, k * (1 - 0.35 * kick)), (1.0, 0.12 * (i - 2), 1 - 1.1 * k)
+
+        def stand(p, t):
+            p.wants = {}
+            for side, m, i in pairs:
+                leg(p, side, i)
+
+        def idle(p, t):
+            """Hunched and never quite still: a claw at a time shifts its grip, it chews, and the core breathes."""
+            breath = wave(t, 2)
+            turn = track(t, (0, 0), (0.12, 0), (0.17, 17, "back"), (0.42, 17), (0.48, -15, "back"), (0.78, -15), (0.84, 0, "back"), (1, 0))
+            lift = {"L1": 0.03, "R2": 0.2, "L3": 0.33, "R1": 0.5, "L2": 0.66, "R3": 0.84}
+            up = {k: hump(t, a, a + 0.055) + 0.6 * hump(t, a + 0.06, a + 0.1) for k, a in lift.items()}
+            p.move("Body", x=-0.35 * sum(up[f"L{i}"] - up[f"R{i}"] for i in LEGS), z=-0.4 + 0.18 * breath)
+            p.turn("Body", pitch=0.9 * breath, roll=1.4 * sum(up[f"R{i}"] - up[f"L{i}"] for i in LEGS), yaw=0.12 * turn)
+            for side, m, i in pairs:
+                k = up[f"{side}{i}"]
+                leg(p, side, i, x=0.5 * k, z=1.7 * k)
+            p.turn("Head", yaw=turn, pitch=-2 + 4 * hump(t, 0.5, 0.78), roll=0.2 * turn)
+            bite(p, 7 + 7 * wave(t, 5) * (0.4 + 0.6 * hump(t, 0.05, 0.6)))
+            p.turn("Shell", pitch=2.5 + 2.0 * breath)
+            p.turn("Tail", pitch=-3 + 2.5 * wave(t, 2, 0.2), yaw=5 * wave(t, 1, 0.1))
+            glow(p, 1.0 + 0.1 * breath)
+
+        def walk(p, t):
+            """A flat-out scuttle, three legs at a time, its body slung low and rocking."""
+            for side, m, i in pairs:
+                k = (t + (0 if f"{side}{i}" in first else 0.5)) % 1
+                y = 9.4 * (k * 2 - 0.5) if k < 0.5 else 9.4 * (0.5 - smooth((k - 0.5) * 2))
+                leg(p, side, i, y=y, z=3.0 * math.sin(math.pi * (k * 2 - 1)) if k > 0.5 else 0.0)
+            p.move("Body", x=0.35 * wave(t, 1, 0.1), z=-0.45 + 0.2 * wave(t, 2))
+            p.turn("Body", pitch=-1.5 + 1.5 * wave(t, 2, 0.3), roll=4 * wave(t, 1, 0.05), yaw=4 * wave(t, 1, 0.3))
+            p.turn("Head", yaw=-5 * wave(t, 1, 0.2), pitch=-6 + 2 * wave(t, 2, 0.1), roll=-3 * wave(t))
+            bite(p, 9 + 5 * wave(t, 2), nod=-3)
+            p.turn("Tail", yaw=-9 * wave(t, 1, 0.15), pitch=3 + 3 * wave(t, 2, 0.4))
+            p.turn("Shell", pitch=3 + 2 * wave(t, 2, 0.2))
+            glow(p, 1.0 + 0.05 * wave(t, 2))
+
+        def attack(p, t):
+            """Dug in and shorting you out: two stabs of the prongs, and the current shaking all of it. The tips go a
+            millimetre into whatever it sits on, which is why this one may dip below the ground."""
+            def stab(at):   # buried from 0, pulled out and reared by 0.4, back in at 0.5
+                return track((t - at) % 1, (0, 1), (0.2, 0.8), (0.34, 0, "smooth"), (0.4, -0.05), (0.5, 1, "in"), (1, 1))
+            deep = stab(0.08) * stab(0.58)
+            live = track(deep, (0.5, 0), (0.95, 1))
+            buzz, hum = wave(t, 12, 0.25) * live, wave(t, 8, 0.1) * live
+            for side, m, i in pairs:
+                leg(p, side, i, x=1.1 if i != 2 else 0.5, y=(-0.6, 0, 0.8)[i - 1], bend=(0.8, 0.3 * (i - 2), 1.0))
+            p.move("Body", x=0.16 * buzz, y=0.9 - 1.6 * deep, z=0.3 - 1.7 * deep + 0.1 * hum)
+            p.turn("Body", pitch=-9 + 12 * deep, roll=1.6 * hum + 0.8 * buzz, yaw=0.8 * buzz)
+            p.turn("Head", pitch=-12 + 19 * deep, roll=2.5 * hum)
+            bite(p, 30 - 33 * track(deep, (0.35, 0), (0.95, 1)) + 1.5 * buzz)
+            p.turn("Shell", pitch=4 + 13 * live + 1.5 * hum)
+            p.turn("Tail", pitch=4 + 14 * live + 2 * hum, yaw=2 * buzz)
+            glow(p, 0.95 + 0.17 * live + 0.06 * buzz)
+
+        def held(p, t):
+            """Hanging on: its claws right round a finger 16 mm thick under it, while the finger does its best."""
+            for side, m, i in pairs:
+                y = (-5.4, 0.9, 7.6)[i - 1]
+                grip = 0.35 * wave(t, 2, 0.17 * i + (0.5 if m < 0 else 0))
+                leg(p, side, i, at=(7.4 - 0.1 * abs(i - 2), y, -11.2 + (0.0, -0.4, 0.0)[i - 1] + grip * 0.3), bend=(1.0, 0.1 * (i - 2), 0.22))
+            lag = wave(t, 1, -0.12)
+            p.move("Body", x=1.0 * wave(t), y=0.5 * wave(t, 2, 0.2), z=-1.25 + 0.3 * wave(t, 2))
+            p.turn("Body", roll=8 * wave(t), yaw=6 * wave(t, 1, 0.2), pitch=1 + 3 * wave(t, 2, 0.1))
+            p.turn("Head", pitch=9 + 5 * wave(t, 2, 0.05), yaw=-9 * lag, roll=-8 * lag)
+            bite(p, 2 + 5 * wave(t, 2, 0.3))
+            p.turn("Tail", yaw=15 * lag, pitch=-10 + 7 * wave(t, 2, -0.1))
+            p.turn("Shell", pitch=6 + 3 * wave(t, 2, 0.35))
+            glow(p, 1.0 + 0.08 * wave(t, 2))
+
+        def fly(p, t):
+            """Thrown: spread like a spider, every leg after something to hold."""
+            p.turn("Body", pitch=6 * wave(t, 1, 0.25), roll=8 * wave(t))
+            for side, m, i in pairs:
+                hip, _, claw = LEGS[i]
+                off = 0.17 * i + (0.5 if m < 0 else 0)
+                far = Vector((claw[0] - hip[0], claw[1] - hip[1], 0)).normalized() * (13.6 + 1.3 * wave(t, 1, off))
+                leg(p, side, i, on="Body", bend=(0.4, 0.1 * (i - 2), 1.0),
+                    at=(hip[0] + far.x, hip[1] + far.y + 3.0 * wave(t, 1, off + 0.25), 3.0 + 3.6 * wave(t, 1, off)))
+            p.turn("Head", pitch=-14 + 8 * wave(t, 1, 0.4), yaw=12 * wave(t, 1, 0.1))
+            bite(p, 24 + 10 * wave(t, 2))
+            p.turn("Tail", pitch=12 * wave(t, 1, 0.15), yaw=16 * wave(t, 1, 0.35))
+            p.turn("Shell", pitch=9 + 4 * wave(t, 2, 0.2))
+            glow(p, 1.05 + 0.06 * wave(t, 2))
+
+        def hit(p, t):
+            """Flat on its belly, then up again."""
+            flat = track(t, (0, 0), (0.14, 1, "snap"), (0.36, 0.9), (0.62, -0.45, "out"), (0.82, 0.12), (1, 0))
+            p.move("Body", y=1.0 * max(0, flat), z=-1.35 * max(0, flat) + 1.8 * max(0, -flat))
+            p.turn("Body", pitch=-4 * flat, roll=5 * jolt(t, 0.0, 7, 4) * smooth(t * 9) * (1 - t))
+            for side, m, i in pairs:
+                k = hump(t, 0.02, 0.24) if f"{side}{i}" in first else hump(t, 0.1, 0.32)
+                out = 1.6 * track(t, (0, 0), (0.2, 1, "out"), (0.45, 1), (0.8, 0))
+                back = hump(t, 0.45, 0.68) if f"{side}{i}" in first else hump(t, 0.58, 0.82)
+                leg(p, side, i, x=out, z=0.9 * k + 1.3 * back)
+            p.turn("Head", pitch=-10 * flat, yaw=9 * hump(t, 0.05, 0.6))
+            bite(p, 24 * max(0, flat))
+            p.turn("Shell", pitch=14 * hump(t, 0.05, 0.6))
+            p.turn("Tail", pitch=12 * flat)
+            glow(p, 1 - 0.25 * max(0, flat))
+
+        def die(p, t):
+            """Flipped onto its back. The legs thrash, fold in over its belly, kick once more, and its lights go out."""
+            over = track(t, (0, 0), (0.05, -0.04), (0.36, 1, "smooth"), (0.46, 1.06, "out"), (0.58, 0.96), (0.7, 1.02), (0.8, 1))
+            p.turn("Body", roll=180 * over, pitch=-14 * hump(t, 0, 0.36) + 5 * jolt(t, 0.36, 9, 4) * smooth((t - 0.34) * 30), yaw=22 * smooth(t / 0.4))
+            p.move("Body", x=3.2 * smooth(t / 0.4), z=9.0 * hump(t, 0.02, 0.38) + 0.55 * smooth((t - 0.1) / 0.26) + 1.6 * hump(t, 0.38, 0.54))
+            fold = track(t, (0.42, 0), (0.74, 1))
+            twitch = hump(t, 0.83, 0.93)
+            for side, m, i in pairs:
+                off = 0.21 * i + (0.5 if m < 0 else 0)
+                loose = smooth(t * 8) * (1 - smooth((t - 0.45) / 0.25))
+                at, bend = curl(p, fold, i, twitch * (1.0 if f"{side}{i}" in ("L1", "R3") else 0.25))
+                at += Vector((-0.4 + 1.2 * wave(t, 4, off), 1.8 * wave(t, 4, off + 0.25), 0.8 + 1.6 * wave(t, 4, off))) * loose
+                leg(p, side, i, on="Body", at=at, bend=bend)
+            p.turn("Head", pitch=-18 * hump(t, 0, 0.4) + 12 * fold, yaw=10 * twitch)
+            for side in "LR":
+                p.turn(f"Feeler{side}", pitch=62 * smooth((t - 0.05) / 0.25))
+            bite(p, 26 * hump(t, 0, 0.6) + 8 * fold + 8 * twitch)
+            p.turn("Tail", pitch=-20 * fold + 14 * hump(t, 0.1, 0.5))
+            p.turn("Shell", pitch=8 * hump(t, 0.02, 0.36))
+            out = track(t, (0, 1), (0.36, 1.1), (0.4, 0.6), (0.46, 1.0), (0.62, 0.9), (0.66, 0.45), (0.7, 0.8), (0.82, 0.55), (0.84, 0.9), (0.9, 0.3), (0.95, 0.12))
+            glow(p, out)
+            p.grow("Eyes", 1.0 if t < 0.84 or 0.87 < t < 0.92 else 0.6)
+
+        def rise(p, t):
+            """Lands rolled up in a ball, springs open like a trap, and settles."""
+            ball = track(t, (0, 1), (0.1, 1.05), (0.22, 0.98), (0.46, -0.3, "out"), (0.72, 0.1), (1, 0))
+            shut, open_ = max(0.0, ball), max(0.0, -ball)
+            p.move("Body", z=track(t, (0, 4.8), (0.2, 4.6), (0.36, 6.5, "out"), (0.6, -0.9, "in"), (0.8, 0.25), (1, 0)))
+            p.turn("Body", pitch=6 * ball, roll=7 * jolt(t, 0, 5, 2) * smooth(t * 12) * (1 - smooth(t * 3)))
+            for side, m, i in pairs:
+                late = 0.0 if f"{side}{i}" in first else 0.05
+                k = 1 - track(t - late, (0.2, 0), (0.42, 1.0, "out"))
+                if k > 0:
+                    at, bend = curl(p, k, i)
+                    leg(p, side, i, on="Body", at=at, bend=bend)
+                else:
+                    leg(p, side, i)
+            p.turn("Head", pitch=30 * shut - 26 * open_)
+            p.turn("Tail", pitch=-34 * shut + 30 * open_)
+            p.turn("Shell", pitch=-2 * shut + 40 * open_)
+            bite(p, -6 * shut + 80 * open_)
+            glow(p, 0.8 + 0.2 * smooth(t / 0.4) + 0.5 * open_)
+
+        def taunt(p, t):
+            """Up on its back four legs, prongs spread, shaking with it."""
+            up = track(t, (0, 0), (0.07, -0.1), (0.26, 1, "back"), (0.72, 1), (0.86, -0.1, "smooth"), (0.94, 0.03), (1, 0))
+            rage = track(t, (0.2, 0), (0.3, 1), (0.68, 1), (0.76, 0))
+            shake, high = wave(t, 18, 0.25) * rage, max(0.0, up)
+            p.move("Body", y=1.8 * up, z=2.6 * up + 0.08 * shake)
+            p.turn("Body", pitch=-37 * up, roll=1.2 * wave(t, 9) * rage)
+            for side, m, i in pairs:
+                if i == 1:
+                    beat = 0.0 if m > 0 else 0.5
+                    paw = Vector((8.2 + 0.8 * wave(t, 6, beat) * rage, -11.0, 17.5 + 2.2 * wave(t, 6, beat + 0.25) * rage))
+                    leg(p, side, 1, at=Vector(LEGS[1][2]).lerp(paw, high) + Vector((0, -2.0, 0)) * hump(high, 0, 1), bend=(0.5, -0.3 * high, 1.0))
+                else:
+                    leg(p, side, i, y=0.8 * high, bend=(0.8, 0.25 * high + 0.1 * (i - 2), 1.0))
+            p.turn("Head", pitch=26 * up, roll=6 * wave(t, 3) * rage)
+            bite(p, 6 + 34 * high + 2.5 * shake)
+            p.turn("Tail", pitch=30 * high + 3 * wave(t, 9, 0.2) * rage)
+            p.turn("Shell", pitch=15 * high + 1.5 * shake)
+            glow(p, 1 + 0.14 * high + 0.04 * shake)
+
+        def cheer(p, t):
+            """Four hops, a quarter turn in each: a horrid little victory dance."""
+            t %= 1
+            k = (t * 4) % 1
+            air, lap = hump(k, 0.34, 0.92), math.floor(t * 4) + smooth((k - 0.34) / 0.58)
+            squat = track(k, (0, 0.9), (0.2, 1), (0.36, -0.4, "out"), (0.8, 0), (0.94, 0.9, "out"), (1, 0.9))
+            p.turn("root", yaw=90 * lap)
+            p.move("Body", z=5.2 * air - 0.9 * max(0.0, squat) + 0.8 * max(0.0, -squat))
+            beat = wave(t, 2)
+            p.turn("Body", roll=7 * beat, pitch=-4 - 5 * air)
+            for side, m, i in pairs:
+                leg(p, side, i, on="root", x=-1.2 * air, z=(5.4 + 1.2 * (i == 2)) * air + (3.0 * air if i == 1 else 0))
+            p.turn("Head", pitch=-10 * air, roll=12 * beat)
+            bite(p, 8 + 14 * air)
+            p.turn("Tail", pitch=18 * air - 4, yaw=10 * wave(t, 4))
+            p.turn("Shell", pitch=10 * air)
+            glow(p, 1 + 0.12 * air)
+
+        def posed(fn):
+            def go(p, t):
+                stand(p, t)
+                fn(p, t)
+            return go
+
+        made = dict(idle=(2.4, idle), walk=(8 / 30, walk), attack=(0.8, attack), held=(0.7, held), fly=(0.5, fly), hit=(0.4, hit), die=(1.0, die),
+                    rise=(0.7, rise), taunt=(1.2, taunt), cheer=(1.2, cheer))
+        return trail(bones, {k: (seconds, posed(fn)) for k, (seconds, fn) in made.items()},
+                     (("FeelerL", (3.9, -11.3, 9.45), 46, 26), ("FeelerR", (-3.9, -11.3, 9.45), 40, 26)))
+
+    return s, parents, clips, dict(texture=512, ao=4.0, roughness=0.38, metallic=0.3, floating=("attack", "held", "fly"))
+
+
+ROBOTS = {"Scrapper": scrapper, "Gunbot": gunbot, "Crawler": crawler}

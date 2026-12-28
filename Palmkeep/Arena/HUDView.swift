@@ -573,7 +573,8 @@ struct LabPanel: View {
                 Button("Sniper", systemImage: "scope") { game.labSniper() }
                 Button("Pod", systemImage: "arrow.down.to.line") { game.labPod() }
                 Button("Boss pod", systemImage: "crown.fill") { game.labBoss() }
-                Button("Robots", systemImage: "ant.fill") { game.labRobots() }
+                Button("Robots", systemImage: "figure.walk") { game.labRobots() }
+                Button("Crawlers", systemImage: "ant.fill") { game.labCrawlers() }
                 Button("Refill", systemImage: "bolt.fill") { game.labRefill() }
             }
             .buttonStyle(.hud(.secondary, wide: true))

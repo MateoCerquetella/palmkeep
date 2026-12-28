@@ -42,6 +42,7 @@ extension GameController {
         nextBreach = Tuning.firstBreach
         nextNest = Tuning.firstNest
         nextPod = Tuning.firstPod
+        nextCrawlers = Tuning.firstCrawlers
         room = scanRoom()
         structureHealth = Array(repeating: 1, count: 6)
         hand = [nil, nil, nil, nil]
@@ -84,13 +85,15 @@ extension GameController {
             sounds.preloadAll()
             // A few of each robot, built now and kept for the first deploys (up to a card's
             // squad, at most three); they sit in the rack so RealityKit prepares them too.
-            for (card, team) in cards where card.role == .unit {
-                let key = Self.stockKey(card, team)
+            func keep(_ n: Int, _ card: CardKind, _ team: Team, art: String? = nil) {
+                let key = art ?? Self.stockKey(card, team)
                 var stock = unitStock[key] ?? []
-                while stock.count < min(max(card.stats.count, 1), 3) { stock.append(Models.unit(card, team: team)) }
+                while stock.count < n { stock.append(Models.unit(card, team: team, art: art)) }
                 for model in stock { rack.addChild(model.root) }
                 unitStock[key] = stock
             }
+            for (card, team) in cards where card.role == .unit { keep(min(max(card.stats.count, 1), 3), card, team) }
+            if crawlersCome { keep(3, .scrappers, .enemy, art: "Crawler") }
             if (level.isBoss || podsOn), let pod = Art.instance("PropPod") {
                 Art.tint(pod, to: Palette.red)
                 rack.addChild(pod)
@@ -359,9 +362,12 @@ extension GameController {
             tickBreach(dt: dt)
             tickNests(dt: dt)
             tickPods(dt: dt)
+            tickCrawlers()
         }
         tickTutorial(dt: dt)
         Profile.measure("flicks") {
+            trackHands(dt: dt)
+            fightCrawlers()
             updateFlicks(dt: dt)
             updateSling(dt: dt)
         }
@@ -536,6 +542,7 @@ extension GameController {
     func finish(won: Bool) {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
+        clearHands()
         endTimer = 2.2
         play(won ? .victory : .defeat, at: .zero)
         if won {
@@ -613,7 +620,7 @@ extension GameController {
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
                                             (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops),
-                                            (.rockKills, stats.rockKills)]
+                                            (.rockKills, stats.rockKills), (.crawlers, stats.crawlers)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()

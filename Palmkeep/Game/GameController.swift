@@ -59,6 +59,8 @@ struct BattleStats {
     var bombTosses = 0, hacks = 0, elites = 0, interrupts = 0, pitDrops = 0
     /// Rocks shot, and robots they finished off.
     var rocks = 0, rockKills = 0
+    /// Packs of crawlers sent at you, and how many you've got off your hands.
+    var crawlerPacks = 0, crawlers = 0
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by
@@ -276,6 +278,12 @@ final class GameController {
     @ObservationIgnored var nextNest = Tuning.firstNest
     @ObservationIgnored var pods: [DropPod] = []
     @ObservationIgnored var nextPod = Tuning.firstPod
+    /// Crawlers (GameController+Crawlers): when the next pack comes, whose hand a card is in, whether
+    /// this pinch was made with a jammed hand, and when it last said so.
+    @ObservationIgnored var nextCrawlers = Tuning.firstCrawlers
+    @ObservationIgnored var carryingHand: Int?
+    @ObservationIgnored var pinchRefused = false
+    @ObservationIgnored var lastJamHint: Double = -10
     /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
     /// Robot models built during the brief, a few per card, for the fight's first deploys:
@@ -403,6 +411,7 @@ final class GameController {
             animateTray(dt: realDT)
         }
         Profile.measure("panels") { layoutPanels() }
+        poseCrawlers(dt: realDT)
         if paused || photoFreeze { return }
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
         var dt = realDT
@@ -674,7 +683,15 @@ struct Pinch {
 struct HandRuntime {
     /// The flick's finger.
     var middle = FingerSnap()
-    /// Thumb and index finger (the slingshot), and how the spot between them moves.
+    /// Thumb and index finger (the slingshot): what they did this frame, when they last closed, and
+    /// how the spot between them moves.
     var pinch = Pinch()
+    var change: Pinch.Change?
+    var closedAt: Double = -10
     var reach = MotionSampler()
+    /// How the whole hand moves, whether it's being shaken, and how long crawlers still leave it alone.
+    var palm = MotionSampler()
+    var shake = Shake()
+    var isShaken = false
+    var rest: Float = 0
 }

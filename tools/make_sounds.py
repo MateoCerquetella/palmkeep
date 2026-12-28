@@ -560,6 +560,55 @@ def s_whoosh():
     return finish(mix((air, 1.0), (low, 0.35)), D, loud=-13)
 
 
+def s_crawlerSkitter():
+    """Eight steel feet in a hurry: a quick uneven patter, a servo whining under it."""
+    D = 0.34
+    feet = [0.0] * n(D)
+    t = 0.006
+    while t < 0.27:
+        f = R.uniform(2600, 5200)
+        foot = mix((modal([(f, 1.0, R.uniform(0.004, 0.008)), (f * 1.62, 0.5, 0.004)], 0.05), 1.0),
+                   (burst(0.012, 2200, 9000, 0.0002, 0.0018), 0.7))
+        i0, g = n(t), R.uniform(0.45, 1.0) * (0.55 + 0.45 * math.sin(math.pi * t / 0.27))
+        for i, v in enumerate(foot):
+            if i0 + i < len(feet):
+                feet[i0 + i] += v * g
+        t += R.choice((0.013, 0.018, 0.026)) * R.uniform(0.85, 1.2)
+    whine = mul(osc(vibrato(seg([(0, 880), (0.16, 1320), (D, 990)], D, "exp"), D, 21, 0.03), D, "saw"), seg([(0, 0), (0.05, 1), (0.24, 0.8), (D, 0)], D))
+    whine = svf(whine, 2400, 1.8, "bp")
+    x = mix((norm(feet), 1.0), (norm(whine), 0.16))
+    return finish(reverb(x, wet=0.07, size=0.2, decay=0.6, tail=0.03), D, loud=-18, fade=0.03)
+
+
+def s_crawlerLatch():
+    """It clamps on: a ratchet of claws, a hard little bite of metal, and the current coming on."""
+    D = 0.36
+    claws = [0.0] * n(D)
+    for k in range(4):
+        click = mix((metal(1500 + 260 * k, 0.06, decay=0.008, ratios=(1.0, 1.71, 2.6)), 1.0), (burst(0.012, 2500, 11000, 0.0002, 0.0016), 0.7))
+        i0 = n(0.004 + 0.019 * k)
+        for i, v in enumerate(click):
+            if i0 + i < len(claws):
+                claws[i0 + i] += v * (0.55 + 0.15 * k)
+    clamp = mix((thump(340, 120, 0.12, glide=0.018, decay=0.028, click=0.3), 1.0), (metal(690, 0.2, decay=0.03, ratios=(1.0, 1.6, 2.47, 3.9)), 0.6))
+    hum = mul(mix((osc(118, 0.26, "saw"), 1.0), (osc(236.8, 0.26, "square"), 0.4)), seg([(0, 0), (0.02, 1), (0.14, 0.7), (0.26, 0)], 0.26))
+    arcs = mul(svf(noise(0.26, R), 3200, 0.8, "hp"), [1.0 if math.sin(TAU * 59 * i / RATE) > 0.35 else 0.05 for i in range(n(0.26))])
+    arcs = mul(arcs, perc(0.26, 0.002, 0.07))
+    x = mix((norm(claws), 0.75), (norm(clamp), 1.0, 0.078), (norm(svf(hum, 1500, 1.0, "lp")), 0.4, 0.09), (norm(arcs), 0.32, 0.09))
+    return finish(reverb(x, wet=0.08, size=0.25, decay=0.65, tail=0.04), D, sat=1.6, loud=-13)
+
+
+def s_crawlerBite():
+    """Digging in: a short electric nip."""
+    D = 0.16
+    buzz = mul(mix((osc(132, D, "saw"), 1.0), (osc(265, D, "square"), 0.5)), perc(D, 0.002, 0.045))
+    arcs = mul(svf(noise(D, R), 2800, 0.8, "hp"), [1.0 if R.random() < 0.5 else 0.1 for _ in range(n(D) // 90 + 1) for _ in range(90)][:n(D)])
+    arcs = mul(arcs, perc(D, 0.0008, 0.03))
+    nip = metal(2300, 0.06, decay=0.006, ratios=(1.0, 1.7, 2.9))
+    x = mix((norm(svf(buzz, 2100, 1.2, "lp")), 0.8), (norm(arcs), 0.7), (nip, 0.5))
+    return finish(reverb(x, wet=0.05, size=0.2, decay=0.6, tail=0.02), D, loud=-19, sat=1.4, fade=0.02)
+
+
 def s_click():
     D = 0.06
     x = mix((mul(osc(1900, D), perc(D, 0.0004, 0.006)), 1.0),
@@ -628,6 +677,7 @@ SOUNDS = {
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
     "build": s_build, "roar": s_roar, "upgrade": s_upgrade, "rockPick": s_rockPick, "rockHit": s_rockHit,
     "slingStretch": s_slingStretch, "slingShot": s_slingShot,
+    "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite,
 }
 
 if __name__ == "__main__":

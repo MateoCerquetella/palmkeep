@@ -270,12 +270,12 @@ enum Models {
 
     /// A unit's model, tinted for its side. Returns the root (feet at the origin) and the visual
     /// child that carries the meshes.
-    static func unit(_ card: CardKind, team: Team) -> (root: Entity, visual: Entity, puppet: Puppet?) {
+    static func unit(_ card: CardKind, team: Team, art own: String? = nil) -> (root: Entity, visual: Entity, puppet: Puppet?) {
         let root = Entity()
         root.name = "unit"
         let visual = Entity()
         root.addChild(visual)
-        let name = card.artName(for: team)
+        let name = own.flatMap { Art.has($0) ? $0 : nil } ?? card.artName(for: team)
         var puppet: Puppet?
         let art = card.isRobot(for: team) ? Art.instance(name, team: team) : Art.instance(name)
         if let art {

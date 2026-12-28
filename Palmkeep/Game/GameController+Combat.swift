@@ -9,11 +9,11 @@ extension GameController {
     /// Puts a card's units (or turret) on the board around `p`. Returns what it made.
     @discardableResult
     /// `fromRoom`: it comes in from your room (a breach, a nest), not beamed onto the board: no
-    /// beam, and none of the extras (shields, bombs, elite).
+    /// beam, and none of the extras (shields, bombs, elite). `art`: a model of its own, not the card's.
     func spawn(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float = 1, count: Int? = nil,
-               fromRoom: Bool = false) -> [Combatant] {
+               fromRoom: Bool = false, art: String? = nil) -> [Combatant] {
         Profile.measure("spawn \(card.rawValue)") {
-            makeUnits(card, team: team, at: p, cardLevel: cardLevel, toughness: toughness, count: count, fromRoom: fromRoom)
+            makeUnits(card, team: team, at: p, cardLevel: cardLevel, toughness: toughness, count: count, fromRoom: fromRoom, art: art)
         }
     }
 
@@ -21,7 +21,7 @@ extension GameController {
     var shieldChance: Float { gauntlet?.twist == .blackIce ? 0.7 : [0, 0.3, 0.45][min(level.district, 2)] }
 
     private func makeUnits(_ card: CardKind, team: Team, at p: SIMD3<Float>, cardLevel: Int, toughness: Float, count: Int?,
-                           fromRoom: Bool) -> [Combatant] {
+                           fromRoom: Bool, art: String?) -> [Combatant] {
         guard let board else { return [] }
         var stats = card.stats
         let boost = Tuning.levelBoost(cardLevel) * toughness
@@ -60,7 +60,7 @@ extension GameController {
                 let a = Float(k) / Float(n) * 2 * .pi + 0.4
                 offset = SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n))
             }
-            let model = takeUnitModel(card, team: team)
+            let model = takeUnitModel(card, team: team, art: art)
             let c = Combatant(team: team, role: .unit, card: card, stats: stats, lane: lane, entity: model.root, visual: model.visual)
             c.puppet = model.puppet
             c.cardLevel = cardLevel
@@ -132,12 +132,15 @@ extension GameController {
                 updateAirborne(c, dt: dt)
             case .climbing:
                 updateClimber(c, dt: dt)
+            case .latched:
+                updateLatched(c, dt: dt)
             case .moving, .attacking:
                 if c.isStructure {
                     thinkStructure(c, dt: dt)
                 } else if c.perched {
                     thinkSniper(c, dt: dt)
-                } else {
+                } else if !(c.crawler.map { stalk(c, $0, dt: dt) } ?? false) {
+                    // (A crawler with a hand in reach goes for that instead.)
                     thinkUnit(c, dt: dt)
                 }
                 if c.bomb { tickBomb(c) }
@@ -152,7 +155,7 @@ extension GameController {
             }
             Profile.measure("unitVisuals") {
                 c.tickVisual(dt: dt)
-                c.setHealthBar(visible: true)
+                c.setHealthBar(visible: c.state != .latched)
             }
         }
         separate(dt: dt)
@@ -242,7 +245,7 @@ extension GameController {
         return simd_distance(c.position, core) <= simd_distance(c.position, other) ? core : other
     }
 
-    private func walk(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
+    func walk(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
         var dir = (dest - c.position).flat
         let length = simd_length(dir)
         guard length > 1e-4 else { return }
@@ -413,8 +416,8 @@ extension GameController {
     static func stockKey(_ card: CardKind, _ team: Team) -> String { "\(card.rawValue)|\(team.rawValue)" }
 
     /// A robot's model: one built during the brief if any are left, else a fresh one.
-    func takeUnitModel(_ card: CardKind, team: Team) -> (root: Entity, visual: Entity, puppet: Puppet?) {
-        unitStock[Self.stockKey(card, team)]?.popLast() ?? Models.unit(card, team: team)
+    func takeUnitModel(_ card: CardKind, team: Team, art: String? = nil) -> (root: Entity, visual: Entity, puppet: Puppet?) {
+        unitStock[art ?? Self.stockKey(card, team)]?.popLast() ?? Models.unit(card, team: team, art: art)
     }
 
     /// A bolt or shell in its side's colour, from the spares if one is free.

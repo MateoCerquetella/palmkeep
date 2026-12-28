@@ -25,6 +25,8 @@ final class Combatant {
         case falling
         /// Survived the fall (GameController+Scrapyard): crossing your floor and climbing back up.
         case climbing
+        /// A crawler leaping at your hand, or on it (GameController+Crawlers).
+        case latched
         case dead
     }
 
@@ -111,6 +113,8 @@ final class Combatant {
     var hook: ClimbHook?
     /// Seconds into its hop from the tabletop up onto the board.
     var hop: Float?
+    /// Set for a crawler: it goes for your hands.
+    var crawler: Crawler?
     /// Its card's level, and whether that's high enough for the card's mod (CardKind.mod).
     var cardLevel = 1
     var modded = false
@@ -147,10 +151,10 @@ final class Combatant {
         }
     }
     var isFlying: Bool { stats.flying }
-    /// Can't be targeted: in the air after a flick, or falling off the table.
-    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning }
+    /// Can't be targeted: in the air after a flick, falling off the table, or on your hand.
+    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning && state != .latched }
     /// Off the board, out in your room (or on your hand), right now.
-    var inRoom: Bool { perched || inbound != nil || climbTo != nil || state == .climbing }
+    var inRoom: Bool { perched || inbound != nil || climbTo != nil || state == .climbing || state == .latched }
     var position: SIMD3<Float> {
         get { entity.position }
         set { entity.position = newValue }
@@ -163,7 +167,7 @@ final class Combatant {
         case .core: height = 0.06
         case .tower: height = 0.07
         case .building: height = 0.05
-        case .unit: height = (stats.flying ? 0.05 : 0.022) * stats.scale
+        case .unit: height = crawler != nil ? 0.007 : (stats.flying ? 0.05 : 0.022) * stats.scale
         }
         return entity.position + SIMD3<Float>(0, height, 0)
     }
@@ -256,6 +260,14 @@ final class Combatant {
             case .tug?, .zip?: puppet.loop(.held)
             case .mantle?: puppet.loop(.walk, speed: 2.2)
             case nil: puppet.loop(.walk, speed: 1.4)
+            }
+        case .latched:
+            if crawler?.isOn != true {
+                puppet.loop(.fly, speed: 1.6, cutIn: true)
+            } else if crawler!.bite > 0 {
+                puppet.loop(crawler!.onFinger ? .held : .attack)
+            } else {
+                puppet.loop(.walk)
             }
         case .moving where guarding:
             puppet.loop(.idle)

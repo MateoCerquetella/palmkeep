@@ -245,10 +245,8 @@ extension GameController {
     func updateSling(dt: Float) {
         let poses = [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            guard let pose = poses[i] else { continue }
-            hands[i].reach.add(pose.pinchPoint, at: clock)
-            let change = hands[i].pinch.track(pose.pinchDistance, dt: dt)
-            guard let sling else { continue }
+            guard let pose = poses[i], let sling else { continue }
+            let change = hands[i].change
             if sling.grip == .hand(i) {
                 sling.unseen = 0
                 if activeSlot != nil && sling.held < 0.4 {
@@ -274,8 +272,13 @@ extension GameController {
         // A hand takes over from the look-and-pinch the same fingers just began.
         guard sling.grip == nil || sling.grip == .drag && sling.held < 0.25 else { return false }
         let off = simd_distance(board.convert(position: Layout.slingRest, to: nil), pose.pinchPoint)
-        guard simd_length(hands[i].reach.velocity()) < Tuning.slingSteady else { return false }
-        return justClosed ? off < Tuning.slingReach : off < Tuning.slingTouch && pose.pinchDistance < 0.02
+        guard simd_length(hands[i].reach.velocity()) < Tuning.slingSteady,
+              justClosed ? off < Tuning.slingReach : off < Tuning.slingTouch && pose.pinchDistance < 0.02 else { return false }
+        guard !isJammed(i) else {
+            jamHint(i)
+            return false
+        }
+        return true
     }
 
     private func take(_ sling: Sling, _ grip: Sling.Grip, at p: SIMD3<Float>) {
@@ -291,7 +294,7 @@ extension GameController {
     func dragSling(on entity: Entity, to world: SIMD3<Float>) {
         guard let sling, let board else { return }
         if sling.grip == nil {
-            guard canShoot, activeSlot == nil, isEntity(entity, inside: sling.pouch), sling.loaded != nil else { return }
+            guard canShoot, activeSlot == nil, isEntity(entity, inside: sling.pouch), sling.loaded != nil, !refusesPinch() else { return }
             let rest = board.convert(position: Layout.slingRest, to: nil)
             let poses = [tracking.leftHand, tracking.rightHand]
             let near = (0..<2).filter { i in !hands[i].middle.loaded && (poses[i].map { simd_distance($0.pinchPoint, rest) < Tuning.slingReach } ?? false) }
@@ -312,6 +315,7 @@ extension GameController {
 
     /// The system's pinch is over: so is a drag. A hand's own pinch is over once its fingers have parted at all.
     func endSlingDrag() {
+        pinchRefused = false
         guard let sling else { return }
         switch sling.grip {
         case .drag: release(sling)
