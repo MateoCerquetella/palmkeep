@@ -35,7 +35,7 @@ extension GameController {
             // The middle finger on the thumb, the index clear of it (that's a pinch), then let go.
             if let snap = hands[i].middle.track(pose.middleTip, held: pose.middleThumb < 0.022 && pose.pinchDistance > 0.03,
                                                 free: pose.middleThumb > 0.03, at: clock, dt: dt, threshold: snapThreshold),
-               !flickOff(hand: 1 - i, at: pose.middleTip, velocity: snap.velocity) {
+               !flickOff(hand: 1 - i, from: pose.thumbTip, to: pose.middleTip, velocity: snap.velocity) {
                 fingerFlick(at: pose.middleTip, velocity: snap.velocity, charge: snap.charge)
             }
         }

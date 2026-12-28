@@ -2446,6 +2446,7 @@ func main() {
             ("pinch", pinchChecks),
             ("sling", slingChecks),
             ("slingRoom", slingRoomChecks),
+            ("crawler", crawlerChecks),
             ("grip", gripChecks),
             ("difficulty", difficultyChecks),
             ("canal", canalChecks),

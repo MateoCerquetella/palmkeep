@@ -63,6 +63,7 @@ extension World {
     /// An empty board: every robot gone, the buildings asleep, three fresh rocks.
     func quiet() {
         (game.nextBreach, game.nextNest, game.nextPod, game.nextEvent, game.nextSupply) = (.infinity, .infinity, .infinity, .infinity, .infinity)
+        game.nextCrawlers = .infinity
         for c in game.combatants where c.isStructure { c.stun = 1000; game.setState(c, .stunned) }
         for c in game.combatants where c.role == .unit { game.kill(c, by: nil) }
         game.buildSling()

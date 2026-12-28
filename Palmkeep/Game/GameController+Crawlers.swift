@@ -13,8 +13,8 @@ extension Tuning {
     static let crawlerChase: Float = 0.155
     /// A hand this near draws them, this near they leap at, and this far off by then they miss (metres of your room).
     static let crawlerSense: Float = 0.22
-    static let crawlerPounce: Float = 0.1
-    static let crawlerMiss: Float = 0.2
+    static let crawlerPounce: Float = 0.13
+    static let crawlerMiss: Float = 0.24
     /// Crouched before the leap (time to pull your hand away, or flick it), and the leap (seconds).
     static let crawlerCrouch: Float = 0.3
     static let crawlerLeap: Float = 0.3
@@ -36,6 +36,8 @@ extension Tuning {
     static let swatSpeed: Float = 0.4
     static let swatReach: Float = 0.04
     static let crushReach: Float = 0.032
+    /// How near its path your flicking finger has to pass one.
+    static let knockReach: Float = 0.035
 
     /// The first pack, the next one after the last is dealt with, and what one costs the Rogue AI.
     static let firstCrawlers: Float = 20
@@ -224,7 +226,8 @@ extension GameController {
         }
         // Not in the first round of a run, nor the first two waves.
         guard battleTime >= nextCrawlers, (gauntlet?.round ?? 2) >= 2, (siege?.wave ?? 3) >= 3 else { return }
-        if aiAfford(Tuning.crawlerCost) {
+        // Last Stand's waves have no Rogue AI behind them to pay for it.
+        if siege != nil || aiAfford(Tuning.crawlerCost) {
             sendCrawlers(level.district == 0 || difficulty == .easy ? 2 : 3)
         } else {
             nextCrawlers = battleTime + 3
@@ -487,10 +490,16 @@ extension GameController {
         freed(off.count, "SHAKEN OFF", from: i, at: off[0].position)
     }
 
-    /// A flick at one on your other hand: off it goes, and it costs no charge.
-    func flickOff(hand i: Int, at tip: SIMD3<Float>, velocity: SIMD3<Float>) -> Bool {
-        let near = clinging(to: i).map { (c: $0, off: simd_distance($0.entity.position(relativeTo: nil), tip)) }.min { $0.off < $1.off }
-        guard let near, near.off < Tuning.flickReach * boardScale + 0.01 else { return false }
+    /// A flick at one on your other hand, anywhere from the thumb the finger left to where it is by
+    /// now: off it goes, and it costs no charge.
+    func flickOff(hand i: Int, from thumb: SIMD3<Float>, to tip: SIMD3<Float>, velocity: SIMD3<Float>) -> Bool {
+        let sweep = tip - thumb
+        let near = clinging(to: i).map { c -> (c: Combatant, off: Float) in
+            let p = c.entity.position(relativeTo: nil)
+            let k = min(max(simd_dot(p - thumb, sweep) / max(simd_length_squared(sweep), 1e-6), 0), 1)
+            return (c, simd_distance(p, thumb + sweep * k))
+        }.min { $0.off < $1.off }
+        guard let near, near.off < Tuning.knockReach else { return false }
         knockOff(near.c, along: velocity)
         return true
     }

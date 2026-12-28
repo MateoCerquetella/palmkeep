@@ -2,6 +2,7 @@
 import Foundation
 import RealityKit
 import simd
+import UIKit
 
 /// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator).
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
@@ -71,6 +72,15 @@ enum Demo {
         board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
         board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
         board.scale = SIMD3<Float>(repeating: 0.9)
+        cameraPose = (board.position, board.orientation, board.scale)
+    }
+    private static var cameraPose = (SIMD3<Float>.zero, yawRotation(0), SIMD3<Float>.one)
+
+    /// Another look for the board. The game puts the board back on its table then: up to the camera again.
+    private static func look(_ look: BoardLook, _ game: GameController) {
+        game.boardLook = look
+        guard let board = game.board else { return }
+        (board.position, board.orientation, board.scale) = cameraPose
     }
 
     /// Another fight after a visit to the menu: every model has left the scene and come back by now.
@@ -146,16 +156,92 @@ enum Demo {
         game.photoFreeze = false
     }
 
+    /// Lends the game a hand, or both (the simulator has none), and stands a dark gloved one in their
+    /// place so the pictures have something to show. Nil takes them away again.
+    private static func lend(left: HandPose? = nil, right: HandPose? = nil, to game: GameController) {
+        game.tracking.injectHands(left: left, right: right)
+        stand?.removeFromParent()
+        let made = Entity()
+        for pose in [left, right].compactMap({ $0 }) { made.addChild(dummy(pose)) }
+        game.root.addChild(made)
+        stand = made
+    }
+    private static var stand: Entity?
+
+    /// A shop dummy's hand: rounded limbs along the bones.
+    private static func dummy(_ pose: HandPose) -> Entity {
+        let hand = Entity()
+        let glove = Models.matte(UIColor(red: 0.13, green: 0.14, blue: 0.17, alpha: 1), roughness: 0.6)
+        func limb(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ r: Float) {
+            let length = simd_distance(a, b)
+            guard length > 1e-4 else { return }
+            let way = (b - a) / length
+            let across = simd_normalize(simd_cross(way, abs(way.x) < 0.8 ? SIMD3<Float>(1, 0, 0) : SIMD3<Float>(0, 1, 0)))
+            let bone = ModelEntity(mesh: Models.cylinder(1, r), materials: [glove])
+            bone.position = (a + b) / 2
+            bone.orientation = basisRotation(x: across, y: way, z: simd_cross(across, way))
+            bone.scale.y = length
+            hand.addChild(bone)
+            for end in [a, b] {
+                let joint = ModelEntity(mesh: Models.sphere(r), materials: [glove])
+                joint.position = end
+                hand.addChild(joint)
+            }
+        }
+        let knuckles = [pose.indexKnuckle, pose.middleKnuckle, pose.ringKnuckle, pose.littleKnuckle]
+        for (i, chain) in pose.outline.prefix(5).enumerated() {
+            // The last three bones of each finger; the palm is thicker, below.
+            for (a, b) in zip(chain.suffix(4), chain.suffix(3)) { limb(a, b, i == 0 ? 0.0085 : 0.0075) }
+        }
+        for knuckle in knuckles { limb(pose.wrist + (knuckle - pose.wrist) * 0.15, knuckle, 0.0115) }
+        for (a, b) in zip(knuckles, knuckles.dropFirst()) { limb(a, b, 0.0105) }
+        let elbow = pose.forearm ?? pose.wrist + simd_normalize(pose.wrist - pose.middleKnuckle) * 0.16
+        limb(pose.wrist, elbow, 0.022)
+        return hand
+    }
+
+    /// Three crawlers find a hand held low over the board; then it's raised to look at.
+    private static func crawlerShot(_ game: GameController) async {
+        guard let board = game.board else { return }
+        game.tracking.injectHandsAuthorized(true)
+        let spot = SIMD3<Float>(0.08, 0, 0.12)
+        let low = HandPose(demoAt: board.convert(position: spot + SIMD3<Float>(0, 0.04, 0), to: nil), loaded: false)
+        lend(right: low, to: game)
+        let pack = game.sendCrawlers(3)
+        try? await Task.sleep(for: .seconds(1))
+        for (k, c) in pack.enumerated() { c.position = spot + SIMD3<Float>(Float(k - 1) * 0.03, 0, -0.02) }
+        for _ in 0..<80 where game.clinging(to: 1).count < 3 { try? await Task.sleep(for: .seconds(0.05)) }
+        // Up in front of you, its back to you, fingers up and to the left.
+        let (eye, look) = game.viewer()
+        let right = simd_normalize(simd_cross(look, SIMD3<Float>(0, 1, 0)))
+        let tilt = simd_quatf(angle: -0.35, axis: look) * simd_quatf(angle: 1.05, axis: right)
+        let at = eye + look * 0.4 + right * 0.02 - SIMD3<Float>(0, 0.02, 0)
+        let high = low.map { at + tilt.act($0 - low.middleKnuckle) }
+        for k in 1...20 {
+            let t = Float(k) / 20
+            let from = low.middleKnuckle
+            lend(right: low.map { lerp(from, at, t) + simd_slerp(simd_quatf(angle: 0, axis: look), tilt, t).act($0 - from) }, to: game)
+            try? await Task.sleep(for: .seconds(0.04))
+        }
+        lend(right: high, to: game)
+        // They spread out over it.
+        try? await Task.sleep(for: .seconds(1.6))
+        print("Palmkeep: \(game.clinging(to: 1).count) crawlers on the hand")
+        await shot("3f-crawlers", game)
+        lend(to: game)
+        for c in pack where c.isAlive { game.kill(c, by: nil) }
+        game.tracking.injectHandsAuthorized(false)
+    }
+
     /// The slingshot drawn back between finger and thumb, on a robot, then its rock landing.
     private static func slingShots(_ game: GameController) async {
         guard let board = game.board,
               let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, -0.02), cardLevel: 1).first else { return }
         target.stats.speed = 0
         game.buildSling()
-        game.handGlowOn = true
         try? await Task.sleep(for: .seconds(0.8))
         func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Double) async {
-            game.tracking.injectHands(left: nil, right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed))
+            lend(right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed), to: game)
             try? await Task.sleep(for: .seconds(seconds))
         }
         let rest = Layout.slingRest, back = game.slingDraw(for: target.position)
@@ -170,8 +256,7 @@ enum Demo {
         }
         try? await Task.sleep(for: .seconds(0.06))
         await shot("3e-rock-lands", game)
-        game.handGlowOn = false
-        game.tracking.injectHands(left: nil, right: nil)
+        lend(to: game)
     }
 
     private static func showcase(_ game: GameController) async {
@@ -199,12 +284,13 @@ enum Demo {
         // The gloves: the simulator has no hands, so lend it one, loaded and charged, over your half.
         if let board = game.board {
             let at = board.convert(position: SIMD3<Float>(0.1, 0.09, 0.22), to: nil)
-            game.tracking.injectHands(left: nil, right: HandPose(demoAt: at, loaded: true))
+            lend(right: HandPose(demoAt: at, loaded: true), to: game)
             game.hands[1].middle.loaded = true
             game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
             await slingShots(game)
+            await crawlerShot(game)
             // Your cards on your arm (an option): lend it a left forearm, raised in front of you.
             game.cardsOnArm = true
             game.tracking.injectHandsAuthorized(true)
@@ -213,16 +299,20 @@ enum Demo {
             right = simd_length(right) > 1e-4 ? simd_normalize(right) : SIMD3<Float>(1, 0, 0)
             // Low in your view and a little left, like a forearm raised to read it.
             let mid = eye + look * 0.45 - right * 0.06 - SIMD3<Float>(0, 0.1, 0)
-            var arm = HandPose(demoAt: mid + right * 0.16, loaded: false)
-            arm.wrist = mid + right * 0.11
-            arm.forearm = mid - right * 0.11
-            arm.middleKnuckle = arm.wrist + right * 0.08
-            for _ in 0..<12 {
-                game.tracking.injectHands(left: arm, right: nil)
-                try? await Task.sleep(for: .seconds(0.05))
+            // The hand in line with the forearm, its back to you.
+            let flat = HandPose(demoAt: .zero, loaded: false)
+            func frame(_ way: SIMD3<Float>, _ out: SIMD3<Float>) -> simd_quatf {
+                let up = simd_normalize(out - way * simd_dot(out, way))
+                return basisRotation(x: way, y: up, z: simd_cross(way, up))
             }
+            let turn = frame(right, SIMD3<Float>(0, 0.5, 0) - look)
+                * frame(simd_normalize(flat.middleKnuckle - flat.wrist), SIMD3<Float>(0, 1, 0)).inverse
+            var arm = flat.map { mid + right * 0.11 + turn.act($0 - flat.wrist) }
+            arm.forearm = mid - right * 0.11
+            lend(left: arm, to: game)
+            try? await Task.sleep(for: .seconds(0.6))
             await shot("3c-arm-deck", game)
-            game.tracking.injectHands(left: nil, right: nil)
+            lend(to: game)
             game.tracking.injectHandsAuthorized(false)
             game.cardsOnArm = false
         }
@@ -287,13 +377,13 @@ enum Demo {
             await shot("4m-climb", game)
         }
         // The same fight with just the lanes, then with nothing drawn: straight on the table.
-        game.boardLook = .lanes
+        look(.lanes, game)
         try? await Task.sleep(for: .seconds(0.5))
         await shot("4f-lanes", game)
-        game.boardLook = .none
+        look(.none, game)
         try? await Task.sleep(for: .seconds(0.5))
         await shot("4g-no-board", game)
-        game.boardLook = .board
+        look(.board, game)
         // A buzzsaw rolling into their robots.
         _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.02), cardLevel: 1, count: 3)
         try? await Task.sleep(for: .seconds(0.7))
@@ -396,6 +486,16 @@ extension HandPose {
         thumbTip = p + SIMD3<Float>(0, -gap, 0.004)
         indexTip = p + SIMD3<Float>(0, gap, -0.004)
         drawOutline()
+    }
+
+    /// Every joint put through `f`.
+    func map(_ f: (SIMD3<Float>) -> SIMD3<Float>) -> HandPose {
+        var pose = self
+        for joint in [\HandPose.wrist, \.thumbTip, \.indexTip, \.middleTip, \.ringTip, \.littleTip,
+                      \.indexKnuckle, \.middleKnuckle, \.ringKnuckle, \.littleKnuckle] { pose[keyPath: joint] = f(self[keyPath: joint]) }
+        pose.forearm = forearm.map(f)
+        pose.outline = outline.map { $0.map(f) }
+        return pose
     }
 
     /// The bones between the joints above.

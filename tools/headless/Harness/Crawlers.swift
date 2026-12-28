@@ -1,0 +1,376 @@
+// Crawlers: small robots that climb on your hands and jam them, played with simulated hands.
+import Foundation
+import RealityKit
+import simd
+
+extension HandPose {
+    /// The whole hand somewhere else.
+    func moved(_ by: SIMD3<Float>) -> HandPose {
+        var pose = self
+        let joints: [WritableKeyPath<HandPose, SIMD3<Float>>] = [
+            \.wrist, \.thumbTip, \.indexTip, \.middleTip, \.ringTip, \.littleTip,
+            \.indexKnuckle, \.middleKnuckle, \.ringKnuckle, \.littleKnuckle,
+        ]
+        for joint in joints { pose[keyPath: joint] += by }
+        pose.forearm = forearm.map { $0 + by }
+        pose.outline = outline.map { chain in chain.map { $0 + by } }
+        return pose
+    }
+
+    /// How far `p` is from the nearest bone.
+    func gap(to p: SIMD3<Float>) -> Float {
+        var least = Float.infinity
+        for chain in outline + [[wrist, forearm ?? wrist]] {
+            for (a, b) in zip(chain, chain.dropFirst()) {
+                let way = b - a
+                let k = min(max(simd_dot(p - a, way) / max(simd_dot(way, way), 1e-9), 0), 1)
+                least = min(least, simd_distance(p, a + way * k))
+            }
+        }
+        return least
+    }
+}
+
+@MainActor
+extension World {
+    /// A whole hand, relaxed, its fingertips round board point `p`.
+    func open(_ p: SIMD3<Float>) -> HandPose {
+        var pose = HandPose(flickAt: world(p), loaded: false).withOutline()
+        pose.forearm = pose.wrist + SIMD3(0, 0.05, 0.22)
+        return pose
+    }
+
+    /// Hands held where they are, so many seconds or until something's happened.
+    func keep(left: HandPose? = nil, right: HandPose? = nil, for seconds: Float, until done: () -> Bool = { false }) {
+        for _ in 0..<max(1, Int(seconds / dt)) where !done() { step(left: left, right: right) }
+    }
+
+    /// Crawlers up on the deck round board point `p`.
+    func crawlers(_ n: Int, by p: SIMD3<Float>, left: HandPose? = nil, right: HandPose? = nil) -> [Combatant] {
+        let made = game.sendCrawlers(n)
+        keep(left: left, right: right, for: 2) { made.allSatisfy { $0.inbound == nil } }
+        for (k, c) in made.enumerated() { c.position = p + SIMD3((Float(k) - Float(n - 1) / 2) * 0.02, 0, 0) }
+        return made
+    }
+
+    /// Crawlers on your right hand, over board point `p`: they get there by themselves.
+    func jam(_ n: Int = 1, over p: SIMD3<Float>) -> (on: [Combatant], hand: HandPose) {
+        let hand = open(p + SIMD3(0, 0.035, 0))
+        let made = crawlers(n, by: p)
+        keep(right: hand, for: 5) { game.clinging(to: 1).count == n }
+        return (made, hand)
+    }
+
+    func says(_ text: String) -> Bool { game.popups.contains { $0.text.hasPrefix(text) } }
+}
+
+@MainActor
+func crawlerChecks() {
+    print("Crawlers")
+    let w = World()
+    let g = w.game
+    defer {
+        w.tracking.injectHandsAuthorized(false)
+        g.difficulty = .normal
+    }
+    let up = SIMD3<Float>(0, 1, 0)
+
+    // When they come.
+    w.setUp(level: 5)
+    check(!g.crawlersCome, "without hand tracking there are none")
+    w.tracking.injectHandsAuthorized(true)
+    let levels = (1...4).filter { w.setUp(level: $0); return g.crawlersCome }
+    check(levels == [3, 4], "they start at level 3 (\(levels))")
+    check(g.unitStock["Crawler"]?.count == 3, "a pack is built during the brief")
+    g.tutorialStep = 0
+    check(!g.crawlersCome, "never in the tutorial")
+    g.tutorialStep = nil
+    for (level, difficulty, n) in [(3, Difficulty.normal, 2), (6, .easy, 2), (6, .normal, 3)] {
+        g.difficulty = difficulty
+        w.setUp(level: level)
+        g.ai.enabled = false
+        w.fight()
+        w.quiet()
+        g.nextCrawlers = Tuning.firstCrawlers
+        g.battleTime = Tuning.firstCrawlers - 0.1
+        g.ai.energy = Tuning.crawlerCost - 0.5
+        w.idle(0.5)
+        let broke = w.enemies.count
+        g.ai.energy = 6
+        w.idle(3.5)
+        let pack = w.enemies.filter { $0.crawler != nil }
+        check(broke == 0 && pack.count == n && g.ai.energy == 6 - Tuning.crawlerCost,
+              "level \(level) on \(difficulty.rawValue): \(n) of them once the Rogue AI can pay (\(broke), then \(pack.count))")
+        check(w.says("CRAWLERS") && g.nextCrawlers > g.battleTime + Tuning.crawlersEvery - 0.1, "it says so, and no more come while they're about")
+    }
+    g.difficulty = .normal
+
+    // With no hand in sight they march on your base.
+    w.quiet()
+    let pair = g.sendCrawlers(2)
+    check(pair.count == 2 && pair.allSatisfy { abs($0.inbound?.from.x ?? 0) > Layout.halfWidth },
+          "they come up over the side of the board")
+    check(ProcessInfo.processInfo.environment["NO_ART"] == "1"
+          || pair.allSatisfy { $0.visual.findEntity(named: "asset:Crawler") != nil && $0.stats.scale == 1 }, "they're their own model, full size")
+    w.idle(1)
+    let marched = pair.map(\.position.z)
+    w.idle(1.5)
+    check(zip(pair, marched).allSatisfy { $0.position.z > $1 + 0.1 }, "with no hand in sight they march on your base")
+
+    // After a hand.
+    w.quiet()
+    let rest = w.open(SIMD3(0.02, 0.035, 0.05))
+    let c = w.crawlers(1, by: SIMD3(-0.1, 0, -0.05))[0]
+    var phases: [Crawler.Phase] = []
+    var chase: Float = 0
+    while chase < 6 && !g.isJammed(1) {
+        w.step(right: rest)
+        chase += dt
+        if let phase = c.crawler?.phase, phase != phases.last { phases.append(phase) }
+    }
+    check(phases == [.loose, .crouch(1), .leap(1), .on(1)] && chase > 0.6 && chase < 3,
+          "it runs at your hand, crouches, leaps and has it (\(phases), \(chase) s)")
+    check(w.says("HAND JAMMED") && !g.isJammed(0) && !c.isTargetable, "and the game says so")
+
+    // On it, wherever it goes.
+    var least = Float.infinity, most: Float = 0, walked: Set<Int> = []
+    for k in 0..<Int(6 / dt) {
+        let t = Float(k) * dt
+        let pose = rest.moved(SIMD3(0.1 * sin(t * 2.5), 0.06 - 0.06 * cos(t * 1.7), 0.05 * sin(t * 2)))
+        w.step(right: pose)
+        let gap = pose.gap(to: c.entity.position(relativeTo: nil))
+        (least, most) = (min(least, gap), max(most, gap))
+        walked.insert(Int((c.crawler!.reach * 100).rounded()))
+    }
+    check(g.isJammed(1) && least > 0.005 && most < 0.035, "it stays on your skin as your hand moves (\(least * 1000) to \(most * 1000) mm off the bone)")
+    check(walked.count > 3, "walking about on it (\(walked.sorted()) cm past the wrist)")
+    let size = c.entity.scale.x * g.boardScale * Tuning.crawlerLength
+    check(size > 0.0219 && size < 0.0301, "\(size * 1000) mm long there")
+    g.paused = true
+    let lifted = rest.moved(SIMD3(-0.15, 0.1, 0.05))
+    w.step(right: lifted)
+    check(lifted.gap(to: c.entity.position(relativeTo: nil)) < 0.035, "with the game paused it still rides along")
+    g.paused = false
+    w.step()
+    check(!c.entity.isEnabled && g.isJammed(1), "a hand out of sight hides it")
+    w.step(right: rest)
+    check(c.entity.isEnabled && rest.gap(to: c.entity.position(relativeTo: nil)) < 0.035, "and it's still there when the hand is back")
+    w.keep(right: rest, for: Tuning.crawlerHold)
+    check(!g.isJammed(1) && !c.isAlive, "left alone, it burns out")
+
+    // Boards of every size: the same crawler on your hand.
+    for board: Float in [0.5, 2.2] {
+        w.setUp(level: 4)
+        g.setBoardSize(board)
+        g.ai.enabled = false
+        w.fight()
+        w.quiet()
+        let (on, hand) = w.jam(over: SIMD3(0, 0, 0.05))
+        w.step(right: hand)
+        let long = on[0].entity.scale.x * board * Tuning.crawlerLength
+        check(g.isJammed(1) && long > 0.0219 && long < 0.0301, "a board at \(board): \(long * 1000) mm long on your hand")
+    }
+
+    // What a jammed hand can't do.
+    w.setUp(level: 4)
+    g.ai.enabled = false
+    w.fight()
+    w.quiet()
+    let robot = w.target(.scrappers, at: SIMD3(0.12, 0, 0.05), count: 1)[0]
+    /// One hand snaps its middle finger to the right beside that robot; the other stays where it is.
+    func snap(_ i: Int, other: HandPose?) {
+        let near = w.world(robot.aimPoint + SIMD3(-0.02, 0, 0)), way = w.board.convert(direction: SIMD3(1, 0, 0), to: nil)
+        func hands(_ pose: HandPose) { w.step(left: i == 0 ? pose : other, right: i == 1 ? pose : other) }
+        for _ in 0..<70 { hands(HandPose(flickAt: near, loaded: true).withOutline()) }
+        for k in 1...6 { hands(HandPose(flickAt: near + way * (0.02 * Float(k)), loaded: false).withOutline()) }
+    }
+    var jam = w.jam(over: SIMD3(-0.12, 0, 0.1))
+    w.keep(right: jam.hand, for: 1.8)
+    let charges = g.flickCharges
+    snap(1, other: nil)
+    check(g.isJammed(1) && robot.state != .airborne && g.flickCharges == charges && w.says("HAND JAMMED"), "a jammed hand can't flick, and it costs nothing")
+    w.keep(right: jam.hand, for: 1)
+    snap(0, other: jam.hand)
+    check(robot.flicked && g.flickCharges == charges - 1, "your other hand still can")
+
+    w.quiet()
+    jam = w.jam(over: SIMD3(0, 0, 0.1))
+    w.keep(right: jam.hand, for: 0.8)
+    w.takeRock()
+    check(g.isJammed(1) && w.sling.grip == nil && w.sling.left == 3, "it can't take the slingshot")
+    w.keep(right: jam.hand, for: 0.8)
+    let pouch = w.world(Layout.slingRest)
+    for k in 0...8 { w.step(left: HandPose(holding: pouch, gap: 0.06 - 0.00625 * Float(k)), right: jam.hand) }
+    check(w.sling.grip == .hand(0), "your other hand can")
+    g.dropSling()
+
+    w.quiet()
+    jam = w.jam(over: SIMD3(0, 0, 0.1))
+    let card = g.cards[0]!.root, lift = w.world(SIMD3(0, 0.06, 0.2))
+    w.step(right: HandPose(pinchAt: jam.hand.indexTip))
+    g.handleDrag(on: card, to: lift)
+    g.handleTap(on: card, worldPoint: lift)
+    check(g.isJammed(1) && g.activeSlot == nil, "it can't pick up or tap a card")
+    g.handleDragEnded(on: card)
+    w.keep(left: w.open(SIMD3(-0.2, 0.2, 0.3)), right: jam.hand, for: 0.3)
+    w.step(left: HandPose(pinchAt: lift), right: jam.hand)
+    g.handleDrag(on: card, to: lift)
+    check(g.activeSlot == 0 && g.carryingHand == 0, "your other hand can")
+    g.cancelDrag()
+
+    // Landing on a hand that's busy.
+    w.quiet()
+    g.energy = 10
+    let over = SIMD3<Float>(0.03, 0.05, 0.08), carrying = HandPose(pinchAt: w.world(over)).withOutline()
+    w.keep(right: w.open(over), for: 0.3)
+    w.step(right: carrying)
+    g.handleDrag(on: card, to: w.world(over))
+    check(g.activeSlot == 0 && g.carryingHand == 1, "a card in your hand")
+    _ = w.crawlers(1, by: SIMD3(0.03, 0, 0), right: carrying)
+    w.keep(right: carrying, for: 4) { g.isJammed(1) }
+    g.handleDrag(on: card, to: w.world(over))
+    check(g.isJammed(1) && g.activeSlot == nil && g.hand[0] != nil && g.energy == 10, "goes back to the tray when one lands on it")
+    g.handleDragEnded(on: card)
+    w.quiet()
+    w.takeRock()
+    let grip = HandPose(holding: pouch, gap: 0.01).withOutline()
+    _ = w.crawlers(1, by: SIMD3(0.06, 0, 0.34), right: grip)
+    let slinging = w.sling.grip
+    w.keep(right: grip, for: 4) { g.isJammed(1) }
+    check(slinging == .hand(1) && g.isJammed(1) && w.sling.grip == nil && w.sling.left == 3, "and you let go of the slingshot, rock and all")
+
+    // Getting rid of them.
+    w.quiet()
+    jam = w.jam(3, over: SIMD3(0, 0, 0))
+    check(g.clinging(to: 1).count == 3, "three fit on a hand")
+    let fourth = w.crawlers(1, by: SIMD3(0.02, 0, 0.02), right: jam.hand)[0]
+    w.keep(right: jam.hand, for: 1.5)
+    check(fourth.state != .latched, "a fourth doesn't")
+    w.quiet()
+    jam = w.jam(2, over: SIMD3(0, 0, 0))
+    /// The right hand along a path from where it is.
+    func wave(_ seconds: Float, _ path: (Float) -> SIMD3<Float>) {
+        for k in 0..<Int(seconds / dt) where g.isJammed(1) { w.step(right: jam.hand.moved(path(Float(k) * dt))) }
+    }
+    wave(1.6) { t in
+        // Over to the slingshot in half a second, a breath, and back.
+        let k = t < 0.5 ? t / 0.5 : t < 1 ? 1 : max(0, 1 - (t - 1) / 0.5)
+        return SIMD3(0, 0.1, 0.3) * (k * k * (3 - 2 * k))
+    }
+    check(g.clinging(to: 1).count == 2, "reaching across the board and back doesn't shake them off")
+    wave(1.5) { SIMD3(0.04 * sin($0 * 2 * .pi), 0, 0) }
+    check(g.clinging(to: 1).count == 2, "nor does a slow wave")
+    let before = g.stats.crawlers
+    var shaken: Float = 0
+    wave(1.5) { shaken = $0; return SIMD3(0.05 * sin($0 * 8 * .pi), 0, 0) }
+    check(!g.isJammed(1) && shaken < 0.8 && jam.on.allSatisfy { $0.state == .airborne || !$0.isAlive } && w.says("SHAKEN OFF ×2"),
+          "a real shake does, both at once (\(shaken) s)")
+    check(g.stats.crawlers == before + 2, "and they count")
+    w.idle(3)
+
+    w.quiet()
+    jam = w.jam(over: SIMD3(0, 0, 0))
+    wave(1.5) { SIMD3(0, 0.05 * sin($0 * 8 * .pi), 0) }
+    check(!g.isJammed(1), "up and down works too")
+    let next = w.crawlers(1, by: SIMD3(0, 0, 0), right: jam.hand)[0]
+    next.position = .zero
+    next.stun = 0.2
+    g.setState(next, .stunned)
+    let free = g.hands[1].rest
+    g.hands[1].rest = 1
+    w.keep(right: jam.hand, for: 0.9)
+    let left = g.isJammed(1)
+    next.position = .zero
+    w.keep(right: jam.hand, for: 3) { g.isJammed(1) }
+    check(free > 0 && !left && g.isJammed(1), "a hand that's just got rid of them gets a rest, then they're back")
+
+    // With your other hand.
+    func onto() -> (Combatant, SIMD3<Float>) {
+        w.quiet()
+        jam = w.jam(over: SIMD3(0, 0, 0.02))
+        w.keep(right: jam.hand, for: 0.2)
+        jam.on[0].crawler!.bite = 5
+        w.step(right: jam.hand)
+        return (jam.on[0], jam.on[0].entity.position(relativeTo: nil))
+    }
+    /// The other hand comes up to a spot at an easy pace.
+    func reach(_ pose: HandPose) {
+        for k in 0...60 { w.step(left: pose.moved(SIMD3(-0.18, 0.05, 0) * (1 - Float(k) / 60)), right: jam.hand) }
+    }
+    var (bug, at) = onto()
+    reach(HandPose(flickAt: at + up * 0.02, loaded: false).withOutline())
+    check(g.isJammed(1), "a slow touch does nothing")
+    w.keep(right: jam.hand, for: 0.3)
+    for k in 0...24 where g.isJammed(1) {
+        w.step(left: HandPose(flickAt: at + SIMD3(-0.2 + 0.013 * Float(k), 0.01, 0), loaded: false).withOutline(), right: jam.hand)
+    }
+    check(!g.isJammed(1) && w.says("SWATTED") && (bug.state == .airborne || !bug.isAlive), "a slap sends it flying")
+    w.idle(2)
+
+    (bug, at) = onto()
+    reach(HandPose(holding: at, gap: 0.05).withOutline())
+    for k in 0...8 { w.step(left: HandPose(holding: at, gap: 0.05 - 0.005 * Float(k)).withOutline(), right: jam.hand) }
+    check(!g.isJammed(1) && !bug.isAlive && w.says("CRUSHED"), "two fingers closed on it crush it")
+    w.idle(2)
+
+    (bug, at) = onto()
+    var flicking = HandPose(flickAt: at + SIMD3(-0.015, 0, 0), loaded: true)
+    reach(flicking)
+    w.keep(left: flicking, right: jam.hand, for: 0.3)
+    let stock = g.flickCharges
+    for _ in 1...5 {
+        flicking.middleTip += SIMD3(0.018, 0, 0)
+        w.step(left: flicking, right: jam.hand)
+    }
+    check(!g.isJammed(1) && w.says("KNOCKED OFF") && g.flickCharges == stock, "a flick knocks it off, and costs no charge")
+    w.idle(2)
+
+    (bug, at) = onto()
+    g.handleTap(on: bug.visual, worldPoint: at)
+    check(!g.isJammed(1) && (bug.state == .airborne || !bug.isAlive), "so does a tap with your free hand")
+    w.idle(2)
+
+    // Too quick for it.
+    w.quiet()
+    let hand = w.open(SIMD3(0, 0.035, 0))
+    let slow = w.crawlers(1, by: .zero, right: nil)[0]
+    slow.position = .zero
+    w.keep(right: hand, for: 4) { if case .leap? = slow.crawler?.phase { true } else { false } }
+    w.keep(right: hand.moved(SIMD3(0.35, 0.1, 0)), for: 0.5)
+    check(!g.isJammed(1) && slow.crawler?.phase == .loose && (slow.isAlive || slow.state == .falling), "pull your hand away as it leaps and it misses")
+
+    // The end of the fight.
+    w.quiet()
+    jam = w.jam(2, over: SIMD3(0, 0, 0))
+    let held = g.clinging(to: 1).count
+    let shaker = g.stats.crawlers
+    g.finish(won: true)
+    check(held == 2 && !g.isJammed(1) && jam.on.allSatisfy { !$0.isAlive }, "the fight's end frees your hands")
+    w.keep(right: jam.hand, for: 3)
+    check(g.phase == .results && g.progress.counters["crawlers"] == shaker, "and your count is kept (\(shaker))")
+
+    // Last Stand has no Rogue AI to pay for them: from the third wave they just come.
+    w.setUp(level: 6)
+    g.progress.stars = Dictionary(uniqueKeysWithValues: Campaign.levels.map { ($0.id, 3) })
+    g.startSiege()
+    w.fight()
+    w.quiet()
+    g.ai.energy = 0
+    g.nextCrawlers = 0
+    w.idle(0.5)
+    let early = w.enemies.contains { $0.crawler != nil }
+    g.siege?.wave = 3
+    w.idle(0.5)
+    check(!early && w.enemies.contains { $0.crawler != nil }, "in Last Stand they come from wave three")
+    g.siege = nil
+
+    // The Room Lab: only when you ask.
+    w.setUp(level: 6)
+    g.startLab()
+    w.fight()
+    w.idle(Tuning.firstCrawlers + 5)
+    let unasked = g.stats.crawlerPacks
+    g.labCrawlers()
+    check(unasked == 0 && w.enemies.filter { $0.crawler != nil }.count == 3, "in the Room Lab a button sends three")
+    g.lab = false
+}
