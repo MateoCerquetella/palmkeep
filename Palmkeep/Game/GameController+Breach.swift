@@ -358,7 +358,7 @@ extension Models {
         vortex.name = "portalRim"
         vortex.scale = SIMD3<Float>(repeating: 0.001)
         add(vortex, portalHalo, glow(UIColor(red: 0.85, green: 0.2, blue: 0.9, alpha: 1), opacity: 0.2),
-            at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25), rotation: upright)
+            at: SIMD3<Float>(0, 0, 0.0014), scale: SIMD3<Float>(r * 1.25, 1, r * 1.25), rotation: upright).name = "portalHalo"
         for (name, mesh, color, z) in [
             ("portalSwirlOuter", portalSwirlOuter, UIColor(red: 0.8, green: 0.15, blue: 0.95, alpha: 1), Float(0.0017)),
             ("portalSwirlInner", portalSwirlInner, UIColor(red: 1, green: 0.55, blue: 0.85, alpha: 1), Float(0.0019)),

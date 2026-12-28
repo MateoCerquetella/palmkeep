@@ -8,12 +8,12 @@ import simd
 /// - All round you (the default): the city replaces your room and you stand on a rooftop.
 /// - Through your walls: you stay in your real room, and every wall the headset finds becomes
 ///   a framed window looking out on the city from high up a tower.
-/// Either way it's the same city: Kenney's towers (recoloured for night, lit windows) in three
-/// rings below you, neon strips up the nearest, hover cars circling between them.
+/// Either way it's the same city: our five towers, windows lit, in three rings below you, and hover
+/// taxis circling between them.
 @MainActor
 final class City {
     let root = Entity()
-    /// The city itself: sky, towers, neon, stars and cars. Through the walls it's a portal world,
+    /// The city itself: sky, towers, stars and cars. Through the walls it's a portal world,
     /// seen only through the windows.
     let world = Entity()
     /// The rooftop you stand on when the city is all round you.
@@ -202,15 +202,15 @@ final class City {
         }
 
         // Three rings of towers, taller the further out, standing on the streets below.
-        // Each tower gets a slim footprint and is stretched to its height: the skyline models are
-        // squat blocks, and scaled up whole they'd be as wide as they're tall and stand on top of you.
+        // Each gets its footprint, then is drawn up to its height, so no two are quite alike.
         let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, width: ClosedRange<Float>)] = [
             (45...55, 12, 45...70, 10...15), (75...95, 16, 60...100, 14...20), (125...170, 22, 80...140, 18...28),
         ]
-        var near: [Entity] = []
+        // The robot-headed stack stands out: half as many of those.
+        let pick = Self.towerNames + Self.towerNames.filter { $0 != "Skyline4" }
         for (k, ring) in rings.enumerated() {
             for i in 0..<ring.count {
-                let name = Self.towerNames[Int(rand(0...Float(Self.towerNames.count) - 0.001))]
+                let name = pick[Int(rand(0...Float(pick.count) - 0.001))]
                 guard let tower = Art.instance(name, shadows: false) else { continue }
                 let angle = (Float(i) + rand(-0.3...0.3)) / Float(ring.count) * 2 * .pi + Float(k) * 0.4
                 let r = rand(ring.radius)
@@ -219,19 +219,7 @@ final class City {
                 tower.position = SIMD3<Float>(cos(angle) * r, -Self.street, sin(angle) * r)
                 tower.orientation = yawRotation(rand(0...(2 * .pi)))
                 world.addChild(tower)
-                if k == 0 { near.append(tower) }
             }
-        }
-
-        // A tall neon strip up the face of each of the nearest towers, turned to you, cyan and
-        // magenta in turn.
-        for (i, tower) in near.enumerated() {
-            let toYou = simd_normalize(SIMD3<Float>(-tower.position.x, 0, -tower.position.z))
-            let b = tower.visualBounds(relativeTo: world)
-            let face = max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5 + 0.4
-            let color = i % 2 == 0 ? Palette.cyan : Palette.magenta
-            Models.add(world, Models.box(1, 1, 1), Models.glow(color),
-                       at: tower.position + toYou * face + SIMD3<Float>(0, Self.street - 6, 0), scale: SIMD3<Float>(0.5, 36, 0.5))
         }
 
         // A few stars overhead, where the city's glow doesn't reach.

@@ -195,7 +195,7 @@ extension GameController {
 
     // MARK: - The gate
 
-    /// The portal at the far end: the breach's black hole, stood up on the board's edge and held
+    /// The portal at the far end: the breach's black hole in a gate of theirs, stood up on the board's edge and held
     /// open, with a pool of light where it meets the deck.
     func buildGate() {
         guard let board else { return }
@@ -209,6 +209,13 @@ extension GameController {
         gate.findEntity(named: "portalCracks")?.isEnabled = false
         for name in ["portalRim", "portalHeat"] { gate.findEntity(named: name)?.scale = .one }
         gate.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(1, 1, 1)
+        if let frame = Art.instance("GateFrame", team: .enemy) {
+            // The light swirls inside the frame, not past it.
+            gate.findEntity(named: "portalSwirlOuter")?.isEnabled = false
+            gate.findEntity(named: "portalHalo")?.isEnabled = false
+            frame.position.y = -Siege.gateSpot.y
+            gate.addChild(frame)
+        }
         // Light spilling onto the deck in front of it.
         let spill = Entity()
         spill.name = "gateSpill"

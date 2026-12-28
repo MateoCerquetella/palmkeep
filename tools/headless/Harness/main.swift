@@ -1990,6 +1990,18 @@ func artChecks() {
     }
     let missing = Art.names.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Models/\($0).usdz") }
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
+    // One asked for by a name that isn't loaded would quietly be its plain stand-in.
+    var unknown: Set<String> = []
+    for folder in ["Game", "App", "Arena"] {
+        for file in (try? FileManager.default.contentsOfDirectory(atPath: "/src/Palmkeep/\(folder)")) ?? [] {
+            let code = (try? String(contentsOfFile: "/src/Palmkeep/\(folder)/\(file)", encoding: .utf8)) ?? ""
+            for call in code.components(separatedBy: "Art.instance(\"").dropFirst() {
+                let name = String(call.prefix { $0 != "\"" })
+                if !Art.names.contains(name) { unknown.insert(name) }
+            }
+        }
+    }
+    check(unknown.isEmpty, "and loads every one it asks for by name (not loaded: \(unknown.sorted()))")
     g.ai.enabled = false
     w.fight()
     // Blender's parts are Z up inside the file: these catch one that's tipped over where it should turn.

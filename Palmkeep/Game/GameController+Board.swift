@@ -436,12 +436,12 @@ extension GameController {
         let edge = Self.reach(Layout.halfWidth)
         for handle in handles.children {
             switch handle.name {
-            case "handle-move": handle.position = SIMD3<Float>(0, 0.004, edge.y + 0.02 / s)
-            case "handle-turn": handle.position = SIMD3<Float>(0.085 / s, 0.004, edge.y + 0.02 / s)
+            case "handle-move": handle.position = SIMD3<Float>(0, 0.0005, edge.y + 0.02 / s)
+            case "handle-turn": handle.position = SIMD3<Float>(0.085 / s, 0.0005, edge.y + 0.02 / s)
             default:
                 guard let i = Int(handle.name.split(separator: "-").last ?? "") else { continue }
                 let c = Self.boardCorners[i]
-                handle.position = SIMD3<Float>(c.x * (edge.x + 0.008 / s), 0.004, c.y * (edge.y + 0.008 / s))
+                handle.position = SIMD3<Float>(c.x * (edge.x + 0.008 / s), 0.0005, c.y * (edge.y + 0.008 / s))
             }
             handle.scale = SIMD3<Float>(repeating: (held ? 1.2 : 1) / s)
         }

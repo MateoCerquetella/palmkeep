@@ -312,18 +312,14 @@ extension Models {
     static func climbHook() -> (root: Entity, claw: Entity, cable: Entity) {
         let root = Entity()
         root.name = "climbHook"
-        let steel = metal(UIColor(red: 0.32, green: 0.34, blue: 0.38, alpha: 1), roughness: 0.3, metallic: 0.9)
         let claw = Entity()
-        add(claw, cylinder(0.006, 0.0014), steel, at: SIMD3<Float>(0, -0.002, 0))
-        add(claw, sphere(0.0012), glow(Palette.red), at: SIMD3<Float>(0, -0.0055, 0))
-        for k in 0..<3 {
-            let a = Float(k) / 3 * 2 * .pi
-            let out = SIMD3<Float>(cos(a), 0, sin(a))
-            // Each prong flares out, then hooks back down.
-            let tilt = simd_quatf(angle: 0.7, axis: simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), out)))
-            add(claw, box(0.0011, 0.0055, 0.0011), steel, at: out * 0.0016 + SIMD3<Float>(0, 0.0022, 0), rotation: tilt)
-            let back = simd_quatf(angle: 2.4, axis: simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), out)))
-            add(claw, box(0.0011, 0.003, 0.0011), steel, at: out * 0.0042 + SIMD3<Float>(0, 0.0038, 0), rotation: back)
+        if let art = Art.instance("ClimbHook", team: .enemy) {
+            // Its claws bite about 9 mm up from where the cable meets it: that goes on the edge.
+            art.scale = SIMD3<Float>(repeating: 0.8)
+            art.position.y = -0.0045
+            claw.addChild(art)
+        } else {
+            add(claw, sphere(0.003), metal(Palette.steel), at: .zero)
         }
         root.addChild(claw)
         let cable = add(root, cylinder(1, 0.0006), matte(UIColor(red: 0.08, green: 0.08, blue: 0.09, alpha: 1), roughness: 0.6), at: .zero)

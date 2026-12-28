@@ -153,82 +153,29 @@ extension GameController {
 }
 
 extension Models {
-    /// A shredder drum as wide as its path: three saw blades standing on their edges on an axle in
-    /// the team's colour (it rolls along z, spinning about x), the outer two with a hot rim. It
-    /// rolls away from you, so it's built to read from behind, like a log, not edge-on.
+    /// A shredder drum as wide as its path: blades on an axle in the team's colour (it rolls along z, spinning about x).
     static func buzzsaw(_ team: Team, radius r: Float, halfWidth: Float) -> (root: Entity, spinner: Entity) {
         let root = Entity()
         root.name = "buzzsaw"
         let spinner = Entity()
         spinner.position = SIMD3<Float>(0, r, 0)
         root.addChild(spinner)
-        let spread = max(halfWidth - 0.002, 0.004)
-        let sideways = simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(0, 0, 1))
-        for k in [Float(-1), 0, 1] {
-            let blade = add(spinner, sawBladeMesh, sawSteel, at: SIMD3<Float>(k * spread, 0, 0), scale: SIMD3<Float>(repeating: r))
-            // Each blade a little turned, so the teeth don't line up.
-            blade.orientation = simd_quatf(angle: k * 0.15, axis: SIMD3<Float>(1, 0, 0))
-            if k != 0 {
-                let rim = add(spinner, teamRingMesh, glow(Palette.orange, opacity: 0.85),
-                              at: SIMD3<Float>(k * (spread + 0.08 * r + 0.0002), 0, 0), scale: SIMD3<Float>(r * 0.78, 1, r * 0.78))
-                rim.orientation = sideways
+        if let first = Art.instance("Buzzsaw", team: team) {
+            // The model's blades are 10 mm. As many side by side as the path is wide, each drawn out a little to fill it.
+            let b = first.visualBounds(relativeTo: nil)
+            let wide = max(b.max.x - b.min.x, 0.002), k = r / 0.01
+            let count = max(1, Int((2 * halfWidth / (wide * k)).rounded()))
+            let each = 2 * halfWidth / Float(count)
+            for i in 0..<count {
+                let drum = i == 0 ? first : first.clone(recursive: true)
+                drum.position.x = (Float(i) + 0.5) * each - halfWidth
+                drum.scale = SIMD3<Float>(each / wide, k, k)
+                spinner.addChild(drum)
             }
+        } else {
+            add(spinner, cylinder(1, 1), metal(team.color, roughness: 0.4), at: .zero, scale: SIMD3<Float>(r, 2 * halfWidth, r),
+                rotation: simd_quatf(angle: .pi / 2, axis: SIMD3<Float>(0, 0, 1)))
         }
-        // The axle: a glowing bar along x, through all three.
-        let axle = add(spinner, cylinder(1, 0.3), glow(team.color), at: .zero,
-                       scale: SIMD3<Float>(r, 2 * spread + 0.006, r))
-        axle.orientation = sideways
         return (root, spinner)
     }
-
-    static let sawSteel: PhysicallyBasedMaterial = {
-        var m = PhysicallyBasedMaterial()
-        m.baseColor = .init(tint: UIColor(red: 0.72, green: 0.74, blue: 0.78, alpha: 1))
-        m.metallic = .init(floatLiteral: 0.5)
-        m.roughness = .init(floatLiteral: 0.28)
-        // A little glow of its own: fully metallic steel goes black in a dim room.
-        m.emissiveColor = .init(color: UIColor(red: 0.35, green: 0.36, blue: 0.4, alpha: 1))
-        m.emissiveIntensity = 0.5
-        return m
-    }()
-
-    /// A toothed disc of radius 1 in the YZ plane (faces along ±x), 0.16 thick.
-    static let sawBladeMesh: MeshResource = {
-        let teeth = 14
-        let depth: Float = 0.08
-        // The outline: each tooth rises to the outer radius and drops back, raked forward.
-        var rim: [SIMD2<Float>] = []
-        for k in 0..<teeth {
-            let a = Float(k) / Float(teeth) * 2 * .pi
-            let step = 2 * Float.pi / Float(teeth)
-            rim.append(SIMD2<Float>(cos(a), sin(a)) * 0.8)
-            rim.append(SIMD2<Float>(cos(a + step * 0.75), sin(a + step * 0.75)) * 1.0)
-        }
-        var positions: [SIMD3<Float>] = []
-        var normals: [SIMD3<Float>] = []
-        var indices: [UInt32] = []
-        func tri(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) {
-            let n = simd_normalize(simd_cross(b - a, c - a))
-            let base = UInt32(positions.count)
-            positions += [a, b, c]
-            normals += [n, n, n]
-            indices += [base, base + 1, base + 2]
-        }
-        let n = rim.count
-        for k in 0..<n {
-            let p = rim[k], q = rim[(k + 1) % n]
-            let pf = SIMD3<Float>(depth, p.x, p.y), qf = SIMD3<Float>(depth, q.x, q.y)
-            let pb = SIMD3<Float>(-depth, p.x, p.y), qb = SIMD3<Float>(-depth, q.x, q.y)
-            // Front (+x) and back (-x) faces, fanned from the middle; the edge between them.
-            tri(SIMD3<Float>(depth, 0, 0), pf, qf)
-            tri(SIMD3<Float>(-depth, 0, 0), qb, pb)
-            tri(pf, pb, qb)
-            tri(pf, qb, qf)
-        }
-        var d = MeshDescriptor(name: "sawBlade")
-        d.positions = MeshBuffers.Positions(positions)
-        d.normals = MeshBuffers.Normals(normals)
-        d.primitives = .triangles(indices)
-        return (try? MeshResource.generate(from: [d])) ?? cylinder(0.16, 1)
-    }()
 }

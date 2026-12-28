@@ -98,31 +98,31 @@ struct Segments<Option: Identifiable & Equatable>: View {
     var height: CGFloat = 60
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(options) { option in
-                let on = option == selection
-                Button {
-                    UISounds.play(.click, volume: 0.6)
-                    selection = option
-                } label: {
-                    Text(title(option))
-                        .font(Look.font(17, .semibold))
-                        .foregroundStyle(on ? Menu.ink : Color.white.opacity(0.75))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: height - 10)
-                        .background { Color.white.opacity(on ? 0.94 : 0).clipShape(Cut(corner: 9)) }
-                        .contentShape(.hoverEffect, Cut(corner: 9))
-                        .hoverEffect()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(label): \(title(option))\(on ? ", on" : "")")
-            }
+        HStack(spacing: 2) { ForEach(options) { choice($0) } }
+            .padding(5)
+            .background { Color.white.opacity(0.1).clipShape(Cut(corner: 12)) }
+            .animation(Look.panelOut, value: selection)
+    }
+
+    private func choice(_ option: Option) -> some View {
+        let on = option == selection
+        return Button {
+            UISounds.play(.click, volume: 0.6)
+            selection = option
+        } label: {
+            Text(title(option))
+                .font(Look.font(17, .semibold))
+                .foregroundStyle(on ? Menu.ink : Color.white.opacity(0.75))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 18)
+                .frame(minHeight: height - 10)
+                .background { Color.white.opacity(on ? 0.94 : 0).clipShape(Cut(corner: 9)) }
+                .contentShape(.hoverEffect, Cut(corner: 9))
+                .hoverEffect()
         }
-        .padding(5)
-        .background { Color.white.opacity(0.1).clipShape(Cut(corner: 12)) }
-        .animation(Look.panelOut, value: selection)
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label): \(title(option))\(on ? ", on" : "")")
     }
 }
 

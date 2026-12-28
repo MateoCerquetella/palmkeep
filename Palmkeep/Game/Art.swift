@@ -12,11 +12,12 @@ enum Art {
     static let names = ["Core", "EnemyCore", "Wreck", "GunTower", "EnemyTower", "Turret",
                         "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Overlord", "Crawler",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: the slingshot and its rocks, supply crates, the board's rim and what's cut into it, the
-    /// sniper's uplink, drop pods, the launcher map's platforms.
-    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate",
+    /// Props the game uses: the slingshot and its rocks, supply crates, the buzzsaw and the climbers' hook, the board's
+    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars.
+    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
+                            "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
+                            "PropAntenna", "PropPod", "GateFrame", "TrophyStar"] + City.towerNames
         + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.

@@ -3,8 +3,8 @@ import RealityKit
 import UIKit
 import simd
 
-/// The results' stars as real 3D gems: three dark sockets sit on the panel's top edge, and each
-/// star you earned spins in over its socket with a chime and a burst of gold.
+/// The results' stars, three-dimensional: three dark ones sit on the panel's top edge, and each
+/// star you earned spins in over its own with a chime and a burst of gold.
 struct Trophy {
     let root: Entity
     let earned: Int
@@ -22,21 +22,18 @@ extension GameController {
         guard let board else { return }
         let root = Entity()
         root.name = "trophy"
-        let gold = Self.goldGem
-        let socket = Models.metal(UIColor(red: 0.2, green: 0.21, blue: 0.25, alpha: 1), roughness: 0.5, metallic: 0.3)
-        let mesh = Self.starMesh
         for i in 0..<3 {
             let slot = Entity()
             slot.name = "trophySlot\(i)"
             slot.position = Self.trophySpot(i)
             slot.scale = SIMD3<Float>(repeating: i == 1 ? 1.2 : 1)
-            let hole = ModelEntity(mesh: mesh, materials: [socket])
+            let hole = Self.trophyStar(lit: false)
             hole.name = "trophySocket"
             hole.scale = SIMD3<Float>(0.92, 0.92, 0.5)
             hole.position.z = -0.002
             slot.addChild(hole)
             if i < stars {
-                let gem = ModelEntity(mesh: mesh, materials: [gold])
+                let gem = Self.trophyStar(lit: true)
                 gem.name = "trophyGem"
                 gem.scale = .zero
                 slot.addChild(gem)
@@ -118,48 +115,25 @@ extension GameController {
         trophy = t
     }
 
-    /// Gold that reads as gold in any room. Fully metallic, it went black in a dim room (nothing
-    /// bright to reflect), so it is half metal and lit from inside: the facets still shade it.
-    static let goldGem: PhysicallyBasedMaterial = {
-        var m = PhysicallyBasedMaterial()
-        m.baseColor = .init(tint: UIColor(red: 1.0, green: 0.78, blue: 0.22, alpha: 1))
-        m.metallic = .init(floatLiteral: 0.45)
-        m.roughness = .init(floatLiteral: 0.3)
-        m.emissiveColor = .init(color: UIColor(red: 1.0, green: 0.66, blue: 0.16, alpha: 1))
-        m.emissiveIntensity = 0.9
-        return m
-    }()
-
-    static let starMesh = gemStar(radius: 0.026, inner: 0.45, depth: 0.011)
-
-    /// A five-point star cut like a gem: a ridge runs from the centre out to every point, front
-    /// and back, each facet flat so it catches the light.
-    static func gemStar(radius: Float, inner: Float, depth: Float) -> MeshResource {
-        var rim: [SIMD3<Float>] = []
-        for k in 0..<10 {
-            let a = Float(k) / 10 * 2 * .pi
-            let r = k % 2 == 0 ? radius : radius * inner
-            rim.append(SIMD3<Float>(sin(a) * r, cos(a) * r, 0))
+    /// A star 52 mm across, middle at the origin: gold, or the dark place where one goes.
+    static func trophyStar(lit: Bool) -> Entity {
+        let star = Entity()
+        if let art = Art.instance("TrophyStar", shadows: false) {
+            let b = art.visualBounds(relativeTo: nil)
+            art.scale = SIMD3<Float>(repeating: 0.052 / max(b.max.x - b.min.x, 0.001))
+            if !lit { paint(art, Models.metal(UIColor(red: 0.2, green: 0.21, blue: 0.25, alpha: 1), roughness: 0.5, metallic: 0.3)) }
+            star.addChild(art)
+        } else {
+            Models.add(star, Models.sphere(0.018), lit ? Models.glow(Palette.gold) : Models.metal(Palette.steel), at: .zero)
         }
-        var positions: [SIMD3<Float>] = []
-        var normals: [SIMD3<Float>] = []
-        var indices: [UInt32] = []
-        for (apex, front) in [(SIMD3<Float>(0, 0, depth), true), (SIMD3<Float>(0, 0, -depth * 0.6), false)] {
-            for k in 0..<10 {
-                let a = rim[k], b = rim[(k + 1) % 10]
-                // Wound so the face points away from the star's middle plane.
-                let tri = front ? [apex, b, a] : [apex, a, b]
-                let n = simd_normalize(simd_cross(tri[1] - tri[0], tri[2] - tri[0]))
-                let base = UInt32(positions.count)
-                positions += tri
-                normals += [n, n, n]
-                indices += [base, base + 1, base + 2]
-            }
+        return star
+    }
+
+    private static func paint(_ entity: Entity, _ material: any Material) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { _ in material }
+            entity.components.set(model)
         }
-        var d = MeshDescriptor(name: "gemStar")
-        d.positions = MeshBuffers.Positions(positions)
-        d.normals = MeshBuffers.Normals(normals)
-        d.primitives = .triangles(indices)
-        return (try? MeshResource.generate(from: [d])) ?? Models.sphere(radius * 0.6)
+        for child in entity.children { paint(child, material) }
     }
 }
