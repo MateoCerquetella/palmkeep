@@ -120,7 +120,7 @@ func crawlerChecks() {
     // After a hand.
     w.quiet()
     let rest = w.open(SIMD3(0.02, 0.035, 0.05))
-    let c = w.crawlers(1, by: SIMD3(-0.1, 0, -0.05))[0]
+    let c = w.crawlers(1, by: SIMD3(-0.16, 0, -0.06))[0]
     var phases: [Crawler.Phase] = []
     var chase: Float = 0
     while chase < 6 && !g.isJammed(1) {
@@ -173,6 +173,7 @@ func crawlerChecks() {
 
     // What a jammed hand can't do.
     w.setUp(level: 4)
+    g.setBoardSize(1)
     g.ai.enabled = false
     w.fight()
     w.quiet()
