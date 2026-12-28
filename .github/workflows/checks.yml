@@ -1,0 +1,36 @@
+# Compiles the app's code against the framework stand-ins and plays the game headless
+# (tools/headless/build.sh): the same checks as on a developer's machine, on GitHub's.
+# By hand it can run just some of them: gh workflow run checks.yml --ref <branch> -f only=sling,crawler
+name: Headless checks
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Names of the checks to run (comma-separated); empty runs them all"
+        default: ""
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker pull -q swift:6.1-noble
+      - name: Compile everything
+        run: tools/headless/build.sh --typecheck-only 2>&1 | tee typecheck.log | grep -E "error:|TYPECHECK_OK" ; grep -q TYPECHECK_OK typecheck.log
+      - name: Play it
+        env:
+          ONLY: ${{ inputs.only }}
+          RUNS: "1"
+        run: |
+          status=0
+          tools/headless/build.sh > harness.log 2>&1 || status=$?
+          grep -E "✗|error:|FAILED|PASSED|BUILD_OK" harness.log || true
+          exit $status
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: headless-logs
+          path: |
+            typecheck.log
+            harness.log
