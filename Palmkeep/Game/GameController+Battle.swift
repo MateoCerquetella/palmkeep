@@ -85,7 +85,7 @@ extension GameController {
             sounds.preloadAll()
             // A few of each robot, built now and kept for the first deploys (up to a card's
             // squad, at most three); they sit in the rack so RealityKit prepares them too.
-            func keep(_ n: Int, _ card: CardKind, _ team: Team, art: String? = nil) {
+            @MainActor func keep(_ n: Int, _ card: CardKind, _ team: Team, art: String? = nil) {
                 let key = art ?? Self.stockKey(card, team)
                 var stock = unitStock[key] ?? []
                 while stock.count < n { stock.append(Models.unit(card, team: team, art: art)) }
