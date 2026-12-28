@@ -1,5 +1,6 @@
-"""The small fast robots: Scrapper, Gunbot, Crawler. (Each function returns shape, parents, clips and look: see rig_kit.py.)"""
+"""The small fast robots: Scrapper, Gunbot, Crawler, Drone. (Each function returns shape, parents, clips and look: see rig_kit.py.)"""
 import math
+from contextlib import contextmanager
 
 from model_kit import FRONT, SIDE, Shape, egg, facing
 from rig_kit import FPS, LOOPS, Biped, Pose, hump, jolt, smooth, step, track, turned, wave
@@ -426,13 +427,13 @@ def gunbot():
             s.prism(10, 1.4, 3.2, "steel", bevel=0, foot=True)
         with s.at(*eye):
             with s.frame(*FRONT):
-                s.lathe([(3.0, -5.6), (3.9, -4.6), (4.6, -2.8), (4.8, -1.0)], 18, "hull", bevel=0.35)
+                s.lathe([(3.0, -5.6), (3.9, -4.6), (4.6, -2.8), (4.8, -1.0)], 16, "hull", bevel=0.35)
                 with s.at(z=-1.4):
-                    s.prism(18, 4.85, 2.7, "grey", bevel=0.3, foot=True)
+                    s.prism(16, 4.85, 2.7, "grey", bevel=0.3, foot=True)
                 with s.at(z=-7.4):
                     s.prism(12, 2.3, 2.4, "dark", bevel=0.4, foot=True)
                     s.prism(8, 1.1, 0.5, "light", bevel=0)
-                s.pod(4.5, 4.5, 4.5, "glass", n=20, rings=5, low=12, bevel=0)
+                s.pod(4.5, 4.5, 4.5, "glass", n=18, rings=5, low=12, bevel=0)
             for m in (1, -1):
                 with s.at(4.4 * m, roll=90 * m):
                     s.prism(12, 1.9, 1.9, "grey", bevel=0.35)
@@ -440,7 +441,7 @@ def gunbot():
                         s.prism(12, 1.3, 0.85, "accent", bevel=0.25)
             s.tube([(0, 6.8, -1.0), (0, 8.2, -2.4), (0, 7.2, -4.2), (0, 5.0, -4.2)], 0.5, "copper", sides=5, smooth=2)
     with s.child("Eye", eye), s.at(*eye):
-        iris(s, 4.5, 24, 43, n=20)
+        iris(s, 4.5, 24, 43, n=18)
         iris(s, 4.5, 0, 13, n=12)
     with s.child("LidT", eye), s.at(*eye):
         lid(s, 5.9, 0.95, "hull", 28, 116, half=68, n=7, rings=8)
@@ -488,9 +489,9 @@ def gunbot():
         with s.at(0, -3.7, 2.5):
             s.box(1.2, 1.9, 0.9, "dark", bevel=0)
         with s.at(0, -6.2, -3.5), s.frame(*FRONT):  # the drum, facing whoever it points at
-            s.lathe([(2.6, 0), (3.2, 0.5), (3.2, 2.7), (2.7, 3.2)], 14, "dark", bevel=0)
+            s.lathe([(2.6, 0), (3.2, 0.5), (3.2, 2.7), (2.7, 3.2)], 12, "dark", bevel=0)
             with s.at(z=3.0):
-                s.ring(14, 1.45, 2.4, 0.55, "accent", bevel=0)
+                s.ring(12, 1.45, 2.4, 0.55, "accent", bevel=0)
                 s.prism(6, 0.95, 0.7, "steel", bevel=0)
         with s.at(0, -8.3, 0), s.frame(*FRONT):
             s.prism(8, 1.75, 5.4, "dark", turn=22.5, bevel=0)
@@ -542,18 +543,18 @@ def gunbot():
 
         def stand(p, t):
             """At the ready: rifle low across its front, left hand under the barrel, one lid lower than it should be."""
-            p.aim, p.grip, p.hold, p.elbow = [13.0, 30.0, 0.0], under, 1.0, (0.7, 0.5, -0.8)
+            p.aim, p.grip, p.hold, p.elbow = [5.0, 22.0, 0.0], under, 1.0, (0.7, 0.5, -0.8)
             p.head, p.gaze, p.poise = perch.copy(), [3.0, 0.0, 0.0], 1.0
             p.lids, p.look, p.wide, p.feet = [19.0, -30.0, -5.0], [0.0, 0.0], 1.0, {}
             p.move("Hips", z=-b.crouch)
             p.turn("Chest", pitch=b.lean, yaw=-14)
-            p.turn("ArmR", pitch=-46, roll=6)
+            p.turn("ArmR", pitch=-74, roll=6)
             b.foot(p, "L", x=0.2, y=-2.2, yaw=10)
-            b.foot(p, "R", x=-0.2, y=2.4, yaw=-22)
+            b.foot(p, "R", x=-0.2, y=3.6, yaw=-22)
 
         def aimed(p, k=1.0):
             """From the ready to the shoulder: side on, barrel dead ahead, its head down to the sight."""
-            p.aim = [13.0 - 13.0 * k, 30.0 - 27.0 * k, 0.0]
+            p.aim = [5.0 - 5.0 * k, 22.0 - 19.0 * k, 0.0]
             p.turn("Chest", yaw=-24 * k, pitch=-2 * k)
             p.turn("ArmR", roll=16 * k, pitch=6 * k)
             p.head += Vector((-2.2, -0.6, -1.2)) * k
@@ -668,26 +669,28 @@ def gunbot():
         def die(p, t):
             """The neck goes limp, the knees buckle, it kneels a moment, then tips over onto its gun arm and the eye goes out."""
             shot = track(t, (0, 0), (0.08, 1, "snap"), (0.22, 0))
-            down = track(t, (0.05, 0), (0.34, 1, "in"))
-            slump = track(t, (0.05, 0), (0.42, 1), (0.52, 0.86), (0.62, 1))
-            tip = track(t, (0.44, 0), (0.74, 1, "in"), (0.82, 0.9, "out"), (0.9, 1, "in"))
-            flop = track(t, (0.5, 0), (0.78, 1, "in"), (0.86, 0.75, "out"), (0.94, 1, "in"))
-            p.hold, p.poise = 1 - smooth((t - 0.1) / 0.2), 1 - smooth(t / 0.2)
-            p.move("Hips", y=1.6 * shot, z=-6.9 * down + 0.6 * hump(t, 0.34, 0.44))
-            p.turn("Chest", pitch=-16 * shot + 20 * slump, yaw=8 * slump, roll=-7 * flop)
-            for side, y in (("L", 0.6), ("R", 1.8)):
+            down = track(t, (0.05, 0), (0.32, 1, "in"))
+            slump = track(t, (0.05, 0), (0.40, 1), (0.50, 0.88), (0.60, 1))
+            tip = track(t, (0.44, 0), (0.72, 1, "in"), (0.79, 0.93, "out"), (0.86, 1, "in"))
+            flop = track(t, (0.48, 0), (0.75, 1, "in"), (0.83, 0.7, "out"), (0.91, 1, "in"))
+            p.hold, p.poise = 1 - smooth((t - 0.08) / 0.14), 1 - smooth(t / 0.2)
+            p.move("Hips", y=1.6 * shot, z=-7.6 * down + 0.8 * hump(t, 0.32, 0.42))
+            p.turn("Chest", pitch=-16 * shot + 13 * slump, yaw=9 * slump, roll=-5 * flop)
+            for side, y in (("L", 7.4), ("R", 5.6)):
                 at, pitch, yaw, _ = p.feet[side]
-                p.feet[side] = (at.lerp(Vector((0, y, 4.0)), down), 64 * down, yaw * (1 - down), Vector((0.1, -1, 0)).lerp(Vector((0.1, -0.35, -1)), down))
-            p.turn("Neck", pitch=62 * slump - 12 * flop, roll=-26 * flop)
-            p.turn("Neck2", pitch=22 * slump - 18 * flop, roll=-14 * flop)
-            p.turn("Head", pitch=16 * slump, roll=-12 * flop, yaw=14 * flop)
-            p.turn("ArmL", pitch=-16 * slump + 10 * wave(t, 2) * flop * (1 - flop), roll=10 * flop)
-            p.turn("ArmR", pitch=30 * slump + 6 * flop, roll=-4 * slump)
-            p.aim = [13 + 24 * hump(t, 0.05, 0.8) - 13 * tip, 30 * (1 - slump) - 6 * slump, -90 * tip]
+                p.feet[side] = (at.lerp(Vector((0, y, 2.6)), down), 72 * down, yaw * (1 - down), Vector((0.1, -1, 0)).lerp(Vector((0.1, -0.5, -1)), down))
+            p.turn("Neck", pitch=58 * slump - 16 * flop, roll=-9 * flop)
+            p.turn("Neck2", pitch=20 * slump - 22 * flop, roll=-7 * flop)
+            p.turn("Head", pitch=14 * slump - 10 * flop, yaw=16 * flop)
+            p.turn("ArmL", pitch=-22 * slump + 9 * wave(t, 2) * flop * (1 - flop), roll=-12 * slump + 34 * flop)
+            p.turn("ForearmL", pitch=26 * slump)
+            p.turn("HandL", yaw=60 * slump)
+            p.turn("ArmR", pitch=24 * slump, roll=6 * slump - 22 * tip)
+            p.aim = [5 + 17 * hump(t, 0.05, 0.75) - 5 * tip, 22 * (1 - slump) - 10 * slump, -90 * tip]
             # Over it goes, about its right knee.
-            a, edge = math.radians(90 * tip), 5.4
-            p.turn("root", roll=-90 * tip)
-            p.move("root", x=-edge * (1 - math.cos(a)), z=edge * math.sin(a) - 3.0 * smooth(tip * 4))
+            a, edge = math.radians(93 * tip), 5.4
+            p.turn("root", roll=-93 * tip)
+            p.move("root", x=-edge * (1 - math.cos(a)), z=edge * math.sin(a) - 1.5 * smooth(tip * 4))
             p.lids = [19 + 27 * shot - 21 * slump, -30 - 20 * shot + 6 * slump, -5 - 7 * slump]
             p.wide = track(t, (0, 1), (0.08, 0.7), (0.3, 1.0), (0.62, 0.95), (0.66, 0.3), (0.70, 0.9), (0.80, 0.8), (0.86, 0.0))
 
@@ -724,6 +727,8 @@ def gunbot():
             p.lids[2] -= 4 * slit
             p.wide = 1 + 0.08 * tall - 0.2 * slit
             p.aim[0] += 5 * tall - 20 * lean
+            p.aim[1] += 10 * tall   # stood this tall, its left arm is a little short: the rifle comes to it
+            p.turn("ArmR", pitch=5 * tall)
             b.blink(p, max(hump(t, 0.28, 0.335), hump(t, 0.93, 0.98)))
 
         def cheer(p, t):
@@ -738,10 +743,12 @@ def gunbot():
             p.head += Vector((1.4 * wave(t), 1.0, b.hop * 0.9 * air - 2.4 * max(0.0, sink) + 1.0))
             p.gaze = [-10, 8 * wave(t), 12 * wave(t)]
             p.lids, p.wide = [40.0, -15.0, 0.0], 1.04
-            p.turn("ArmR", pitch=40, roll=78 + 10 * sink)
-            p.aim = [-70 - 8 * sink, 24, 0]
-            p.turn("ArmL", pitch=-20, roll=-118 + 16 * sink)
-            p.turn("ForearmL", roll=-46 + 30 * sink)
+            pump = track(t, (0, 0), (0.18, -0.3), (0.42, 1, "out"), (0.66, 0.8), (0.9, 0), (1, 0))
+            p.turn("ArmR", pitch=50, roll=78 + 14 * pump)
+            p.aim = [-76 + 4 * wave(t), -34 + 8 * pump, 0]
+            p.turn("ArmL", pitch=-14, roll=-112 - 34 * pump)
+            p.turn("ForearmL", roll=-52 + 28 * pump)
+            p.turn("HandL", yaw=70)
 
         def posed(fn):
             def go(p, t):
@@ -802,7 +809,7 @@ def crawler():
             s.prism(10, 1.0, 1.0, "light", bevel=0)
         with s.at(0, 1.8, 3.2):
             shell((5.7, 5.3, 4.6), -14, 28, rings=3)
-            shell((5.95, 5.55, 4.8), -16, -6, side=17, paint="grey", rings=1)
+            shell((5.95, 5.55, 4.8), -16, -6, side=17, paint="grey", rings=1, bevel=0)
             shell((6.0, 5.65, 4.9), -4, 22, side=79, thick=0.7, paint="accent", n=2, rings=2)
             gills((5.75, 5.35, 4.65), (2, 12), (40, 56))
         thorns(((5.2, 1.6, 4.6), (7.3, 3.4, 4.2), 0.6))
@@ -817,7 +824,7 @@ def crawler():
     with s.child("Shell", (0, -6.0, 5.8)):
         with s.at(0, -2.4, 3.4):
             shell((5.2, 5.6, 4.8), -10, 58)
-            shell((5.45, 5.85, 5.0), -12, -3, side=17, paint="grey", rings=1)
+            shell((5.45, 5.85, 5.0), -12, -3, side=17, paint="grey", rings=1, bevel=0)
             shell((5.5, 5.95, 5.1), 0, 44, side=79, thick=0.7, paint="accent", n=2, rings=3)
             gills((5.25, 5.65, 4.85), (8, 18, 28), (38, 58))
         thorns(((4.7, -2.6, 4.9), (6.9, -0.8, 4.6), 0.6), ((4.0, -4.6, 5.0), (5.5, -6.9, 4.9), 0.55))
@@ -846,13 +853,13 @@ def crawler():
         for yaw, up, r in ((26, 8, 17.5), (-21, 13, 12.5), (-44, 0, 8.0), (1, 27, 7.0)):
             with s.at(yaw=yaw, pitch=-up):
                 if r > 15:
-                    iris(s, 2.8, 9.5, r, n=16)
+                    iris(s, 2.8, 9.5, r, n=15)
                     iris(s, 2.8, 0, 5, n=8)
                 else:
-                    iris(s, 2.8, 0, r, n=10)
+                    iris(s, 2.8, 0, r, n=10 if r > 10 else 8)
     for side, m in (("L", 1), ("R", -1)):
         with s.child(f"Mandible{side}", (2.3 * m, -8.8, 2.5)), s.at(scale=(m, 1, 1)):
-            horn(s, [(2.3, -8.6, 2.7), (5.0, -9.9, 3.3), (4.9, -12.3, 3.2), (2.5, -13.8, 2.3)], [0.95, 1.15, 0.9, 0.45], "steel", sides=8, smooth=4)
+            horn(s, [(2.3, -8.6, 2.7), (5.0, -9.9, 3.3), (4.9, -12.3, 3.2), (2.5, -13.8, 2.3)], [0.95, 1.15, 0.9, 0.45], "steel", sides=8, smooth=3)
             horn(s, [(3.0, -8.9, 2.75), (4.6, -9.7, 3.2)], [1.25, 1.42], "dark", sides=8, smooth=1)
             horn(s, [(2.8, -13.65, 2.42), (1.2, -14.2, 1.6)], [0.58, 0.16], "light", sides=8, smooth=1)
             horn(s, [(4.6, -11.9, 3.2), (2.7, -12.0, 2.6)], [0.5, 0.08], "steel", sides=5, smooth=1)
@@ -878,7 +885,7 @@ def crawler():
                     with s.at(z=-0.25):
                         s.prism(6, 0.6, 2.4, "dark", bevel=0)
                 down = claw - knee
-                horn(s, [knee, knee + down * 0.3 + out * 0.9, knee + down * 0.62 + out * 0.75], [0.8, 0.95, 0.6], "dark", smooth=2)
+                horn(s, [knee, knee + down * 0.3 + out * 0.9, knee + down * 0.62 + out * 0.75], [0.8, 0.95, 0.6], "dark", sides=5, smooth=2)
                 horn(s, [knee + down * 0.56 + out * 0.85, knee + down * 0.8 + out * 0.75, claw], [0.75, 0.5, 0.1], "steel", sides=5, smooth=2)
                 limb(s, knee + down * 0.12 + out * 1.35, knee + down * 0.52 + out * 1.6, (1.9, 0.9), (1.2, 0.7), "hull", front=out, bevel=0.28)
                 horn(s, [knee + down * 0.62 + out * 0.6, knee + down * 0.7 + out * 2.0], [0.4, 0.08], "steel", sides=5, smooth=1)
@@ -1114,4 +1121,313 @@ def crawler():
     return s, parents, clips, dict(texture=512, ao=4.0, roughness=0.38, metallic=0.3, floating=("attack", "held", "fly"))
 
 
-ROBOTS = {"Scrapper": scrapper, "Gunbot": gunbot, "Crawler": crawler}
+# MARK: Drone
+
+def drone():
+    """The flying gunner: a hornet that is nearly all eye. It hangs from two fans by the shoulders, its guns tucked under its
+    chin and its lights on, though not always with anyone at home."""
+    s = Shape(41)
+    ball = Vector((0, 0, 38))
+    fan, brow = (11.8, 5.4, 42.6), 36            # the left fan's middle, and the visor's edge (degrees above dead ahead)
+    waist, sting = (0, 12.6, 36.0), (0, 18.6, 32.6)
+    behind = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
+
+    @contextmanager
+    def along(a, b):
+        """Parts made inside stand on a, their Z toward b."""
+        z = (Vector(b) - Vector(a)).normalized()
+        with s.at(*a), s.frame((1, 0, 0), z.cross(Vector((1, 0, 0))), z):
+            yield
+
+    with s.child("Body", ball), s.at(*ball):
+        with s.frame(*FRONT):
+            s.pod(7.7, 7.7, 7.7, "glass", n=26, rings=6, low=18, bevel=0)
+        with s.frame(*behind):
+            s.pod(8.1, 8.1, 8.1, "hull", n=26, rings=6, low=-22, bevel=0)
+        iris(s, 8.0, 57, 71, "grey", n=26, proud=0.5)                       # the goggle's rim
+        lid(s, 8.75, 0.9, "grey", -118, -76, half=38, n=4, rings=5)        # a plate under its chin
+        for m in (1, -1):
+            with s.at(scale=(m, 1, 1)):
+                with s.at(7.4, roll=90):                                    # what the visor turns on
+                    s.prism(14, 2.1, 2.2, "dark", bevel=0.4)
+                    s.prism(8, 0.9, 2.7, "steel", bevel=0)
+                limb(s, (4.6, 3.6, 2.2), (6.9, 4.3, 5.4), (3.4, 3.6), (2.6, 3.0), "grey", front=(0, 1, 0), bevel=0.5)
+                with s.frame(*behind):                                      # gills
+                    for up in (-6, 6, 18):
+                        s.plate(8.3, 8.3, 8.3, 0.6, "rubber", across=(180 - 14, 180 + 14), up=(up + 12, up + 17), n=2, rings=1, bevel=0)
+    with s.child("Eye", ball), s.at(*ball):
+        iris(s, 7.7, 19, 37, n=24, proud=0.3)
+        with s.at(yaw=-8, pitch=-8):
+            iris(s, 7.7, 0, 5.5, n=10, proud=0.3)
+    with s.child("Lid", ball), s.at(*ball):
+        lid(s, 9.45, 0.9, "hull", brow, 96, half=59, n=7, rings=9)       # three plates, narrower toward the back: the fans are there
+        lid(s, 9.32, 0.77, "hull", 90, 118, half=45, n=3, rings=6)
+        lid(s, 9.2, 0.65, "hull", 112, 136, half=30, n=3, rings=4)
+        lid(s, 9.85, 0.8, "accent", brow + 5, 132, half=9, n=9, rings=2)
+    for side, m in (("L", 1), ("R", -1)):
+        with s.child(f"Feeler{side}", (2.9 * m, -3.7, 46.2)), s.at(scale=(m, 1, 1)):
+            with s.at(2.9, -3.6, 45.6, pitch=-18):
+                s.prism(8, 0.95, 1.5, "dark", top=0.8, bevel=0)
+            horn(s, [(2.9, -3.7, 46.4), (3.5, -4.4, 49.4), (5.0, -6.9, 51.2)], [0.5, 0.42, 0.34], "dark", sides=6)
+            with s.at(5.1, -7.1, 51.3):
+                s.pod(0.85, 0.85, 0.85, "accent", n=8, rings=4, bevel=0)
+
+    # A fan on each shoulder.
+    for side, m in (("L", 1), ("R", -1)):
+        with s.child(f"Duct{side}", (6.6 * m, 4.3, 43.0)), s.at(scale=(m, 1, 1)):
+            with s.at(6.6, 4.3, 43.2):
+                s.pod(1.9, 1.9, 1.7, "dark", n=10, rings=5, bevel=0)
+            with s.at(*fan):
+                s.ring(22, 4.2, 5.4, 3.2, "hull", bevel=0.45, foot=True)
+                with s.at(z=2.55):
+                    s.ring(22, 4.45, 5.65, 1.0, "accent", bevel=0.3, foot=True)
+                s.lathe([(0.9, -0.2), (1.5, 0.3), (1.5, 1.2), (1.1, 1.5)], 10, "dark", bevel=0)
+                for i in s.around(3, 180):
+                    s.bar((1.0, 0, 0.7), (4.6, 0, 0.7), 1.0, 0.8, "dark", sink=0.4, bevel=0)
+        with s.child(f"Rotor{side}", (fan[0] * m, fan[1], fan[2] + 2.0)), s.at(scale=(m, 1, 1)), s.at(fan[0], fan[1], fan[2] + 2.0):
+            s.lathe([(1.25, -0.5), (1.25, 0.2), (0.8, 0.9), (0.0, 1.1)], 10, "steel", bevel=0)
+            for i in s.around(3, 20):
+                with s.at(2.4, 0, -0.2, pitch=22):
+                    s.box(3.0, 1.9, 0.5, "steel", bevel=0.15, foot=True)
+
+    # Two stubby guns under its chin.
+    with s.child("Guns", (0, -0.8, 30.4)):
+        with s.at(0, -0.8, 28.6):
+            s.lathe([(2.3, 0), (3.1, 0.5), (3.1, 1.5), (2.5, 2.3)], 14, "dark", bevel=0)
+        with s.at(0, -0.8, 27.1):
+            s.box(6.0, 2.8, 2.0, "grey", bevel=0.5, foot=True)
+    for side, m in (("L", 1), ("R", -1)):
+        with s.child(f"Gun{side}", (3.9 * m, -0.4, 27.9)), s.at(scale=(m, 1, 1)), s.at(3.9, -0.4, 27.9):
+            with s.at(-1.45), s.frame(*SIDE):
+                s.extrude([(3.4, -1.1), (3.4, 0.9), (2.4, 1.6), (-2.6, 1.6), (-3.2, 0.9), (-3.2, -1.3), (1.8, -1.6)], 2.9, "hull", bevel=0.5, foot=True)
+            with s.at(1.3, 0.2, -0.2), s.frame(*SIDE):
+                s.extrude([(2.2, -0.6), (2.2, 0.7), (-2.4, 0.7), (-2.4, -0.6)], 0.5, "accent", bevel=0.2)
+            with s.at(0, -3.0), s.frame(*FRONT):
+                s.lathe([(1.45, 0), (1.45, 0.6), (1.05, 0.9), (1.05, 2.9)], 12, "dark", bevel=0)
+                with s.at(z=2.7):
+                    s.prism(12, 1.65, 1.9, "steel", bevel=0.35, foot=True)
+                    with s.at(z=1.8):
+                        s.prism(10, 0.95, 0.3, "light", bevel=0)
+
+    # A hornet's tail, in hoops, with a fin and a sting that lights up.
+    with s.child("Tail", (0, 7.2, 37.2)), along((0, 7.0, 37.2), waist):
+        s.lathe([(3.0, -1.0), (3.2, 2.5), (2.5, 6.3)], 14, "rubber", bevel=0)
+        s.lathe([(3.0, 0.4), (4.15, 0.8), (4.2, 2.3), (3.2, 3.0)], 16, "hull", bevel=0.35, foot=True)
+        s.lathe([(2.8, 3.4), (3.75, 3.8), (3.6, 5.1), (2.7, 5.7)], 16, "accent", bevel=0.3, foot=True)
+    with s.child("Tail2", waist), along(waist, sting):
+        s.lathe([(2.4, -0.8), (2.2, 2.5), (1.3, 5.6)], 12, "rubber", bevel=0)
+        s.lathe([(2.4, 0.3), (3.2, 0.7), (3.0, 2.1), (2.2, 2.7)], 14, "hull", bevel=0.3, foot=True)
+        s.lathe([(1.9, 3.0), (2.55, 3.3), (2.3, 4.5), (1.6, 5.0)], 14, "accent", bevel=0.25, foot=True)
+        s.lathe([(1.35, 5.2), (1.5, 5.7), (1.1, 6.5)], 10, "steel", bevel=0)
+        s.lathe([(0.95, 6.3), (0.75, 7.4), (0.0, 9.6)], 10, "light", bevel=0)
+        with s.at(-0.55), s.frame((0, 0, 1), (0, 1, 0), (-1, 0, 0)), s.at(z=-1.1):
+            s.extrude([(0.6, -2.4), (3.2, -6.4), (5.2, -6.6), (4.4, -1.6)], 1.1, "hull", bevel=0.35, foot=True)
+
+    parents = {"Eye": "Body", "Lid": "Body", "Guns": "Body", "Tail": "Body", "Tail2": "Tail"}
+    for side in "LR":
+        parents |= {f"Feeler{side}": "Lid", f"Duct{side}": "Body", f"Rotor{side}": f"Duct{side}", f"Gun{side}": "Guns"}
+
+    def clips(bones):
+        def spin(p, left, right=None):
+            """How far round the fans are, in turns: they go opposite ways."""
+            p.turn("RotorL", yaw=360 * left)
+            p.turn("RotorR", yaw=-360 * (left if right is None else right))
+
+        def fans(p, up=0.0, nod=0.0):
+            """Both fans' outer edges raised, and tipped forward, like ears."""
+            for side, m in (("L", 1), ("R", -1)):
+                p.turn(f"Duct{side}", pitch=nod, roll=-m * up)
+
+        def visor(p, edge, tilt=0.0):
+            """Its edge, degrees above dead ahead: 36 is open, -41 shut."""
+            p.turn("Lid", pitch=brow - edge, roll=tilt)
+
+        def gaze(p, yaw=0.0, pitch=0.0, wide=1.0):
+            """Where the iris is on the glass and how big. It stays on the surface as it grows; at 0 the light is out."""
+            p.turn("Eye", yaw=yaw, pitch=pitch)
+            p.grow("Eye", wide, math.sqrt(59.3 - 13.0 * wide * wide) / 6.8 if wide > 0.3 else wide, wide)
+
+        def feel(p, pitch=0.0, out=0.0):
+            for side, m in (("L", 1), ("R", -1)):
+                p.turn(f"Feeler{side}", pitch=pitch, roll=m * out)
+
+        def blink(t, seconds, *whens):
+            """0 open to 1 shut, in a clip this long: down in two frames, up in four."""
+            return max(track((t - at) * seconds, (0, 0), (0.07, 1, "in"), (0.1, 1), (0.24, 0)) for at in whens)
+
+        def idle(p, t):
+            """It hangs there, minding nothing. Something catches its eye; then nothing does, and it nods off in mid-air, until it
+            starts to fall and wakes with a jump."""
+            look = track(t, (0, 0), (0.07, 0), (0.095, 27, "back"), (0.27, 27), (0.30, -6, "back"), (0.36, 0), (0.70, 0), (0.725, -29, "back"),
+                         (0.785, -29), (0.815, 28, "back"), (0.88, 28), (0.92, 0), (1, 0))
+            turn = track(t, (0, 0), (0.09, 0), (0.18, 17, "back"), (0.29, 17), (0.42, 0), (0.72, 0), (0.78, -13, "out"), (0.81, -12), (0.87, 10, "out"), (1, 0))
+            tilt = track(t, (0, 0), (0.10, 0), (0.19, -12, "back"), (0.29, -12), (0.42, 0), (1, 0))
+            doze = track(t, (0.40, 0), (0.50, 0.6), (0.53, 0.5), (0.61, 1.0), (0.68, 1.12), (0.705, 0, "out"), (1, 0))
+            jump = track(t, (0.68, 0), (0.725, 1, "out"), (0.81, -0.28), (0.89, 0.1), (0.96, 0), (1, 0))
+            bob = wave(t, 3)
+            spin(p, 15 * t)
+            p.move("Body", x=0.8 * wave(t, 1, 0.3), z=0.8 * bob * (1 - 0.6 * doze) - 3.4 * doze + 3.4 * jump)
+            p.turn("Body", pitch=1 + wave(t, 3, 0.2) + 10 * doze - 9 * jump, roll=tilt - 1.6 * wave(t, 1, 0.3) + 3 * doze, yaw=turn)
+            fans(p, up=8 - 14 * doze + 16 * jump, nod=1.5 * wave(t, 3, 0.1))
+            gaze(p, look, 12 * doze - 6 * jump, 1.0 - 0.1 * jump + 0.05 * abs(tilt) / 12)
+            shut = blink(t, 3.0, 0.335, 0.905)
+            edge = 33 + 6 * abs(tilt) / 12 - 32 * doze + 18 * max(0.0, jump)
+            visor(p, edge - (edge + 41) * shut, 0.25 * tilt)
+            feel(p, pitch=4 * wave(t, 2, 0.1) + 14 * doze - 18 * jump, out=3 * wave(t, 3) + 8 * jump)
+            p.turn("Guns", yaw=0.5 * track(t - 0.05, (0, 0), (0.09, 0), (0.18, 17), (0.3, 17), (0.42, 0)) - 0.5 * turn, pitch=8 * doze)
+            pump = max(0.0, wave(t, 6)) ** 2
+            p.turn("Tail", pitch=-3 + 4 * pump - 12 * doze + 16 * jump, yaw=-0.5 * turn)
+            p.turn("Tail2", pitch=-2 + 6 * pump - 8 * doze + 12 * jump, yaw=-0.4 * turn)
+
+        def fly(p, t):
+            """Nose down, banking gently from side to side, everything streaming out behind."""
+            spin(p, 6 * t)
+            p.move("Body", x=-1.6 * wave(t), z=0.7 * wave(t, 2, 0.1))
+            p.turn("Body", pitch=15 + 1.6 * wave(t, 2, 0.35), roll=9 * wave(t), yaw=4 * wave(t, 1, -0.12))
+            fans(p, up=5, nod=12)
+            for side in "LR":
+                p.turn(f"Duct{side}", roll=5 * wave(t))
+            gaze(p, 7 * wave(t, 1, 0.08), -10)
+            visor(p, 28 + 3 * wave(t, 2), 2 * wave(t))
+            feel(p, pitch=-34 + 4 * wave(t, 4), out=4)
+            p.turn("Guns", pitch=-13, yaw=-3 * wave(t, 1, 0.1))
+            p.turn("Tail", pitch=-9 + 4 * wave(t, 2, -0.1), yaw=-9 * wave(t, 1, -0.16))
+            p.turn("Tail2", pitch=-6 + 5 * wave(t, 2, -0.2), yaw=-12 * wave(t, 1, -0.3))
+
+        def attack(p, t):
+            """Left, right: each shot shoves it back and round, and it leans in again before the next pair."""
+            def kick(at):
+                return track(t - at, (0, 0), (0.045, 1, "out"), (0.1, 0.8), (0.34, -0.1), (0.5, 0))
+            left, right = kick(0.0), kick(0.12 / 0.9)
+            both = left + right
+            ready = track(t, (0.55, 0), (0.75, 1), (0.95, 0))
+            spin(p, 5 * t)
+            p.move("Body", x=0.5 * (right - left), y=2.0 * both + -0.9 * ready, z=0.5 * wave(t) + 0.7 * both)
+            p.turn("Body", pitch=5 - 7 * both + 3 * ready, yaw=5 * (left - right), roll=3 * (left - right))
+            fans(p, up=8 + 5 * both, nod=5 - 9 * both)
+            gaze(p, 0, 1, 0.94 + 0.05 * both)
+            visor(p, 22 + 9 * both - 5 * ready)
+            feel(p, pitch=-14 + 10 * both, out=5)
+            p.turn("Guns", pitch=-4 - 4 * both)
+            for side, k in (("L", left), ("R", right)):
+                p.move(f"Gun{side}", y=2.3 * k)
+                p.turn(f"Gun{side}", pitch=-9 * k)
+            p.turn("Tail", pitch=-8 + 9 * both, yaw=-6 * (left - right))
+            p.turn("Tail2", pitch=-10 + 8 * both, yaw=-6 * (left - right))
+
+        def held(p, t):
+            """Hung up by the shoulders: the fans strain, the rest of it swings, and it can't make out why."""
+            swing = wave(t)
+            spin(p, 5 * t + 0.06 * wave(t, 3), 5 * t + 0.06 * wave(t, 2, 0.3))
+            p.move("Body", x=2.2 * swing, z=-1.0 + 0.8 * wave(t, 2, 0.25))
+            p.turn("Body", pitch=-9 + 5 * wave(t, 1, 0.25), roll=-13 * swing, yaw=9 * wave(t, 1, 0.3))
+            fans(p, up=16 + 7 * wave(t, 2), nod=-8 + 6 * wave(t, 2, 0.4))
+            gaze(p, 25 * wave(t, 1, 0.15), 16 * wave(t, 1, 0.4), 0.9)
+            visor(p, 48 + 4 * wave(t, 2), 6 * swing)
+            feel(p, pitch=10 * wave(t, 2, 0.2), out=12 * wave(t, 2))
+            p.turn("Guns", pitch=5 + 4 * wave(t, 1, 0.1), yaw=8 * wave(t, 1, 0.55))
+            p.turn("Tail", pitch=-20 + 9 * wave(t, 2, 0.1), yaw=11 * wave(t, 1, -0.2))
+            p.turn("Tail2", pitch=-22 + 10 * wave(t, 2, -0.05), yaw=13 * wave(t, 1, -0.35))
+
+        def hit(p, t):
+            """Knocked spinning: half way round at once, the rest as it catches itself."""
+            round_ = track(t, (0, 0), (0.32, 200, "out"), (0.86, 372), (1, 360))
+            k = track(t, (0, 0), (0.12, 1, "snap"), (0.45, 0.6), (0.82, -0.12), (1, 0))
+            spin(p, 3 * t)
+            p.move("Body", y=3.0 * k, z=-3.6 * hump(t, 0.05, 0.75) + 1.4 * hump(t, 0.7, 1.0), x=1.6 * hump(t, 0, 0.6))
+            p.turn("root", yaw=0)
+            p.turn("Body", yaw=round_, pitch=-15 * k, roll=17 * hump(t, 0.03, 0.8))
+            fans(p, up=8 + 18 * k, nod=-10 * k)
+            gaze(p, 22 * wave(t, 1, 0.1) * hump(t, 0, 0.9), -12 * k, 1 - 0.13 * hump(t, 0, 0.9))
+            visor(p, 33 + 22 * max(0.0, k) - 70 * blink(t, 0.5, 0.52), -5 * k)
+            feel(p, pitch=-16 * k, out=14 * k)
+            p.turn("Tail", pitch=14 * k)
+            p.turn("Tail2", pitch=16 * k)
+
+        # How it lies when it's down: on its guns and one bent fan, looking at the sky.
+        lie = dict(pitch=-11.0, roll=-33.0, yaw=-34.0, z=-25.6, bent=45.0)
+
+        def die(p, t):
+            """The right fan stops. It goes over that way and comes down in a spiral, bounces, and the visor falls shut."""
+            land = 0.52
+            fall = track(t, (0, 0), (0.06, -0.03, "out"), (land, 1, "in"), (1, 1))
+            hop = 5.0 * hump(t, land, 0.73) + 1.2 * hump(t, 0.73, 0.83)
+            over = track(t, (0, 0), (0.12, -0.55, "out"), (0.3, -0.8), (land, -1.25), (0.62, -0.7), (0.74, -1.08), (0.83, -0.97), (0.9, -1))
+            round_ = track(t, (0, 0), (0.08, 6), (land, 296, "in"), (0.74, 360 + lie["yaw"], "out"), (1, 360 + lie["yaw"]))
+            limp = track(t, (land, 0), (0.66, 1, "out"), (0.74, 0.8), (0.84, 1))
+            shock = track(t, (0, 0), (0.06, 1, "snap"), (0.5, 0.8), (0.6, 0), (1, 0))
+            a = math.radians(round_)
+            spin(p, track(t, (0, 0), (land, 3.4, "linear"), (0.9, 4.3, "out")), track(t, (0, 0), (0.03, 0.12), (0.05, 0.08), (0.12, 0.3, "out"), (1, 0.3)))
+            wide = 5.5 * track(t, (0, 0), (0.2, 1), (land, 0.7), (0.74, 0))
+            p.move("Body", x=-wide * math.sin(a), y=wide * (math.cos(a) - 1), z=lie["z"] * fall + hop)
+            p.turn("Body", yaw=round_, roll=-lie["roll"] * over, pitch=track(t, (0, 0), (0.1, -10, "out"), (0.4, 20), (land, 14), (0.6, -16, "out"), (0.74, lie["pitch"] - 3), (0.84, lie["pitch"])))
+            fans(p, up=8 - 14 * limp)
+            p.turn("DuctR", roll=-lie["bent"] * limp - 12 * shock, pitch=8 * limp)
+            p.turn("DuctL", roll=-14 * shock, pitch=-7 * limp)
+            dizzy = hump(t, 0.05, 0.6)
+            gaze(p, 20 * dizzy * wave(t, 5) + 8 * limp, 15 * dizzy * wave(t, 5, 0.25), track(t, (0, 1), (0.06, 0.86), (0.86, 0.9), (0.9, 0.9), (0.93, 0.0)))
+            visor(p, track(t, (0, 33), (0.06, 54, "snap"), (0.46, 50), (0.55, 14, "in"), (0.62, 26, "out"), (0.76, 18), (0.80, 20), (0.88, -41, "in"), (0.92, -30, "out"), (0.96, -41, "in")),
+                  6 * shock)
+            feel(p, pitch=10 * limp, out=10 * shock + 6 * limp)
+            p.turn("Guns", pitch=6 * limp, yaw=-9 * limp)
+            p.turn("Tail", pitch=16 * shock - 4 * limp, yaw=-5 * limp)
+            p.turn("Tail2", pitch=18 * shock - 3 * limp, yaw=-10 * limp)
+
+        def rise(p, t):
+            """Drops out of the sky, wakes up just above the ground, and shoots back to its height."""
+            z = track(t, (0, 15), (0.34, -21.5, "in"), (0.42, -23.0, "out"), (0.76, 3.6), (0.9, -0.7), (1, 0))
+            brake = track(t, (0.24, 0), (0.38, 1, "out"), (0.52, 0.7), (0.76, 0), (1, 0))
+            fall = 1 - smooth((t - 0.2) / 0.16)
+            spin(p, track(t, (0, 0), (0.25, 0.5, "in"), (0.8, 4.4, "linear"), (1, 5.4, "linear")))
+            p.move("Body", z=z)
+            p.turn("Body", pitch=14 * fall - 15 * brake, roll=-10 * fall + 5 * hump(t, 0.5, 0.95), yaw=26 * fall)
+            fans(p, up=8 + 20 * fall - 16 * brake, nod=-10 * brake)
+            gaze(p, 0, 16 * fall + 6 * brake, 1 - 0.12 * brake)
+            edge = track(t, (0, -20), (0.18, -20), (0.28, 56, "back"), (0.6, 50), (0.9, 33))
+            visor(p, edge - (edge + 41) * blink(t, 0.8, 0.7))
+            feel(p, pitch=-20 * fall, out=10 * fall + 8 * brake)
+            p.turn("Guns", pitch=10 * brake)
+            p.turn("Tail", pitch=18 * fall - 8 * brake)
+            p.turn("Tail2", pitch=14 * fall - 6 * brake)
+
+        def taunt(p, t):
+            """Comes right up to you, looks you over one way and the other, and blinks."""
+            near = track(t, (0, 0), (0.08, -0.12), (0.28, 1, "back"), (0.74, 1), (0.92, -0.06), (1, 0))
+            tilt = track(t, (0.2, 0), (0.33, 15, "back"), (0.5, 15), (0.58, -13, "back"), (0.74, -13), (0.88, 0))
+            late = track(t - 0.03, (0.2, 0), (0.33, 15, "back"), (0.5, 15), (0.58, -13, "back"), (0.74, -13), (0.88, 0))
+            spin(p, 7 * t)
+            p.move("Body", y=-10.5 * near, z=1.4 * near + 0.6 * wave(t, 2), x=0.09 * tilt)
+            p.turn("Body", pitch=-4 * near + 17 * hump(t, 0.06, 0.26) - 15 * hump(t, 0.74, 0.94), roll=tilt, yaw=-0.3 * tilt)
+            fans(p, up=8 + 7 * near, nod=8 * hump(t, 0.06, 0.26) - 8 * hump(t, 0.74, 0.94))
+            gaze(p, 0.5 * (tilt - late), 1 - 5 * near, 1 + 0.08 * near)
+            edge = 33 + 14 * max(0.0, near)
+            visor(p, edge - (edge + 41) * blink(t, 1.4, 0.41, 0.62), 0.2 * late)
+            feel(p, pitch=12 * near + 9 * hump(t, 0.36, 0.42) + 9 * hump(t, 0.44, 0.5), out=6 * near)
+            p.turn("Guns", pitch=5 * near)
+            p.turn("Tail", pitch=9 * near + 3 * wave(t, 6) * near, yaw=-0.5 * late)
+            p.turn("Tail2", pitch=12 * near + 5 * wave(t, 6, -0.1) * near, yaw=-0.5 * late)
+
+        def cheer(p, t):
+            """A barrel roll, and it is very pleased with it."""
+            over = track(t, (0, 0), (0.14, 0), (0.24, -16), (0.62, 372), (0.74, 356), (0.84, 360), (1, 360))
+            up = hump(t, 0.2, 0.68)
+            glad = track(t, (0, 1), (0.12, 1), (0.25, 0), (0.66, 0), (0.8, 1), (1, 1))
+            spin(p, 6 * t)
+            p.move("Body", z=4.5 * up - 1.6 * hump(t, 0.08, 0.28) - 0.8 * hump(t, 0.68, 0.86), x=-2.4 * math.sin(math.radians(over)) * up)
+            p.turn("Body", roll=over, pitch=-7 * glad + 6 * up)
+            fans(p, up=8 + 8 * glad * wave(t, 4) + 6 * up, nod=0)
+            gaze(p, 0, -5 * glad, 1.04)
+            visor(p, 34 + 10 * up, 0)
+            feel(p, pitch=9 * glad * wave(t, 4, 0.25) - 12 * up, out=4 + 6 * glad * wave(t, 4))
+            p.turn("Tail", pitch=6 * glad, yaw=9 * glad * wave(t, 4))
+            p.turn("Tail2", pitch=5 * glad, yaw=11 * glad * wave(t, 4, -0.12))
+
+        made = dict(idle=(3.0, idle), walk=(0.7, fly), attack=(0.9, attack), held=(0.7, held), fly=(0.7, fly), hit=(0.5, hit), die=(1.1, die),
+                    rise=(0.8, rise), taunt=(1.4, taunt), cheer=(1.1, cheer))
+        return trail(bones, made, (("Tail", waist, 30, 14), ("Tail2", sting, 24, 22), ("FeelerL", (5.1, -7.1, 51.3), 46, 24), ("FeelerR", (-5.1, -7.1, 51.3), 40, 24)))
+
+    return s, parents, clips, dict(texture=512, ao=6.0, roughness=0.38, metallic=0.28,
+                                   floating=("idle", "walk", "attack", "held", "fly", "hit", "taunt", "cheer", "rise"))
+
+
+ROBOTS = {"Scrapper": scrapper, "Gunbot": gunbot, "Crawler": crawler, "Drone": drone}

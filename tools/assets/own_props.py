@@ -76,7 +76,7 @@ def drop_pod():
     # What it lands on first: a spike, and the collar that takes the blow.
     s.lathe([(0, 0), (1.9, 4.0), (3.0, 7.4)], 6, "steel", bevel=0, curved=False)
     with s.at(z=6.6):
-        s.lathe([(3.9, 0), (5.6, 1.2), (5.6, 2.6), (4.8, 3.4)], 9, ["dark", "grey", "dark"], bevel=0)
+        s.lathe([(4.2, 0), (7.4, 1.5), (7.4, 2.9)], 12, ["dark", "grey"], bevel=0)
 
     with s.at(z=22):
         s.pod(8.6, 8.6, 15.0, "rubber", n=12, rings=4, square=0.25, low=-62, high=60, bevel=0)

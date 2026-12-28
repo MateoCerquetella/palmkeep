@@ -7,9 +7,11 @@ is and the arms follow (Squaddie), so the weapon always sits in the hands.
 import math
 from contextlib import contextmanager
 
+import bmesh
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
-from model_kit import FRONT, SIDE, Shape, egg
+from model_kit import FRONT, SIDE, Shape, drop_buried, egg
 from rig_kit import Biped, hump, step, track, turned, wave
 
 SIDES = (("L", 1), ("R", -1))
@@ -106,6 +108,30 @@ def decal(s, radii, outline, paint, lift=0.35, square=0.2):
     s.solid(verts, faces, paint, bevel=0, curved=True)
 
 
+def thin_out(s, deep=1.8):
+    """Drops faces that sit this far (mm) inside a part of another bone: ends of limbs that no bend brings to light."""
+    drop_buried(s, floor=False, jointed=True)
+    s.bm.normal_update()
+    faces = {}
+    for f in s.bm.faces:
+        faces.setdefault(f[s.node], []).append(f)
+    trees = {}
+    for bone, own in faces.items():
+        at = {}
+        polys = [tuple(at.setdefault(v, len(at)) for v in f.verts) for f in own]
+        trees[bone] = BVHTree.FromPolygons([v.co for v in at], polys)
+    rays = [Vector(r).normalized() for r in ((0.31, 0.22, 0.92), (-0.73, 0.41, 0.55), (0.52, -0.80, -0.30))]
+
+    def within(tree, p):
+        if tree.find_nearest(p)[3] < deep:
+            return False
+        hits = [(tree.ray_cast(p, r), r) for r in rays]
+        return all(hit[0] is not None and hit[1].dot(r) > 0 for hit, r in hits)
+    gone = [f for bone, own in faces.items() for f in own
+            if any(all(within(tree, v.co) for v in f.verts) for other, tree in trees.items() if other != bone)]
+    bmesh.ops.delete(s.bm, geom=gone, context="FACES")
+
+
 @contextmanager
 def placed(s, matrix):
     """Parts made inside are moved by a matrix."""
@@ -155,12 +181,12 @@ def two_fists(hold, right, left, turn=0.0):
             "L": hold @ Matrix.Translation(left) @ turned(0, 0, -62) @ Matrix.Diagonal((-1, 1, 1, 1))}
 
 
-def fist(s, plate="hull", fingers=(2.05, 0.0, -2.05), r=1.05):
+def fist(s, plate="hull", palm="grey", fingers=(2.05, 0.0, -2.05), r=1.05):
     """A right hand closed round an upright grip at the origin."""
     with s.at(*WRIST):
         s.pod(2.2, 2.1, 2.2, "dark", n=8, rings=3, bevel=0)
     with s.at(-1.5, 1.8, 0, yaw=10), s.frame((1, 0, 0), (0, 0, 1), (0, -1, 0)):  # the palm, widening to the knuckles
-        loft(s, [(0, 0, -1.7, 1.6, 2.2, 0.45), (0, 0, 0.7, 1.9, 3.0, 0.5), (-0.1, 0, 2.7, 1.5, 2.9, 0.5)], "grey", n=8, bevel=0)
+        loft(s, [(0, 0, -1.7, 1.6, 2.2, 0.45), (0, 0, 0.7, 1.9, 3.0, 0.5), (-0.1, 0, 2.7, 1.5, 2.9, 0.5)], palm, n=8, bevel=0)
     for z in fingers:
         s.tube([(-2.2, 0.6, z), (-1.9, -1.95, z), (0.7, -2.45, z), (2.1, -0.7, z * 0.95)], r, "dark", sides=7, smooth=1)
     s.tube([(-0.4, 3.1, 1.6), (1.7, 1.9, 2.2), (2.2, 0.2, 2.2)], r, "dark", sides=7, smooth=1)
@@ -469,6 +495,7 @@ def trooper():
                      sway=1.0, twist=9, walk_lean=11, toe=8.5, heel=4.0)
         return trooper_clips(b)
 
+    thin_out(s)
     return s, joined(Pack="Chest", PadL="Chest", PadR="Chest"), clips, dict(texture=512, ao=4.5, roughness=0.4, metallic=0.25)
 
 
@@ -533,8 +560,8 @@ def trooper_clips(b):
         b.dangle(p, t, swing=0.9, up=5.2)
         p.turn("Chest", pitch=-12 + 6 * wave(t), roll=6 * wave(t, 1, 0.3))
         b.head(p, pitch=-14 + 8 * wave(t, 2))
-        b.carry(p, (-15.0, -4.0 + 4 * wave(t, 1, 0.2), 29 + 3.5 * wave(t), 20 + 30 * wave(t, 1, 0.9), 0, -50))
-        b.crook(p, "R", 1, 0.6, 0.3)
+        b.carry(p, (-20.0, -3.0 + 4 * wave(t, 1, 0.2), 32 + 3.5 * wave(t), 20 + 30 * wave(t, 1, 0.9), 0, -50))
+        b.crook(p, "R", 0, 0.8, -0.6)
         b.free(p, "L", (17.0, 0.5 + 6 * wave(t, 1, 0.25), 33 + 7 * wave(t)), bend=(0.2, 1, 0.4))
         b.eyes(p, 1.2, 1.08)
 
@@ -634,9 +661,11 @@ def trooper_clips(b):
 def flamethrower(s):
     """Grip under the origin, nozzle toward -Y, 23 mm long. The pilot light burns on top of it, on a bone of its own."""
     with s.at(pitch=90):  # its length along +Z
-        s.lathe([(1.3, -6.4), (2.0, -6.0), (2.0, -4.6), (2.6, -4.0), (2.6, 4.8), (1.6, 5.6)], 12, "grey", bevel=0)
-        s.lathe([(1.4, 5.0), (1.4, 6.2), (2.4, 6.4), (2.4, 7.4), (1.4, 7.6), (1.4, 8.6), (2.4, 8.8), (2.4, 9.8), (1.4, 10.0), (1.4, 11.2)], 10, "dark", bevel=0)
-        s.lathe([(1.8, 10.6), (2.0, 11.6), (3.7, 15.6), (3.7, 16.4), (3.0, 16.4), (1.2, 12.8)], 12, ["copper"] * 4 + ["dark"], bevel=0)
+        s.lathe([(1.3, -6.4), (2.0, -6.0), (2.0, -4.6), (2.6, -4.0), (2.6, 4.8), (1.6, 5.6)], 12, "dark", bevel=0)
+        s.lathe([(1.5, 5.4), (2.5, 6.4), (2.5, 7.4), (1.5, 8.0), (2.5, 8.8), (2.5, 9.8), (1.5, 10.6)], 9, "grey", bevel=0)
+        s.lathe([(2.0, 10.6), (2.3, 11.4), (2.3, 13.0), (3.3, 15.0), (3.3, 16.6), (2.6, 16.6), (1.7, 13.2)], 12, ["steel", "steel", "grey", "copper", "copper", "dark"], bevel=0)
+        with s.at(z=13.2):
+            s.prism(8, 1.7, 0.4, "light", bevel=0)
     with s.at(-2.4), s.frame(*SIDE):  # cover
         s.extrude([(4.6, 0.2), (4.6, 2.4), (3.4, 3.6), (-3.2, 3.6), (-4.8, 2.0), (-4.8, 0.2)], 4.8, "hull", bevel=0.55, foot=True)
     with s.at(0, 0.4, 4.4, pitch=90):  # fuel bottle
@@ -677,7 +706,7 @@ def hazmat():
 
     with s.child("Hips", (0, 0, 16.0)):
         loft(s, [(0, 0.2, 10.2, 5.6, 5.0, 0.2), (0, 0.1, 11.2, 8.4, 7.4, 0.2), (0, 0, 13.4, 9.9, 8.7, 0.2), (0, 0, 16.0, 9.6, 8.4, 0.2),
-                 (0, 0, 18.0, 8.8, 7.6, 0.2)], "hazard", n=16, quilt=0.03, bevel=0)
+                 (0, 0, 18.0, 8.8, 7.6, 0.2)], "hazard", n=14, quilt=0.03, bevel=0)
         loft(s, [(0, 0, 14.7, 9.8, 8.6, 0.2), (0, 0, 15.1, 10.6, 9.3, 0.2), (0, 0, 17.1, 10.6, 9.3, 0.2), (0, 0, 17.5, 9.8, 8.6, 0.2)], "grey", n=16, bevel=0)
         with s.at(0, -8.9, 16.1), s.frame(*FRONT):
             s.extrude(rounded([(-2.6, -1.7), (2.6, -1.7), (2.6, 1.7), (-2.6, 1.7)], 0.6, 1), 1.3, "dark", bevel=0.3)
@@ -687,9 +716,9 @@ def hazmat():
     with s.child("Chest", (0, 0, 17.0)):
         loft(s, [(0, 0, 15.4, 8.6, 7.4, 0.2), (0, -0.1, 16.8, 10.2, 8.9, 0.2), (0, -0.3, 19.0, 10.9, 9.6, 0.2), (0, -0.1, 21.2, 10.2, 8.8, 0.2),
                  (0, 0, 23.4, 10.6, 9.0, 0.2), (0, 0.1, 25.6, 9.8, 8.3, 0.2), (0, 0.1, 27.4, 9.6, 8.0, 0.2), (0, 0.1, 29.4, 7.0, 6.2, 0.2)],
-             "hazard", n=16, quilt=0.03, bevel=0)
+             "hazard", n=14, quilt=0.03, bevel=0)
         with s.at(0, 0.1, 26.6):  # collar
-            s.lathe([(8.6, 0), (9.6, 0.5), (9.4, 1.9), (8.2, 2.5), (8.2, 4.6), (7.0, 4.6)], 16, "grey", bevel=0)
+            s.lathe([(8.4, 0), (9.6, 0.6), (9.4, 2.0), (8.2, 2.6), (8.0, 4.6)], 16, "grey", bevel=0)
         with s.at(3.4, -8.0, 23.7, yaw=20, pitch=-4), s.frame(*FRONT):  # the gauge it keeps an eye on
             s.lathe([(2.9, 0), (2.9, 1.5), (2.3, 1.9)], 12, "grey", bevel=0)
             with s.at(z=1.75):
@@ -703,26 +732,27 @@ def hazmat():
 
     with s.child("Head", (0, 0.4, 30.6)):
         with s.at(0, -0.2, 38.0):
-            s.pod(bowl, bowl, bowl, "glass", n=20, rings=9, low=-62, bevel=0)
+            s.pod(bowl, bowl, bowl, "glass", n=20, rings=8, low=-55, bevel=0)
             with s.at(pitch=-68):  # the hood, open to the front and a little down
-                s.pod(9.7, 9.7, 9.6, "hazard", n=16, rings=4, low=6, high=90, bevel=0)
-                s.lathe([(8.9, -0.9), (10.0, -0.9), (10.6, -0.2), (10.6, 1.6), (9.6, 2.2)], 18, "grey", bevel=0)
+                s.pod(9.7, 9.7, 9.6, "hazard", n=20, rings=5, low=6, high=90, bevel=0)
+                s.lathe([(8.9, -0.9), (10.0, -0.9), (10.6, -0.3), (10.6, 1.5), (9.6, 2.2)], 24, "steel", bevel=0)
                 for i in s.around(8, start=22.5):
-                    with s.at(9.75, 0, -0.75, pitch=180):
-                        s.prism(5, 0.8, 0.6, "steel", bevel=0)
+                    if i not in (1, 2):  # those are down behind the collar
+                        with s.at(9.75, 0, -0.75, pitch=180):
+                            s.prism(6, 0.75, 0.6, "dark", bevel=0)
                 with s.at(roll=-90):  # a stripe over the crown, like the Trooper's
-                    s.plate(10.4, 10.4, 10.4, 1.4, "accent", across=(12, 118), up=(-15, 15), n=8, rings=1, bevel=0.45)
+                    s.plate(10.4, 10.4, 10.4, 1.4, "accent", across=(-80, 52), up=(-15, 15), n=10, rings=1, bevel=0.45)
             with s.at(9.0, 3.0, -2.6, roll=78, yaw=18):  # filter
                 s.lathe([(3.0, 0), (3.0, 1.6), (2.5, 2.1)], 12, "grey", bevel=0)
                 with s.at(z=2.0):
                     s.lathe([(2.2, 0), (2.2, 1.0), (1.7, 1.5)], 10, "accent", bevel=0)
             for i in range(5):  # a grin like a radiator
-                x = 2.0 * (i - 2)
-                z, tall = -4.0 + 0.10 * x * x + 0.10 * x, (0.9, 1.35, 1.5, 1.3, 0.8)[i]
-                decal(s, (bowl, bowl, bowl), [(x - 0.62, z - tall), (x + 0.62, z - tall), (x + 0.62, z + tall), (x - 0.62, z + tall)], "light", square=0)
-    with s.child("Eyes", (0, -8.6, 39.0)), s.at(0, -0.2, 38.0):
-        for x, r in ((3.7, 2.55), (-3.5, 1.9)):
-            decal(s, (bowl, bowl, bowl), [(x + r * math.cos(a * math.pi / 6), 1.3 + r * math.sin(a * math.pi / 6)) for a in range(12)], "light", square=0)
+                x = 1.5 * (i - 2)
+                z, tall = -4.8 + 0.12 * x * x + 0.10 * x, (0.65, 0.95, 1.05, 0.95, 0.65)[i]
+                decal(s, (bowl, bowl, bowl), [(x - 0.54, z - tall), (x + 0.54, z - tall), (x + 0.54, z + tall), (x - 0.54, z + tall)], "light", square=0)
+    with s.child("Eyes", (0, -8.6, 39.8)), s.at(0, -0.2, 38.0):
+        for x, r in ((3.6, 2.5), (-3.5, 1.95)):
+            decal(s, (bowl, bowl, bowl), [(x + r * math.cos(a * math.pi / 8), 1.8 + r * math.sin(a * math.pi / 8)) for a in range(16)], "light", square=0)
 
     shoulders = {side: Vector((9.8 * m, -0.4, 25.6)) for side, m in SIDES}
     for side, m in SIDES:
@@ -731,14 +761,15 @@ def hazmat():
         with s.child(f"Arm{side}", shoulders[side]):
             with limb(s, shoulders[side], elbow, (m, 0, 0)) as l:
                 loft(s, pillows(2, 0.4, l + 0.6, 3.2, 3.9), "hazard", n=10, quilt=0.04, bevel=0)
+                loft(s, [(0, 0, 3.7, 2.8, 2.8, 0.2), (0, 0, 3.8, 4.3, 4.3, 0.2), (0, 0, 5.8, 4.2, 4.2, 0.2), (0, 0, 5.9, 2.8, 2.8, 0.2)], "accent", n=12, bevel=0)
             with s.at(*shoulders[side], roll=38 * m):
-                s.pod(4.6, 4.8, 4.4, "grey", n=12, rings=4, low=-20, bevel=0)
+                s.pod(4.7, 4.9, 4.5, "hazard", n=12, rings=4, low=-20, bevel=0)
         with s.child(f"Forearm{side}", elbow), limb(s, elbow, wrist, (m, 0, 0)) as l:
             s.pod(3.3, 3.3, 3.2, "hazard", n=10, rings=4, bevel=0)
             loft(s, pillows(1, 0.4, 4.4, 3.2, 3.9), "hazard", n=10, quilt=0.04, bevel=0)
-            loft(s, [(0, 0, 3.6, 3.6, 3.6, 0.2), (0, 0, 4.0, 4.5, 4.5, 0.2), (0, 0, 5.0, 4.4, 4.4, 0.2), (0, 0, l, 2.7, 2.7, 0.2)], "dark", n=12, bevel=0)
+            loft(s, [(0, 0, 3.6, 3.6, 3.6, 0.2), (0, 0, 4.0, 4.5, 4.5, 0.2), (0, 0, 5.0, 4.4, 4.4, 0.2), (0, 0, l, 2.7, 2.7, 0.2)], "dark", n=10, bevel=0)
         with s.child(f"Hand{side}", wrist), placed(s, fists[side]):
-            fist(s, "grey", fingers=(1.6, -1.45), r=1.45)
+            fist(s, "grey", palm="dark", fingers=(1.6, -1.45), r=1.45)
     with s.child("Gun", ready[:3]), placed(s, hold):
         flamethrower(s)
 
@@ -749,11 +780,11 @@ def hazmat():
     port = hold @ Vector((0, 6.2, 0))
     into = hold.to_3x3() @ Vector((0, 1, 0))
     with s.child("HoseA", outlet):
-        hose(s, [outlet + Vector((0.6, 0.2, 1.6)), outlet + Vector((-1.6, 1.0, -3.6)), sag + Vector((0.6, 6.0, -1.4)), sag], 1.55, 5)
+        hose(s, [outlet + Vector((0.6, 0.2, 1.6)), outlet + Vector((-1.6, 1.0, -3.6)), sag + Vector((0.6, 6.0, -1.4)), sag], 1.55, 4)
     with s.child("HoseB", sag):
         with s.at(*sag):
             s.pod(1.9, 1.9, 1.9, "grey", n=8, rings=4, bevel=0)
-        hose(s, [sag, sag + Vector((-0.4, -4.0, 0.9)), port + into * 5.5, port], 1.55, 5)
+        hose(s, [sag, sag + Vector((-0.4, -4.0, 0.9)), port + into * 5.5, port], 1.55, 4)
 
     for side, m in SIDES:
         with s.child(f"Thigh{side}", (5.2 * m, 0.2, 14.6)), s.at(scale=(m, 1, 1)), limb(s, (5.2, 0.2, 14.6), (6.2, -0.8, 9.2), (1, 0, 0)) as l:
@@ -764,7 +795,7 @@ def hazmat():
             with s.at(6.2, -4.0, 9.0, pitch=6):
                 s.pod(3.1, 1.8, 2.7, "grey", n=10, rings=4, square=0.25, bevel=0)
         with s.child(f"Foot{side}", (6.6 * m, 0.4, 4.2)), s.at(scale=(m, 1, 1)), s.at(6.6, 0.4, 0):
-            s.extrude(rounded([(-3.6, 4.4), (-4.0, -5.0), (-2.8, -8.6), (3.0, -8.6), (4.6, -5.0), (3.9, 4.4)], 2.2, 2), 1.7, "rubber", bevel=0)
+            s.extrude(rounded([(-3.6, 4.4), (-4.0, -5.0), (-2.8, -8.6), (3.0, -8.6), (4.6, -5.0), (3.9, 4.4)], 1.9, 1), 1.7, "rubber", bevel=0)
             loft(s, [(0.1, -1.8, 1.6, 4.0, 5.9, 0.3), (0.1, -1.6, 3.2, 4.0, 5.5, 0.3), (0.0, -0.9, 4.9, 3.5, 4.0, 0.25), (0.0, -0.4, 5.6, 2.6, 2.9, 0.25)], "dark", n=12, bevel=0)
             with s.at(0.1, -5.6, 1.6):  # toe cap
                 s.pod(3.7, 2.9, 2.9, "grey", n=12, rings=3, square=0.2, low=0, bevel=0)
@@ -776,6 +807,7 @@ def hazmat():
         b.port, b.end = b.modelled @ port, port
         return hazmat_clips(b)
 
+    thin_out(s)
     return s, joined(Flame="Gun", TankL="Chest", TankR="Chest", HoseA="Chest", HoseB="HoseA"), clips, dict(texture=512, ao=4.5, roughness=0.42, metallic=0.2)
 
 
@@ -843,8 +875,8 @@ def hazmat_clips(b):
         b.foot(p, "R", x=-1.0, y=4.6, yaw=-16)
         p.move("Hips", x=2.4, y=1.2 + 0.2 * wave(t, 4, 0.2), z=-1.7 + 0.2 * shake)
         p.turn("Hips", pitch=-3, yaw=-14 + 2 * sweep)
-        p.turn("Chest", pitch=-5 + 0.7 * wave(t, 5, 0.3), yaw=-24 + 3 * sweep, roll=-2 + 0.8 * shake)
-        b.head(p, pitch=9 + 1.2 * wave(t, 5, 0.6), yaw=36 - 2 * sweep, roll=-5 - 1.0 * wave(t, 4, 0.1))
+        p.turn("Chest", pitch=-5 + 0.7 * wave(t, 5, 0.3), yaw=-28 + 3 * sweep, roll=-2 + 0.8 * shake)
+        b.head(p, pitch=9 + 1.2 * wave(t, 5, 0.6), yaw=39 - 2 * sweep, roll=-5 - 1.0 * wave(t, 4, 0.1))
         b.carry(p, more(aim, 0.8 * sweep, 0.35 * wave(t, 5, 0.25), 0.25 * shake, -1 + 0.9 * wave(t, 4, 0.4), 0, 6.5 * sweep), on=None)
         b.tanks(p, z=0.35 * wave(t, 4, 0.55), pitch=1.2 * wave(t, 5, 0.1))
         b.eyes(p, 0.62 + 0.06 * wave(t, 3), 1.06)
@@ -866,8 +898,8 @@ def hazmat_clips(b):
         b.dangle(p, t, swing=0.9, up=5.3)
         p.turn("Chest", pitch=-10 + 5 * wave(t), roll=7 * wave(t, 1, 0.3))
         b.head(p, pitch=-10 + 8 * wave(t, 2), roll=8 * wave(t, 1, 0.1))
-        b.carry(p, (-14.5, -6.0 + 4 * wave(t, 1, 0.2), 25 + 4 * wave(t), 10 + 28 * wave(t, 1, 0.9), 0, -40))
-        b.crook(p, "R", 1, 0.6, 0.3)
+        b.carry(p, (-20.0, -4.0 + 4 * wave(t, 1, 0.2), 27 + 4 * wave(t), 10 + 28 * wave(t, 1, 0.9), 0, -40))
+        b.crook(p, "R", 0, 0.8, -0.6)
         b.free(p, "L", (18.0, -1 + 6 * wave(t, 1, 0.25), 28 + 7 * wave(t)), bend=(0.2, 1, 0.2))
         b.tanks(p, z=0.6 * wave(t, 2), pitch=7 * wave(t, 1, 0.4))
         b.eyes(p, 1.16, 1.12)
@@ -906,7 +938,7 @@ def hazmat_clips(b):
         # Arms out in front to break the fall, too late.
         chest, floor = p.world("Chest"), track(s, (0.16, 0), (0.44, 1, "in"))
         for side, m in SIDES:
-            b.free(p, side, (chest @ Vector((14.0 * m, -9, 30))).lerp(Vector((16.5 * m, -29.0 + 3 * m, 5.6)), floor), k=track(s, (0.10, 0), (0.20, 1)), on=None,
+            b.free(p, side, (chest @ Vector((14.0 * m, -9, 30))).lerp(Vector((16.5 * m, -29.0 + 3 * m, 6.4 + m)), floor), k=track(s, (0.10, 0), (0.20, 1)), on=None,
                    thumb=(-0.6 * m, 0, 1), bend=(1, 0.2 - 0.6 * floor, 0.2 * floor))
         slide = track(s, (0.40, 0), (0.90, 1, "out"))
         b.carry(p, (-15.0 - 4 * slide, -20 - 5 * slide, track(s, (0.10, 24), (0.24, 25, "out"), (0.42, 3.9, "in"), (0.49, 5.4, "out"), (0.56, 3.9, "in")), 0,
@@ -915,7 +947,7 @@ def hazmat_clips(b):
         p.grow("TankL", 1 + 0.16 * fuse * track(s, (0.12, 1), (0.15, 0)))
         away = track(s, (0.12, 0), (0.80, 1, "linear"))
         if away > 0:
-            high = track(s, (0.12, 22), (0.36, 62, "out"), (0.74, 6.8, "in"), (0.81, 9.6, "out"), (0.88, 6.8, "in"))
+            high = track(s, (0.12, 22), (0.36, 62, "out"), (0.74, 7.4, "in"), (0.81, 10.0, "out"), (0.88, 7.4, "in"))
             goal = Matrix.Translation((5.3 + 11 * away, 13 + 13 * away, high)) @ turned(-450 * away, 0, -12 - 40 * away)
             p.fixed["TankL"] = p.world("Chest").inverted() @ goal @ Matrix.Translation(-b.bones.pivot["TankL"])
         b.eyes(p, track(s, (0, 1), (0.10, 1.25), (0.40, 1.15), (0.47, 0.1, "snap"), (0.58, 0.8), (0.75, 0.45), (0.98, 0.10)))

@@ -1,5 +1,5 @@
-"""Neon City's own models: five towers for the skyline round the menu, and what stands on your rooftop or flies
-between them. own_models.py has the conventions; the one thing done differently here is the last step.
+"""Neon City's own models: five towers for the skyline round the menu, what stands on your rooftop or flies between
+them, and the two islands the launcher's map stands on. own_models.py has the conventions; the one thing done differently here is the last step.
 
 The city is drawn at night with no lamp in the scene, so these models bring their own light. Build them (and
 own_props.py's) with finish() from this file instead of model_kit's. It takes the same arguments, does the same for
@@ -117,7 +117,7 @@ def light(o, night, texture=512, **_):
     lamp = bpy.data.lights.new("street", "AREA")
     lamp.shape, lamp.size, lamp.energy, lamp.color = "DISK", 0.36, 0.28 * k, (1.0, 0.16, 0.62)
     rig.append(bpy.data.objects.new("street", lamp))
-    rig[-1].location, rig[-1].rotation_euler = (0, 0, -0.012), (math.pi, 0, 0)
+    rig[-1].location, rig[-1].rotation_euler = (0, 0, min(v.co.z for v in me.vertices) - 0.012), (math.pi, 0, 0)
     for lamp in rig:
         scene.collection.objects.link(lamp)
     sky, before = bpy.data.worlds.new("night"), scene.world
@@ -198,21 +198,40 @@ def main_side(f):
     return max(abs(f.normal.x), abs(f.normal.y)) > 0.95
 
 
-def decal(s, outlines, paint, z=0.12):
-    """Flat shapes [(x, y)] just off a wall, facing you, in a FRONT frame."""
+def add_faces(s, faces, paint, shade=None):
+    """Open faces, [[(x, y, z)]], each counter-clockwise from the side you see: for what lies against a wall."""
     t = bmesh.new()
     paint_l = t.faces.layers.int.new("paint")
     wear_l = t.faces.layers.float.new("wear")
+    for f in faces:
+        t.faces.new([t.verts.new(v) for v in f])[paint_l] = model_kit.code(paint)
+    s.take(t, paint_l, wear_l, shade=shade)
+
+
+def decal(s, outlines, paint, z=0.12):
+    """Flat shapes [(x, y)] just off a wall, facing you, in a FRONT frame."""
+    flat = []
     for o in outlines:
-        if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(o, o[1:] + o[:1])) < 0:
-            o = o[::-1]
-        t.faces.new([t.verts.new((x, y, z)) for x, y in o])[paint_l] = model_kit.code(paint)
-    s.take(t, paint_l, wear_l, shade=1)
+        turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(o, o[1:] + o[:1]))
+        flat.append([(x, y, z) for x, y in (o if turn > 0 else o[::-1])])
+    add_faces(s, flat, paint, shade=1)
 
 
 def panes(s, rects, paint, z=0.12):
     """Windows: rectangles (x0, y0, x1, y1), the way decal draws them."""
     decal(s, [[(a, b), (c, b), (c, d), (a, d)] for a, b, c, d in rects], paint, z)
+
+
+def rails(s, rects, proud, paint):
+    """Bars standing proud of a wall in a FRONT frame, over rectangles. Their ends meet something, so they have none."""
+    faces = []
+    for a, b, c, d in rects:
+        faces.append([(a, b, proud), (c, b, proud), (c, d, proud), (a, d, proud)])
+        if c - a > d - b:
+            faces += [[(a, d, proud), (c, d, proud), (c, d, 0), (a, d, 0)], [(a, b, 0), (c, b, 0), (c, b, proud), (a, b, proud)]]
+        else:
+            faces += [[(c, b, proud), (c, b, 0), (c, d, 0), (c, d, proud)], [(a, b, 0), (a, b, proud), (a, d, proud), (a, d, 0)]]
+    add_faces(s, faces, paint)
 
 
 def bay(s, w, h, cols, rows, pick, post=1.6, sill=1.8, proud=1.2, stand=2.0, paint="wall", posts="trim"):
@@ -228,17 +247,9 @@ def bay(s, w, h, cols, rows, pick, post=1.6, sill=1.8, proud=1.2, stand=2.0, pai
                 lit.setdefault(colour, []).append((-w / 2 + c * cw + post * 0.45, foot + lo * tall, -w / 2 + (c + 1) * cw - post * 0.45, foot + hi * tall))
     for colour, rects in lit.items():
         panes(s, rects, colour)
-    if sill:
-        for r in range(1, rows):
-            with s.at(0, r * rh):
-                s.box(w, sill, proud, paint, bevel=0)
-    if post:
-        for c in range(1, cols):
-            with s.at(-w / 2 + c * cw, h / 2):
-                s.box(post, h, stand, posts, bevel=0)
+    rails(s, [(-w / 2, r * rh - sill / 2, w / 2, r * rh + sill / 2) for r in range(1, rows)], proud, paint)
+    rails(s, [(-w / 2 + c * cw - post / 2, 0, -w / 2 + c * cw + post / 2, h) for c in range(1, cols)], stand, posts)
 
-
-# Invented signs, each a few flat shapes in a cell from -0.5 to 0.5. They mean nothing, on purpose.
 
 def stroke(x0, y0, x1, y1, w=0.16):
     """A straight brush stroke, w wide, squared off at its ends."""
@@ -251,26 +262,23 @@ def blob(x, y, r, n=6, turn=0.0):
     return [(x + r * math.cos(2 * math.pi * i / n + turn), y + r * math.sin(2 * math.pi * i / n + turn)) for i in range(n)]
 
 
-def hoop(x, y, r, w=0.16, n=8, turn=math.pi / 8):
-    a, b = blob(x, y, r, n, turn), blob(x, y, r - w, n, turn)
-    return [[a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]] for i in range(n)]
+# Who's home: silhouettes a unit tall, standing on a window's sill.
+SITTERS = {
+    "robot": [[(-0.44, 0), (0.44, 0), (0.36, 0.30), (-0.36, 0.30)], [(-0.10, 0.28), (0.10, 0.28), (0.10, 0.42), (-0.10, 0.42)],
+              [(-0.24, 0.40), (0.24, 0.40), (0.33, 0.49), (0.33, 0.74), (0.24, 0.83), (-0.24, 0.83), (-0.33, 0.74), (-0.33, 0.49)],
+              stroke(0.16, 0.82, 0.16, 0.98, 0.06)],
+    "cat": [[(-0.24, 0), (0.24, 0), (0.17, 0.34), (-0.15, 0.36)], [(-0.27, 0.36), (-0.18, 0.28), (0.12, 0.28), (0.21, 0.36), (0.21, 0.66), (0.08, 0.53), (-0.14, 0.53), (-0.27, 0.66)],
+            stroke(0.20, 0.05, 0.46, 0.12, 0.09), stroke(0.44, 0.08, 0.44, 0.40, 0.09)],
+    "plant": [[(-0.17, 0), (0.17, 0), (0.23, 0.26), (-0.23, 0.26)], [(-0.02, 0.24), (0.08, 0.60), (0.0, 0.98), (-0.12, 0.60)],
+              [(-0.06, 0.24), (-0.16, 0.60), (-0.44, 0.76), (-0.32, 0.44)], [(0.06, 0.24), (0.32, 0.40), (0.46, 0.68), (0.16, 0.54)]],
+}
 
 
-GLYPHS = [
-    hoop(0, 0.16, 0.30) + [stroke(0, -0.12, 0, -0.5), stroke(-0.26, -0.36, 0.26, -0.36)],
-    [stroke(-0.40, -0.40, 0, -0.02), stroke(0.40, -0.40, 0, -0.02), stroke(-0.40, 0.02, 0, 0.42), stroke(0.40, 0.02, 0, 0.42)],
-    [stroke(-0.40, 0.42, 0.40, 0.42), stroke(-0.40, 0.34, -0.40, -0.46), stroke(0.40, -0.02, 0.40, -0.46), stroke(-0.32, -0.42, 0.32, -0.42), blob(0.04, 0.04, 0.14)],
-    [[(0.10, 0.5), (-0.34, -0.06), (-0.04, -0.06), (-0.14, -0.5), (0.34, 0.12), (0.04, 0.12), (0.24, 0.5)]],
-    [stroke(-0.34, -0.46, -0.34, 0.06, 0.18), stroke(0, -0.46, 0, 0.30, 0.18), stroke(0.34, -0.46, 0.34, -0.14, 0.18), stroke(-0.44, 0.44, 0.44, 0.44)],
-    [stroke(-0.44, -0.38, 0.44, -0.38), stroke(-0.40, -0.30, 0, 0.46), stroke(0.40, -0.30, 0, 0.46), blob(0, -0.10, 0.12)],
-    [stroke(-0.40, 0.36, 0.34, 0.36), stroke(0.34, 0.44, 0.34, -0.10), stroke(0.42, -0.10, -0.24, -0.10), stroke(-0.24, -0.02, -0.24, -0.48), blob(0.16, -0.38, 0.13)],
-    [stroke(-0.42, 0.10, 0.42, 0.10), stroke(-0.18, 0.46, -0.18, -0.46), stroke(0.20, 0.46, 0.20, 0.18), stroke(0.20, -0.06, 0.42, -0.42)],
-]
-
-
-def glyph(s, k, size, paint, z=0.3):
-    """One sign, size mm across, centred on the current FRONT frame's origin."""
-    decal(s, [[(x * size, y * size) for x, y in o] for o in GLYPHS[k % len(GLYPHS)]], paint, z)
+def sitter(s, who, size, x, y, z, eyes="cyan"):
+    """Somebody at a lit window in a FRONT frame: a dark shape, a robot's eyes lit."""
+    decal(s, [[(x + a * size, y + b * size) for a, b in o] for o in SITTERS[who]], "deep", z)
+    if who == "robot":
+        decal(s, [[(x + a * size, y + b * size) for a, b in stroke(k * 0.14, 0.55, k * 0.14, 0.69, 0.11)] for k in (-1, 1)], eyes, z + 0.1)
 
 
 def dock(s, w, h, d, light="warm", car="trim"):
@@ -320,7 +328,7 @@ def spire():
     for _ in s.around(4):
         with s.at(0, -19.0, 5), s.frame(*FRONT):
             with s.at(0, 9):
-                s.box(17, 18, 2.4, "trim", bevel=0.8)
+                s.box(17, 18, 2.4, "trim", bevel=0)
             panes(s, [(-5.6, 0, -0.5, 14.5), (0.5, 0, 5.6, 14.5)], "warm", 2.55)
     with s.at(z=32):
         s.extrude(square(43, 7), 3.4, "trim", bevel=0.9, foot=True)
@@ -517,7 +525,9 @@ def globe():
                 with s.at(yaw=a), s.at(17.8, 0, 3.7):
                     parked(s, 4.6, "trim")
 
-    # The head: a flared gallery of windows, and the globe on it.
+    # The head: a flared gallery of windows, and the globe on it. The collar hides where it meets the shaft.
+    with s.at(z=146.4):
+        s.prism(12, 18.2, 3.2, "trim", turn=15, bevel=0.7, foot=True, curved=False, sharp=40)
     with s.at(z=148):
         s.lathe([(15.0, 0), (21.0, 8.0), (21.8, 9.4), (21.8, 11.0), (19.8, 11.4), (19.8, 23.0), (22.0, 23.4), (22.0, 26.0), (13.0, 31.0), (9.0, 31.4)], 12,
                 ["trim", "trim", "trim", "trim", "pane", "trim", "trim", "teal", "teal"], turn=15, bevel=0, curved=False)
@@ -564,8 +574,8 @@ def capsules():
                         hw, hh = w / 2 - 3.0, tall / 2 - 2.6
                         c = 1.6
                         window = [(-hw + c, -hh), (hw - c, -hh), (hw, -hh + c), (hw, hh - c), (hw - c, hh), (-hw + c, hh), (-hw, hh - c), (-hw, -hh + c)]
-                        s.extrude([(x * 1.14, y * 1.2) for x, y in window], 0.9 + z, "trim", bevel=0)
-                        decal(s, [window], paint, z + 1.05)
+                        decal(s, [[(x * 1.14, y * 1.2) for x, y in window]], "trim", z + 0.15)
+                        decal(s, [window], paint, z + 0.3)
     top = 5.5 + 8 * level
     with s.at(z=top):
         s.box(30, 30, 3, "trim", bevel=0.8, foot=True)
@@ -635,6 +645,35 @@ def gate():
                     s.bar((-a * d, z0 + 0.5, 0.6), (b * d, z1 - 0.5, 0.6), 3.4, 2.6, "trim", up=(0, 0, 1), bevel=0)
                 with s.at(0, z1):
                     s.box(2 * b + 4.4, 4.0, 3.2, "trim", bevel=0.6)
+
+            # Over the braces: windows up its posts and across the lintel, and a line of light down each side of the way through.
+            groups = {}
+            top = 202 if q == 1 else 215
+
+            def flat(x, z, w=4.6, h=6.0):
+                k = rng.random()
+                groups.setdefault("cyan" if k < 0.34 else "magenta" if k < 0.50 else "pane", []).append((x - w / 2, z - 8, x + w / 2, z - 8 + h))
+            for z in (137.5, 146, 154.5, 163, 187, 195.4, 203.8):
+                for x in (-0.68, -0.23, 0.23, 0.68) if q % 2 else (-0.76, 0.76):
+                    if z + 6 < (top if q % 2 else 215 if (x < 0) == (q == 0) else 202) - 2:
+                        flat(x * half(z), z)
+            for x in (-0.76, -0.38, 0, 0.38, 0.76):
+                flat(x * half(177), 174)
+            for paint, boxes in groups.items():
+                panes(s, boxes, paint)
+            if q % 2 == 0:
+                for d in (-1, 1):
+                    a, b = 0.52 * half(134), 0.52 * half(169)
+                    decal(s, [[(d * (a + 0.4), 126), (d * (a + 1.7), 126), (d * (b + 1.7), 161), (d * (b + 0.4), 161)]], "cyan", 0.2)
+    for z, x0, x1 in ((169.4, -1, 1), (200, 0.45, 1), (213, -1, -0.45)):  # ledges
+        a = half(z) + 0.9
+        with s.at((x0 + x1) / 2 * a, 0, z):
+            s.box((x1 - x0) * a + (0 if x0 == -1 and x1 == 1 else 0.9), 2 * a, 2.8, "trim", bevel=0.6, foot=True)
+    for x, z in ((-9.6, 215.4), (9.8, 202.4)):  # beacons
+        with s.at(x, 0, z):
+            s.lathe([(1.7, 0), (1.3, 3.4), (0.6, 3.8), (0.6, 8.0), (1.7, 8.6), (1.7, 10.6), (0, 11.4)], 6, ["trim", "trim", "trim", "magenta", "magenta", "magenta"], bevel=0, curved=False)
+    with s.at(0, -2.0, 146):  # a cab on its way through
+        parked(s, 8.0, "cab")
     return s, dict(texture=1024, ao=12.0, roughness=0.75, metallic=0.0)
 
 
@@ -653,6 +692,20 @@ def stripes(s, x0, x1, y0, y1, n, paint="deep", z=0.12):
               for i in range(n)], paint, z)
 
 
+def fan(s):
+    """A big fan in a wall, in a FRONT frame, 15 mm across: coils glowing behind the blades, a guard over them."""
+    s.ring(14, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=0.45)
+    s.prism(14, 5.8, 0.3, "deep", bevel=0)
+    panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.5, math.sqrt(5.2 ** 2 - y * y), y + 0.5) for y in (-3.3, -1.1, 1.1, 3.3)], "warm", 0.45)
+    for _ in s.around(5, start=20):
+        with s.at(3.2, 0, 1.0, pitch=28):
+            s.box(4.8, 3.0, 0.5, "deep", top=(1, 0.8, 0, 0), bevel=0)
+    s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=0.35)
+    for yaw in (0, 90):
+        with s.at(0, 0, 3.0, yaw=yaw + 45):
+            s.box(12.6, 0.6, 0.6, "trim", bevel=0)
+
+
 def air_con():
     """A cooling unit: a big fan turning in front of its hot coils, louvres, a cowl on top and hoses down to the roof."""
     s = Shape(41)
@@ -668,18 +721,8 @@ def air_con():
         s.box(31, 3.0, 0.9, "hazard", bevel=0.3)
         stripes(s, -15.0, 14.6, -1.2, 1.2, 9, z=1.0)
 
-    # The fan: coils glowing behind the blades, a deep round mouth, a guard over it.
     with s.at(-5.6, -9.9, 10.2), s.frame(*FRONT):
-        s.ring(14, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=0.45)
-        s.prism(14, 5.8, 0.3, "deep", bevel=0)
-        panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.5, math.sqrt(5.2 ** 2 - y * y), y + 0.5) for y in (-3.3, -1.1, 1.1, 3.3)], "warm", 0.45)
-        for _ in s.around(5, start=20):
-            with s.at(3.2, 0, 1.0, pitch=28):
-                s.box(4.8, 3.0, 0.5, "deep", top=(1, 0.8, 0, 0), bevel=0)
-        s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=0.35)
-        for yaw in (0, 90):
-            with s.at(0, 0, 3.0, yaw=yaw + 45):
-                s.box(12.6, 0.6, 0.6, "trim", bevel=0)
+        fan(s)
 
     # The other half of its front: louvres over a panel of lamps.
     with s.at(9.4, -9.9, 11.6):
@@ -905,5 +948,213 @@ def hover_car():
     return s, dict(texture=512, ao=8.0, roughness=0.36, metallic=0.2, floor=False)
 
 
+# MARK: The launcher's islands
+
+def windows(s, w, h, cols, rows, pick, post=2.4, sill=2.6):
+    """A bay let into a wall in a FRONT frame, w by h, centred on the origin: dark glass in a trim frame, and pick's lit panes."""
+    s.box(w + 5, h + 5, 1.6, "trim", bevel=0, inset=[(facing((0, 0, 1)), 2.5, -0.8, "pane")])
+    with s.at(0, -h / 2, 0.8):
+        bay(s, w, h, cols, rows, pick, post=post, sill=sill, proud=0.8, stand=1.2)
+
+
+def cowl(s, r, h, lamp="cyan"):
+    """A mushroom of a vent, a line of light under its cap."""
+    s.lathe([(r * 0.8, 0), (r * 0.72, h * 0.5), (r, h * 0.56), (r, h * 0.76), (r * 0.6, h)], 10, ["trim", lamp, "wall", "wall"], bevel=0)
+
+
+def lift_pad(s, r, h):
+    """What keeps an island up, hung from the origin: a drum, its skirt and its underside lit."""
+    with s.at(z=-h):
+        s.lathe([(r * 0.72, 0), (r * 0.94, 1.0), (r * 0.94, h * 0.24), (r, h * 0.26), (r, h * 0.62), (r * 0.7, h)], 10, ["cyan", "cyan", "deep", "trim", "wall"], bevel=0)
+
+
+def landing_pad():
+    """IslandA: a landing pad that left its tower and took the engine along. The origin is the middle of its deck, which
+    is clear to 85 mm out; the rest hangs under it, in the grip of four struts."""
+    s = Shape(45)
+    s.night = 0.4
+    rng = random.Random(9)
+
+    def pick(c, r):
+        k = rng.random()
+        return "cyan" if k < 0.40 else "magenta" if k < 0.58 else "warm" if k < 0.70 else None
+
+    # The deck: a kerb round it, its plates' seams, hazard paint at the edges, a lit line under its lip.
+    with s.at(z=-12):
+        s.extrude(square(200, 36), 15, "trim", bevel=2.0, foot=True, inset=[(facing((0, 0, 1)), 7.0, -3.0, "wall")])
+    panes(s, [(-90, y - 0.6, 90, y + 0.6) for y in (-32, 32)] + [(x - 0.6, -90, x + 0.6, 90) for x in (-32, 32)], "deep", 0.12)
+    for _ in s.around(4):
+        stripes(s, -24, 24, -90, -84.5, 7, "hazard", 0.14)
+        with s.at(0, -99.4, -4.6), s.frame(*FRONT):
+            s.box(64, 9.0, 2.0, "wall", bevel=0.8)
+            stripes(s, -29, 29, -2.8, 2.8, 8, "hazard", 2.12)
+        for x in (-44, 44):
+            with s.at(x, -99.6, -4.6), s.frame(*FRONT):
+                s.box(13, 6.0, 1.4, "deep", bevel=0.5)
+                panes(s, [(-4.6, -1.3, 4.6, 1.3)], "magenta", 1.52)
+        with s.at(0, -94, -15.6):
+            s.box(116, 3.4, 3.8, "cyan", bevel=0)
+
+    # The gap under it, posts across it, and a main running round two of its sides.
+    with s.at(z=-28):
+        s.extrude(square(164, 30), 17, "deep", bevel=0)
+    for _ in s.around(4):
+        for x in (-56, -19, 19, 56):
+            with s.at(x, -83, -28):
+                s.box(9, 9, 16.6, "trim", bevel=0)
+    s.tube([(-74, -89, -30), (-74, -91, -23), (-66, -91.4, -21.5), (0, -91.4, -21.5), (34, -91.4, -21.5), (43, -90, -25), (44, -84, -36)], 3.6, "copper", sides=7, smooth=2)
+    s.tube([(89, -60, -36), (91, -52, -23), (91.4, -40, -21.5), (91.4, 34, -21.5), (90, 44, -25), (84, 45, -38)], 3.0, "hazard", sides=7, smooth=2)
+
+    # The machine room: walls that lean in to its foot, a fan or two and somebody's windows in each.
+    foot, flare, tall = 62.0, 1.22, 39.0
+    with s.at(z=-66):
+        s.extrude(square(foot * 2, 24), tall, "wall", top=flare, bevel=1.8, foot=True)
+    with s.at(z=-72):
+        s.extrude(square(foot * 2 - 6, 22), 7, "trim", bevel=1.4, foot=True)
+    lean = math.degrees(math.atan2(foot * (flare - 1), tall))
+    for q in s.around(4):
+        with s.at(0, -foot, -66, pitch=lean), s.frame(*FRONT):
+            if q % 2 == 0:
+                with s.at(-15, 20.5):
+                    windows(s, 44, 26, 3, 2, pick)
+                with s.at(27, 20.5, scale=(1.9, 1.9, 1.9)):
+                    fan(s)
+            else:
+                for x in (-27, 27):
+                    with s.at(x, 20.5, scale=(1.8, 1.8, 1.8)):
+                        fan(s)
+                with s.at(0, 20.5):
+                    windows(s, 17, 26, 1, 3, pick)
+
+    # Under it the gearing, pipes down its sides, and the engine: a lit collar and a bell you can see the fire in.
+    with s.at(z=-102):
+        s.lathe([(28, 0), (37, 5), (37, 13), (42, 14), (42, 19), (37, 20), (46, 32)], 12, ["deep", "plum", "trim", "trim", "trim", "plum"], bevel=0)
+    for i in s.around(8, start=22.5):
+        with s.at(43, 0, -99):
+            s.prism(7, 4.8 if i % 2 else 3.6, 30, "copper" if i % 2 else "deep", bevel=0)
+    with s.at(z=-140):
+        s.lathe([(0, 22), (18, 22), (32.5, 1.4), (37, 0), (39.5, 3.6), (37.5, 7), (25, 26), (25, 29), (22, 29.6), (22, 34), (30, 34.6), (31, 40)], 14,
+                ["cyan", "deep", "cyan", "trim", "trim", "wall", "trim", "trim", "cyan", "trim", "trim"], bevel=0)
+    for _ in s.around(4, start=45):
+        with s.at(0, 6.5), s.frame(*FRONT):
+            s.extrude([(116, -9), (116, -21), (98, -47), (66, -98), (50, -113), (40, -107), (54, -86), (80, -44), (88, -9)], 13, "trim", bevel=1.7, foot=True)
+        s.bar((95.0, 0, -51.7), (68.4, 0, -94.1), 4.4, 1.6, "magenta", up=(0.85, 0, -0.53), sink=0.6, bevel=0)
+
+    # What it was torn off: pipes that end in mid-air.
+    for a, r, drop, thick, paint in ((-66, 53, 26, 4.4, "copper"), (-104, 52, 40, 5.4, "deep"), (-8, 52, 34, 4.4, "rust"), (188, 53, 30, 5.0, "copper"), (84, 52, 44, 4.6, "deep")):
+        with s.at(yaw=a), s.at(r, 0, -70 - drop):
+            s.prism(8, thick, drop, paint, bevel=0)
+            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0.5, foot=True)
+
+    # On the roof, in its back corners: a cooling unit and two vents.
+    with s.at(60, 70):
+        s.box(28, 18, 10, "trim", top=0.95, bevel=1.4)
+        for x in (-6.6, 6.6):
+            with s.at(x, 0, 9.8):
+                s.prism(10, 5.6, 0.6, "deep", bevel=0)
+                for yaw in (20, 110):
+                    with s.at(yaw=yaw):
+                        s.box(10.6, 1.8, 1.0, "wall", bevel=0)
+        with s.at(0, -8.9, 4.8), s.frame(*FRONT):
+            s.box(20, 4.4, 0.9, "deep", bevel=0)
+            panes(s, [(-8, -0.9, 3.6, 0.9)], "cyan", 1.02)
+            panes(s, [(5.4, -0.9, 8, 0.9)], "magenta", 1.02)
+    for x, y, r, h in ((-54, 76, 8.5, 11), (-76, 62, 6.5, 8)):
+        with s.at(x, y):
+            cowl(s, r, h)
+    return s, dict(texture=1024, ao=14.0, roughness=0.6, metallic=0.1, floor=False)
+
+
+def torn_roof():
+    """IslandB: a corner torn off a tower, still lived in. Its storeys hang under the roof, each smaller than the last,
+    three lift pads hold it up, and somebody's car is still in the garage. The deck is clear to 80 mm out."""
+    s = Shape(46)
+    s.night = 0.4
+    rng = random.Random(17)
+
+    def pick(c, r):
+        k = rng.random()
+        return "cyan" if k < 0.34 else "magenta" if k < 0.56 else "warm" if k < 0.72 else None
+
+    # The roof: no two of its edges alike.
+    rim = [(-94, -52), (-62, -86), (36, -94), (92, -60), (99, 22), (60, 86), (-30, 97), (-97, 48)]
+    with s.at(z=-10):
+        s.extrude(rim, 13, "trim", bevel=2.0, foot=True, inset=[(facing((0, 0, 1)), 6.5, -3.0, "teal")])
+    with s.at(z=-18):
+        s.extrude([(x * 0.93, y * 0.93) for x, y in rim], 9, "deep", bevel=0)
+    panes(s, [(-88, y - 0.6, 88, y + 0.6) for y in (-22, 26)] + [(-34.6, -84, -33.4, 86), (27.4, -86, 28.6, 82)], "deep", 0.12)
+    with s.at(-16, -88.6, -3.4, yaw=-4.7), s.frame(*FRONT):
+        s.box(70, 8.0, 2.6, "teal", bevel=0.8)
+        stripes(s, -32, 32, -2.5, 2.5, 9, "hazard", 2.72)
+
+    # First storey: a row of big windows, and who's home.
+    with s.at(-2, 2, -52):
+        s.extrude(square(150, 14, 128), 36, "plum", bevel=1.8, foot=True)
+    with s.at(-2, 2, -58):
+        s.extrude(square(158, 16, 136), 7, "trim", bevel=1.4, foot=True)
+    with s.at(-2, -62, -33.5), s.frame(*FRONT):
+        lit = ["warm", None, "cyan", "magenta", "warm"]
+        windows(s, 120, 23, 5, 1, lambda c, r: lit[c], post=4.0)
+        for c, who, size in ((0, "robot", 17), (2, "cat", 14), (4, "plant", 16)):
+            sitter(s, who, size, (c - 2) * 24.0, -10.4, 1.1)
+    with s.at(yaw=180), s.at(2, -66, -33.5), s.frame(*FRONT):
+        windows(s, 112, 23, 5, 1, pick, post=4.0)
+    for side, x in ((1, 73), (-1, 77)):
+        with s.at(yaw=90 * side), s.at(2 * side, -x, -33.5), s.frame(*FRONT):
+            windows(s, 84, 23, 4, 1, pick, post=4.0)
+
+    # Second storey, set off to the left; the garage on its right.
+    with s.at(-20, 4, -90):
+        s.extrude(square(110, 12, 100), 34, "wall", bevel=1.6, foot=True)
+    with s.at(-20, 4, -95):
+        s.extrude(square(116, 14, 106), 6, "trim", bevel=1.2, foot=True)
+    with s.at(-20, -46, -74), s.frame(*FRONT):
+        windows(s, 80, 24, 5, 2, pick)
+    with s.at(yaw=180), s.at(20, -54, -74), s.frame(*FRONT):
+        windows(s, 80, 24, 5, 2, pick)
+    with s.at(yaw=-90), s.at(-4, -75, -74), s.frame(*FRONT):
+        windows(s, 72, 24, 4, 2, pick)
+    with s.at(34, -8, -74), s.frame(*RIGHT):
+        s.box(46, 28, 11, "trim", bevel=1.6, inset=[(facing((0, 0, 1)), 3.4, -10.0, "deep")])
+        panes(s, [(-18.5, -7, 18.5, 9.6)], "warm", 1.15)
+        with s.at(0, -10.4, 9.0), s.frame((1, 0, 0), (0, 0, -1), (0, 1, 0)):
+            parked(s, 17, "cab")
+
+    # Third, and the stump of the lift shaft.
+    with s.at(-28, 4, -118):
+        s.extrude(square(72, 10, 64), 25, "teal", bevel=1.5, foot=True)
+    for yaw, x, d in ((0, -28, 28), (180, 28, 36)):
+        with s.at(yaw=yaw), s.at(x, -d, -105), s.frame(*FRONT):
+            windows(s, 46, 12, 3, 1, pick)
+    with s.at(-28, 4, -126):
+        s.extrude(square(56, 9, 50), 9, "trim", bevel=1.4, foot=True)
+
+    # Lift pads under the overhang.
+    for x, y in ((-86, -22), (88, -18), (8, 86)):
+        with s.at(x, y, -16):
+            lift_pad(s, 13, 26)
+
+    # Pipes: down the front, a loop round the garage, and what's left of the mains.
+    s.tube([(-62, -60, -54), (-64, -58, -66), (-64, -51, -78), (-63, -48, -92), (-56, -36, -106), (-44, -26, -112)], 4.4, "rust", sides=7, smooth=2)
+    s.tube([(62, -44, -54), (64, -44, -70), (64, -42, -96), (56, -38, -110), (36, -30, -114), (2, -20, -112)], 5.0, "copper", sides=7, smooth=2)
+    s.tube([(86, -30, -20), (82, -46, -46), (62, -54, -70), (35, -45, -64)], 1.9, "deep", sides=5, smooth=3)
+    for x, y, drop, thick, paint in ((-44, -6, 22, 4.6, "copper"), (-26, 12, 32, 6.0, "deep"), (-12, -8, 16, 4.0, "rust")):
+        with s.at(x, y, -124 - drop):
+            s.prism(8, thick, drop, paint, bevel=0)
+            s.prism(8, thick + 1.6, 4.2, "trim", bevel=0.5, foot=True)
+            with s.at(z=6.0):
+                s.prism(8, thick + 0.5, 2.6, "magenta", bevel=0)
+
+    # On the roof, at its back edge: a skylight and a vent.
+    with s.at(54, 56, yaw=-32):
+        s.box(28, 18, 4.0, "trim", bevel=1.0, inset=[(facing((0, 0, 1)), 2.4, -0.8, "pane")])
+        panes(s, [(-10.4, -5.4, -0.8, 5.4), (0.8, -5.4, 10.4, 5.4)], "cyan", 3.4)
+    for x, y, r, h in ((-46, 76, 9, 12), (-68, 58, 6.5, 8)):
+        with s.at(x, y):
+            cowl(s, r, h, "magenta")
+    return s, dict(texture=1024, ao=14.0, roughness=0.6, metallic=0.1, floor=False)
+
+
 MODELS = {"Skyline1": spire, "Skyline2": twins, "Skyline3": globe, "Skyline4": capsules, "Skyline5": gate,
-          "PropAirCon": air_con, "PropPipes": pipes, "PropStreetLamp": street_lamp, "PropHoverCar": hover_car}
+          "PropAirCon": air_con, "PropPipes": pipes, "PropStreetLamp": street_lamp, "PropHoverCar": hover_car,
+          "IslandA": landing_pad, "IslandB": torn_roof}
