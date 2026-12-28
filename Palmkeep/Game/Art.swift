@@ -12,9 +12,9 @@ enum Art {
     /// optional): the game asks `has(_:)` and falls back.
     static let names = ["Core", "Wreck", "Gnawling", "Brute", "KiteRaider", "Warlord", "Digger",
                         "GunTower", "EnemyTower", "Archer", "Warden", "Shadow",
-                        "Mech", "Soldier", "Turret", "EnemyCore",
+                        "Mech", "Soldier", "Crawler", "Turret", "EnemyCore",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: the slingshot and its rocks, the armour on your arm, supply crates, hatch rims, the sniper's
+    /// Props the game uses: the slingshot and its rocks, supply crates, hatch rims, the sniper's
     /// uplink, drop pods, the launcher map's platforms.
     static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate", "HatchRim",
                             "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
