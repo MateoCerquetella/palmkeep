@@ -1,0 +1,485 @@
+"""Paint for the arenas' floors. own_arena.py models a floor and measures it from straight above: which way every spot faces,
+how deep and how sheltered it lies, which part it belongs to. This gives it metal, wear, water and shine, and saves the
+pictures the game wants. Only numpy and OpenImageIO, so trying another paint needs no Blender:
+
+    <Blender's python> tools/assets/arena_paint.py <folder with heights.npz> <out folder> heights [size]
+"""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+SPAN = 720.0  # mm across the picture, both ways
+
+# What a floor is made of: colour (linear), roughness, how readily its edges wear bright, and its grain.
+PAINTS = {
+    "pit": ((0.016, 0.017, 0.020), 0.72, 0.0, None),          # what you see down a gap
+    "screw": ((0.210, 0.212, 0.218), 0.26, 0.2, "turned"),
+    # Chrome Heights
+    "satin": ((0.108, 0.113, 0.123), 0.31, 0.7, "brushed"),
+    "pale": ((0.176, 0.170, 0.162), 0.27, 0.7, "brushed"),    # a warmer metal, next to all that blue
+    "anodised": ((0.040, 0.043, 0.051), 0.37, 0.8, "blasted"),
+    "grip": ((0.060, 0.063, 0.071), 0.46, 0.8, "blasted"),
+    "inlay": ((0.262, 0.243, 0.212), 0.14, 0.0, "polished"),
+    "pane": ((0.007, 0.009, 0.013), 0.045, 0.0, None),
+    "fin": ((0.092, 0.095, 0.102), 0.34, 0.9, "blasted"),
+    # Neon Docks
+    "deck": ((0.078, 0.094, 0.108), 0.50, 0.9, "blasted"),    # paint on heavy plate
+    "patch": ((0.070, 0.080, 0.089), 0.50, 0.9, "blasted"),
+    "treadplate": ((0.128, 0.132, 0.138), 0.40, 0.9, "blasted"),
+    "worn": ((0.112, 0.112, 0.116), 0.40, 1.0, "blasted"),    # steel with hardly any paint left
+    "bead": ((0.090, 0.092, 0.096), 0.42, 0.6, None),
+    # The Core
+    "armour": ((0.122, 0.118, 0.116), 0.36, 0.9, "blasted"),
+    "scorched": ((0.090, 0.087, 0.086), 0.44, 0.8, "blasted"),
+    "ribbed": ((0.080, 0.077, 0.077), 0.44, 0.8, "blasted"),
+    "rail": ((0.135, 0.132, 0.130), 0.32, 0.9, "blasted"),
+    "bolt": ((0.160, 0.156, 0.152), 0.30, 0.5, "turned"),
+    "cable": ((0.030, 0.029, 0.030), 0.55, 0.0, None),
+    "ember": ((0.060, 0.034, 0.016), 0.45, 0.0, None),        # the cable that glows
+}
+BARE = np.array((0.285, 0.285, 0.290), np.float32)  # metal with nothing left on it
+
+
+# MARK: Tools
+
+def span(v, a, b):
+    """0 at a, 1 at b, smooth at both ends (a may be the larger)."""
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def enlarge(a, k):
+    """k times as many pixels each way, blended."""
+    if k == 1:
+        return a
+    for axis in (0, 1):
+        n = a.shape[axis]
+        at = np.clip((np.arange(n * k, dtype=np.float32) + 0.5) / k - 0.5, 0, n - 1)
+        i = np.minimum(at.astype(np.int32), n - 2)
+        f = (at - i).astype(np.float32)
+        f = f[:, None] if axis == 0 else f[None]
+        a = np.take(a, i, axis) * (1 - f) + np.take(a, i + 1, axis) * f
+    return a
+
+
+def shrink(a, k):
+    """The mean of every k x k pixels."""
+    h, w = a.shape[0] // k, a.shape[1] // k
+    return a.reshape(h, k, w, k, *a.shape[2:]).mean((1, 3), dtype=np.float32)
+
+
+def blur(a, r):
+    """Softened over about r pixels."""
+    r = max(1, int(round(r)))
+    for axis in (0, 1):
+        for _ in range(2):
+            wide = np.pad(a, [(r + 1, r) if k == axis else (0, 0) for k in (0, 1)], mode="edge")
+            c = np.cumsum(wide, axis=axis, dtype=np.float64)
+            n = c.shape[axis]
+            a = ((np.take(c, np.arange(2 * r + 1, n), axis) - np.take(c, np.arange(0, n - 2 * r - 1), axis)) / (2 * r + 1)).astype(np.float32)
+    return a
+
+
+def clouds(u, v, seed, wrap=256):
+    """Smooth random values (0-1) over a plane, one per unit cell, blended."""
+    table = np.random.default_rng(seed).random((wrap, wrap), np.float32)
+    iu, iv = np.floor(u), np.floor(v)
+    fu, fv = (u - iu).astype(np.float32), (v - iv).astype(np.float32)
+    iu, iv = iu.astype(np.int32) % wrap, iv.astype(np.int32) % wrap
+    fu, fv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
+    ju, jv = (iu + 1) % wrap, (iv + 1) % wrap
+    low = table[iv, iu] * (1 - fu) + table[iv, ju] * fu
+    return low * (1 - fv) + (table[jv, iu] * (1 - fu) + table[jv, ju] * fu) * fv
+
+
+def write(path, a):
+    """A picture out of values 0-1, as it stands: no colour space, no chroma lost."""
+    import OpenImageIO as oiio
+    a = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
+    a = a[..., None] if a.ndim == 2 else a
+    spec = oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], "uint8")
+    spec.attribute("Compression", "jpeg:94")
+    spec.attribute("jpeg:subsampling", "4:4:4")
+    f = oiio.ImageOutput.create(path)
+    if not (f and f.open(path, spec) and f.write_image(np.ascontiguousarray(a)) and f.close()):
+        raise RuntimeError(f"can't write {path}: {oiio.geterror()}")
+    print(f"WROTE {os.path.basename(path)}  {a.shape[1]} x {a.shape[0]}  {os.path.getsize(path) // 1024} KB")
+
+
+def srgb(v):
+    v = np.clip(v, 0, 1)
+    return np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
+
+
+# MARK: The measured floor
+
+class Ground:
+    """What own_arena.measure found, twice as fine as the finished picture. x to the right, y up the picture (mm)."""
+
+    def __init__(self, path, size):
+        d = np.load(path)
+        self.part, self.paint = d["part"], d["paint"]
+        k = max(1, self.part.shape[0] // (2 * size))  # a small try-out of a big measurement
+        self.part, self.paint = self.part[::k, ::k], self.paint[::k, ::k]
+        self.nx, self.ny = (d[a][::k, ::k].astype(np.float32) / 32767 for a in ("nx", "ny"))
+        self.z = d["z"][::k, ::k].astype(np.float32) / 1000
+        n = self.n = self.part.shape[0]
+        self.size, self.mm = n // 2, SPAN / n
+        about = json.loads(str(d["about"]))
+        self.names, self.parts = about["paints"], about["parts"]
+        ao = d["ao"].astype(np.float32) / 255
+        while ao.shape[0] > n:
+            ao = shrink(ao, 2)
+        ao = np.stack([enlarge(ao[..., i], n // ao.shape[0]) for i in range(3)], -1)
+        self.open, self.tight, self.edge = ao[..., 0], ao[..., 1], 1 - ao[..., 2]
+        line = ((np.arange(n, dtype=np.float32) + 0.5) * self.mm - SPAN / 2)
+        self.x, self.y = np.broadcast_to(line[None], (n, n)), np.broadcast_to(-line[:, None], (n, n))
+        self.rng = np.random.default_rng(5)
+        self.borders()
+
+    def of(self, key, other=0.0):
+        """A number every part has (or other), spread over its pixels."""
+        return np.array([p.get(key, other) for p in self.parts], np.float32)[self.part]
+
+    def each(self, seed, spread=1.0):
+        """A random number for every part, spread over its pixels."""
+        return (np.random.default_rng(seed).normal(0, spread, len(self.parts)).clip(-2 * spread, 2 * spread).astype(np.float32))[self.part]
+
+    def noise(self, cell, octaves=4, seed=0, along=None, stretch=1.0, keep=0.5):
+        """Clouds within clouds round 0.5, the biggest cell mm across. Drawn out stretch times along an angle
+        (degrees: a number, or one for every pixel)."""
+        k = 1
+        if not isinstance(along, np.ndarray):
+            k = int(np.clip(2 ** math.floor(math.log2(max(1.0, cell / 2 ** (octaves - 1) / self.mm / 3))), 1, 8))
+        x, y = (self.x[::k, ::k] + (k - 1) / 2 * self.mm, self.y[::k, ::k] - (k - 1) / 2 * self.mm)
+        if along is not None:
+            a = np.radians(along)
+            c, s = np.cos(a), np.sin(a)
+            x, y = (x * c + y * s) / stretch, y * c - x * s
+        out, weight, total = 0.0, 1.0, 0.0
+        for o in range(octaves):
+            f = 2 ** o / cell
+            out = out + weight * clouds(x * f + 17.3 * o + 0.37 * seed, y * f - 9.1 * o + 0.71 * seed, 1000 * seed + o)
+            total, weight = total + weight, weight * keep
+        return enlarge((out / total).astype(np.float32), k)
+
+    def borders(self):
+        """How far it is to a plate's edge (mm, 99 for what isn't one), and which way."""
+        n = self.n
+        self.rim, self.ex, self.ey = np.full((n, n), 99, np.float32), np.zeros((n, n), np.float32), np.zeros((n, n), np.float32)
+        for i, p in enumerate(self.parts):
+            if "loops" not in p:
+                continue
+            outer = np.array(p["loops"][0])
+            lo, hi = outer.min(0), outer.max(0)
+            a, b = (int(np.clip((v + SPAN / 2) / self.mm, 0, n)) for v in (lo[0], hi[0] + self.mm))
+            c, d = (int(np.clip((SPAN / 2 - v) / self.mm, 0, n)) for v in (hi[1], lo[1] - self.mm))
+            mine = self.part[c:d, a:b] == i
+            if not mine.any():
+                continue
+            x, y = self.x[c:d, a:b][mine], self.y[c:d, a:b][mine]
+            best, bx, by = np.full(x.shape, 99.0 ** 2, np.float32), np.zeros_like(x), np.zeros_like(x)
+            for loop in p["loops"]:
+                loop = np.array(loop, np.float32)
+                for p0, p1 in zip(loop, np.roll(loop, -1, 0)):
+                    e = p1 - p0
+                    t = np.clip(((x - p0[0]) * e[0] + (y - p0[1]) * e[1]) / max(1e-6, float(e @ e)), 0, 1)
+                    dx, dy = p0[0] + t * e[0] - x, p0[1] + t * e[1] - y
+                    q = dx * dx + dy * dy
+                    near = q < best
+                    best[near], bx[near], by[near] = q[near], dx[near], dy[near]
+            r = np.sqrt(best)
+            self.rim[c:d, a:b][mine] = r
+            self.ex[c:d, a:b][mine], self.ey[c:d, a:b][mine] = bx / np.maximum(r, 1e-3), by / np.maximum(r, 1e-3)
+
+    def lines(self, n, seed, length, width, bend=0.0, where=None):
+        """Scratches: n thin strokes of random length (mm, from and to) thrown over the floor."""
+        rng, out = np.random.default_rng(seed), np.zeros((self.n, self.n), np.float32)
+        for _ in range(n):
+            x0, y0, a = rng.uniform(-SPAN / 2, SPAN / 2), rng.uniform(-SPAN / 2, SPAN / 2), rng.uniform(0, 2 * math.pi)
+            long, wide, hard, curve = rng.uniform(*length), rng.uniform(*width), rng.uniform(0.35, 1), rng.normal(0, 1) * bend
+            half = long / 2 + 2 + abs(curve) * long ** 2 / 4
+            i, j = (int(np.clip((v + SPAN / 2) / self.mm, 0, self.n)) for v in (x0 - half, x0 + half))
+            k, m = (int(np.clip((SPAN / 2 - v) / self.mm, 0, self.n)) for v in (y0 + half, y0 - half))
+            if i >= j or k >= m:
+                continue
+            x, y = self.x[k:m, i:j] - x0, self.y[k:m, i:j] - y0
+            t, s = x * math.cos(a) + y * math.sin(a), y * math.cos(a) - x * math.sin(a)
+            s = s - curve * t * t
+            on = np.clip(1.2 - np.abs(s) / wide, 0, 1) * np.clip((long / 2 - np.abs(t)) / (long * 0.2), 0, 1)
+            np.maximum(out[k:m, i:j], on * hard, out=out[k:m, i:j])
+        return out if where is None else out * where
+
+
+class Skin:
+    """The pictures in the making: colour (linear), roughness, and how far every spot leans to the right (p) and up (q)."""
+
+    def __init__(self, g):
+        self.g = g
+        look = [PAINTS.get(n, PAINTS["pit"]) for n in g.names]
+        self.rgb = np.array([p[0] for p in look], np.float32)[g.paint]
+        self.rough = np.array([p[1] for p in look], np.float32)[g.paint]
+        self.chip = np.array([p[2] for p in look], np.float32)[g.paint]
+        self.grain = {k: np.isin(g.paint, [i for i, p in enumerate(look) if p[3] == k]) for k in ("brushed", "blasted", "polished", "turned")}
+        up = np.sqrt(np.clip(1 - g.nx ** 2 - g.ny ** 2, 0.06, 1))
+        self.p, self.q = g.nx / up, g.ny / up
+        self.glow = None
+
+    def shade(self, k):
+        self.rgb *= k[..., None]
+
+    def mix(self, m, colour, rough=None):
+        """Another colour (and shine) as far as m says."""
+        self.rgb += (np.asarray(colour, np.float32) - self.rgb) * m[..., None]
+        if rough is not None:
+            self.rough += (rough - self.rough) * m
+
+    def lean(self, p, q):
+        self.p += p
+        self.q += q
+
+    def is_(self, *paints):
+        return np.isin(self.g.paint, [i for i, n in enumerate(self.g.names) if n in paints])
+
+    # What every floor goes through
+
+    def metal(self, tilt=0.011, roll=0.030, wave=0.0, tone=0.07):
+        """Plates as they are when people have made them: each its own shade and leaning its own way by a fraction of a
+        degree, rolled off a little at the edges, with the grain of whatever finished them. The grain is colour and shine
+        only: leaning less than half a degree falls between two steps of an 8-bit picture and comes out as blocks."""
+        g = self.g
+        self.shade(1 + g.each(1, tone))
+        self.rough *= 1 + g.each(2, 0.07)
+        soft = np.exp(-g.rim / 4.5) * roll
+        self.lean(g.each(3, tilt) + g.ex * soft, g.each(4, tilt) + g.ey * soft)
+        if wave:
+            sheet = g.noise(120, 2, 21)
+            self.lean(np.gradient(sheet, axis=1) / g.mm * 120 * wave, -np.gradient(sheet, axis=0) / g.mm * 120 * wave)
+        angle = g.of("angle")
+        lines = g.noise(0.72, 1, 22, along=angle, stretch=60) - 0.5
+        on = self.grain["brushed"].astype(np.float32) + 0.35 * self.grain["polished"]
+        self.shade(1 + on * 0.17 * lines)
+        self.rough += on * 0.05 * lines
+        grit, more = g.noise(0.8, 2, 24) - 0.5, g.noise(0.8, 2, 25) - 0.5
+        on = self.grain["blasted"].astype(np.float32)
+        self.shade(1 + on * 0.18 * grit)
+        self.lean(on * 0.07 * grit, on * 0.07 * more)
+
+    def grooves(self):
+        """A fine line milled along a plate's outline, as far in as the plate says (groove, mm)."""
+        g = self.g
+        deep = g.of("groove")
+        d = np.where(deep > 0, g.rim - deep, 99)
+        wall = (np.abs(d) < 0.62) & (np.abs(d) > 0.18)
+        steep = 0.62 * np.sign(d) * wall
+        self.lean(g.ex * steep, g.ey * steep)
+        self.shade(1 - 0.62 * (1 - span(np.abs(d), 0.25, 0.75)))
+        lip = np.exp(-((np.abs(d) - 0.95) / 0.28) ** 2)
+        self.shade(1 + 0.28 * lip)
+
+    def tread(self):
+        """Raised patterns underfoot, in the fields made for them (a part says which, how far apart and which way)."""
+        g = self.g
+        field = self.is_("grip", "treadplate", "ribbed")
+        pitch, a = g.of("pitch", 3.0), np.radians(g.of("angle"))
+        u, v = (g.x * np.cos(a) + g.y * np.sin(a)) / pitch, (g.y * np.cos(a) - g.x * np.sin(a)) / pitch
+        rib = field & (g.of("kind") == 0)
+        # Ribs: flat on top, a flank either side.
+        t = np.abs((v % 1) - 0.5) * 2
+        side = np.sign((v % 1) - 0.5)
+        flank = ((t > 0.42) & (t < 0.68)).astype(np.float32)
+        top = 1 - span(t, 0.42, 0.68)
+        steep = rib * flank * side * 0.55
+        self.lean(-np.sin(a) * steep, np.cos(a) * steep)
+        self.shade(1 + rib * (0.42 * top - 0.30))
+        self.rough -= rib * top * 0.10
+        # Studs: round, every other row shifted.
+        stud = field & (g.of("kind") == 1)
+        row = np.floor(v)
+        du, dv = ((u + 0.5 * (row % 2)) % 1) - 0.5, (v % 1) - 0.5
+        r = np.sqrt(du * du + dv * dv) + 1e-4
+        flank = ((r > 0.17) & (r < 0.30)).astype(np.float32) * stud * 0.6
+        lu, lv = du / r * flank, dv / r * flank
+        self.lean(np.cos(a) * lu - np.sin(a) * lv, np.sin(a) * lu + np.cos(a) * lv)
+        top = 1 - span(r, 0.17, 0.30)
+        self.shade(1 + stud * (0.55 * top - 0.16))
+        self.rough -= stud * top * 0.12
+        # Tread plate: short bars, each at right angles to the next.
+        bar = field & (g.of("kind") == 2)
+        i, j = np.floor(u), np.floor(v)
+        du, dv = (u % 1) - 0.5, (v % 1) - 0.5
+        turn = np.where((i + j) % 2 == 0, 1.0, -1.0).astype(np.float32) * 0.7071
+        s, t = (du + turn / 0.7071 * dv) * 0.7071, (dv - turn / 0.7071 * du) * 0.7071
+        r = np.sqrt((s / 0.46) ** 2 + (t / 0.15) ** 2) + 1e-4
+        flank = ((r > 0.62) & (r < 1.0)).astype(np.float32) * bar * 0.5
+        lt = np.sign(t) * flank
+        self.lean((np.cos(a) * -turn - np.sin(a) * 0.7071) * lt, (np.sin(a) * -turn + np.cos(a) * 0.7071) * lt)
+        top = 1 - span(r, 0.6, 1.0)
+        self.shade(1 + bar * (0.50 * top - 0.12))
+        self.rough -= bar * top * 0.10
+        # Weld: ripples, one behind the other.
+        bead = self.is_("bead")
+        t = (u * pitch) / 1.25 + 1.1 * ((g.y * np.cos(a) - g.x * np.sin(a) - self.middle()) / 1.7) ** 2
+        ripple = ((t % 1) - 0.35) * bead * 0.42
+        self.lean(np.cos(a) * ripple, np.sin(a) * ripple)
+        self.shade(1 + ripple * 0.7)
+
+    def middle(self):
+        """How far across its own direction every part's middle lies (mm)."""
+        g = self.g
+        a = np.radians(np.array([p.get("angle", 0) for p in g.parts], np.float32))
+        x, y = (np.array([p.get(k, 0) for p in g.parts], np.float32) for k in ("x", "y"))
+        return (y * np.cos(a) - x * np.sin(a))[g.part]
+
+    def worn(self, amount=1.0, grime=1.0):
+        """Edges rubbed bright, dirt in the corners."""
+        g = self.g
+        chips = span(g.noise(6.5, 4, 31), 0.40, 0.62)
+        long = span(g.noise(46, 3, 32), 0.36, 0.60)
+        m = np.clip(g.edge * 2.3, 0, 1) * self.chip * (0.30 + 0.45 * chips + 0.45 * long * chips) * amount
+        self.mix(np.clip(m, 0, 0.95), BARE, 0.24)
+        dirt = np.clip((1 - g.tight) * 1.1, 0, 1) * (0.55 + 0.45 * span(g.noise(20, 4, 33), 0.35, 0.65)) * grime
+        self.mix(np.clip(dirt, 0, 0.9) * 0.75, (0.020, 0.019, 0.019), 0.72)
+
+    def shelter(self):
+        """Contact shading: what the sky can't reach is darker, never black."""
+        g = self.g
+        self.shade((0.30 + 0.70 * span(g.open, 0.10, 0.98)) * (0.52 + 0.48 * span(g.tight, 0.15, 0.96)))
+
+    def save(self, name, out):
+        g = self.g
+        os.makedirs(out, exist_ok=True)
+        rgb, rough = shrink(self.rgb, 2), shrink(self.rough, 2)
+        k = 1 / np.sqrt(1 + self.p ** 2 + self.q ** 2)
+        n = np.stack([shrink(self.p * k, 2), shrink(self.q * k, 2), shrink(k, 2)], -1)
+        # Where the surface turns within a millimetre its glints would crawl as the player moves: rougher there, by as much
+        # as the directions spread.
+        mean = np.sqrt(sum(blur(n[..., i], 0.45 / (2 * g.mm)) ** 2 for i in range(3)))
+        spread = np.clip((1 - mean) / np.maximum(mean, 0.2) - 0.0015, 0, 0.12)
+        rough = np.clip((np.clip(rough, 0.03, 1) ** 4 + 1.2 * spread) ** 0.25, 0.03, 0.9)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        light = rgb @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+        middle = light[:, g.size // 6: -g.size // 6]
+        print(f"LIGHT {name}: albedo {light.mean():.3f} on average ({middle.mean():.3f} on the usual board), 1% darker than "
+              f"{np.quantile(light, 0.01):.3f}, 1% lighter than {np.quantile(light, 0.99):.3f}, brightest {light.max():.3f}; "
+              f"roughness {rough.mean():.2f} ({np.quantile(rough, 0.02):.2f} to {np.quantile(rough, 0.98):.2f})")
+        write(os.path.join(out, f"deck_{name}_albedo.jpg"), srgb(rgb))
+        write(os.path.join(out, f"deck_{name}_normal.jpg"), n * 0.5 + 0.5)
+        write(os.path.join(out, f"deck_{name}_rough.jpg"), shrink(rough, 2))
+        if self.glow is not None:
+            write(os.path.join(out, f"deck_{name}_glow.jpg"), srgb(shrink(self.glow, 4)))
+
+
+# MARK: The floors
+
+def heights(g):
+    """Clean and expensive: satin plates, polished inlays, black glass."""
+    s = Skin(g)
+    s.metal(tilt=0.012, roll=0.030, tone=0.055)
+    s.grooves()
+    s.tread()
+    # Where feet and wheels go it's rubbed smoother; elsewhere a breath of dust.
+    walked = span(g.noise(170, 2, 41), 0.40, 0.62)
+    s.rough += (0.035 - 0.06 * walked) * (s.chip > 0)
+    s.worn(0.7, 0.8)
+    s.mix(g.lines(170, 42, (6, 40), (0.09, 0.20), 0.0015) * 0.28 * (s.chip > 0.3), BARE, 0.30)
+    s.shelter()
+    return s
+
+
+# Where the rain stands on the docks: x, y (mm), half its length and width, which way it lies, how deep.
+PUDDLES = [(-96, -108, 74, 40, 12, 1.0), (118, -262, 86, 46, -14, 1.0), (62, 76, 58, 34, 24, 0.9), (-150, 262, 80, 44, 8, 1.0), (186, 176, 62, 40, -30, 0.95)]
+
+
+def docks(g):
+    """A cargo deck at night, after rain: heavy paint scuffed to the primer and the steel, rust at its bolts, puddles."""
+    s = Skin(g)
+    s.metal(tilt=0.009, roll=0.022, wave=0.012, tone=0.09)
+    s.tread()
+    coat = s.is_("deck", "patch", "treadplate").astype(np.float32)
+    # The paint has faded and been touched up.
+    s.shade(1 + coat * 0.42 * (g.noise(150, 4, 51) - 0.5))
+    fresh = span(g.each(52), 0.55, 0.75) * s.is_("deck", "patch")
+    s.mix(0.45 * fresh, (0.060, 0.082, 0.102), 0.42)
+    # Things get dragged over it, mostly the way the plates lie: long rubs of dark rubber, pale scrapes.
+    drag = span(g.noise(9, 3, 53, along=3.0, stretch=11), 0.55, 0.78) * span(g.noise(95, 2, 54), 0.42, 0.68)
+    s.mix(0.30 * drag * coat, (0.034, 0.035, 0.038), 0.58)
+    # Paint gone, down to the primer or to the steel: along edges and round what stands up, in small flakes.
+    near = np.exp(-g.rim / 2.6) + 0.8 * span(blur(g.edge, 2.0 / g.mm), 0.02, 0.20)
+    flake, busy = g.noise(7.5, 4, 55, keep=0.6), span(g.noise(120, 4, 56, keep=0.6), 0.47, 0.66)
+    gone = flake + 0.13 * near + 0.15 * busy - 0.045
+    s.mix(coat * span(gone, 0.715, 0.735) * 0.75, (0.066, 0.045, 0.036), 0.62)
+    bare = coat * span(gone + 0.05 * (g.noise(3.2, 2, 60) - 0.5), 0.745, 0.765)
+    s.mix(bare, (0.142, 0.140, 0.138), 0.36)
+    s.worn(0.85, 1.0)
+    marks = g.lines(520, 57, (4, 46), (0.12, 0.30), 0.0012)
+    s.mix(marks * (0.20 + 0.35 * busy) * s.chip, BARE, 0.34)
+    # Rust: round the bolts, here and there along the welds.
+    spots = blur(s.is_("screw").astype(np.float32), 1.5 / g.mm) * 1.8 + 0.55 * blur(s.is_("bead").astype(np.float32), 1.2 / g.mm)
+    rust = np.clip(spots, 0, 1) * span(g.noise(21, 4, 58), 0.52, 0.70)
+    s.mix(0.50 * rust, (0.090, 0.041, 0.021), 0.74)
+    s.shelter()
+    # Rain. It lies where the deck dips, runs into what's lower and leaves out what stands up.
+    level = np.full_like(g.z, -9)
+    for x, y, a, b, turn, deep in PUDDLES:
+        c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        u, v = ((g.x - x) * c + (g.y - y) * d) / a, ((g.y - y) * c - (g.x - x) * d) / b
+        level = np.maximum(level, deep * (1.15 - u * u - v * v))
+    depth = level + 2.7 * (g.noise(46, 5, 59) - 0.5) - np.clip(g.z, -0.5, 1) * 1.1 - 0.50
+    wet, damp = span(depth, 0.0, 0.08), span(depth + 0.5 * (g.noise(6, 3, 70) - 0.5), -0.22, -0.10)
+    s.shade(1 - 0.24 * damp - 0.16 * wet)
+    s.rough += (0.30 - s.rough) * 0.75 * damp * (1 - wet)
+    s.rough += (0.045 - s.rough) * wet
+    s.p, s.q = s.p * (1 - 0.985 * wet), s.q * (1 - 0.985 * wet)
+    skin = wet * (1 - span(depth, 0.06, 0.30)) * 0.10  # the water curls up at its edge
+    s.lean(-skin * np.gradient(depth, axis=1) / g.mm * 4, skin * np.gradient(depth, axis=0) / g.mm * 4)
+    return s
+
+
+def core(g):
+    """The floor over a reactor: steel that has been hot, blue and bronze near the shaft, soot blown outward from it."""
+    s = Skin(g)
+    s.metal(tilt=0.011, roll=0.028, tone=0.08)
+    s.grooves()
+    s.tread()
+    r, way = np.hypot(g.x, g.y), np.degrees(np.arctan2(g.y, g.x))
+    s.worn(0.85, 1.0)
+    steel = (s.chip > 0).astype(np.float32)
+    # Heat: what steel turns as it gets hot, straw, bronze, violet, blue, the hottest inside.
+    heat = 1 - span(r + 46 * (g.noise(70, 4, 61) - 0.5) + 9 * g.each(62), 60, 185)
+    for at, wide, colour in ((0.22, 0.20, (0.150, 0.112, 0.062)), (0.50, 0.17, (0.128, 0.074, 0.052)), (0.72, 0.13, (0.086, 0.064, 0.092)), (0.96, 0.17, (0.056, 0.076, 0.118))):
+        s.mix(steel * np.exp(-((heat - at) / wide) ** 2) * 0.62, colour, None)
+    s.rough -= steel * 0.06 * heat
+    # Soot, in long tongues away from the shaft.
+    polar = clouds(way / 5.5 + 64, r / 95, 63) * 0.5 + clouds(way / 2.1 + 171, r / 48 + 7, 64) * 0.3 + clouds(way / 0.9 + 400, r / 26 + 3, 65, 512) * 0.2
+    soot = span(polar + 0.30 * (1 - span(r, 60, 250)) - 0.10, 0.36, 0.80) * (1 - span(r, 90, 330))
+    s.mix(0.62 * soot, (0.017, 0.016, 0.016), 0.66)
+    stain = span(g.noise(64, 4, 66), 0.50, 0.72)
+    s.shade(1 - 0.22 * stain * steel)
+    s.mix(g.lines(240, 67, (5, 40), (0.10, 0.26), 0.0015) * 0.32 * s.chip, BARE, 0.32)
+    s.shelter()
+    # The light under the grates: the hot cable, and what it throws on the duct round it. Fainter further out.
+    ember = s.is_("ember").astype(np.float32)
+    near = blur(ember, 1.6 / g.mm)
+    deep = span(g.z, -0.15, -0.9)
+    fade = 0.35 + 0.65 * (1 - span(r, 70, 330))
+    beat = 0.75 + 0.5 * (g.noise(24, 2, 68) - 0.5)
+    s.glow = ((0.34 * ember + 0.24 * near * deep + 0.07 * blur(ember, 3.2 / g.mm)) * fade * beat)[..., None] * np.array((1.0, 0.40, 0.085), np.float32)
+    return s
+
+
+FLOORS = {"heights": heights, "docks": docks, "core": core}
+
+
+def paint(name, measured, out, size):
+    g = Ground(os.path.join(measured, f"{name}.npz"), size)
+    FLOORS[name](g).save(name, out)
+
+
+if __name__ == "__main__":
+    folder, out, names = sys.argv[1:4]
+    for name in names.split(","):
+        paint(name, folder, out, int(sys.argv[4]) if len(sys.argv) > 4 else 2048)

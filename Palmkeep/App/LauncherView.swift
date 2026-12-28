@@ -1,35 +1,28 @@
 import SwiftUI
 
-/// The launcher window: the navigation along the top and one screen under it. It opens your room's board (`play`), and
-/// Neon City round itself in between.
+/// The launcher window: the opening film, then the navigation along the top and one screen under it. It opens your
+/// room's board (`play`), and Neon City round itself in between.
 struct LauncherView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     var body: some View {
-        let game = appModel.game
-        ZStack(alignment: .top) {
-            Group {
-                switch appModel.launcherTab {
-                case .campaign: CampaignScreen(game: game, play: start, leave: leave)
-                case .modes: ModesScreen(game: game, play: start)
-                case .deck: DeckScreen(game: game)
-                case .feats: FeatsScreen(game: game)
-                case .settings: SettingsScreen(game: game)
-                }
+        Group {
+            if appModel.introDone {
+                screens.transition(.opacity)
+            } else {
+                IntroScreen { withAnimation(.easeInOut(duration: 0.6)) { appModel.introDone = true } }.transition(.opacity)
             }
-            .transition(.opacity)
-            MenuBar(game: game, tab: Binding(get: { appModel.launcherTab }, set: { appModel.launcherTab = $0 }))
         }
         .frame(width: Menu.width, height: Menu.height)
-        .animation(.easeInOut(duration: 0.22), value: appModel.launcherTab)
         .background(TextureKeeper())
         .onAppear {
             appModel.launcherOpen = true
             Task { await openCity() }
         }
         .onDisappear { appModel.launcherOpen = false }
+        .onChange(of: appModel.introDone) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
         // Back from a fight (the arena closed): Neon City comes back round the launcher.
         .onChange(of: appModel.immersiveState) { _, state in
@@ -51,8 +44,28 @@ struct LauncherView: View {
         #endif
     }
 
-    /// The arena has its own.
-    private var musicWanted: Bool { appModel.launcherOpen && appModel.immersiveState == .closed && appModel.game.musicOn }
+    private var screens: some View {
+        let game = appModel.game
+        return ZStack(alignment: .top) {
+            Group {
+                switch appModel.launcherTab {
+                case .campaign: CampaignScreen(game: game, play: start, leave: leave)
+                case .modes: ModesScreen(game: game, play: start)
+                case .deck: DeckScreen(game: game)
+                case .feats: FeatsScreen(game: game)
+                case .settings: SettingsScreen(game: game)
+                }
+            }
+            .transition(.opacity)
+            MenuBar(game: game, tab: Binding(get: { appModel.launcherTab }, set: { appModel.launcherTab = $0 }))
+        }
+        .animation(.easeInOut(duration: 0.22), value: appModel.launcherTab)
+    }
+
+    /// The film and the arena have their own.
+    private var musicWanted: Bool {
+        appModel.launcherOpen && appModel.introDone && appModel.immersiveState == .closed && appModel.game.musicOn
+    }
 
     private func start() {
         if appModel.game.board == nil { Task { await play() } }
@@ -66,7 +79,7 @@ struct LauncherView: View {
         // The demo runs straight into fights; the showcase opens the city only for its last shot.
         if Demo.enabled && !Demo.cityPending { return }
         #endif
-        guard appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
+        guard appModel.introDone, appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
         appModel.cityOpening = true
         defer { appModel.cityOpening = false }
         print("Palmkeep: opening Neon City")
@@ -106,6 +119,13 @@ struct LauncherView: View {
         }
         guard !Demo.launcherShotsTaken else { return }
         Demo.launcherShotsTaken = true
+        if Demo.menuOnly {
+            // The film's end, with the title on it, then in.
+            for _ in 0..<200 where !Art.ready { try? await Task.sleep(for: .seconds(0.1)) }
+            try? await Task.sleep(for: .seconds(9.2))
+            await Demo.shot("0-intro", appModel.game)
+        }
+        appModel.introDone = true
         if Demo.isShowcase || Demo.menuOnly {
             // The launcher's own App Store shots.
             Demo.fillProgress(appModel.game)

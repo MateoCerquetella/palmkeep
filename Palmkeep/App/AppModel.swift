@@ -36,6 +36,8 @@ final class AppModel {
     var launcherOpen = false
     /// The launcher is up far enough to hold the models' textures (TextureKeeper).
     var launcherKeepsTextures = false
+    /// The opening film has played (IntroScreen); the launcher shows itself then.
+    var introDone = false
     /// The launcher's screen. Leaving a fight brings you back to `.campaign`.
     var launcherTab: LauncherTab = .campaign
     /// The mission you're looking at on the campaign screen; nil is the next one to win.

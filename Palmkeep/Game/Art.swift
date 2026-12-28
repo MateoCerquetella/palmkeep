@@ -27,6 +27,8 @@ enum Art {
     private static var loading: Task<Void, Never>?
 
     static var loadedCount: Int { templates.count }
+    /// Everything there is to load has loaded.
+    private(set) static var ready = false
     static func has(_ name: String) -> Bool { enabled && templates[name] != nil }
 
     /// Tinted copies of templates, per team: built once, cloned after.
@@ -45,6 +47,7 @@ enum Art {
                         print("Palmkeep: \(name).usdz unavailable, using the procedural model (\(error))")
                     }
                 }
+                ready = true
             }
         }
         await loading?.value

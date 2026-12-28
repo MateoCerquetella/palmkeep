@@ -1997,7 +1997,7 @@ func artChecks() {
             let code = (try? String(contentsOfFile: "/src/Palmkeep/\(folder)/\(file)", encoding: .utf8)) ?? ""
             for call in code.components(separatedBy: "Art.instance(\"").dropFirst() {
                 let name = String(call.prefix { $0 != "\"" })
-                if !Art.names.contains(name) { unknown.insert(name) }
+                if !name.contains("\\") && !Art.names.contains(name) { unknown.insert(name) }
             }
         }
     }

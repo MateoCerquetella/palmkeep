@@ -406,6 +406,7 @@ public struct EnvironmentValues {
     public var dismissImmersiveSpace: DismissImmersiveSpaceAction { DismissImmersiveSpaceAction() }
     public var scenePhase: ScenePhase { .active }
     public var isEnabled: Bool { true }
+    public var accessibilityReduceMotion: Bool { false }
 }
 @propertyWrapper public struct Environment<Value> {
     public init(_ type: Value.Type) where Value: AnyObject & Observable {}
@@ -466,6 +467,10 @@ public struct WindowResizability: Sendable {
 
 public protocol Gesture {}
 public struct Point3D {}
+public struct TapGesture: Gesture {
+    public init(count: Int = 1) {}
+    public func onEnded(_ action: @escaping () -> Void) -> TapGesture { self }
+}
 public enum CoordinateSpace { case local, global }
 public enum SceneRealityCoordinateSpace { case scene }
 public struct SpatialTapGesture: Gesture {

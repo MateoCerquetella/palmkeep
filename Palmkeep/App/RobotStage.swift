@@ -33,7 +33,8 @@ struct RobotStage: View {
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated { stage.tick(dt) }
             }
-            await stage.light()
+            // Making the light takes a while (it's filtered for every roughness): the robot doesn't wait for it.
+            Task { await stage.light() }
         } update: { _ in
             stage.show(self)
         }
