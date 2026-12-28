@@ -284,16 +284,12 @@ extension GameController {
             heart.orientation = yawRotation(t * 0.8)
             heart.scale = SIMD3<Float>(repeating: 1 + sin(t * 3) * 0.06)
         }
-        guard let t = c.target else {
-            c.puppet?.loop(.idle)
-            return
-        }
+        guard let t = c.target else { return }
         if let head = c.head, c.role != .core {
             let local = t.position - c.position
             let goal = facing(local)
             head.orientation = simd_slerp(head.orientation, goal, min(1, 10 * dt))
         }
-        c.puppet?.loop(.attack, speed: 1.2)
         if c.cooldown <= 0 {
             c.cooldown = c.stats.interval
             attack(c, t)
@@ -323,7 +319,8 @@ extension GameController {
                 if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }
                 let push = simd_normalize(d) * (gap - length) * 0.5
                 // Heavier units shove lighter ones.
-                let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8 : 1
+                let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
+                    : givesWay(a, at: pos[i], to: b, at: pos[j]).map { $0 ? 2 : 0 } ?? 1
                 pos[i] -= SIMD3<Float>(push.x, 0, push.y) * wa
                 pos[j] += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
             }
@@ -345,6 +342,14 @@ extension GameController {
             p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
             if p != u.position { u.position = p }
         }
+    }
+
+    /// Something shoves a robot: it slides, but stays on the deck. (Only a flick or a saw sends one over an edge.)
+    func shove(_ c: Combatant, by push: SIMD3<Float>) {
+        var p = c.position + push
+        p.x = min(max(p.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
+        p.z = min(max(p.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
+        c.position = c.isFlying ? p : avoidPits(p, radius: c.stats.radius)
     }
 
     // MARK: - Attacks
@@ -373,6 +378,7 @@ extension GameController {
             play(.punch, at: t.position)
             return
         }
+        c.puppet?.beat(.attack, speed: c.attackPace)
         if card == .hazmat {
             effects.flame(from: c.muzzle, to: t.aimPoint)
             if c.modded && !t.isStructure {
@@ -618,7 +624,7 @@ extension GameController {
                 if other.role == .unit && !other.stats.heavy {
                     var away = (other.position - p).flat
                     if simd_length(away) < 1e-4 { away = SIMD3<Float>(0, 0, 1) }
-                    other.position += simd_normalize(away) * 0.012
+                    shove(other, by: simd_normalize(away) * 0.012)
                 }
                 damage(other, spell.damage * boost * (other.isStructure ? CardKind.spellStructureShare : 1),
                        from: nil, team: team)

@@ -2463,14 +2463,21 @@ func feelChecks() {
     let g = w.game
     g.ai.enabled = false
     w.fight()
+    w.idle(0.5)
+    let gunners = g.combatants.filter(\.isStructure).compactMap(\.puppet)
+    check(gunners.count == 4 && gunners.allSatisfy { $0.current == .idle }, "with nobody in reach the towers' gunners stand easy (\(gunners.map(\.current)))")
     for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
     let robot = g.spawn(.troopers, team: .enemy, at: SIMD3(0, 0, -0.05), cardLevel: 1, count: 1).first!
-    var peak: Float = 0
+    let ship = g.spawn(.gunship, team: .enemy, at: SIMD3(0.1, 0, -0.2), cardLevel: 1).first!
+    var peak: Float = 0, shipPeak: Float = 0
     for _ in 0..<40 {
         w.step()
         if robot.state == .spawning { peak = max(peak, robot.visual.scale.x / robot.stats.scale) }
+        if ship.state == .spawning { shipPeak = max(shipPeak, ship.visual.scale.x / ship.stats.scale) }
     }
-    check(peak > 1.05 && abs(robot.visual.scale.x - robot.stats.scale) < 1e-3, "a robot pops in past its size and settles (peak \(peak))")
+    check(abs(peak - 1) < 1e-3 && robot.puppet != nil && abs(robot.visual.scale.x - robot.stats.scale) < 1e-3, "a robot lands at its own size and gets up (peak \(peak))")
+    check(shipPeak > 1.05 && abs(ship.visual.scale.x - ship.stats.scale) < 1e-3, "a ship, with no clip for it, pops in past its size and settles (peak \(shipPeak))")
+    g.kill(ship, by: nil)
     robot.stats.speed = 0
     robot.shield = false
     g.damage(robot, 1, from: nil, team: .player)

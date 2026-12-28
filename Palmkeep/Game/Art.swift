@@ -263,6 +263,11 @@ final class Puppet {
         busy = built.length / max(speed, 0.01)
     }
 
+    /// Starts a loop over on the beat of a shot (its clip fires as it starts). Unlike `once` it holds nothing up.
+    func beat(_ clip: Clip, speed: Float = 1) {
+        if busy <= 0 { start(clip, speed: speed, blend: 0.06) }
+    }
+
     private func start(_ clip: Clip, speed: Float, blend: TimeInterval) {
         guard let built = clips[clip] else { return }
         busy = 0

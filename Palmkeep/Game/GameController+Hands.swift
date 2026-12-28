@@ -123,7 +123,7 @@ extension GameController {
         if c.shield {
             breakShield(c)
             if !charged {
-                c.position += dir * 0.01
+                if wasInRoom { c.position += dir * 0.01 } else { shove(c, by: dir * 0.01) }
                 c.stun = 0.5
                 setState(c, .stunned)
                 popup("SHIELD DOWN", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .cyan, detail: "flick again", life: 1)

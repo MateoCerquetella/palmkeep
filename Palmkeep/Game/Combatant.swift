@@ -188,7 +188,10 @@ final class Combatant {
     }
     /// Where the shots leave each robot's gun as they're fired: metres on its own axes at the model's size.
     static let muzzles: [String: [SIMD3<Float>]] = [
+        "Trooper": [SIMD3<Float>(-0.0034, 0.0318, 0.0296)],
         "Gunbot": [SIMD3<Float>(-0.0077, 0.0184, 0.0186)],
+        "Gunner": [SIMD3<Float>(-0.0061, 0.0158, 0.0386)],
+        "Hazmat": [SIMD3<Float>(-0.0048, 0.0227, 0.0270)],
         "Drone": [SIMD3<Float>(0.0039, 0.0277, 0.0075), SIMD3<Float>(-0.0041, 0.0299, 0.0072)],
     ]
 
@@ -199,7 +202,9 @@ final class Combatant {
     func canTarget(_ other: Combatant) -> Bool {
         guard other.team != team, other.isTargetable else { return false }
         if other.isFlying && !stats.targetsAir { return false }
-        if stats.buildingsOnly && !other.isStructure { return false }
+        // One that only wants buildings still has it out with another of its kind that blocks its way (on a bridge
+        // they'd stand nose to nose for good).
+        if stats.buildingsOnly && !other.isStructure { return other.stats.buildingsOnly && distance(to: other) < stats.range * 1.5 }
         return true
     }
 
@@ -290,15 +295,19 @@ final class Combatant {
             // Walk at the pace the feet actually cover, so they don't slide.
             let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03
             puppet.loop(isFlying ? .fly : .walk, speed: min(max(pace, 0.1), 2.5))
+        case .attacking where isStructure && target == nil:
+            puppet.loop(.idle)
         case .attacking:
-            let length = puppet.length(of: .attack)
-            puppet.loop(.attack, speed: max(0.8, length / max(stats.interval, 0.1)))
+            puppet.loop(.attack, speed: attackPace)
         case .airborne, .falling:
             puppet.loop(.fly, speed: 1.6, cutIn: true)
         case .dead:
             break
         }
     }
+
+    /// Once through the attack clip per shot.
+    var attackPace: Float { max(0.8, (puppet?.length(of: .attack) ?? 0) / max(stats.interval, 0.1)) }
 
     func setHealthBar(visible: Bool) {
         guard let bar = healthBar else { return }

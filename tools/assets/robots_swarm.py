@@ -96,8 +96,9 @@ def trail(bones, clips, chains, damp=0.25):
             tips = [x.copy()] * (n + 1)
             for i in list(range(n)) * (4 if loops else 1):
                 speed = (rest[i + 1] - rest[i]) * FPS
+                calm = damp + (1 - damp) * smooth((i / n - 0.7) / 0.15) if clip == "die" else damp  # the dead lie still
                 for k in range(8):
-                    v += (swing ** 2 * (rest[i].lerp(rest[i + 1], (k + 1) / 8) - x) + 2 * damp * swing * (speed - v)) * dt
+                    v += (swing ** 2 * (rest[i].lerp(rest[i + 1], (k + 1) / 8) - x) + 2 * calm * swing * (speed - v)) * dt
                     x += v * dt
                     x.z = max(x.z, 1.0)
                 tips[i + 1] = x.copy()
@@ -351,7 +352,7 @@ class Rifleman(Biped):
         p.turn("LidT", pitch=self.rest_lids[0] - p.lids[0], roll=p.lids[2])
         p.turn("LidB", pitch=self.rest_lids[1] - p.lids[1], roll=p.lids[2] * 0.4)
         p.turn("Eye", yaw=p.look[0], pitch=p.look[1])
-        w = p.wide  # the iris stays on the glass as it widens; at 0 it has sunk inside, and the light is out
+        w = max(p.wide, 0.02)  # the iris stays on the glass as it widens; at 0 it is a speck inside, and the light is out
         p.grow("Eye", w, math.sqrt(self.LENS ** 2 - (self.IRIS * w) ** 2) / math.sqrt(self.LENS ** 2 - self.IRIS ** 2) if w > 0.2 else w, w)
 
 
@@ -432,7 +433,8 @@ def gunbot():
                     s.prism(16, 4.85, 2.7, "grey", bevel=0.3, foot=True)
                 with s.at(z=-7.4):
                     s.prism(12, 2.3, 2.4, "dark", bevel=0.4, foot=True)
-                    s.prism(8, 1.1, 0.5, "light", bevel=0)
+                    with s.at(z=-0.25):
+                        s.prism(8, 1.1, 0.5, "light", bevel=0)
                 s.pod(4.5, 4.5, 4.5, "glass", n=18, rings=5, low=12, bevel=0)
             for m in (1, -1):
                 with s.at(4.4 * m, roll=90 * m):
@@ -452,7 +454,7 @@ def gunbot():
     # The left arm: thin, with a mitt that fits under the barrel.
     with s.child("ArmL", (5.8, 0.6, 23.6)):
         with s.at(6.0, 0.6, 23.4):
-            s.pod(1.8, 1.8, 1.8, "grey", n=10, rings=5, bevel=0)
+            s.pod(1.8, 1.8, 1.8, "grey", n=8, rings=4, bevel=0)
         with s.at(6.9, 0.6, 23.6, roll=26):
             s.pod(2.2, 2.6, 1.9, "hull", n=12, rings=4, square=0.25, low=-12, bevel=0.45)
         limb(s, (6.4, 0.8, 23.0), (8.6, 2.4, 17.0), (1.8, 1.8), (1.5, 1.5), "dark", bevel=0.35)
@@ -472,7 +474,7 @@ def gunbot():
     # The right arm is the rifle from the elbow on.
     with s.child("ArmR", (-5.8, 0.6, 23.6)):
         with s.at(-6.0, 0.6, 23.4):
-            s.pod(1.9, 1.9, 1.9, "grey", n=10, rings=5, bevel=0)
+            s.pod(1.9, 1.9, 1.9, "grey", n=8, rings=4, bevel=0)
         with s.at(-7.0, 0.6, 23.6, roll=-26):
             s.pod(2.6, 2.9, 2.2, "accent", n=12, rings=4, square=0.25, low=-12, bevel=0.45)
         limb(s, (-6.4, 0.8, 23.0), (-8.0, 3.0, 19.0), (1.9, 1.9), (1.8, 1.8), "dark", bevel=0.35)
@@ -494,13 +496,15 @@ def gunbot():
                 s.ring(12, 1.45, 2.4, 0.55, "accent", bevel=0)
                 s.prism(6, 0.95, 0.7, "steel", bevel=0)
         with s.at(0, -8.3, 0), s.frame(*FRONT):
-            s.prism(8, 1.75, 5.4, "dark", turn=22.5, bevel=0)
+            with s.at(z=0.2):
+                s.prism(8, 1.75, 4.9, "dark", turn=22.5, bevel=0)
             for z in (0.0, 3.1):
                 with s.at(z=z):
                     s.prism(8, 2.1, 2.3, "hull", turn=22.5, bevel=0.35, foot=True)
             s.prism(8, 1.15, 11.6, "steel", bevel=0)
             with s.at(z=10.4):
-                s.prism(8, 1.5, 4.4, "dark", turn=22.5, bevel=0)
+                with s.at(z=0.2):
+                    s.prism(8, 1.5, 4.2, "dark", turn=22.5, bevel=0)
                 for z, h in ((0.0, 1.5), (2.4, 1.9)):
                     with s.at(z=z):
                         s.prism(8, 2.15, h, "steel", turn=22.5, bevel=0.35, foot=True)
@@ -800,7 +804,7 @@ def crawler():
         with s.at(0, 0.8, 4.0):
             s.pod(3.4, 6.4, 2.4, "dark", n=12, rings=6, square=0.15, bevel=0)
         with s.at(0, -5.6, 4.3):
-            s.pod(1.9, 1.9, 1.9, "dark", n=10, rings=5, bevel=0)
+            s.pod(1.9, 1.9, 1.9, "dark", n=8, rings=4, bevel=0)
         for y in (-3.0, 3.8):  # ribs under its belly, and the plug it feeds through
             with s.at(0, y, 1.5):
                 s.box(4.0, 1.5, 1.4, "grey", bevel=0.35, foot=True)
@@ -820,7 +824,7 @@ def crawler():
                     s.prism(8, 1.35, 2.2, "steel", bevel=0)
     with s.child("Core", (0, 1.0, 4.4)):
         with s.at(0, 1.0, 4.2):
-            s.pod(3.7, 4.6, 3.2, "light", n=14, rings=4, low=8, bevel=0)
+            s.pod(3.7, 4.6, 3.2, "light", n=10, rings=4, low=8, bevel=0)
     with s.child("Shell", (0, -6.0, 5.8)):
         with s.at(0, -2.4, 3.4):
             shell((5.2, 5.6, 4.8), -10, 58)
@@ -830,7 +834,7 @@ def crawler():
         thorns(((4.7, -2.6, 4.9), (6.9, -0.8, 4.6), 0.6), ((4.0, -4.6, 5.0), (5.5, -6.9, 4.9), 0.55))
     with s.child("Tail", (0, 4.4, 4.4)):
         with s.at(0, 6.2, 4.0):
-            s.pod(2.9, 4.0, 2.2, "dark", n=10, rings=5, square=0.1, bevel=0)
+            s.pod(2.9, 4.0, 2.2, "dark", n=10, rings=4, square=0.1, bevel=0)
         with s.at(0, 5.8, 3.2):
             shell((4.7, 4.6, 4.9), -62, 20, n=10, rings=5)
             shell((5.0, 4.95, 5.25), -50, 13, side=78, thick=0.7, paint="accent", n=2, rings=4)
@@ -1153,7 +1157,7 @@ def drone():
                     s.prism(8, 0.9, 2.7, "steel", bevel=0)
                 limb(s, (4.6, 3.6, 2.2), (6.9, 4.3, 5.4), (3.4, 3.6), (2.6, 3.0), "grey", front=(0, 1, 0), bevel=0.5)
                 with s.frame(*behind):                                      # gills
-                    for up in (-6, 6, 18):
+                    for up in (6, 18):
                         s.plate(8.3, 8.3, 8.3, 0.6, "rubber", across=(180 - 14, 180 + 14), up=(up + 12, up + 17), n=2, rings=1, bevel=0)
     with s.child("Eye", ball), s.at(*ball):
         iris(s, 7.7, 19, 37, n=24, proud=0.3)
@@ -1178,9 +1182,9 @@ def drone():
             with s.at(6.6, 4.3, 43.2):
                 s.pod(1.9, 1.9, 1.7, "dark", n=10, rings=5, bevel=0)
             with s.at(*fan):
-                s.ring(22, 4.2, 5.4, 3.2, "hull", bevel=0.45, foot=True)
+                s.ring(20, 4.2, 5.4, 3.2, "hull", bevel=0.45, foot=True)
                 with s.at(z=2.55):
-                    s.ring(22, 4.45, 5.65, 1.0, "accent", bevel=0.3, foot=True)
+                    s.ring(20, 4.45, 5.65, 1.0, "accent", bevel=0.3, foot=True)
                 s.lathe([(0.9, -0.2), (1.5, 0.3), (1.5, 1.2), (1.1, 1.5)], 10, "dark", bevel=0)
                 for i in s.around(3, 180):
                     s.bar((1.0, 0, 0.7), (4.6, 0, 0.7), 1.0, 0.8, "dark", sink=0.4, bevel=0)
@@ -1243,7 +1247,9 @@ def drone():
             p.turn("Lid", pitch=brow - edge, roll=tilt)
 
         def gaze(p, yaw=0.0, pitch=0.0, wide=1.0):
-            """Where the iris is on the glass and how big. It stays on the surface as it grows; at 0 the light is out."""
+            """Where the iris is on the glass and how big. It stays on the surface as it grows; at 0 the light is out: a speck
+            inside the ball, as a bone of no size at all has no direction either and the exporter chokes on it."""
+            wide = max(wide, 0.02)
             p.turn("Eye", yaw=yaw, pitch=pitch)
             p.grow("Eye", wide, math.sqrt(59.3 - 13.0 * wide * wide) / 6.8 if wide > 0.3 else wide, wide)
 
@@ -1344,8 +1350,8 @@ def drone():
             p.turn("Tail", pitch=14 * k)
             p.turn("Tail2", pitch=16 * k)
 
-        # How it lies when it's down: on its guns and one bent fan, looking at the sky.
-        lie = dict(pitch=-11.0, roll=-33.0, yaw=-34.0, z=-25.6, bent=45.0)
+        # How it comes to rest: on its right gun, the bent fan and the tail.
+        lie = dict(pitch=-20.0, roll=-36.9, yaw=-34.7, z=-25.75, bent=45.0)
 
         def die(p, t):
             """The right fan stops. It goes over that way and comes down in a spiral, bounces, and the visor falls shut."""

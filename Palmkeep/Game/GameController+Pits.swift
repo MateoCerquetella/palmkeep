@@ -70,6 +70,16 @@ extension GameController {
         return SIMD3<Float>(x, 0, here * (bank + 0.002))
     }
 
+    /// Two of a side abreast at the foot of a bridge would wedge there. The one nearer its middle goes first, and the
+    /// other makes room: whether that's `a`. Nil where there's nothing to settle.
+    func givesWay(_ a: Combatant, at p: SIMD3<Float>, to b: Combatant, at q: SIMD3<Float>) -> Bool? {
+        guard mapLayout == .heights, a.team == b.team, max(abs(p.z), abs(q.z)) < Tuning.gapHalf + 0.05 else { return nil }
+        func off(_ x: Float) -> Float { bridges.map { abs(x - $0) }.min()! }
+        let mine = off(p.x), other = off(q.x)
+        guard max(mine + a.stats.radius, other + b.stats.radius) > Tuning.bridgeHalf + 0.001 else { return nil }
+        return mine == other ? a.id > b.id : mine > other
+    }
+
     /// Along the line that just clears the hole, on the side the straight way passes it.
     private func wayRound(_ shaft: SIMD3<Float>, from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
         let clear = Tuning.shaftRadius + radius + 0.003

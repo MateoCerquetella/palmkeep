@@ -77,10 +77,7 @@ extension GameController {
             let d = simd_length(away)
             guard d <= Tuning.stompRadius + u.stats.radius else { continue }
             let dir = d > 1e-4 ? away / d : SIMD3<Float>(0, 0, 1)
-            var p = u.position + dir * Tuning.stompKnock
-            p.x = min(max(p.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
-            p.z = min(max(p.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
-            u.position = p
+            shove(u, by: dir * Tuning.stompKnock)
             damage(u, Tuning.stompDamage * toughness, from: boss, team: boss.team)
             if u.isAlive {
                 u.stun = max(u.stun, Tuning.stompStun)

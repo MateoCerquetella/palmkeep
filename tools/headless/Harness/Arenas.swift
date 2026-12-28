@@ -164,6 +164,21 @@ func gapChecks() {
     for _ in 0..<4 { g.launch(boss, along: SIMD3(1, 0, 0), power: 1, charged: true); w.idle(0.2) }
     check(boss.isAlive && boss.state != .falling && !g.inPit(boss.position), "a boss keeps its footing")
 
+    // Shields take the first flick anywhere, but it doesn't leave a robot standing on air.
+    let guarded = dummy(.scrappers, at: SIMD3(bridge + Tuning.bridgeHalf - 0.004, 0, 0), in: w)
+    g.addShield(guarded)
+    g.launch(guarded, along: SIMD3(1, 0, 0), power: 1)
+    check(guarded.state == .stunned && !g.inPit(guarded.position), "a shielded one shoved off a bridge's side holds on")
+
+    // Two that only want buildings meet on a bridge.
+    w = quietFight(level: 5)
+    g = w.game
+    let ram = g.spawn(.crusher, team: .player, at: SIMD3(bridge, 0, 0.07), cardLevel: 1).first!
+    let rival = g.spawn(.crusher, team: .enemy, at: SIMD3(bridge, 0, -0.07), cardLevel: 1).first!
+    g.breakShield(rival)
+    for _ in 0..<Int(35 / dt) where ram.isAlive && rival.isAlive { w.step() }
+    check(!ram.isAlive || !rival.isAlive, "two crushers nose to nose on a bridge have it out (at \(ram.position.z) and \(rival.position.z))")
+
     // Cards: nothing gets built on a bridge, and a robot played over the gap stands on a bank.
     w = quietFight(level: 5)
     g = w.game
