@@ -145,12 +145,13 @@ final class Effects {
 
     // MARK: - Library
 
-    /// A fallen unit's body: plays out its death where it fell, then sinks away.
-    func corpse(_ body: Entity, at position: SIMD3<Float>, orientation: simd_quatf, scale: SIMD3<Float>) {
-        body.orientation = orientation
+    /// A robot that's down: its death plays out where it stood (`length` seconds), it lies there a moment, then fades.
+    /// `height` is what it has to fall for that.
+    func corpse(_ body: Entity, at position: SIMD3<Float>, falling height: Float, for length: Float) {
         body.components.remove(CollisionComponent.self)
-        spawn(body, at: position, life: 1.6, velocity: SIMD3<Float>(0, -0.01, 0),
-              scaleFrom: scale, scaleTo: scale * 0.8, fade: true, hold: 0.6)
+        let life = length + 1
+        spawn(body, at: position, life: life, gravity: 2 * height / (0.55 * 0.55),
+              fade: true, hold: (length + 0.45) / life, floor: height > 0)
     }
 
     /// Glowing bits that burst out and fall.

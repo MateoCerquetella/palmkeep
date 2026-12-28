@@ -171,14 +171,26 @@ final class Combatant {
         }
         return entity.position + SIMD3<Float>(0, height, 0)
     }
+    /// Where its next shot leaves it.
     var muzzle: SIMD3<Float> {
+        // A robot's own gun (it's on `head` if it stands on a tower), or its two in turn.
+        let gun = puppet.flatMap { Combatant.muzzles[$0.name] }.map { $0[attacks % $0.count] }
         switch role {
         case .core: return entity.position + SIMD3<Float>(0, 0.1, 0)
-        case .tower: return entity.position + SIMD3<Float>(0, 0.085, 0)
+        case .tower:
+            guard let gun, let head else { return entity.position + SIMD3<Float>(0, 0.085, 0) }
+            return entity.position + head.position + head.orientation.act(gun)
         case .building: return entity.position + SIMD3<Float>(0, 0.06, 0)
-        case .unit: return aimPoint + SIMD3<Float>(0, 0.004, 0)
+        case .unit:
+            guard let gun else { return aimPoint + SIMD3<Float>(0, 0.004, 0) }
+            return entity.position + entity.orientation.act(visual.position + gun * stats.scale)
         }
     }
+    /// Where the shots leave each robot's gun as they're fired: metres on its own axes at the model's size.
+    static let muzzles: [String: [SIMD3<Float>]] = [
+        "Gunbot": [SIMD3<Float>(-0.0077, 0.0184, 0.0186)],
+        "Drone": [SIMD3<Float>(0.0039, 0.0277, 0.0075), SIMD3<Float>(-0.0041, 0.0299, 0.0072)],
+    ]
 
     func distance(to other: Combatant) -> Float {
         max(0, simd_distance(flat, other.flat) - stats.radius - other.stats.radius)
@@ -215,7 +227,10 @@ final class Combatant {
             tall += 0.35 * bounce
         }
         var s = base
-        if state == .spawning {
+        if state == .spawning, puppet != nil, inbound == nil {
+            // It lands with the beam and gets up by itself (`rise`).
+            s *= min(1, 0.2 + stateTime / 0.09)
+        } else if state == .spawning {
             // Pops in: overshoots, then settles (an ease-out-back).
             let t = min(1, stateTime / 0.35)
             let c: Float = 2.2

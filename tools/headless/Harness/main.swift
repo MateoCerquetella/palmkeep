@@ -712,7 +712,7 @@ func warmUpChecks() {
     for (card, team) in cards where card.role == .unit {
         let name = card.artName(for: team)
         guard Art.has(name) else { continue }
-        if (card.isRobot(for: team) && !Art.isTinted(name, team: team)) || (ArtClips.table[name] != nil && !Puppet.isBuilt(name)) {
+        if !Art.isTinted(name, team: team) || (ArtClips.table[name] != nil && !Puppet.isBuilt(name)) {
             cold.append("\(card.rawValue)/\(team)")
         }
     }

@@ -108,7 +108,11 @@ extension GameController {
         let bridge = bridges.min { abs(p.x - $0) < abs(p.x - $1) }!
         let room = max(Tuning.bridgeHalf - radius, 0.004)
         let off = p.x - bridge
-        if abs(off) <= room { return p }
+        if abs(off) <= room + 0.003 {
+            // On it, or stepping onto its very edge: in line.
+            p.x = bridge + min(max(off, -room), room)
+            return p
+        }
         if abs(p.z) < Tuning.gapHalf && abs(off) < Tuning.bridgeHalf + radius {
             // Stepping off the side of a bridge: back onto it.
             p.x = bridge + (off > 0 ? room : -room)

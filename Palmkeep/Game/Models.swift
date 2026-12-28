@@ -345,8 +345,7 @@ enum Models {
         root.addChild(visual)
         let name = own.flatMap { Art.has($0) ? $0 : nil } ?? card.artName(for: team)
         var puppet: Puppet?
-        let art = card.isRobot(for: team) ? Art.instance(name, team: team) : Art.instance(name)
-        if let art {
+        if let art = Art.instance(name, team: team) {
             visual.addChild(art)
             puppet = Puppet(art, name: name)
             // A gunship's two fans turn (Combatant.tickVisual).
@@ -387,10 +386,8 @@ enum Models {
             return (root, head, nil)
         }
         root.addChild(tower)
-        let name = team == .player ? "Warden" : "Digger"
-        guard let gunner = team == .player ? Art.instance(name) : Art.instance(name, team: team) else { return (root, head, nil) }
-        // Their robot's legs span more than the platform: smaller, all its feet are on it.
-        if team == .enemy { gunner.scale = SIMD3<Float>(repeating: 0.6) }
+        let name = team == .player ? "Gunner" : "Gunbot"
+        guard let gunner = Art.instance(name, team: team) else { return (root, head, nil) }
         head.addChild(gunner)
         return (root, head, Puppet(gunner, name: name))
     }
@@ -535,18 +532,15 @@ enum Models {
     static let ringMesh: MeshResource = annulus(inner: 0.985, outer: 1.015, name: "ring")
     static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
-    /// A shut hatch's plate: half a disc, its straight edge along z, bulging toward +x.
-    static let hatchPlateMesh: MeshResource = annulus(inner: 0, outer: 1, segments: 20, sweep: .pi, name: "hatchPlate")
-
-    /// A flat ring, or a slice of one: `sweep` radians round from +z toward +x.
-    static func annulus(inner: Float, outer: Float, segments: Int = 48, sweep: Float = 2 * .pi, name: String) -> MeshResource {
+    /// A flat ring, seen from both sides.
+    static func annulus(inner: Float, outer: Float, segments: Int = 48, name: String) -> MeshResource {
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
         var indices: [UInt32] = []
         for (side, up) in [(0, Float(1)), (1, Float(-1))] {
             let base = UInt32(positions.count)
             for i in 0...segments {
-                let a = Float(i) / Float(segments) * sweep
+                let a = Float(i) / Float(segments) * 2 * .pi
                 for r in [inner, outer] {
                     positions.append(SIMD3<Float>(sin(a) * r, 0, cos(a) * r))
                     normals.append(SIMD3<Float>(0, up, 0))

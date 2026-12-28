@@ -146,6 +146,8 @@ enum Tuning {
     static let snapWindow: Float = 0.25
     /// Board-space gravity for flying robots: toy-scale, a little floaty.
     static let gravity: Float = 2.4
+    /// A blow worth this much of a robot's health finishes it in pieces; a smaller one leaves a body.
+    static let blownShare: Float = 0.6
 
     static let boardScaleRange: ClosedRange<Float> = 0.5...2.2
 

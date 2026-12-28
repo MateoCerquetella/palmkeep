@@ -131,32 +131,19 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    /// The model each side fields. The Palm Guard has troopers and hacked bots; the Rogue AI
-    /// fields its robots.
-    @MainActor func artName(for team: Team) -> String {
-        switch (self, team) {
-        case (.troopers, .player): return Art.has("Soldier") ? "Soldier" : "Warden"
-        case (.troopers, .enemy): return "Digger"
-        case (.scrappers, _): return "Gnawling"
-        case (.hazmat, _): return "Archer"
-        case (.drones, _): return "KiteRaider"
-        case (.gunship, .player): return Art.has("ShipPlayer") ? "ShipPlayer" : "KiteRaider"
-        case (.gunship, .enemy): return Art.has("ShipEnemy") ? "ShipEnemy" : "KiteRaider"
-        case (.crusher, _): return "Brute"
-        case (.mech, _): return Art.has("Mech") ? "Mech" : "Brute"
-        case (.titan, _): return "Warlord"
-        case (.turret, _): return "Turret"
-        case (.orbital, _), (.emp, _), (.hack, _), (.buzzsaw, _): return ""
-        }
-    }
-
-    /// Whether this side's model is one of the robots (tinted to show whose side it's on).
-    @MainActor func isRobot(for team: Team) -> Bool {
+    /// The model each side fields: the same robots in its own colour, but for the rifle squads and the gunships.
+    func artName(for team: Team) -> String {
         switch self {
-        case .troopers: return team == .enemy
-        case .hazmat: return false
-        case .mech: return !Art.has("Mech")
-        default: return true
+        case .troopers: return team == .player ? "Trooper" : "Gunbot"
+        case .scrappers: return "Scrapper"
+        case .hazmat: return "Hazmat"
+        case .drones: return "Drone"
+        case .gunship: return team == .player ? "ShipPlayer" : "ShipEnemy"
+        case .crusher: return "Crusher"
+        case .mech: return "Mech"
+        case .titan: return "Overlord"
+        case .turret: return "Turret"
+        case .orbital, .emp, .hack, .buzzsaw: return ""
         }
     }
 

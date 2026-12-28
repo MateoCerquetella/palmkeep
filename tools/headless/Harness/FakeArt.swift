@@ -11,7 +11,7 @@ enum FakeArt {
     static var rest: [String: [String: (rotation: simd_quatf, position: SIMD3<Float>)]] = [:]
 
     static func install() {
-        // The characters are skinned (tools/assets/import_kaykit.py): one mesh, one animation
+        // The characters are skinned (tools/assets/own_robots.py): one mesh, one animation
         // timeline carrying every clip, which the game trims per ArtClips.
         for name in ArtClips.table.keys.sorted() {
             let file = model(name, joints: [])
@@ -29,7 +29,7 @@ enum FakeArt {
         for name in ["ShipPlayer", "ShipEnemy"] {
             Art.install(model(name, joints: [("FanL", nil, SIMD3(-0.02, -0.004, 0.001), .zero), ("FanR", nil, SIMD3(0.02, -0.004, 0.001), .zero)]), as: name)
         }
-        for name in ["GunTower", "EnemyTower", "Wreck", "Shadow"]
+        for name in ["GunTower", "EnemyTower", "Wreck"]
             + Art.propNames {
             Art.install(model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) }), as: name)
         }

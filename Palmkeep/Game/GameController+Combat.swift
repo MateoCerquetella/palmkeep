@@ -100,6 +100,7 @@ extension GameController {
             made.append(c)
         }
         guard !fromRoom else { return made }
+        for c in made { c.puppet?.once(.rise, speed: 1.2, blend: 0) }
         effects.beamIn(at: SIMD3<Float>(p.x, 0, p.z), color: team.color, radius: 0.012 + 0.004 * Float(n) + stats.radius,
                        height: 0.1 * max(1, stats.scale * 0.8))
         play(.deploy, at: p)
@@ -504,12 +505,14 @@ extension GameController {
             lastAlarm = clock
             play(.alarm, at: t.position)
         }
-        if t.hp <= 0 { kill(t, by: source) }
+        if t.hp <= 0 { kill(t, by: source, blown: amount > t.maxHP * Tuning.blownShare) }
     }
 
-    func kill(_ c: Combatant, by source: Combatant?) {
+    /// `blown`: something big enough to leave only pieces. Otherwise a robot goes down its own way.
+    func kill(_ c: Combatant, by source: Combatant?, blown: Bool = false) {
         guard c.isAlive || c.state == .falling else { return }
         let wasFalling = c.state == .falling
+        let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .spawning
         setState(c, .dead)
         c.target = nil
         c.healthBar?.holder.isEnabled = false
@@ -521,19 +524,21 @@ extension GameController {
             }
             let p = c.position
             if c.modded { lastWords(c) }
-            let isRobot = c.card?.isRobot(for: c.team) ?? true
-            if isRobot {
-                effects.explosion(at: c.aimPoint, size: 0.008 * c.stats.scale, color: c.team.color)
-                effects.debris(at: c.aimPoint, color: c.team.color, count: c.stats.heavy ? 10 : 6, size: 0.004 * c.stats.scale)
-                play(c.stats.heavy ? .bigExplode : .explode, at: p)
-                c.entity.removeFromParent()
-            } else {
-                c.puppet?.once(.die, blend: 0.05)
-                effects.puff(at: c.aimPoint, color: Palette.smoke, count: 4, size: 0.003)
-                play(.explode, at: p)
+            effects.debris(at: c.aimPoint, color: c.team.color, count: c.stats.heavy ? 10 : 6, size: 0.004 * c.stats.scale)
+            play(c.stats.heavy ? .bigExplode : .explode, at: p)
+            c.entity.removeFromParent()
+            if whole, let puppet = c.puppet {
+                effects.explosion(at: c.aimPoint, size: 0.005 * c.stats.scale, color: c.team.color)
+                puppet.once(.die, blend: 0.05)
                 c.entity.children.filter { $0.name == "teamRing" || $0.name == "modRing" }.forEach { $0.removeFromParent() }
-                c.entity.removeFromParent()
-                effects.corpse(c.entity, at: p, orientation: c.entity.orientation, scale: c.entity.scale)
+                // A flyer drops the little it hovers on top of the clip's own fall.
+                let height = c.isFlying ? c.visual.position.y : 0
+                c.visual.position = .zero
+                c.visual.scale = SIMD3<Float>(repeating: c.stats.scale)
+                c.visual.orientation = Combatant.upright
+                effects.corpse(c.entity, at: p + SIMD3<Float>(0, height, 0), falling: height, for: puppet.length(of: .die))
+            } else {
+                effects.explosion(at: c.aimPoint, size: 0.008 * c.stats.scale, color: c.team.color)
             }
             if c.isBoss {
                 popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 2)

@@ -453,28 +453,11 @@ enum Portrait {
 
     /// Their robot (the level tiles) or your unit (the deck), as the game draws that side.
     static func image(_ card: CardKind, team: Team = .enemy) -> UIImage? {
-        guard let name = model(card, team: team) else { return nil }
-        let file = (team == .player ? "portrait-player-" : "portrait-") + name
+        let file = (team == .player ? "portrait-player-" : "portrait-") + card.artName(for: team)
         if let hit = cache[file] { return hit }
         let image = UIImage(named: file)
         if let image { cache[file] = image }
         return image
-    }
-
-    /// Fixed names: the launcher draws before the 3D models load, so it can't ask `Art`.
-    static func model(_ card: CardKind, team: Team = .enemy) -> String? {
-        switch card {
-        case .troopers: return team == .player ? "Soldier" : "Digger"
-        case .scrappers: return "Gnawling"
-        case .hazmat: return "Archer"
-        case .drones: return "KiteRaider"
-        case .gunship: return team == .player ? "ShipPlayer" : "ShipEnemy"
-        case .crusher: return "Brute"
-        case .mech: return "Mech"
-        case .titan: return "Warlord"
-        case .turret: return "Turret"
-        case .orbital, .emp, .hack, .buzzsaw: return nil
-        }
     }
 }
 

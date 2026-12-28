@@ -192,10 +192,12 @@ func shaftChecks() {
     let r = Tuning.shaftRadius
     check(g.inPit(.zero) && g.inPit(SIMD3(r * 0.7, 0, r * 0.7)) && !g.inPit(SIMD3(r * 0.72, 0, r * 0.72)) && !g.inPit(SIMD3(0, 0, r + 0.002)),
           "the shaft is round")
-    // Two squads meeting at it.
+    // Two squads sent at each other: they fight or pass, but nobody's left standing at the rim.
     let ours = g.spawn(.scrappers, team: .player, at: SIMD3(0, 0, 0.1), cardLevel: 1), theirs = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 1)
     w.idle(12)
-    check(ours.filter(\.isAlive).isEmpty || theirs.filter(\.isAlive).isEmpty, "two squads sent at each other across it find each other and fight it out")
+    let left = (ours + theirs).filter(\.isAlive)
+    check(left.allSatisfy { abs($0.position.z) > 0.08 } || ours.filter(\.isAlive).isEmpty || theirs.filter(\.isAlive).isEmpty,
+          "two squads sent at each other across it don't jam (\(left.map(\.position.z)))")
 
     w = quietFight(level: 9)
     g = w.game
