@@ -8,6 +8,7 @@ any model that uses none of this, and adds:
     Art.tint leaves them alone: the city's models are never tinted.
   - night: a shape with .night set has its walls lit once, in the bake (a cool moon, the street's magenta glow and
     whatever its own windows throw on them), and shows that by itself: the body's texture is its emission too.
+    One that's also seen by day (.night a number) keeps its paint and wears the night as a faint glow over it.
 """
 import bmesh
 import bpy
@@ -15,11 +16,12 @@ import math
 import os
 import random
 import tempfile
+from contextlib import contextmanager
 
 import model_kit
 from model_kit import FRONT, GOLD, MM, PAINT, PAINTS, SIDE, Shape, facing, flat_material, select_only, window
 
-# Glowing paints: material, linear colour, how strongly it glows.
+# Glowing paints: material, linear colour, how strongly it glows; then, if it's also solid, its roughness and metal.
 GLOW = {
     "cyan": ("NeonCyan", (0.08, 0.62, 0.90), 1.0),
     "magenta": ("NeonMagenta", (0.90, 0.09, 0.58), 1.0),
@@ -34,21 +36,35 @@ CITY = {
     "deep": ((0.030, 0.034, 0.058), 0.25),    # recesses
     "pane": ((0.030, 0.050, 0.095), 0.0),     # a window with nobody home
 }
-for paint, look in (CITY | {k: (rgb, 0.0) for k, (_, rgb, _) in GLOW.items()}).items():
-    if paint not in PAINT:
+
+
+def add_paints(baked, glowing):
+    """Makes more paints known to model_kit. A glowing one is baked in its own colour by a plain model_kit.finish."""
+    GLOW.update(glowing)
+    for paint, look in (baked | {k: (v[1], 0.0) for k, v in glowing.items()}).items():
+        if paint not in PAINT:
+            PAINTS.append(paint)
         PAINT[paint] = look
-        PAINTS.append(paint)
+
+
+add_paints(CITY, GLOW)
 
 
 # MARK: Finishing
 
 def glow_material(paint):
-    """The flat material of a glowing paint. All its colour is in its glow: Art.recolor looks for accents in the base
-    colour, so it never takes one of these for the side's."""
-    title, rgb, strength = GLOW[paint]
-    m = flat_material(title, rgb, glow=strength, roughness=0.5)
-    next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.02, 0.02, 0.02, 1)
+    """The flat material of a glowing paint. Unless it's solid, all its colour is in its glow: Art.recolor looks for
+    accents in the base colour, so it never takes one of these for the side's."""
+    title, rgb, strength, *solid = GLOW[paint]
+    roughness, metallic = solid or (0.5, 0.0)
+    m = flat_material(title, rgb, glow=strength, roughness=roughness, metallic=metallic)
+    if not solid:
+        shader(m).inputs["Base Color"].default_value = (0.02, 0.02, 0.02, 1)
     return m
+
+
+def shader(m):
+    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 
 
 def finish(name, shape, **look):
@@ -74,12 +90,16 @@ def finish(name, shape, **look):
         for p, m in zip(me.polygons, slots):
             p.material_index = me.materials.find(m.name)
     if getattr(shape, "night", False):
-        light(next(o for o in home.objects if not o.parent), **look)
+        light(next(o for o in home.objects if not o.parent), shape.night, **look)
     return home
 
 
-def light(o, texture=512, **_):
-    """Lights a finished model for the night and bakes that into its body, which then shows it by itself."""
+def light(o, night, texture=512, **_):
+    """Lights a finished model for the night and bakes that. night True: it's only ever seen at night, so that is its
+    body now. A number: it's seen by day as well, so its paint stays and it only glows with the night, that strongly."""
+    whole = night is True
+    k = 1.0 if whole else night
+    texture = texture if whole else texture // 2
     scene = bpy.context.scene
     me = o.data
     body = me.materials[0]
@@ -91,11 +111,11 @@ def light(o, texture=512, **_):
     rig = []
     for turn, up, colour, power in ((-32, 38, (0.50, 0.72, 1.0), 1.15), (148, 24, (0.62, 0.40, 1.0), 0.75), (62, 30, (0.25, 0.70, 0.95), 0.45)):
         lamp = bpy.data.lights.new("moon", "SUN")
-        lamp.energy, lamp.color, lamp.angle = power, colour, math.radians(24)
+        lamp.energy, lamp.color, lamp.angle = power * k, colour, math.radians(24)
         rig.append(bpy.data.objects.new("moon", lamp))
         rig[-1].rotation_euler = (math.radians(90 - up), 0, math.radians(turn))
     lamp = bpy.data.lights.new("street", "AREA")
-    lamp.shape, lamp.size, lamp.energy, lamp.color = "DISK", 0.36, 0.28, (1.0, 0.16, 0.62)
+    lamp.shape, lamp.size, lamp.energy, lamp.color = "DISK", 0.36, 0.28 * k, (1.0, 0.16, 0.62)
     rig.append(bpy.data.objects.new("street", lamp))
     rig[-1].location, rig[-1].rotation_euler = (0, 0, -0.012), (math.pi, 0, 0)
     for lamp in rig:
@@ -103,7 +123,7 @@ def light(o, texture=512, **_):
     sky, before = bpy.data.worlds.new("night"), scene.world
     sky.use_nodes = True
     ground = next(n for n in sky.node_tree.nodes if n.type == "BACKGROUND")
-    ground.inputs[0].default_value, ground.inputs[1].default_value = (0.20, 0.16, 0.42, 1), 0.25
+    ground.inputs[0].default_value, ground.inputs[1].default_value = (0.20, 0.16, 0.42, 1), 0.25 * k
     scene.world = sky
 
     matte = bpy.data.materials.new("matte")
@@ -119,10 +139,10 @@ def light(o, texture=512, **_):
         aim = m.node_tree.nodes.new("ShaderNodeTexImage")
         aim.image, aim.name, aim.select = dusk, "aim", True
         m.node_tree.nodes.active = aim
-    for m in lamps:  # brighter than they look, so they reach the walls
-        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        strength[m] = b.inputs["Emission Strength"].default_value
-        b.inputs["Emission Strength"].default_value = strength[m] * 5
+    ours = {v[0] for v in GLOW.values()}
+    for m in lamps:  # brighter than they look, so they reach the walls; a side's colours don't, they change
+        strength[m] = shader(m).inputs["Emission Strength"].default_value
+        shader(m).inputs["Emission Strength"].default_value = strength[m] * 5 * k if m.name in ours else 0
     me.materials[0] = matte
     hidden = [x for x in scene.objects if x.type in ("MESH", "LIGHT") and x is not o and x not in rig and not x.hide_render]
     for x in hidden:
@@ -137,7 +157,7 @@ def light(o, texture=512, **_):
         x.hide_render = False
     me.materials[0] = body
     for m in lamps:
-        next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = strength[m]
+        shader(m).inputs["Emission Strength"].default_value = strength[m]
         m.node_tree.nodes.remove(m.node_tree.nodes["aim"])
     bpy.data.materials.remove(matte)
     for lamp in rig:
@@ -145,21 +165,22 @@ def light(o, texture=512, **_):
     scene.world = before
     bpy.data.worlds.remove(sky)
 
+    title = f"{o.name}_{'body' if whole else 'glow'}"
     with tempfile.TemporaryDirectory() as work:
-        path = os.path.join(work, f"{o.name}_body.jpg")
+        path = os.path.join(work, title + ".jpg")
         dusk.file_format = "JPEG"
         dusk.save(filepath=path, quality=86)
         bpy.data.images.remove(dusk)
-        bpy.data.images.remove(day)
+        if whole:
+            bpy.data.images.remove(day)
         lit = bpy.data.images.load(path, check_existing=False)
-        lit.name = f"{o.name}_body"
+        lit.name = title
         lit.pack()
-    lit.filepath_raw = lit.packed_files[0].filepath = f"//{o.name}_body.jpg"
-    tex = next(n for n in tree.nodes if n.type == "TEX_IMAGE")
+    lit.filepath_raw = lit.packed_files[0].filepath = f"//{title}.jpg"
+    tex = next(n for n in tree.nodes if n.type == "TEX_IMAGE") if whole else tree.nodes.new("ShaderNodeTexImage")
     tex.image = lit
-    b = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
-    tree.links.new(tex.outputs["Color"], b.inputs["Emission Color"])
-    b.inputs["Emission Strength"].default_value = 1.0
+    tree.links.new(tex.outputs["Color"], shader(body).inputs["Emission Color"])
+    shader(body).inputs["Emission Strength"].default_value = 1.0
 
 
 # MARK: Pieces
@@ -617,4 +638,272 @@ def gate():
     return s, dict(texture=1024, ao=12.0, roughness=0.75, metallic=0.0)
 
 
-MODELS = {"Skyline1": spire, "Skyline2": twins, "Skyline3": globe, "Skyline4": capsules, "Skyline5": gate}
+# MARK: On your roof
+
+RIGHT = ((0, 1, 0), (0, 0, 1), (1, 0, 0))
+BACK = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
+add_paints({"cab": ((0.74, 0.35, 0.03), 0.6), "rust": ((0.42, 0.115, 0.055), 0.6)}, {})
+
+
+def stripes(s, x0, x1, y0, y1, n, paint="deep", z=0.12):
+    """Warning stripes: n slanted bars across a strip of a FRONT frame."""
+    step = (x1 - x0) / n
+    lean = (y1 - y0) * 0.8
+    decal(s, [[(x0 + i * step, y0), (x0 + (i + 0.5) * step, y0), (min(x0 + (i + 0.5) * step + lean, x1), y1), (min(x0 + i * step + lean, x1), y1)]
+              for i in range(n)], paint, z)
+
+
+def air_con():
+    """A cooling unit: a big fan turning in front of its hot coils, louvres, a cowl on top and hoses down to the roof."""
+    s = Shape(41)
+    s.night = True
+    for x in (-11.5, 11.5):
+        with s.at(x):
+            s.box(4.4, 25, 2.6, "deep", bevel=0)
+    with s.at(z=2.2):
+        s.extrude(square(33, 2.6, 20), 14.2, "trim", bevel=1.0, foot=True)
+    with s.at(z=15.4):
+        s.extrude(square(35, 3.4, 22), 2.8, "wall", bevel=0.9, foot=True)
+    with s.at(0, -10.2, 4.0), s.frame(*FRONT):  # a kick plate with stripes on it
+        s.box(31, 3.0, 0.9, "hazard", bevel=0.3)
+        stripes(s, -15.0, 14.6, -1.2, 1.2, 9, z=1.0)
+
+    # The fan: coils glowing behind the blades, a deep round mouth, a guard over it.
+    with s.at(-5.6, -9.9, 10.2), s.frame(*FRONT):
+        s.ring(14, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=0.45)
+        s.prism(14, 5.8, 0.3, "deep", bevel=0)
+        panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.5, math.sqrt(5.2 ** 2 - y * y), y + 0.5) for y in (-3.3, -1.1, 1.1, 3.3)], "warm", 0.45)
+        for _ in s.around(5, start=20):
+            with s.at(3.2, 0, 1.0, pitch=28):
+                s.box(4.8, 3.0, 0.5, "deep", top=(1, 0.8, 0, 0), bevel=0)
+        s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=0.35)
+        for yaw in (0, 90):
+            with s.at(0, 0, 3.0, yaw=yaw + 45):
+                s.box(12.6, 0.6, 0.6, "trim", bevel=0)
+
+    # The other half of its front: louvres over a panel of lamps.
+    with s.at(9.4, -9.9, 11.6):
+        s.vent(8.6, 4.8, 3, depth=1.2, frame="wall", blade="trim", rim=0.8)
+    with s.at(9.4, -10.0, 7.0), s.frame(*FRONT):
+        s.box(10.0, 2.5, 0.9, "deep", bevel=0.3)
+        panes(s, [(-4.0, -0.5, 1.2, 0.5)], "cyan", 1.02)
+        panes(s, [(2.0, -0.5, 3.0, 0.5)], "magenta", 1.02)
+
+    # Louvres on one flank and behind; hoses out of the other.
+    with s.at(yaw=-90), s.at(0, -16.4, 9.6):
+        s.vent(12, 7.6, 3, depth=1.2, frame="wall", blade="trim", rim=0.9)
+    with s.at(yaw=180), s.at(0, -9.9, 9.6):
+        s.vent(20, 7.6, 3, depth=1.2, frame="wall", blade="trim", rim=0.9)
+    with s.at(16.2, 0, 11.4), s.frame(*RIGHT):
+        s.box(12.5, 5.2, 1.4, "wall", bevel=0.4)
+    for y, r, paint in ((-3.2, 1.35, "copper"), (3.0, 1.7, "deep")):
+        s.tube([(15.8, y, 11.4), (18.6, y, 11.2), (20.0, y * 1.1, 8.0), (20.2, y * 1.2, 3.6), (20.2, y * 1.2, 0)], r, paint, sides=7, smooth=2)
+        with s.at(20.2, y * 1.2):
+            s.prism(7, r + 1.2, 1.2, "trim", bevel=0.25)
+
+    # The cowl on top.
+    with s.at(6.6, 1.0, 18.0):
+        s.lathe([(4.6, 0), (4.2, 1.3), (5.8, 1.5), (5.8, 2.4), (3.4, 4.0)], 12, ["trim", "cyan", "wall", "wall"], bevel=0)
+    with s.at(-7.6, 1.0, 18.0):
+        s.box(13.5, 12, 1.6, "trim", top=(0.92, 0.9, 0, 0), bevel=0.5)
+        for x in (-3.6, 0, 3.6):
+            with s.at(x, 0, 1.4):
+                s.box(1.7, 8.4, 0.5, "deep", bevel=0)
+    return s, dict(texture=512, ao=9.0, roughness=0.7, metallic=0.0)
+
+
+def pipes():
+    """A run of pipes across the roof: a fat main with a sight glass full of light, a feed beside it, and a manifold
+    with two valve wheels where they meet."""
+    s = Shape(42)
+    s.night = True
+    for x in (-19.5, -4.6):  # the saddles they lie in
+        with s.at(x, -0.6):
+            s.box(4.2, 18, 3.4, "trim", bevel=0.7)
+
+    # The main: flanges, the lit glass in its cage, an elbow down into the roof (a little thinner, so that it slips inside).
+    with s.at(-18.6, 3.6, 7.6), s.frame(*RIGHT):
+        s.lathe([(4.3, 0), (4.3, 5.0), (5.2, 5.2), (5.2, 7.0), (3.3, 7.2), (3.3, 15.4), (5.2, 15.6), (5.2, 17.4), (4.3, 17.6), (4.3, 25)], 10,
+                ["wall", "trim", "trim", "trim", "cyan", "trim", "trim", "trim", "wall"], bevel=0)
+        for _ in s.around(4, start=45):
+            with s.at(4.0, 0, 6.6):
+                s.box(1.0, 1.0, 9.6, "trim", bevel=0)
+    s.tube([(-17.8, 3.6, 7.6), (-20.4, 3.6, 7.6), (-22.0, 3.6, 6.0), (-22.0, 3.6, 0.4)], 4.0, "wall", sides=10, smooth=2)
+    with s.at(-22.0, 3.6):
+        s.prism(10, 5.4, 1.6, "trim", bevel=0.35)
+
+    # The feed, banded.
+    with s.at(-19.4, -5.4, 6.0), s.frame(*RIGHT):
+        s.lathe([(2.75, 0), (2.75, 5.2), (2.9, 5.2), (2.9, 7.2), (2.75, 7.2), (2.75, 11.4), (3.6, 11.5), (3.6, 13.1), (2.75, 13.2), (2.75, 26)], 8,
+                ["hazard", "deep", "deep", "deep", "hazard", "trim", "trim", "trim", "hazard"], bevel=0)
+    s.tube([(-18.8, -5.4, 6.0), (-21.0, -5.4, 6.0), (-22.4, -5.4, 4.6), (-22.4, -5.4, 0.4)], 2.5, "hazard", sides=8, smooth=2)
+    with s.at(-22.4, -5.4):
+        s.prism(8, 3.7, 1.4, "trim", bevel=0.3)
+
+    # The manifold: gauges on its face, two wheels on top, two legs down the far side.
+    with s.at(11.2, -0.8):
+        s.box(15.5, 18.4, 2.0, "deep", bevel=0.5)
+        with s.at(z=1.6):
+            s.extrude(square(14, 2.2, 17), 12.0, "trim", top=0.94, bevel=1.0)
+        with s.at(0, -8.3, 8.0, pitch=-2), s.frame(*FRONT):
+            s.box(10.8, 8.0, 0.9, "wall", bevel=0.35)
+            s.prism(10, 2.9, 1.7, "deep", bevel=0)
+            decal(s, [blob(0, 0, 2.2, 10)], "warm", 1.82)
+            decal(s, [stroke(0, -0.3, 1.1, 1.3, 0.55)], "deep", 1.95)
+            panes(s, [(-4.6, -3.2, -3.8, 3.2)], "cyan", 1.02)
+            panes(s, [(3.8, 0.4, 4.6, 3.2)], "magenta", 1.02)
+        for y, h in ((-3.9, 3.6), (4.1, 5.2)):
+            with s.at(0, y, 13.2):
+                s.prism(6, 1.5, h, "deep", bevel=0)
+                with s.at(z=h - 0.4):
+                    s.ring(9, 3.0, 4.3, 1.4, "rust", bevel=0, curved=True, sharp=50)
+                    for _ in s.around(3, start=30):
+                        with s.at(1.7, 0, 0.2):
+                            s.box(3.2, 1.0, 0.9, "rust", bevel=0)
+                    s.prism(6, 1.2, 1.9, "trim", bevel=0)
+    for y, r, paint in ((3.8, 3.0, "wall"), (-5.0, 2.2, "hazard")):
+        s.tube([(17.6, y, 7.0), (19.8, y, 7.0), (21.4, y, 5.4), (21.4, y, 0.4)], r, paint, sides=8, smooth=2)
+        with s.at(21.4, y):
+            s.prism(8, r + 1.3, 1.5, "trim", bevel=0)
+    # A thin line taking the long way round over the top of them.
+    s.tube([(5.0, 1.4, 11.0), (1.0, 0.6, 14.4), (-6.0, -1.0, 14.8), (-11.5, -1.0, 13.6), (-13.8, -1.0, 9.0), (-13.8, -1.0, 0.3)], 1.15, "copper", sides=5, smooth=2)
+    return s, dict(texture=512, ao=8.0, roughness=0.7, metallic=0.0)
+
+
+def street_lamp():
+    """A lamp that looks where it shines: a hooded head on a bent neck, and a tube of neon up its pole."""
+    s = Shape(43)
+    s.night = True
+    s.prism(8, 9.0, 3.2, "trim", turn=22.5, bevel=0.9)
+    for _ in s.around(4):
+        s.bolt(6.9, 0, 3.2, r=1.1, h=0.7, paint="deep")
+    with s.at(z=3.0):
+        s.prism(8, 5.6, 7.0, "wall", top=0.74, turn=22.5, bevel=0.7)
+    with s.at(z=9.6):
+        s.prism(8, 4.6, 2.2, "hazard", turn=22.5, bevel=0.4, foot=True)
+    with s.at(z=11.4):
+        s.prism(8, 2.5, 49, "trim", top=0.84, turn=22.5, bevel=0)
+    with s.at(0, -2.2, 5.6), s.frame(*FRONT):  # a hatch in its foot
+        s.box(4.2, 4.6, 3.2, "deep", bevel=0.4)
+        panes(s, [(-1.2, -1.3, 1.2, -0.5)], "cyan", 3.32)
+
+    # The tube, held off the pole by three clips.
+    with s.at(0, -4.6, 14.4):
+        s.prism(8, 1.15, 39.5, "magenta", bevel=0)
+        for z in (3.0, 13.4, 31.6):
+            with s.at(0, 1.3, z):
+                s.box(3.6, 5.6, 2.4, "wall", bevel=0.5, foot=True)
+
+    # The neck and the head.
+    s.tube([(0, 0, 57.8), (0, 0, 64.8), (0, -1.8, 69.8), (0, -6.0, 72.0), (0, -10.5, 71.2)], 1.9, "trim", sides=8, smooth=2)
+    with s.at(0, 0, 58.8):
+        s.prism(8, 3.2, 3.2, "wall", turn=22.5, bevel=0.5, foot=True)
+    with s.at(0, -13.6, 68.0, pitch=-42):
+        s.pod(6.8, 6.8, 6.6, "wall", n=12, rings=3, square=0.2, low=0, bevel=0)
+        with s.at(z=-2.0):
+            s.ring(12, 5.4, 7.8, 2.4, "trim", top0=5.4, top1=7.2, bevel=0.5, foot=True)
+        with s.at(z=-0.9):
+            s.prism(12, 5.6, 0.5, "warm", bevel=0)
+        with s.at(0, 0.6, 5.2):
+            s.box(4.2, 5.4, 2.6, "trim", top=0.7, bevel=0.5)
+        for x in (-1, 1):  # ears
+            with s.at(x * 6.2, 0, 1.4), s.frame((0, x, 0), (0, 0, 1), (x, 0, 0)):
+                s.prism(8, 2.2, 1.7, "trim", bevel=0.35)
+    s.tube([(3.2, 3.2, 3.2), (4.6, 4.4, 9.0), (3.4, 3.4, 20.0), (2.6, 2.0, 30.0), (1.8, 1.2, 33.0)], 0.75, "deep", sides=5, smooth=3)
+    return s, dict(texture=512, ao=8.0, roughness=0.7, metallic=0.0)
+
+
+# MARK: In the air
+
+def loft(s, stations, paints, **kw):
+    """A hull drawn through cross-sections [(y, [(x, z)])]: each its right half from the keel up, all with as many
+    points, mirrored. paints: the keel's, then one per strip on the way up, the top last."""
+    m = len(stations[0][1])
+    n = 2 * m
+    verts, faces, colours = [], [], []
+    for y, half in stations:
+        verts += [(x, y, z) for x, z in half] + [(-x, y, z) for x, z in reversed(half)]
+    for k in range(len(stations) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
+            colours.append(paints[i + 1 if i < m else (n - 1 - i)])
+    faces += [tuple(range(n)), tuple(range(len(verts) - n, len(verts)))]
+    s.solid(verts, faces, colours + [paints[1]] * 2, **({"curved": True, "sharp": 30, "foot": True, "bevel": 0.5} | kw))
+
+
+@contextmanager
+def repainted(s, test, paint):
+    """What's added inside takes another paint wherever test(face) says so."""
+    before = set(s.bm.faces)
+    yield
+    s.bm.normal_update()
+    for f in s.bm.faces:
+        if f not in before and test(f):
+            f[s.paint] = model_kit.code(paint)
+
+
+def hover_car():
+    """A cab: a wedge of a nose with a face on it, a bubble canopy, fat wings over four lift pads."""
+    s = Shape(44)
+    s.night = 0.5
+    loft(s, [(-25.0, [(6.4, 3.6), (8.4, 4.4), (8.2, 5.8), (6.6, 6.6)]),
+             (-21.5, [(8.0, 2.9), (10.2, 4.0), (9.8, 6.8), (7.8, 8.0)]),
+             (-12.0, [(8.6, 2.7), (10.8, 4.0), (10.2, 8.4), (8.0, 10.4)]),
+             (0.0, [(8.6, 2.7), (10.4, 4.0), (10.0, 9.0), (8.0, 11.0)]),
+             (12.0, [(8.8, 2.7), (11.2, 4.2), (10.8, 9.6), (8.4, 11.6)]),
+             (21.0, [(8.6, 3.2), (11.0, 4.8), (10.6, 9.8), (8.4, 11.4)]),
+             (24.6, [(7.4, 4.6), (9.4, 5.6), (9.0, 9.0), (7.4, 10.2)])], ["deep", "deep", "cab", "cab", "cab"], bevel=0.6, shade=1)
+
+    for side in (-1, 1):
+        with s.at(scale=(side, 1, 1)):
+            for y, x, rx, ry, rz in ((-13.5, 10.4, 4.9, 7.4, 4.6), (14.5, 11.2, 5.5, 8.4, 5.6)):
+                # A pad: a lit skirt you see from the side, a dark drum, the wing over it.
+                with s.at(x, y):
+                    s.lathe([(3.4, 0), (4.4, 0.3), (4.4, 1.6), (4.9, 1.8), (4.9, 4.2), (4.4, 5.4)], 9, ["cyan", "cyan", "deep", "dark", "dark"], bevel=0)
+                    with s.at(z=4.6):
+                        s.pod(rx, ry, rz, "cab", n=12, rings=3, square=0.35, low=0, bevel=0, shade=1)
+            # Checks along the door.
+            with s.at(10.0, 0.6, 6.4), s.frame(*RIGHT):
+                s.box(13.0, 3.4, 1.0, "hull", bevel=0.3)
+                panes(s, [(-6.2 + 1.55 * k, -1.5 + 1.5 * ((k + j) % 2), -4.65 + 1.55 * k, 1.5 * ((k + j) % 2)) for k in range(8) for j in (0,)], "deep", 1.08)
+            # Nozzles and the tail lights over them.
+            with s.at(5.2, 23.6, 6.6), s.frame(*BACK):
+                s.lathe([(2.6, 0), (2.8, 2.4), (2.1, 2.6), (1.9, 1.6)], 8, ["dark", "dark", "steel"], bevel=0)
+                with s.at(z=1.6):
+                    s.prism(8, 2.0, 0.2, "cyan", bevel=0)
+            # The struts of its tail wing.
+            with s.at(7.4, 20.4, 10.6):
+                s.box(1.3, 3.6, 5.0, "dark", top=(1, 0.8, 0, 1.2), bevel=0)
+    with s.at(0, 24.2, 9.0), s.frame(*BACK):
+        s.box(17.0, 2.4, 1.1, "deep", bevel=0.35)
+        panes(s, [(-7.8, -0.65, 7.8, 0.65)], "magenta", 1.2)
+    with s.at(0, 21.8, 15.2, pitch=-6):
+        s.box(21.5, 5.0, 1.3, "cab", top=(0.96, 0.8, 0, 0), bevel=0.45, foot=True)
+
+    # The canopy: a dome that is glass all round but for its pillars, its back and the crown its lamp stands on.
+    def glass(f):
+        c = f.calc_center_median()
+        turn = math.degrees(math.atan2(abs(c.x) / 7.6, -(c.y - 0.4) / 13.6))  # 0 is dead ahead, 180 behind
+        return c.z > 10.9 and (turn < 52 if c.z > 15.2 else turn < 58 or 72 < turn < 128)
+    with repainted(s, glass, "glass"), s.at(0, 0.4, 9.0):
+        s.pod(7.6, 13.6, 7.4, "cab", n=18, rings=5, square=0.22, low=0, turn=10, bevel=0, shade=1)
+    with s.at(0, 3.0, 15.9):
+        s.box(8.0, 3.6, 1.3, "dark", bevel=0.35)
+        with s.at(z=1.0):
+            s.box(6.2, 2.3, 1.7, "warm", top=(0.86, 0.7, 0, 0), bevel=0)
+
+    # The face: black glass down the nose, two lit eyes, a lit lip under it.
+    with s.at(0, -19.4, 7.75, pitch=14.5):
+        s.extrude([(-7.0, -3.6), (7.0, -3.6), (8.0, -1.0), (6.4, 3.6), (-6.4, 3.6), (-8.0, -1.0)], 1.1, "glass", bevel=0.35)
+        for side in (-1, 1):
+            with s.at(scale=(side, 1, 1)):
+                decal(s, [[(1.6, -1.9), (5.4, -2.3), (6.0, -0.6), (5.0, 1.3), (2.2, 0.3)]], "warm", 1.22)
+    with s.at(0, -24.4, 4.9), s.frame(*FRONT):
+        s.box(18.0, 2.8, 1.6, "dark", top=(0.86, 0.8, 0, 0), bevel=0.4)
+        panes(s, [(-6.0, -0.5, 6.0, 0.5)], "warm", 1.72)
+    return s, dict(texture=512, ao=8.0, roughness=0.36, metallic=0.2, floor=False)
+
+
+MODELS = {"Skyline1": spire, "Skyline2": twins, "Skyline3": globe, "Skyline4": capsules, "Skyline5": gate,
+          "PropAirCon": air_con, "PropPipes": pipes, "PropStreetLamp": street_lamp, "PropHoverCar": hover_car}

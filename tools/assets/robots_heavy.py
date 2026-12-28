@@ -1,11 +1,16 @@
-"""The big ones: Overlord. (Each function returns shape, parents, clips and look: see rig_kit.py.)"""
+"""The big ones: Overlord. (Each function returns shape, parents, clips and look: see rig_kit.py.)
+
+They are posed by dope sheet: a pose is a dict of channels ("hips", "chest", "footL", ...), play() runs between poses,
+and each robot's act() puts the channels on its bones. Trail then swings what hangs loose, by simulation.
+"""
 import math
 from contextlib import contextmanager
 
+import numpy as np
 from mathutils import Matrix, Vector
 
-from model_kit import FRONT, SIDE, Shape, facing
-from rig_kit import Biped, hump, jolt, smooth, step, track, wave
+from model_kit import FRONT, Shape
+from rig_kit import FPS, LOOPS, Pose, hump, smooth, track, turned, wave
 
 SIDES = (("L", 1), ("R", -1))
 
@@ -13,14 +18,14 @@ SIDES = (("L", 1), ("R", -1))
 # MARK: Sculpting (on top of Shape)
 
 BOX = ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))
-GEM = ((0, -0.5), (0.5, 0), (0, 0.5), (-0.5, 0))
-KEEL = ((0, -0.5), (0.5, 0.0), (0.36, 0.5), (-0.36, 0.5), (-0.5, 0.0))  # an edge on one side, flat on the other
+OCTAGON = ((-1, -0.62), (-0.62, -1), (0.62, -1), (1, -0.62), (1, 0.62), (0.62, 1), (-0.62, 1), (-1, 0.62))
 
 
 def curve(points, pieces):
     """A smooth line through points (tuples of any length, so widths can ride along), `pieces` steps to each gap."""
     if pieces < 2 or len(points) < 3:
         return [tuple(p) for p in points]
+
     def past(a, b):
         return tuple(2 * x - y for x, y in zip(a, b))
     ext = [past(points[0], points[1])] + [tuple(p) for p in points] + [past(points[-1], points[-2])]
@@ -48,9 +53,9 @@ def loft(s, rows, paint, **kw):
     s.solid(verts, faces, paints + [bands[-1]], **({"foot": True, "bevel": 0.4} | kw))
 
 
-def horn(s, path, paint, across=(1, 0, 0), section=BOX, pieces=3, **kw):
+def horn(s, path, paint, across=(1, 0, 0), section=BOX, pieces=2, **kw):
     """A claw, blade or limb along path [(x, y, z, width, depth)]. Width lies along `across`; section is drawn in
-    (width, depth), whose depth points along path x across (up a blade seen from the front: away from you)."""
+    (width, depth), whose depth points along path x across. paint: a name, or several from its root to its tip."""
     line = curve(path, pieces)
     rows = []
     for i, p in enumerate(line):
@@ -72,14 +77,14 @@ def shell(s, grid, thick, paint, inside=(0, 0, None), edge=None, fine=(1, 1), **
     h, w = len(grid), len(grid[0])
     p = [[Vector(q) for q in row] for row in grid]
     middle = sum((q for row in p for q in row), Vector()) / (h * w)
-    core = Vector(m if i is None else i for i, m in zip(inside, middle))
+    core = Vector([m if i is None else i for i, m in zip(inside, middle)])
     normals = [[Vector() for _ in row] for row in p]
     for r in range(h - 1):
         for c in range(w - 1):
             n = (p[r + 1][c + 1] - p[r][c]).cross(p[r][c + 1] - p[r + 1][c])
             for a, b in ((r, c), (r, c + 1), (r + 1, c), (r + 1, c + 1)):
                 normals[a][b] += n
-    out = 1 if sum((n.dot(q - core) for a, b in zip(normals, p) for n, q in zip(a, b))) > 0 else -1
+    out = 1 if sum(n.dot(q - core) for a, b in zip(normals, p) for n, q in zip(a, b)) > 0 else -1
     verts = [tuple(q) for row in p for q in row]
     verts += [tuple(q - n.normalized() * thick * out) for a, b in zip(normals, p) for n, q in zip(a, b)]
     colour = paint if callable(paint) else lambda r, c: paint
@@ -109,235 +114,653 @@ def aimed(s, a, b, front=(0, -1, 0)):
     s.matrix = before
 
 
-def round_the(axis_x, axis_y, longitude, radius, z):
+def round_the(x, y, longitude, radius, z):
     """A point at a longitude (degrees; -90 is the front) round an upright line."""
     a = math.radians(longitude)
-    return (axis_x + radius * math.cos(a), axis_y + radius * math.sin(a), z)
+    return (x + radius * math.cos(a), y + radius * math.sin(a), z)
+
+
+def slice_of(z, w, front, back, n=12, square=0.4, x=0.0, y=0.0):
+    """A rounded slice through a body, to loft."""
+    out = []
+    for i in range(n):
+        c, d = (math.copysign(abs(v) ** (1 - square), v) for v in (math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)))
+        out.append((x + w * c, y + (back if d > 0 else front) * d, z))
+    return out
+
+
+# MARK: Moving
+
+def play(t, *keys):
+    """A dope sheet: (when, {channel: value}[, ease into it]) keys, the first with every channel. A channel runs
+    between the keys that name it, so parts can arrive at different times."""
+    return {name: track(t, *[(k[0], k[1][name], *k[2:]) for k in keys if name in k[1]]) for name in keys[0][1]}
+
+
+def ring(x, decay=8.0, hz=5.0):
+    """x seconds after a blow: past the mark and back, dying away. Starts from nothing, so nothing jumps."""
+    return math.exp(-decay * x) * math.sin(2 * math.pi * hz * x) if x > 0 else 0.0
+
+
+def skins(s):
+    """The model's corners by bone (rest space), so a clip can ask how low something hangs."""
+    spots = {}
+    for f in s.bm.faces:
+        bone = s.nodes[f[s.node]][0] if f[s.node] else "root"
+        spots.setdefault(bone, set()).update(tuple(v.co) for v in f.verts)
+    return {bone: np.array(sorted(spots[bone])) for bone in spots}
+
+
+def lowest(p, skin, *bones):
+    """How low the pose hangs: all of it, or some bones."""
+    p.solve()
+    lows = []
+    for b in bones or skin:
+        m = np.array(p.world(b))
+        lows.append(float((skin[b] @ m[2, :3]).min() + m[2, 3]))
+    return min(lows)
+
+
+def place(p, bone, m):
+    """Puts a bone where m (rest space to model space) says, whatever it hangs from."""
+    p.goals.pop(bone, None)
+    p.fixed[bone] = p.world(p.bones.parent[bone]).inverted() @ m
+
+
+def hinge(p, bone, axis, degrees):
+    """Turns a bone about any axis (rest space) through its pivot."""
+    at = p.bones.pivot[bone]
+    p.fixed[bone] = Matrix.Translation(at) @ Matrix.Rotation(math.radians(degrees), 4, axis) @ Matrix.Translation(-at)
+
+
+class Feet:
+    """Feet that roll: tipped onto the toe or the heel, the edge they stand on stays where it was."""
+
+    def __init__(self, bones, skin, knee=(0.15, -1.0, 0.0)):
+        self.at = {side: bones.pivot[f"Foot{side}"] for side, _ in SIDES}
+        self.sole = {side: skin[f"Foot{side}"][:, 1:] - np.array(self.at[side][1:]) for side, _ in SIDES}
+        self.knee = knee
+
+    def put(self, p, side, x=0.0, y=0.0, z=0.0, pitch=0.0, yaw=0.0, knee=None):
+        """x outward, y back, z clear of the ground, from where it stands at rest; yaw + turns the toes out."""
+        m = 1 if side == "L" else -1
+        a, sole, at = math.radians(pitch), self.sole[side], self.at[side]
+        drop = float((sole[:, 0] * math.sin(a) + sole[:, 1] * math.cos(a)).min())
+        edge = sole[:, 0].min() if pitch > 0 else sole[:, 0].max()
+        slide = edge * (1 - math.cos(a)) - at.z * math.sin(a)
+        k = knee or self.knee
+        p.reach(f"Thigh{side}", f"Shin{side}", f"Foot{side}", (at.x + x * m, at.y + y + slide, z - drop), bend=(k[0] * m, k[1], k[2]))
+        p.level(f"Foot{side}", pitch=pitch, yaw=yaw * m)
+
+
+def stomp(phase, stride, lift, duty, push=24.0, hang=0.72):
+    """One foot's trip through a heavy walk: flat on the ground and carried back, peeled off its toe, swung forward,
+    held up there a moment, dropped. (y, z, pitch) for Feet.put; it lands at phase 0."""
+    phase %= 1.0
+    if phase < duty:
+        k = phase / duty
+        return stride * (k - 0.5), 0.0, push * smooth((k - 0.66) / 0.34)
+    k = (phase - duty) / (1 - duty)
+    y = stride * (0.5 - track(k, (0, 0.0), (hang, 1.03), (1, 1.0)))
+    z = lift * track(k, (0, 0.0), (0.5, 1.0, "out"), (hang, 0.92), (1, 0.0, "in"))
+    return y, z, track(k, (0, push), (0.45, push * 0.25), (hang, -9.0), (1, 0.0, "in"))
+
+
+class Trail:
+    """A chain of bones that hangs off another and swings late. The clip is run through once beforehand to see how
+    the body moves, and the chain simulated behind it: each link a weight on a stick.
+
+    links: the bones in order, end: where the last one ends (rest space). fall: gravity, mm/s2. spring: how hard it is
+    pulled back to its rest shape, 1/s2. drag: 1/s. walls: {bone: how far forward (y) each weight may come in that
+    bone's rest space}. rods: [(bone, point, radius)] it hangs over, as if they ran from side to side."""
+
+    def __init__(self, bones, anchor, links, end, fall=1500.0, spring=0.0, drag=3.0, walls=None, rods=(), floor=0.8):
+        self.bones, self.anchor, self.links = bones, anchor, links
+        self.rest = [bones.pivot[b].copy() for b in links] + [Vector(end)]
+        self.fall, self.spring, self.drag, self.walls, self.rods, self.floor = fall, spring, drag, walls or {}, rods, floor
+        self.watch = [anchor] + list(self.walls) + [r[0] for r in rods]
+
+    def tick(self, now, before, body, h):
+        """One small step: weights fall and are pulled into line. body: where the watched bones are."""
+        hook = body[self.anchor]
+        lengths = [(b - a).length for a, b in zip(self.rest, self.rest[1:])]
+        new = [hook @ self.rest[0]]
+        for i in range(1, len(now)):
+            pull = (hook @ self.rest[i] - now[i]) * self.spring - Vector((0, 0, self.fall))
+            new.append(now[i] + (now[i] - before[i]) * max(0.0, 1 - self.drag * h) + pull * h * h)
+        for _ in range(6):
+            for i in range(1, len(new)):
+                way = new[i] - new[i - 1]
+                off = way * (1 - lengths[i - 1] / max(way.length, 1e-6))
+                if i == 1:
+                    new[i] -= off
+                else:
+                    new[i - 1] += off * 0.4
+                    new[i] -= off * 0.6
+            for bone, fronts in self.walls.items():
+                back = body[bone].inverted()
+                for i, y in enumerate(fronts, 1):
+                    q = back @ new[i]
+                    if q.y < y:
+                        q.y = y
+                        new[i] = body[bone] @ q
+            for bone, point, radius in self.rods:
+                c = body[bone] @ Vector(point)
+                for i in range(1, len(new)):
+                    d = Vector((0, new[i].y - c.y, new[i].z - c.z))
+                    if d.length < radius:
+                        d = Vector((0, max(d.y, 0.05), max(d.z, 0.0))).normalized() * radius
+                        new[i] = Vector((new[i].x, c.y + d.y, c.z + d.z))
+            if self.floor is not None:
+                for i in range(1, len(new)):
+                    new[i].z = max(new[i].z, self.floor)
+            new[0] = hook @ self.rest[0]
+        return new, now
+
+    def bent(self, spots, hook):
+        """The links' own matrices for these weights."""
+        out, above, spin = [], hook, hook.to_quaternion()
+        for i in range(len(self.links)):
+            spin = (spin @ (self.rest[i + 1] - self.rest[i])).rotation_difference(spots[i + 1] - spots[i]) @ spin
+            m = Matrix.Translation(above @ self.rest[i]) @ spin.to_matrix().to_4x4() @ Matrix.Translation(-self.rest[i])
+            out.append(above.inverted() @ m)
+            above = m
+        return out
+
+    def behind(self, seconds, fn, loop, finish=0.3):
+        """The clip fn with the chain swinging behind it. finish: over how much of its end a clip that doesn't loop
+        comes to rest."""
+        n, fine = max(2, round(seconds * FPS)), 4
+        h = seconds / (n * fine)
+        body = []
+        for i in range(n * fine + 1):
+            p = Pose(self.bones)
+            fn(p, i / (n * fine))
+            p.solve()
+            body.append({b: p.world(b) for b in self.watch})
+
+        def still(where, spots, time=3.0):
+            before = spots
+            for _ in range(round(time / 0.01)):
+                spots, before = self.tick(spots, before, where, 0.01)
+                before = [a.lerp(b, 0.08) for a, b in zip(before, spots)]
+            return spots
+        spots = still(body[0], [body[0][self.anchor] @ q for q in self.rest])
+        before, made = spots, []
+        for lap in range(4 if loop else 1):
+            made = [spots]
+            for i in range(1, n * fine + 1):
+                spots, before = self.tick(spots, before, body[i], h)
+                if i % fine == 0:
+                    made.append(spots)
+        if loop:
+            made[-1] = made[0]
+        elif finish:
+            end = still(body[-1], spots)
+            home = body[-1][self.anchor].inverted()
+            for i in range(n + 1):
+                k = smooth((i / n - 1 + finish) / finish)
+                there = body[i * fine][self.anchor] @ home
+                made[i] = [a.lerp(there @ b, k) for a, b in zip(made[i], end)]
+        frames = [self.bent(spots, body[i * fine][self.anchor]) for i, spots in enumerate(made)]
+
+        def posed(p, t):
+            fn(p, t)
+            for bone, m in zip(self.links, frames[min(n, round(t * n))]):
+                p.fixed[bone] = m
+        return posed
 
 
 # MARK: Overlord
 
 def overlord():
-    """The boss, and the Titan card: a tyrant in black iron and pale plate. A crown of five blades, a reactor held in
+    """The boss, and the Titan card: a tyrant in pale plate and black iron. A crown of five blades, a reactor held in
     three claws, a cape of plates, a war hammer for a right arm and a cannon in a claw for a left."""
     s = Shape(40)
 
-    def ring_of(z, w, front, back, n=12, square=0.4, y=0.0):
-        """A rounded slice through the body."""
-        out = []
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            c, d = math.cos(a), math.sin(a)
-            c, d = (math.copysign(abs(v) ** (1 - square), v) for v in (c, d))
-            out.append((w * c, y + (back if d > 0 else front) * d, z))
-        return out
-
-    # The hips, and a skirt of plates.
-    with s.child("Hips", (0, 0, 21)):
-        with s.at(0, 0.3, 17.4):
-            s.box(8.0, 6.0, 5.6, "dark", top=(1.25, 1.15, 0, 0), bevel=0.9, foot=True)
-        with s.at(0, 0, 21.8, scale=(1, 0.82, 1)):
-            s.prism(12, 6.4, 2.4, "steel", bevel=0.5, foot=True)
-        horn(s, [(0, -5.4, 23.6, 4.2, 1.6), (0, -6.6, 19.8, 5.0, 1.7), (0, -6.9, 15.2, 4.2, 1.6), (0, -6.0, 10.4, 0.8, 1.0)], "hull", bevel=0.4)
-        horn(s, [(0, -7.6, 21.4, 1.9, 0.9), (0, -7.9, 16.4, 1.7, 0.9), (0, -7.5, 13.2, 0.7, 0.8)], "accent", pieces=2, bevel=0.25)
+    # The hips, and a short skirt of plates.
+    with s.child("Hips", (0, 0, 21.5)):
+        with s.at(0, 0.3, 17.9):
+            s.box(7.8, 6.0, 5.0, "dark", top=(1.3, 1.15, 0, 0), bevel=0.9, foot=True)
+        with s.at(0, 0, 21.6, scale=(1, 0.82, 1)):
+            s.prism(12, 6.4, 2.3, "steel", bevel=0.5, foot=True)
+        horn(s, [(0, -5.6, 23.8, 4.4, 1.7), (0, -6.8, 20.2, 5.0, 1.8), (0, -7.0, 16.2, 4.2, 1.7), (0, -6.2, 12.2, 0.8, 1.0)], "hull", bevel=0.4)
+        horn(s, [(0, -7.9, 21.6, 1.9, 0.8), (0, -8.1, 17.2, 1.7, 0.8), (0, -7.6, 14.4, 0.7, 0.7)], "accent", bevel=0.25, pieces=1)
         for _, m in SIDES:
             with s.at(scale=(m, 1, 1)):
-                shell(s, [[round_the(0.6, 0.2, a, r, z) for a in (-64, -38, -8, 24, 50)]
-                          for r, z in ((6.6, 23.2), (8.2, 19.6), (9.4, 15.4))], 1.4, "hull", edge="dark", bevel=0.4)
+                shell(s, [[round_the(0.6, 0.2, a, r, z + (0.5 if abs(a + 6) < 20 else 0)) for a in (-62, -34, -6, 22, 48)]
+                          for r, z in ((6.8, 23.4), (8.6, 20.0), (9.6, 16.8))], 1.5, "dark", bevel=0.45)
+                shell(s, [[round_the(0.6, 0.2, a, r + 0.5, z) for a in (-46, -20, 6, 32)] for r, z in ((7.4, 22.4), (9.0, 18.9))], 1.0, "hull", bevel=0.35)
+
+    def seat():
+        """The reactor's own space: X and Y across its mouth, Z out of the chest."""
+        return s.at(0, -6.4, 30.0, pitch=-7)
 
     with s.child("Chest", (0, 0.2, 24.6)):
         # A ribbed waist, and the barrel of the chest.
         with s.at(0, 0.2, 0, scale=(1, 0.82, 1)):
-            s.lathe([(4.6, 22.6), (5.2, 23.6), (4.5, 24.4), (5.1, 25.2), (4.6, 26.0), (5.4, 26.9), (5.0, 27.8)], 14, "rubber", bevel=0)
-        loft(s, [ring_of(26.4, 4.6, 4.2, 4.0), ring_of(28.8, 7.6, 6.2, 5.6), ring_of(32.0, 10.0, 7.6, 6.8), ring_of(35.4, 10.8, 7.6, 7.2),
-                 ring_of(37.8, 9.0, 6.0, 6.2), ring_of(39.0, 5.6, 4.0, 4.6)], "dark", bevel=0.4, sharp=50, curved=True)
+            s.lathe([(4.6, 22.4), (5.3, 23.4), (4.5, 24.3), (5.2, 25.2), (4.6, 26.0)], 12, "rubber", bevel=0)
+        loft(s, [slice_of(25.2, 4.8, 4.4, 4.2), slice_of(27.8, 7.8, 6.4, 5.8), slice_of(31.0, 10.0, 7.6, 6.8), slice_of(34.4, 10.6, 7.2, 7.0),
+                 slice_of(37.4, 6.4, 4.0, 5.0)], "dark", bevel=0.4, sharp=50, curved=True)
         for _, m in SIDES:
             with s.at(scale=(m, 1, 1)):
-                # Breastplates that sweep up to the shoulders, plates down the flanks.
-                shell(s, [[(0.7, -5.4, 39.4), (4.6, -5.6, 40.0), (8.6, -4.6, 39.8), (11.4, -2.0, 38.8)],
-                          [(0.7, -8.9, 37.6), (4.8, -8.8, 37.4), (9.0, -7.4, 36.8), (12.0, -3.6, 36.0)],
-                          [(0.7, -9.7, 35.9), (4.6, -9.6, 34.6), (8.8, -8.0, 32.8), (11.8, -4.0, 32.0)]], 1.7, "hull",
-                      inside=(0, 0, 33), edge="dark", fine=(1, 2), bevel=0.45)
-                shell(s, [[(5.6, -8.2, 31.6), (8.2, -6.6, 31.0), (10.2, -3.4, 30.6), (10.6, 0.6, 30.8)],
-                          [(3.6, -6.4, 27.2), (5.8, -5.6, 26.9), (7.4, -3.2, 26.8), (7.8, 0.6, 27.2)]], 1.3, "grey",
-                      inside=(0, 0, 29), fine=(1, 1), bevel=0.4)
-        # The reactor's seat.
-        with s.at(0, -6.6, 31.0, pitch=-6), s.frame(*FRONT):
-            s.ring(16, 3.7, 5.3, 2.8, "steel", top1=4.6, bevel=0.45, foot=True)
-            s.prism(16, 3.9, 1.0, "rubber", bevel=0)
-        # A collar that stands up behind the head, with a blade on each side of it.
-        shell(s, [[round_the(0, 0.8, a, 7.6, 38.0 + 0.4 * abs(a - 90) / 90) for a in (-18, 8, 36, 63, 90, 117, 144, 172, 198)],
-                  [round_the(0, 0.8, a, 8.7, 43.6 - 2.6 * (abs(a - 90) / 108) ** 2) for a in (-18, 8, 36, 63, 90, 117, 144, 172, 198)]],
-              1.3, "hull", inside=(0, 0.8, None), edge="dark", bevel=0.4)
+                # Breastplates that sweep up to the shoulders, and plates down the flanks.
+                shell(s, [[(0.8, -5.0, 37.6), (4.6, -5.4, 38.6), (8.6, -4.4, 38.6), (11.4, -1.8, 37.8)],
+                          [(0.8, -8.6, 36.3), (4.8, -8.8, 36.2), (9.0, -7.3, 35.6), (12.0, -3.4, 35.0)],
+                          [(0.8, -9.5, 34.9), (4.6, -9.5, 33.6), (8.8, -7.9, 31.8), (11.8, -3.8, 31.0)]], 1.7, "hull",
+                      inside=(0, 0, 32), edge="dark", fine=(1, 2), bevel=0.45)
+                shell(s, [[(5.7, -8.0, 30.6), (8.2, -6.4, 30.0), (10.2, -3.2, 29.6), (10.6, 0.6, 29.8)],
+                          [(3.8, -6.4, 26.3), (5.8, -5.6, 26.0), (7.6, -3.2, 25.9), (8.0, 0.6, 26.2)]], 1.3, "grey",
+                      inside=(0, 0, 28), bevel=0.4)
+        # The reactor's seat, and the lowest of the claws that hold it.
+        with seat(), s.frame(*FRONT):
+            s.ring(16, 3.8, 5.6, 2.6, "dark", top1=4.9, bevel=0.45, foot=True)
+            with s.at(z=1.2):
+                s.ring(16, 3.3, 3.9, 1.0, "steel", bevel=0)
+            s.prism(16, 3.6, 0.9, "rubber", bevel=0)
+        # A collar that stands up behind the head, and a blade on each side of it.
+        shell(s, [[round_the(0, 0.6, a, 7.4, 36.6 + 0.5 * abs(a - 90) / 90) for a in (-16, 12, 38, 64, 90, 116, 142, 168, 196)],
+                  [round_the(0, 0.6, a, 8.8, 42.4 - 2.6 * (abs(a - 90) / 106) ** 2) for a in (-16, 12, 38, 64, 90, 116, 142, 168, 196)]],
+              1.4, "hull", inside=(0, 0.6, None), edge="dark", bevel=0.45)
         for _, m in SIDES:
             with s.at(scale=(m, 1, 1)):
-                horn(s, [(7.8, 2.2, 39.4, 3.2, 2.4), (9.6, 3.2, 43.4, 3.0, 2.2), (9.8, 3.2, 47.0, 2.0, 1.6), (8.4, 2.2, 50.4, 0.4, 0.5)], "dark")
-                horn(s, [(9.3, 1.8, 42.4, 1.3, 0.8), (9.8, 2.1, 45.0, 1.2, 0.7), (9.5, 2.1, 47.6, 0.5, 0.5)], "accent", pieces=2, bevel=0.2)
+                horn(s, [(8.0, 2.4, 38.0, 3.6, 2.6), (10.0, 3.2, 42.2, 3.4, 2.4), (10.3, 3.0, 45.8, 2.3, 1.7), (8.9, 2.0, 49.4, 0.4, 0.5)], "dark", bevel=0.4)
+                horn(s, [(9.9, 1.9, 41.0, 1.7, 0.8), (10.3, 1.9, 44.0, 1.5, 0.7), (9.8, 1.9, 46.8, 0.5, 0.5)], "accent", bevel=0.2)
+                # Clasps where the cape hangs from the shoulder blades.
+                with s.at(6.0, 7.4, 34.6, pitch=-96):
+                    s.prism(10, 2.3, 2.6, "steel", bevel=0.5, foot=True)
+                    with s.at(z=2.3):
+                        s.prism(10, 1.3, 0.7, "accent", bevel=0.2, foot=True)
 
-    with s.child("Reactor", (0, -8.2, 31.0)):
-        with s.at(0, -6.6, 31.0, pitch=-6), s.frame(*FRONT):
-            s.lathe([(3.1, 0.6), (3.2, 1.8), (2.6, 3.0), (1.4, 3.8), (0, 4.0)], 12, "light", bevel=0)
+    with s.child("Reactor", (0, -7.0, 30.1)):
+        with seat(), s.frame(*FRONT):
+            s.lathe([(3.0, 0.8), (3.1, 1.8), (2.5, 3.2), (1.4, 3.9), (0, 4.1)], 14, "light", bevel=0)
 
     def rib(turn):
         """A claw over the reactor, from its rim to its middle."""
-        with s.at(0, -6.6, 31.0, pitch=-6), s.frame(*FRONT), s.at(yaw=turn):
-            horn(s, [(5.0, 0, 0.6, 2.2, 1.8), (6.0, 0, 2.8, 2.2, 1.9), (4.9, 0, 5.0, 1.8, 1.6), (2.7, 0, 5.8, 1.2, 1.1), (1.0, 0, 5.2, 0.4, 0.5)],
-                 "dark", across=(0, 1, 0), pieces=2)
+        with seat(), s.frame(*FRONT), s.at(yaw=turn):
+            horn(s, [(5.2, 0, 0.6, 2.6, 2.0), (6.3, 0, 2.9, 2.5, 2.1), (5.0, 0, 5.1, 2.0, 1.7), (2.8, 0, 5.9, 1.3, 1.2), (1.1, 0, 5.3, 0.4, 0.5)],
+                 "dark", across=(0, 1, 0), bevel=0.35)
+    rib_axis = {}
     with s.child("Chest"):
         rib(-90)
     for side, m in SIDES:
-        with s.child(f"Rib{side}", (4.6 * m, -7.4, 33.4)):
-            rib(30 if m > 0 else 150)
+        turn = 32 if m > 0 else 148
+        with seat(), s.frame(*FRONT), s.at(yaw=turn):
+            at, rib_axis[side] = s.matrix @ Vector((5.6, 0, 1.0)), s.matrix.to_3x3() @ Vector((0, 1, 0))  # + swings it open
+        with s.child(f"Rib{side}", at):
+            rib(turn)
 
-    # The head: a black glass face under a scowling brow.
-    with s.child("Head", (0, -0.8, 38.6)):
-        with s.at(0, -0.8, 37.4):
-            s.prism(10, 2.8, 3.4, "rubber", bevel=0.3, foot=True)
-        with s.at(0, -2.4, 42.0):
-            s.pod(4.2, 4.6, 4.6, "hull", n=16, rings=8, square=0.2, low=-60)
-            s.plate(4.5, 5.2, 4.9, 1.0, "glass", across=(-152, -28), up=(-52, 34), n=8, rings=5, square=0.15, bevel=0.3)
-            for _, m in SIDES:
-                with s.at(1.9 * m, -5.05, 0.3, pitch=-6, yaw=16 * m), s.frame(*FRONT):
-                    s.extrude([(-1.5 * m, -1.0), (1.7 * m, 0.0), (2.1 * m, 1.7), (-1.3 * m, -0.1)], 0.6, "light", bevel=0.12, foot=True)
-            # The crown's band comes down between the eyes.
+    # The head: black glass and two cruel eyes under an iron scowl, framed in pale plate.
+    head = (0, -2.9, 41.2)
+    with s.child("Head", (0, -0.8, 37.6)):
+        with s.at(0, -0.8, 35.8):
+            s.prism(10, 2.9, 3.6, "rubber", bevel=0, foot=True)
+        with s.at(*head):
+            s.pod(4.7, 4.9, 5.0, "hull", n=14, rings=6, square=0.22, low=-48)
+            s.plate(5.0, 5.7, 5.3, 1.0, "glass", across=(-150, -30), up=(-52, 30), n=8, rings=3, square=0.15, bevel=0.3)
+            with s.at(0, -5.0, -3.6), s.frame(*FRONT):  # what shows when the jaw drops
+                s.box(4.4, 1.7, 0.7, "light", bevel=0.15, foot=True)
             for _, m in SIDES:
                 with s.at(scale=(m, 1, 1)):
-                    horn(s, [(0.0, -5.7, 1.0, 1.6, 1.3), (2.4, -5.2, 2.3, 1.8, 1.4), (4.3, -3.2, 3.4, 1.9, 1.4), (4.9, 0.2, 3.7, 1.7, 1.2)], "accent",
-                         across=(0, 0, 1), pieces=2)
-                    horn(s, [(3.6, -3.6, 2.6, 1.9, 1.6), (5.0, -3.6, 5.0, 1.8, 1.5), (5.4, -2.8, 8.0, 0.4, 0.5)], "dark", pieces=2)
-            horn(s, [(0, -5.0, 1.6, 2.4, 2.0), (0, -5.4, 4.6, 2.6, 2.4), (0, -4.4, 7.4, 1.7, 1.7), (0, -2.8, 9.6, 0.4, 0.5)], "dark")
-            horn(s, [(0, -6.6, 3.6, 1.0, 0.8), (0, -6.2, 5.6, 1.0, 0.7), (0, -5.0, 7.6, 0.4, 0.5)], "accent", pieces=2, bevel=0.2)
+                    with s.at(2.15, -5.55, 0.15, pitch=-5, yaw=17), s.frame(*FRONT):
+                        s.extrude([(-1.7, -1.35), (1.6, -0.1), (2.3, 1.75), (-1.5, -0.25)], 0.65, "light", bevel=0.12, foot=True)
+                    horn(s, [(0.0, -6.7, 1.0, 2.3, 1.6), (2.6, -6.0, 2.6, 2.1, 1.7), (4.9, -3.5, 4.0, 2.0, 1.7), (5.5, 0.4, 4.2, 1.6, 1.3)], "dark",
+                         across=(0, 0, 1), bevel=0.35)
+                    shell(s, [[(4.0, -5.2, 1.8), (5.4, -2.8, 3.0), (5.5, 0.6, 3.0)], [(4.2, -5.0, -0.8), (5.6, -2.5, -0.6), (5.6, 0.6, -0.6)],
+                              [(3.4, -4.8, -3.0), (4.7, -2.2, -3.8), (4.8, 0.4, -3.4)]], 1.3, "hull", inside=(0, 0, 0), bevel=0.4)
+                    horn(s, [(4.5, -3.5, 3.6, 2.5, 2.0), (6.1, -3.5, 6.0, 2.3, 1.9), (6.6, -2.6, 9.0, 0.4, 0.5)], "dark", bevel=0.35)
+            horn(s, [(0, -5.6, 1.8, 2.8, 2.4), (0, -6.3, 4.6, 3.2, 2.7), (0, -5.2, 7.2, 2.1, 2.0), (0, -3.2, 9.4, 0.4, 0.5)], "dark", bevel=0.4)
+            horn(s, [(0, -7.7, 3.6, 1.3, 0.8), (0, -7.2, 5.6, 1.3, 0.7), (0, -5.8, 7.8, 0.4, 0.5)], "accent", bevel=0.2)
 
-    with s.child("Jaw", (0, -1.6, 40.6)):
-        with s.at(0, -2.4, 42.0):
-            shell(s, [[(4.7, -1.4, -0.6), (4.4, -3.6, -1.4), (2.4, -5.6, -2.2), (0, -6.4, -2.5), (-2.4, -5.6, -2.2), (-4.4, -3.6, -1.4), (-4.7, -1.4, -0.6)],
-                      [(4.0, -1.2, -3.4), (3.4, -3.4, -4.4), (1.8, -5.0, -5.4), (0, -5.8, -6.4), (-1.8, -5.0, -5.4), (-3.4, -3.4, -4.4), (-4.0, -1.2, -3.4)]],
-                  1.2, "steel", inside=(0, -1.0, -3), bevel=0.35)
+    with s.child("Jaw", (0, -2.4, 39.8)):
+        with s.at(*head):
+            rows = ((4.9, -1.6, -1.5), (4.5, -4.0, -2.2), (3.0, -5.8, -2.8), (1.0, -6.7, -3.0)), ((4.2, -1.4, -4.0), (3.7, -3.6, -4.6), (2.4, -5.2, -5.2), (0.9, -6.4, -6.0))
+            shell(s, [list(row) + [(-x, y, z) for x, y, z in row[::-1]] for row in rows], 1.3,
+                  lambda r, c: "rubber" if abs(abs(c - 0.5) - 0.215) < 0.08 else "steel", inside=(0, 0, -3), bevel=0.35)
 
-    # Arms.
+    # Arms, each under a shoulder of plates lapped like tiles.
     for side, m in SIDES:
-        with s.child(f"Arm{side}", (13.0 * m, 0.4, 35.6)), s.at(scale=(m, 1, 1)):
-            with s.at(13.0, 0.4, 35.6):
-                s.pod(4.0, 4.2, 4.0, "dark", n=12, rings=6)
-            with aimed(s, (13.6, 0.8, 34.5), (18.0, 2.8, 26)):
-                s.prism(10, 2.7, 9.0, "dark", bevel=0.4, foot=True)
-            # Pauldron: three plates lapped like tiles.
-            with s.at(14.2, 0.4, 35.6):
-                s.plate(8.4, 8.6, 8.4, 1.6, "hull", across=(-128, 128), up=(26, 84), n=12, rings=4, square=0.12, bevel=0.5)
-                s.plate(8.0, 8.2, 8.2, 1.6, "accent", across=(-118, 118), up=(14, 30), n=12, rings=1, square=0.12, bevel=0.4)
-                s.plate(7.5, 7.9, 8.2, 1.5, "hull", across=(-100, 100), up=(-12, 20), n=10, rings=2, square=0.12, bevel=0.45)
-                s.plate(6.8, 7.2, 8.4, 1.4, "dark", across=(-84, 84), up=(-34, -8), n=8, rings=2, square=0.12, bevel=0.45)
-                for a, k in ((-48, 0.85), (0, 1.0), (48, 0.85)):
+        with s.child(f"Arm{side}", (13.0 * m, 0.4, 34.4)), s.at(scale=(m, 1, 1)):
+            with s.at(13.0, 0.4, 34.4):
+                s.pod(3.8, 4.0, 3.8, "dark", n=10, rings=5, bevel=0)
+            with aimed(s, (13.6, 0.7, 33.4), (17.9, 2.4, 25)):
+                s.prism(10, 2.7, 8.6, "dark", bevel=0)
+            with s.at(14.0, 0.4, 34.4):
+                s.pod(8.0, 8.3, 8.4, "hull", n=14, rings=4, square=0.12, low=26, high=90, bevel=0.6)
+                s.plate(7.7, 8.0, 8.3, 1.5, "accent", across=(-116, 116), up=(14, 31), n=10, rings=1, square=0.12, bevel=0.4)
+                s.plate(7.3, 7.7, 8.3, 1.5, "hull", across=(-100, 100), up=(-12, 20), n=9, rings=2, square=0.12, bevel=0.5)
+                s.plate(6.6, 7.0, 8.5, 1.4, "dark", across=(-84, 84), up=(-32, -8), n=7, rings=1, square=0.12, bevel=0.45)
+                for a, k in ((-52, 0.8), (0, 1.1), (52, 0.8)) if m < 0 else ((-32, 0.9), (32, 0.9)):
                     x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
-                    horn(s, [(6.2 * x, 6.4 * y, 4.6, 3.2 * k, 3.0 * k), (8.4 * x, 8.6 * y, 6.8, 2.6 * k, 2.4 * k), (9.6 * x, 9.6 * y, 9.6 + 2 * k, 0.4, 0.4)],
-                         "dark", across=(-y, x, 0), pieces=2)
+                    horn(s, [(5.8 * x, 6.0 * y, 5.2, 3.6 * k, 3.4 * k), (8.0 * x, 8.2 * y, 7.4 + k, 2.8 * k, 2.6 * k), (8.9 * x, 9.0 * y, 9.0 + 3.6 * k, 0.4, 0.4)],
+                         "dark", across=(-y, x, 0), bevel=0.35)
 
-    # The hammer: forearm, haft and head in one.
-    with s.child("ForearmR", (-18.4, 2.6, 25.4)):
-        with s.at(-18.4, 2.6, 25.4):
-            with s.at(-2.9, roll=90):
-                s.prism(12, 2.9, 5.8, "steel", bevel=0.5, foot=True)
-        with aimed(s, (-18.4, 2.4, 26.4), (-20.4, -1.2, 10)):
-            loft(s, [[(x * w, y * w, z) for x, y in ((-1, -0.7), (-0.6, -1.1), (0.6, -1.1), (1, -0.7), (1, 0.7), (0.6, 1.1), (-0.6, 1.1), (-1, 0.7))]
-                     for z, w in ((0.6, 2.9), (3.4, 4.2), (8.6, 4.8), (10.4, 4.2))], "hull", bevel=0.6)
-            with s.at(z=10.2):
-                s.prism(10, 3.8, 1.6, "dark", bevel=0.4, foot=True)
-        with s.at(-20.4, -1.2, 9.0):
-            s.prism(10, 3.0, 7.4, "steel", bevel=0.4)
-        with s.at(-20.4, -1.2, 0):
-            s.box(9.6, 11.0, 10.4, "dark", bevel=1.0, foot=True, inset=[(lambda f: abs(f.normal.x) > 0.9, 2.0, -0.8, "rubber")])
-            s.box(10.4, 3.2, 11.0, "accent", bevel=0.5)
+    # The hammer: forearm, haft and head in one. It stands on the ground, head down.
+    fist = Vector((-20.4, -1.4, 0))
+    with s.child("ForearmR", (-18.0, 2.4, 24.8)):
+        with s.at(-20.9, 2.4, 24.8, roll=90):
+            s.prism(12, 2.9, 5.8, "steel", bevel=0.5, foot=True)
+        with aimed(s, (-18.0, 2.2, 25.6), (-20.3, -1.4, 11)):
+            loft(s, [[(x * w, y * w * 1.08, z) for x, y in OCTAGON] for z, w in ((0.4, 2.8), (3.2, 4.1), (8.2, 4.7), (9.8, 4.0))], "hull", bevel=0.55)
+            with s.at(0, -4.9, 3.2, pitch=4):
+                s.box(2.6, 1.2, 4.6, "accent", bevel=0.35, foot=True)
+            with s.at(z=9.4):
+                s.prism(10, 3.7, 1.7, "dark", bevel=0.4, foot=True)
+        with s.at(fist.x, fist.y, 9.6):
+            s.prism(10, 2.9, 6.4, "steel", bevel=0)
+        with s.at(*fist):
+            s.box(9.8, 11.0, 10.8, "dark", bevel=0.8, foot=True, inset=[(lambda f: abs(f.normal.x) > 0.9, 1.6, -0.8, "rubber")])
+            with s.at(z=0.1):
+                s.box(10.8, 3.0, 11.4, "accent", bevel=0.5, foot=True)
             for m in (1, -1):
-                with s.at(0, -4.2 * m, 5.5), s.frame((1, 0, 0), (0, 0, m), (0, -m, 0)):
-                    loft(s, [[(x * w, y * w, z) for x, y in ((-1, -0.62), (-0.62, -1), (0.62, -1), (1, -0.62), (1, 0.62), (0.62, 1), (-0.62, 1), (-1, 0.62))]
-                             for z, w in ((0, 5.0), (1.4, 5.5), (4.2, 5.5), (5.0, 5.0))], "hull", bevel=0.5)
-                    with s.at(z=4.6):
-                        s.box(7.0, 7.0, 1.0, "steel", bevel=0.4)
-                        s.box(3.6, 3.6, 1.5, "light", bevel=0.2)
+                with s.at(0, -4.4 * m, 5.8), s.frame((1, 0, 0), (0, 0, m), (0, -m, 0)):
+                    loft(s, [[(x * w, y * w, z) for x, y in OCTAGON] for z, w in ((0, 5.0), (1.5, 5.8), (4.4, 5.8), (5.2, 5.2))], "hull", bevel=0.5)
+                    with s.at(z=4.8):
+                        s.box(7.4, 7.4, 1.1, "dark", bevel=0.4)
+                        s.box(4.0, 4.0, 1.7, "light", bevel=0.3)
                         for x in (-1, 1):
                             for y in (-1, 1):
-                                with s.at(3.0 * x, 3.0 * y, 0.6):
-                                    s.prism(4, 1.7, 2.6, "dark", top=0.15, turn=45, bevel=0.2)
+                                with s.at(3.1 * x, 3.1 * y, 0.7):
+                                    s.prism(4, 1.8, 2.8, "steel", top=0.12, turn=45, bevel=0)
 
     # The cannon in a claw.
-    elbow, wrist = Vector((18.0, 2.8, 26.2)), Vector((20.0, -4.6, 18.4))
+    elbow, wrist = Vector((17.6, 3.0, 25.2)), Vector((19.8, -4.8, 17.4))
+    barrel = (wrist - elbow).normalized()
+    bore = elbow + barrel * 15
     with s.child("ForearmL", elbow):
         with s.at(elbow.x - 2.9, elbow.y, elbow.z, roll=90):
-            s.prism(12, 2.9, 5.8, "steel", bevel=0.5, foot=True)
+            s.prism(12, 2.8, 5.8, "steel", bevel=0.5, foot=True)
         with aimed(s, elbow, wrist, front=(0, -1, 1)):
-            loft(s, [[(x * w, y * w, z) for x, y in ((-1, -0.7), (-0.6, -1.1), (0.6, -1.1), (1, -0.7), (1, 0.7), (0.6, 1.1), (-0.6, 1.1), (-1, 0.7))]
-                     for z, w in ((0.0, 2.8), (2.6, 4.0), (7.4, 4.5), (8.6, 4.0))], "hull", bevel=0.6)
-            with s.at(z=8.2):
-                s.ring(14, 2.3, 4.3, 3.4, "dark", top1=3.7, bevel=0.45, foot=True)
-                s.prism(12, 2.5, 1.8, "light", bevel=0)
-    along = (wrist - elbow).normalized()
+            loft(s, [[(x * w, y * w, z) for x, y in OCTAGON] for z, w in ((0.0, 2.8), (2.4, 4.0), (6.8, 4.6), (8.2, 4.2))], "hull", bevel=0.55)
+            with s.at(0, -4.5, 3.0, pitch=5):
+                s.box(2.6, 1.2, 3.8, "accent", bevel=0.35, foot=True)
+            with s.at(z=7.8):
+                s.ring(12, 2.4, 4.8, 3.6, "dark", top1=4.0, bevel=0.45, foot=True)
+                s.prism(12, 2.6, 1.7, "light", bevel=0)
+    talon_axis = {}
     for k in range(3):
-        turn = -90 + 120 * k
-        with aimed(s, elbow, wrist, front=(0, -1, 1)):
-            place = s.matrix
-        at = place @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Vector((4.0, 0, 9.6))
-        with s.child(f"Talon{k + 1}", at):
-            with aimed(s, elbow, wrist, front=(0, -1, 1)), s.at(yaw=turn):
-                with s.at(3.8, 1.3, 9.8, pitch=90):
-                    s.prism(8, 1.6, 2.6, "steel", bevel=0.3, foot=True)
-                horn(s, [(4.0, 0, 9.4, 2.4, 2.2), (5.9, 0, 12.4, 2.3, 2.1), (5.6, 0, 15.8, 1.7, 1.6), (3.2, 0, 18.6, 0.4, 0.5)], ["hull", "hull", "accent"],
-                     across=(0, 1, 0), pieces=3)
+        with aimed(s, elbow, wrist, front=(0, -1, 1)), s.at(yaw=-90 + 120 * k):
+            at, talon_axis[k + 1] = s.matrix @ Vector((4.6, 0, 9.4)), s.matrix.to_3x3() @ Vector((0, 1, 0))  # + opens it
+            with s.child(f"Talon{k + 1}", at):
+                with s.at(4.5, 1.5, 9.4, pitch=90):
+                    s.prism(8, 1.7, 3.0, "steel", bevel=0, foot=True)
+                horn(s, [(4.6, 0, 9.0, 2.8, 2.4), (6.8, 0, 12.4, 2.7, 2.4), (6.4, 0, 16.4, 2.0, 1.9), (3.4, 0, 19.8, 0.4, 0.5)], ["hull", "hull", "accent"],
+                     across=(0, 1, 0), bevel=0.35)
 
-    # Legs.
+    # Long armoured greaves.
     for side, m in SIDES:
-        with s.child(f"Thigh{side}", (5.0 * m, 0.3, 20.6)), s.at(scale=(m, 1, 1)):
-            with s.at(5.0, 0.3, 20.6):
-                s.pod(3.0, 3.0, 3.0, "dark", n=10, rings=5)
-            with aimed(s, (5.1, 0.2, 20.4), (6.0, -1.0, 12.6)):
-                s.prism(10, 2.5, 8.0, "dark", bevel=0.4, foot=True)
-                with s.at(0.2, -0.6, 1.4):
-                    s.box(4.8, 4.0, 5.2, "grey", top=0.9, bevel=0.7, foot=True)
-        with s.child(f"Shin{side}", (6.0 * m, -1.0, 12.6)), s.at(scale=(m, 1, 1)):
-            with s.at(3.4, -1.0, 12.6, roll=90):
-                s.prism(12, 2.5, 5.2, "steel", bevel=0.4, foot=True)
+        with s.child(f"Thigh{side}", (5.2 * m, 0.3, 20.8)), s.at(scale=(m, 1, 1)):
+            with s.at(5.2, 0.3, 20.8):
+                s.pod(3.0, 3.0, 3.0, "dark", n=10, rings=4, bevel=0)
+            with aimed(s, (5.3, 0.2, 20.6), (6.2, -1.0, 12.9)):
+                s.prism(8, 2.6, 8.0, "dark", bevel=0)
+                with s.at(0.3, -0.5, 1.6):
+                    s.box(5.0, 4.4, 4.6, "hull", top=0.88, bevel=0.7, foot=True)
+        with s.child(f"Shin{side}", (6.2 * m, -1.0, 12.9)), s.at(scale=(m, 1, 1)):
+            with s.at(3.5, -1.0, 12.9, roll=90):
+                s.prism(12, 2.5, 5.4, "steel", bevel=0.4, foot=True)
 
-            def slice_of(z, x, y, w, f, b):
-                return [(x, y - f, z), (x + 0.7 * w, y - 0.62 * f, z), (x + w, y, z), (x + 0.7 * w, y + 0.85 * b, z), (x, y + b, z),
-                        (x - 0.7 * w, y + 0.85 * b, z), (x - w, y, z), (x - 0.7 * w, y - 0.62 * f, z)]
-            loft(s, [slice_of(2.8, 6.6, 0.6, 3.1, 3.6, 2.6), slice_of(5.0, 6.6, 0.6, 2.6, 2.9, 2.4), slice_of(8.6, 6.4, 0.2, 3.3, 3.6, 3.2),
-                     slice_of(11.6, 6.1, -0.6, 3.5, 3.8, 2.6), slice_of(13.0, 6.0, -1.0, 3.2, 3.6, 1.6)], "hull", bevel=0.45)
-            horn(s, [(6.1, -4.4, 10.4, 1.4, 1.2), (6.0, -5.3, 13.0, 3.8, 1.9), (6.0, -4.9, 15.6, 2.8, 1.7), (6.0, -3.4, 18.4, 0.5, 0.6)], "dark", section=KEEL)
-        with s.child(f"Foot{side}", (6.6 * m, 0.8, 3.6)), s.at(scale=(m, 1, 1)):
-            with s.at(4.4, 0.8, 3.6, roll=90):
-                s.prism(10, 2.0, 4.4, "dark", bevel=0.35, foot=True)
+            def calf(z, x, y, w, f, b):
+                return [(x, y - f, z), (x + 0.75 * w, y - 0.6 * f, z), (x + w, y, z), (x + 0.7 * w, y + 0.85 * b, z), (x, y + b, z),
+                        (x - 0.7 * w, y + 0.85 * b, z), (x - w, y, z), (x - 0.75 * w, y - 0.6 * f, z)]
+            loft(s, [calf(2.9, 6.8, 0.6, 3.5, 4.0, 2.8), calf(5.2, 6.8, 0.6, 2.7, 3.0, 2.5), calf(9.0, 6.6, 0.1, 3.5, 3.8, 3.4), calf(12.0, 6.3, -0.7, 3.7, 4.0, 2.7),
+                     calf(13.3, 6.2, -1.0, 3.3, 3.6, 1.6)], "hull", bevel=0.45)
+            horn(s, [(6.3, -4.5, 10.0, 1.4, 1.2), (6.2, -5.7, 13.0, 4.2, 2.0), (6.2, -5.2, 15.8, 3.0, 1.8), (6.2, -3.5, 18.8, 0.5, 0.6)], "dark", bevel=0.35)
+            s.bar((6.7, -3.4, 5.6), (6.4, -4.5, 9.6), 1.4, 0.8, "accent", up=(0, -1, 0), sink=0.3, bevel=0.2)
+        with s.child(f"Foot{side}", (6.8 * m, 0.8, 3.6)), s.at(scale=(m, 1, 1)):
+            with s.at(4.6, 0.8, 3.6, roll=90):
+                s.prism(8, 2.0, 4.4, "dark", bevel=0, foot=True)
 
             def sole(y, w, h):
-                return [(6.6 - w, y, 0), (6.6 + w, y, 0), (6.6 + w, y, h * 0.5), (6.6 + w * 0.6, y, h), (6.6 - w * 0.6, y, h), (6.6 - w, y, h * 0.5)]
-            loft(s, [sole(5.0, 2.0, 2.4), sole(2.4, 2.9, 3.8), sole(-2.0, 3.3, 3.8), sole(-6.0, 3.2, 2.5), sole(-9.0, 1.8, 1.5)], "hull", bevel=0.45, foot=False)
-            for x in (-1.6, 1.6):
-                horn(s, [(6.6 + x, -7.0, 1.3, 2.4, 2.4), (6.6 + x * 1.1, -9.4, 1.1, 1.8, 1.9), (6.6 + x * 1.2, -11.4, 0.4, 0.5, 0.6)], "dark", pieces=2)
+                return [(6.8 - w, y, 0), (6.8 + w, y, 0), (6.8 + w, y, h * 0.5), (6.8 + w * 0.6, y, h), (6.8 - w * 0.6, y, h), (6.8 - w, y, h * 0.5)]
+            loft(s, [sole(5.0, 2.1, 2.4), sole(2.2, 3.0, 3.8), sole(-2.4, 3.5, 3.6), sole(-7.0, 3.2, 2.2)], "hull", bevel=0.5, foot=False)
+            for x in (-1.7, 1.7):
+                horn(s, [(6.8 + x, -6.0, 1.5, 2.8, 2.6), (6.8 + x * 1.1, -8.8, 1.3, 2.2, 2.1), (6.8 + x * 1.2, -11.0, 0.5, 0.5, 0.6)], "dark", bevel=0.3)
 
-    # The cape: rows of plates, each row a bone that follows the one above.
-    rows = ((38.0, 8.4, 28.6, 10.6, 15.0, 17.0), (30.0, 10.8, 20.6, 12.2, 17.0, 19.0), (22.0, 12.4, 12.6, 13.4, 19.0, 20.5), (14.0, 13.6, 4.0, 14.8, 20.0, 21.0))
+    # The cape: rows of pointed plates, each row a bone that follows the one above.
+    rows = ((36.4, 8.0, 27.4, 11.4, 13.5, 16.5), (29.0, 10.6, 19.4, 12.8, 16.0, 18.5), (21.0, 12.2, 11.6, 14.0, 18.0, 20.0), (13.0, 13.4, 3.0, 15.2, 19.5, 21.0))
     for i, (top, y0, low, y1, w0, w1) in enumerate(rows):
         with s.child("Chest" if i == 0 else f"Cape{i}", (0, y0, top)):
-            for k, x in enumerate((-1, 1, 0)):
-                drop = 1.8 if x == 0 else 0.0
-                back = 0.9 if x == 0 else 0.0
-
+            for x in (-1, 1, 0):
                 def spot(f, z):
                     """Across the plate (f from -1 to 1), down it (z from 0 to 1)."""
                     w = (w0 + (w1 - w0) * z) / 2
-                    across = (x * 0.62 + f * (0.40 if x else 0.42)) * w
-                    point = 2.0 * (1 - abs(f)) * z * z
-                    return (across, y0 + (y1 - y0) * z + back - 3.4 * (across / w) ** 2, top + (low - drop - top) * z - point)
-                shell(s, [[spot(f, z) for f in (-1, 0, 1)] for z in (0, 0.55, 1)], 1.3, "hull" if x else "grey", inside=(0, -20, None), edge="dark", bevel=0.4)
+                    across = (x * 0.63 + f * (0.41 if x else 0.36)) * w
+                    point = (2.4 if x else 3.0) * (1 - abs(f)) * z * z
+                    return (across, y0 + (y1 - y0) * z + (0 if x else 1.0) - 3.6 * (across / w) ** 2, top + (low - top) * z + (0 if x else -0.6) + 1.8 - point)
+                shell(s, [[spot(f, z) for f in (-1, 0, 1)] for z in (0, 0.55, 1)], 1.4, "dark" if x else "hull", inside=(0, -20, None), bevel=0.45)
+                if x == 0:
+                    a, b = Vector(spot(0, 0.5)), Vector(spot(0, 0.9))
+                    s.bar(a, b, 1.8, 0.8, "accent", up=(0, 1, 0.1), sink=0.3, bevel=0.25)
 
     parents = {"Chest": "Hips", "Head": "Chest", "Jaw": "Head", "Reactor": "Chest", "RibL": "Chest", "RibR": "Chest",
                "ArmL": "Chest", "ArmR": "Chest", "ForearmL": "ArmL", "ForearmR": "ArmR", "Talon1": "ForearmL", "Talon2": "ForearmL", "Talon3": "ForearmL",
                "ThighL": "Hips", "ThighR": "Hips", "ShinL": "ThighL", "ShinR": "ThighR", "FootL": "ShinL", "FootR": "ShinR",
                "Cape1": "Chest", "Cape2": "Cape1", "Cape3": "Cape2"}
+    skin = skins(s)
 
     def clips(bones):
-        b = Biped(bones, hands={"L": (20, -5, 18), "R": (-20, -1, 2)}, crouch=0.6, lean=0, knees=(0.15, -1, 0), stride=9.8, lift=3.0)
-        made = b.clips()
-        made["attack"] = made["idle"]
-        return made
+        feet = Feet(bones, skin)
+        shoulder0, elbow0 = bones.pivot["ArmR"], bones.pivot["ForearmR"]
+        upper = elbow0 - shoulder0
+        block = skin["ForearmR"] - np.array(fist)
+
+        def wield(p, c):
+            """The hammer: on the ground (x, y, lift, pitch, roll, yaw of its head's foot), or swung from the shoulder (angle:
+            0 hangs, 90 behind, 180 overhead, 270 in front; bend of the elbow; how far out; twist), or between the two (air)."""
+            p.solve()
+            chest = p.world("Chest")
+            shoulder, spin = chest @ shoulder0, chest.to_quaternion()
+            x, y, lift, *way = c["ground"]
+            r = turned(*way)
+            low = float((block @ np.array(r)[2, :3]).min())
+            on = Matrix.Translation((x, y, lift - low)) @ r @ Matrix.Translation(-fist)
+            angle, bend, out, twist = c["swing"]
+            q = spin @ turned(angle - bend, out, twist).to_quaternion()
+            joint = shoulder + (spin @ turned(angle, out, 0).to_quaternion()) @ upper
+            k = c["air"]
+            q = on.to_quaternion().slerp(q, k)
+            joint = (on @ elbow0).lerp(joint, k)
+            # The shoulder shrugs to meet it; past that the hammer gives way. It never goes into the ground.
+            way = joint - shoulder
+            slack = way.length - upper.length
+            joint -= way.normalized() * (slack - max(-1.6, min(1.6, slack)))
+            m = Matrix.Translation(joint) @ q.to_matrix().to_4x4() @ Matrix.Translation(-elbow0)
+            low = float((skin["ForearmR"] @ np.array(m)[2, :3]).min()) + m[2][3]
+            if low < 0:
+                m = Matrix.Translation((0, 0, -low)) @ m
+                joint.z -= low
+            turn = (spin @ upper).rotation_difference(joint - shoulder) @ spin
+            place(p, "ArmR", Matrix.Translation(joint) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-elbow0))
+            place(p, "ForearmR", m)
+
+        def act(p, c):
+            p.move("root", *c["root"])
+            p.move("Hips", *c["hips"])
+            p.turn("Hips", *c["hipsr"])
+            p.turn("Chest", *c["chest"])
+            p.turn("Head", *c["head"])
+            p.turn("Jaw", pitch=c["jaw"])
+            p.grow("Reactor", c["core"])
+            for side, _ in SIDES:
+                feet.put(p, side, *c["foot" + side], knee=c["knee" + side])
+                hinge(p, "Rib" + side, rib_axis[side], c["ribs"])
+            for k in (1, 2, 3):
+                hinge(p, f"Talon{k}", talon_axis[k], c["talons"][k - 1])
+            p.reach("ArmL", "ForearmL", tuple(bore), ("Chest", tuple(bore + Vector(c["claw"]))), bend=c["elbow"])
+            wield(p, c)
+
+        # Where it stands: hammer planted, left foot forward, looking down its nose at you.
+        stand = dict(root=(0, 0, 0), hips=(0.4, 0, -0.9), hipsr=(0, 0, -4), chest=(-2, 0, -4), head=(5, 0, 7), jaw=0, core=1.0, ribs=0,
+                     talons=(6, 6, 6), footL=(0.6, -2.6, 0, 0, 14), footR=(0.6, 1.8, 0, 0, 18), kneeL=(0.25, -1, 0), kneeR=(0.35, -1, 0),
+                     claw=(0.5, -1.0, 0.5), elbow=(0.8, 1.0, -0.1), ground=(-20.6, -1.8, 0, 0, 0, 0), swing=(0, 6, 8, 0), air=0)
+
+        def add(c, **more):
+            for k, v in more.items():
+                c[k] = tuple(a + b for a, b in zip(c[k], v)) if isinstance(v, tuple) else c[k] + v
+            return c
+
+        def idle(p, t):
+            """Hammer planted, talons drumming. It looks over your city, then down at you."""
+            breath = 0.5 - 0.5 * math.cos(4 * math.pi * (t + 0.05 * math.sin(4 * math.pi * t)))
+            c = play(t, (0, stand),
+                     (0.10, {"head": (5, 0, 7), "hipsr": (0, 0, -4), "chest": (-2, 0, -4)}),
+                     (0.20, {"head": (-5, -3, 34)}, "back"), (0.22, {"hipsr": (0, 0, -1), "chest": (-3, 1.5, 3)}),
+                     (0.46, {"head": (-4, -3, 32), "hipsr": (0, 0, -1), "chest": (-3, 1.5, 3)}),
+                     (0.56, {"head": (13, 5, 4)}, "back"), (0.60, {"hipsr": (0, 0, -4), "chest": (1, -1.5, -5)}),
+                     (0.90, {"head": (12, 5, 5)}), (1, stand))
+            for beat in (0.60, 0.70, 0.80):
+                c["talons"] = tuple(v + 26 * hump(t, beat + 0.025 * k - 0.03, beat + 0.025 * k + 0.06) for k, v in enumerate(c["talons"]))
+            sway = wave(t, 1, -0.1)
+            add(c, hips=(0.45 * sway, 0, 0.35 * breath), chest=(-1.8 * breath, 0.8 * sway, 0), head=(1.2 * breath, 0, 0), core=0.13 * breath,
+                ribs=5 * breath, claw=(0.2, 0.3 * sway, 0.7 * breath), talons=(2 * sway, 2 * sway, 2 * sway))
+            act(p, c)
+
+        def walk(p, t):
+            """Upright and in no hurry: each foot hangs, then drops, and the hammer drags behind."""
+            c = dict(stand)
+            for side, off in (("L", 0.0), ("R", 0.5)):
+                y, z, pitch = stomp(t + off, 9.6, 3.4, 0.63)
+                c["foot" + side] = (0.5, y, z, pitch, 8)
+            beat = (2 * t) % 1.0
+            over, turn = wave(t, 1, -0.06), math.cos(2 * math.pi * t)
+            fall = track(beat, (0, -0.55), (0.16, -1.15, "out"), (0.62, 0.35), (1, -0.55, "in"))
+            shake = ring(beat * 0.85, 9, 5)
+            c.update(hips=(1.5 * over, -0.4, -0.9 + fall), hipsr=(0, 2.4 * over, -6 * turn), chest=(-3 + 4.5 * shake, -3.4 * over, 8 * turn - 5),
+                     head=(4 + 3.5 * ring(beat * 0.85 - 0.05, 8, 4), 1.0 * over, 5 - 2.5 * turn), core=1 + 0.10 * shake, ribs=6 * shake,
+                     claw=(1.0, 3.2 * turn - 1.2, 1.2 - 0.8 * turn + 0.7 * shake), talons=(10 + 8 * shake,) * 3,
+                     ground=(-19.4 + 0.5 * over, 11.2 + 1.1 * wave(t, 2, 0.1), 0, 25 + 2 * wave(t, 2, 0.2), 2.5 * wave(t, 1, 0.1), -6))
+            act(p, c)
+
+        def attack(p, t):
+            """Round, over and down: it lands at 0.3 s with everything behind it. Then the hammer has to be dragged back."""
+            x = t * 1.6
+            c = play(x, (0, stand),
+                     (0.05, {"air": 0.0, "swing": (14, 10, 10, 0)}),
+                     (0.09, {"air": 1.0, "swing": (75, 14, 16, 0)}, "linear"),
+                     (0.17, {"hips": (0.4, 1.4, -0.6), "hipsr": (-3, 0, -14), "chest": (-15, -4, -18), "head": (0, 0, 22), "claw": (1, -8, 6),
+                             "swing": (178, 26, 14, 0), "footL": (0.6, -4.5, 2.4, -6, 12), "footR": (0.6, 1.8, 0, 0, 18), "ground": (-15, -20, 6, -90, 0, 14),
+                             "talons": (24, 24, 24), "jaw": 10, "ribs": 10}, "out"),
+                     (0.24, {"swing": (262, 40, 8, 0), "air": 1.0}, "in"),
+                     (0.30, {"hips": (-0.6, -2.0, -6.6), "hipsr": (9, 0, 8), "chest": (30, 3, 13), "head": (-24, 0, -10), "claw": (4, 4, 7), "air": 0.0,
+                             "ground": (-9, -30.5, 0, -66, 0, 24), "footL": (1.0, -7.5, 0, 0, 12), "footR": (0.8, 3.6, 0, 16, 20), "jaw": 16, "core": 1.3}, "in"),
+                     (0.36, {"swing": (0, 6, 8, 0)}, "hold"),
+                     (0.64, {"hips": (-0.6, -1.8, -6.2), "hipsr": (8, 0, 8), "chest": (27, 3, 12), "head": (-20, 0, -10), "claw": (3, 2, 4), "core": 1.0,
+                             "ground": (-9, -30.5, 0, -66, 0, 24), "footL": (1.0, -7.5, 0, 0, 12), "footR": (0.8, 3.6, 0, 16, 20), "jaw": 0, "talons": (0, 0, 0), "ribs": 0}),
+                     (0.98, {"ground": (-19.0, -17, 0, -36, 0, 8), "hips": (1.0, 0.4, -3.0), "chest": (4, 8, -10), "footL": (0.8, -7.0, 0, 0, 12), "footR": (0.7, 2.4, 0, 0, 18)}),
+                     (1.12, {"footL": (0.7, -4.6, 1.8, 0, 13)}),
+                     (1.22, {"ground": (-20.6, -4.0, 0, -13, 0, 0), "hips": (0.8, 0.6, -1.2), "chest": (-9, 5, -10), "head": (0, 0, 12), "claw": (1, -2, 2)}),
+                     (1.26, {"footL": stand["footL"]}, "in"),
+                     (1.34, {"ground": stand["ground"]}, "in"), (1.6, stand))
+            blow, thud = ring(x - 0.30, 7, 5), ring(x - 1.34, 10, 6)
+            add(c, hips=(0, 0, -1.6 * blow - 0.5 * thud), chest=(7 * blow + 3 * thud, 0, 0), head=(12 * ring(x - 0.33, 7, 5) + 4 * ring(x - 1.37, 9, 5), 0, 0),
+                claw=(0, 0, 5 * blow), core=0.15 * blow, ribs=16 * abs(blow))
+            act(p, c)
+
+        def held(p, t):
+            """Hung up by the shoulders: the hammer pulls it crooked and its legs tread air."""
+            c = dict(stand, root=(0, 0, 7), hips=(0, 0, 0), hipsr=(-4 + 4 * wave(t), -7 + 3 * wave(t, 1, 0.25), 5 * wave(t, 1, 0.1)),
+                     chest=(-6 + 4 * wave(t, 1, 0.15), 6 - 3 * wave(t, 1, 0.3), 0), head=(16 + 5 * wave(t, 2), 0, 16 * wave(t, 1, 0.1)), jaw=8 + 8 * wave(t, 2, 0.2),
+                     claw=(3, -4 + 4 * wave(t, 1, 0.4), 9 + 4 * wave(t, 1, 0.6)), talons=(22 + 14 * wave(t, 2), 22 + 14 * wave(t, 2, 0.33), 22 + 14 * wave(t, 2, 0.66)),
+                     swing=(12 * wave(t, 1, 0.55), 5, 16 + 4 * wave(t), 0), air=1)
+            for side, off in (("L", 0.0), ("R", 0.5)):
+                c["foot" + side] = (0.4, 5.0 * wave(t, 1, off), 1.6 + 1.6 * wave(t, 1, off + 0.25), 22 + 12 * wave(t, 1, off), 4)
+            act(p, c)
+
+        def fly(p, t):
+            """Thrown: the hammer goes round and takes the rest of it along."""
+            a = 2 * math.pi * t
+            c = dict(stand, root=(0, 0, 4), hips=(0, 0, 0), hipsr=(-8 + 5 * math.sin(a), 7 * math.cos(a), 0), chest=(-12 + 6 * math.sin(a + 0.6), 10 * math.cos(a + 0.5), 10 * math.sin(a)),
+                     head=(-14 + 8 * math.sin(a + 1.4), 0, 14 * math.cos(a)), jaw=20, ribs=14,
+                     claw=(5 + 2 * math.sin(a), -5 + 5 * math.cos(a), 16 + 4 * math.sin(2 * a)), talons=(34 + 8 * math.sin(2 * a),) * 3,
+                     swing=(360 * t + 40, 8, 34, 0), air=1)
+            for side, off in (("L", 0.0), ("R", 0.5)):
+                c["foot" + side] = (3.0, 2 + 6 * wave(t, 1, off), 3.2 + 2.5 * wave(t, 1, off + 0.25), 30 + 14 * wave(t, 1, off), 10)
+            act(p, c)
+
+        def hit(p, t):
+            """It hardly gives: the head snaps back, the plates ring, the hammer doesn't move."""
+            x = t * 0.45
+            c = play(x, (0, stand), (0.07, {"hips": (0.8, 1.3, -1.4), "chest": (-15, 3, 8), "claw": (3, 1, 7), "talons": (34, 34, 34), "core": 0.8, "ribs": 18}, "snap"),
+                     (0.10, {"head": (-20, 5, -8), "jaw": 14}, "snap"), (0.20, {"chest": (-10, 2, 5), "head": (-6, 3, 0), "claw": (2, 0, 4)}), (0.45, stand))
+            act(p, add(c, chest=(3 * ring(x - 0.2, 9, 6), 0, 0)))
+
+        def die(p, t):
+            """The reactor flares, a knee goes, it leans on its hammer. Then it comes down like a tower."""
+            x = t * 1.4
+            knees = dict(footR=(0.4, 10.5, 0, 66, 6), kneeR=(0.15, -1, -0.8))
+            both = dict(knees, footL=(0.4, 9.6, 0, 66, 6), kneeL=(0.15, -1, -0.8))
+            c = play(x, (0, stand),
+                     (0.10, {"core": 1.6, "ribs": 62, "chest": (-17, 0, -4), "head": (-26, 0, 6), "jaw": 24, "hips": (0.4, 1.2, -1.2), "claw": (5, 1, 8), "talons": (36, 36, 36)}, "snap"),
+                     (0.24, {"core": 1.15, "chest": (-14, -2, -4), "head": (-22, 0, 6), "ribs": 50, "hips": (0.2, 1.2, -2.0), "footR": stand["footR"], "footL": stand["footL"],
+                             "kneeR": stand["kneeR"], "ground": stand["ground"], "hipsr": stand["hipsr"]}),
+                     (0.46, {**knees, "hips": (-0.8, 0.6, -10.2), "hipsr": (6, -2, -4), "chest": (14, -5, -2), "head": (14, 0, 4), "jaw": 8, "claw": (2, -2, 0), "core": 1.4,
+                             "ground": (-19.5, -5.0, 0, 6, 0, 0)}, "in"),
+                     (0.60, {"core": 0.7, "footL": stand["footL"], "kneeL": stand["kneeL"], "talons": (10, 10, 10)}),
+                     (0.72, {"core": 1.15, "head": (26, 4, 2), "chest": (18, -6, 0), "hips": (-0.8, 0.0, -10.4), "hipsr": (9, -2, -2), "ground": (-19.5, -6.0, 0, 4, 0, 0)}),
+                     (0.86, {**both, "core": 0.5, "hips": (-0.4, -1.0, -10.4), "hipsr": (14, -1, 0), "ribs": 40}),
+                     (1.10, {"hips": (0, -7.0, -12.6), "hipsr": (70, 0, 0), "chest": (6, 0, 0), "head": (14, 6, 14), "jaw": 16, "claw": (5, -6, 14), "core": 0.8,
+                             "ground": (-19, -33, 0, -84, 0, 10), "elbow": (1, 0.6, 0.6)}, "in"),
+                     (1.4, {"core": 0.35, "hips": (0, -7.0, -12.6), "hipsr": (70, 0, 0), "chest": (6, 0, 0), "head": (14, 6, 16), "jaw": 12, "claw": (5, -6, 14), "talons": (4, 4, 4),
+                            "ribs": 30, "ground": (-19, -33, 0, -84, 0, 10), "elbow": (1, 0.6, 0.6), **both}))
+            knee, down = ring(x - 0.46, 8, 6), ring(x - 1.10, 9, 5.5)
+            add(c, chest=(6 * knee, 0, 0), head=(8 * ring(x - 0.49, 7, 5), 0, 0), claw=(0, 0, 3 * knee + 2 * down), core=0.2 * ring(x - 0.5, 1, 9) * (x < 1.1))
+            act(p, c)
+            if x > 0.8:  # down flat, whatever is lowest
+                k = smooth((x - 0.8) / 0.25)
+                p.move("root", z=-lowest(p, skin) * k + 1.3 * hump(x, 1.10, 1.24))
+                p.fixed.clear()
+                act(p, dict(c, root=(0, 0, 0)))
+
+        def rise(p, t):
+            """Lands on a knee and a hammer blow, then stands up to its full height and lets you look."""
+            x = t * 0.8
+            low = dict(hips=(-0.8, 0.8, -9.6), hipsr=(10, 0, -4), chest=(24, -3, -4), head=(16, 0, 6), footL=(1.0, -5.0, 0, 0, 14), footR=(0.6, 9.5, 0, 62, 8),
+                       kneeR=(0.15, -1, -0.8), claw=(5, 2, -4), ground=(-20.6, -4.0, 0, 0, 0, 0), talons=(20, 20, 20), core=1.3)
+            c = play(x, (0, {**stand, **low}), (0.16, low),
+                     (0.36, {"footR": (0.6, 5.0, 2.2, 20, 12), "kneeR": stand["kneeR"], "ground": (-20.6, -3.0, 0, 0, 0, 0)}),
+                     (0.46, {"footR": stand["footR"], "ground": stand["ground"]}, "in"),
+                     (0.52, {"hips": (0.4, 0.4, 0.15), "hipsr": (-2, 0, -4), "chest": (-14, 0, -4), "head": (-8, 0, 7), "claw": (4, 1, 5), "talons": (30, 30, 30), "core": 1.3,
+                             "ribs": 24, "footL": (0.8, -3.0, 0, 0, 14)}, "out"),
+                     (0.66, {"hips": (0.4, 0, -1.5), "chest": (2, 0, -4), "head": (9, 0, 7), "ribs": 0}), (0.8, stand))
+            slam = ring(x, 9, 6)
+            add(c, chest=(6 * slam, 0, 0), hips=(0, 0, -0.5 * abs(slam)), head=(5 * ring(x - 0.03, 8, 5), 0, 0))
+            act(p, c)
+
+        def taunt(p, t):
+            """The hammer goes up, the ribs open, it roars. Then the hammer comes down where it was."""
+            x = t * 1.6
+            roar = dict(chest=(-15, 3, -10), head=(-25, 0, 10), jaw=27, ribs=58, core=1.4, claw=(7, -1, 11), talons=(40, 40, 40), hips=(0.8, 0.6, -1.2), swing=(-172, 14, 12, 0))
+            c = play(x, (0, stand),
+                     (0.10, {"hips": (0.2, 0.2, -2.2), "chest": (7, 0, -6), "head": (12, 0, 7), "air": 0.0, "swing": (0, 6, 8, 0)}),
+                     (0.18, {"air": 1.0, "swing": (-40, 10, 16, 0)}),
+                     (0.38, roar, "back"), (0.86, roar),
+                     (0.98, {"swing": (-50, 20, 14, 0), "air": 1.0, "ground": stand["ground"]}, "in"),
+                     (1.06, {"air": 0.0, "swing": (0, 6, 8, 0), "chest": (9, 0, -4), "hips": (0.4, 0, -2.4), "head": (12, 0, 7), "jaw": 0, "ribs": 0, "core": 1.0, "claw": (2, 0, -1),
+                              "talons": (0, 0, 0)}, "in"),
+                     (1.36, {"chest": (-4, 0, -4), "hips": (0.4, 0, -0.7)}), (1.6, stand))
+            shake = hump(x, 0.34, 0.90)
+            thud = ring(x - 1.06, 9, 6)
+            add(c, head=(3.5 * math.sin(x * 62) * shake, 5 * math.sin(x * 14) * shake, 7 * math.sin(x * 11) * shake), chest=(1.6 * math.sin(x * 62 + 1) * shake + 4 * thud, 0, 0),
+                core=0.12 * math.sin(x * 50) * shake, hips=(0, 0, -0.8 * thud), jaw=3 * math.sin(x * 62 + 2) * shake, swing=(3 * math.sin(x * 23) * shake, 0, 0, 0))
+            act(p, c)
+
+        def cheer(p, t):
+            """Both arms up, slowly, and the claw shuts into a fist."""
+            up = track(t, (0, 0), (0.45, 1, "back"), (0.62, 1), (1, 0))
+            fist_shut = track(t, (0.2, 0), (0.5, 1, "back"), (0.7, 1), (1, 0))
+            c = dict(stand, hips=(0.4 * wave(t), 0, -1.6 + 1.1 * up), hipsr=(0, 0, -2), chest=(-6 - 8 * up, 0, -2), head=(-4 - 12 * up, 3 * wave(t), 4), jaw=6 + 14 * up, ribs=10 + 22 * up,
+                     core=1.05 + 0.25 * up, claw=(3.5, -7 + 2 * up, 24 + 7 * up), elbow=(1.0, 0.6, -0.3), talons=(30 - 62 * fist_shut,) * 3,
+                     swing=(-138 - 24 * up, 30 - 18 * up, 16, 0), air=1)
+            act(p, c)
+
+        cape = Trail(bones, "Chest", ["Cape1", "Cape2", "Cape3"], (0, 15.6, 3.2), fall=1500, spring=14, drag=3.2,
+                     walls={"Hips": (10.8, 12.0, 13.0), "Chest": (11.0, 10.5, 10.0)},
+                     rods=[("ShinL", (6.6, 1.0, 8.0), 6.2), ("ShinR", (-6.6, 1.0, 8.0), 6.2), ("FootL", (6.8, 2.0, 2.6), 5.4), ("FootR", (-6.8, 2.0, 2.6), 5.4)])
+        made = {"idle": (3.0, idle), "walk": (1.7, walk), "attack": (1.6, attack), "held": (0.9, held), "fly": (0.6, fly), "hit": (0.45, hit),
+                "die": (1.4, die), "rise": (0.8, rise), "taunt": (1.6, taunt), "cheer": (1.2, cheer)}
+        return {name: (seconds, cape.behind(seconds, fn, name in LOOPS, finish=0 if name == "die" else 0.3)) for name, (seconds, fn) in made.items()}
 
     return s, parents, clips, dict(texture=1024, ao=9.0, roughness=0.4, metallic=0.3)
 
