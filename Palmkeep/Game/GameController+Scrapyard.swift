@@ -68,10 +68,9 @@ extension GameController {
     }
 
     /// A robot that went over the edge, falling into the room.
-    func updateFall(_ c: Combatant) {
+    func updateFall(_ c: Combatant, dt: Float) {
         if c.pitDrop {
-            // Down the pit: gone into the dark under the board.
-            if c.position.y < -0.08 { kill(c, by: nil) }
+            sink(c, dt: dt)
             return
         }
         let ground = groundY(at: c.position)

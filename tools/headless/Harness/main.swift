@@ -94,6 +94,10 @@ final class World {
             if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
                 failures.append("unit outside the board: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) (frame \(frames))")
             }
+            if c.isAlive && c.role == .unit && !c.isFlying && ![.airborne, .falling, .climbing, .latched].contains(c.state) && !c.inRoom
+                && c.inbound == nil && game.inPit(p) {
+                failures.append("unit standing over a hole: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) in \(game.mapLayout) (frame \(frames))")
+            }
         }
         if game.energy < -0.001 || game.energy > Tuning.maxEnergy + 0.001 { failures.append("energy out of range: \(game.energy)") }
     }
@@ -733,7 +737,7 @@ func warmUpChecks() {
     let paints = ["board_rough", "board_normal"].compactMap { name in
         UIImage(named: name)?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
     }
-    for (name, paint) in zip(["Rock1", "HatchRim"], paints) {
+    for (name, paint) in zip(["Rock1", "SupplyCrate"], paints) {
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: .white, texture: .init(paint))
         let file = Entity()
@@ -1235,8 +1239,8 @@ func siegeChecks() {
     check(g.siege?.wave == 1 && g.phase == .ready && g.level.id == Siege.levelID && g.mapLayout == .gate,
           "it opens on its own map, The Gate, at wave 1")
     check(buildings.count == 3 && buildings.allSatisfy { $0.team == .player }, "only your base is on the board: they have none")
-    check(w.board.children.filter { $0.name == "gate" }.count == 1 && g.pits.count == 2 && g.pits.allSatisfy { $0.z < 0 },
-          "a gate at the far end, and two drops on its side of the board")
+    check(w.board.children.filter { $0.name == "gate" }.count == 1 && g.inPit(.zero) && !g.inPit(SIMD3(0, 0, Siege.guardZ - 0.02)),
+          "a gate at the far end, and the shaft between it and your robots' line")
     check(!g.ai.enabled && g.challengeLine == "WAVE 1/\(Siege.waves)", "no Rogue AI deploys; the scoreboard shows the wave")
     check(!g.isPushOpen(lane: 0) && !g.isPushOpen(lane: 2), "your deploy zone stays your half")
 
@@ -1378,42 +1382,6 @@ func bossChecks() {
     g.kill(boss, by: nil)
     w.step()
     check(boss.telegraph == nil, "a dead boss leaves no warning ring")
-}
-
-@MainActor
-func pitChecks() {
-    print("Data pits")
-    let w = World()
-    w.setUp(level: 2)
-    check(w.game.pits.isEmpty && w.board.findEntity(named: "pit") == nil, "no pits in the first district")
-    w.setUp(level: 5)
-    let g = w.game
-    g.ai.enabled = false
-    check(g.pits.count == 2 && w.board.children.filter { $0.name == "pit" }.count == 2, "two pits from the second district")
-    w.fight()
-    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    let pit = g.pits[0]
-    // A robot flicked so it comes down over the pit drops through: a ring-out mid-board.
-    let robot = g.spawn(.troopers, team: .enemy, at: pit + SIMD3(0, 0, -0.05), cardLevel: 1, count: 1).first!
-    w.idle(0.7)
-    g.breakShield(robot)
-    robot.bomb = false
-    g.launch(robot, along: SIMD3(0, 0, 1), power: 1)
-    robot.position = pit + SIMD3(0, 0.01, 0)
-    robot.velocity = SIMD3(0, 0, 0)
-    w.idle(2)
-    check(!robot.isAlive && g.stats.ringOuts == 1 && g.stats.pitDrops == 1, "a robot landing in a pit drops through: a ring-out")
-    // Walkers go round.
-    let walker = g.spawn(.troopers, team: .player, at: pit + SIMD3(0, 0, 0.04), cardLevel: 1, count: 1).first!
-    let foe = g.spawn(.troopers, team: .enemy, at: pit + SIMD3(0, 0, -0.08), cardLevel: 1, count: 1).first!
-    foe.stats.speed = 0
-    var dipped = false
-    for _ in 0..<Int(3 / dt) {
-        w.step()
-        if walker.isAlive && walker.state != .airborne && walker.state != .falling && g.inPit(walker.position) { dipped = true }
-    }
-    check(!dipped && walker.isAlive, "a robot walking across never steps into one")
-    check(g.onSolidGround(SIMD3(0, 0, 0.2)) && !g.onSolidGround(pit) && !g.onSolidGround(SIMD3(1, 0, 0)), "solid ground is the board minus the pits")
 }
 
 // MARK: - The room
@@ -1795,83 +1763,6 @@ func labChecks() {
     check(g.phase == .results && g.progress.scrap == scrap, "a lab result pays and saves nothing")
     g.choose(level: 1)
     check(!g.lab && g.level.id == 1, "picking a campaign level leaves the lab")
-}
-
-@MainActor
-func mapChecks() {
-    print("Random maps")
-    GameController.randomMaps = true
-    defer { GameController.randomMaps = false }
-    let w = World()
-    w.setUp(level: 6)
-    let g = w.game
-    var seen = Set<String>()
-    for _ in 0..<24 {
-        g.prepareLevel(6)
-        seen.insert(g.mapLayout.name)
-        check(g.board!.children.filter { $0.name == "pit" }.count == g.mapLayout.pits.count, "the pits drawn match the map")
-        for pit in g.pits {
-            check(abs(pit.z) + Tuning.pitRadius < Layout.deployFront && abs(pit.x) + Tuning.pitRadius < Layout.halfWidth,
-                  "pits stay on the board and out of the deploy zones")
-            for lane in [0, 2] where Layout.lanes[lane] != 0 {
-                check(abs(pit.x - Layout.lanes[lane]) > Tuning.pitRadius, "and off the outer lanes")
-            }
-        }
-    }
-    check(seen == [g.mapLayout.name] && g.mapLayout == GameController.campaignMaps[6], "a level keeps its own map, every time")
-    var maps: [MapLayout] = []
-    for id in 1...Campaign.levels.count { g.prepareLevel(id); maps.append(g.mapLayout) }
-    check(maps.prefix(4).allSatisfy { $0 == .open } && maps.filter { $0 == .open || $0 == .canal }.count >= 7,
-          "levels 1-4 are Neon Plaza, and most fights are Neon Plaza or The Canal (\(maps.map(\.name)))")
-    check(maps.indices.allSatisfy { i in ![MapLayout.shutters, .grinder].contains(maps[i]) || Campaign.levels[i].isBoss },
-          "the moving maps only come with a boss")
-    check(MapLayout.allCases.allSatisfy { $0.note != nil }, "every map has a one-line rule")
-    check(g.board!.findEntity(named: "dressing") == nil && g.board!.findEntity(named: "sign") == nil, "no clutter around the board")
-    g.prepareLevel(1)
-    check(g.mapLayout == .open && g.pits.isEmpty, "the first district stays open")
-    // A Gauntlet round rolls from the run's seed: the same round, the same map.
-    g.progress.stars[Gauntlet.unlockLevel] = 1
-    g.startGauntlet()
-    check(g.gauntlet != nil, "(a run is on)")
-    let first = g.mapLayout
-    g.prepareLevel(g.levelID)
-    check(g.mapLayout == first, "a Gauntlet round's map is set by its seed")
-}
-
-@MainActor
-func canalChecks() {
-    print("The Canal")
-    GameController.randomMaps = true
-    defer { GameController.randomMaps = false }
-    let w = World()
-    w.setUp(level: 5)
-    let g = w.game
-    check(g.mapLayout == .canal && g.board?.findEntity(named: "canal") != nil && g.pits.isEmpty, "level 5 is The Canal, drawn")
-    let bridge = Layout.lanes[0]
-    check(g.inPit(SIMD3(0, 0, 0)) && g.inPit(SIMD3(Layout.halfWidth - 0.01, 0, 0.01)) && !g.inPit(SIMD3(bridge, 0, 0))
-          && !g.inPit(SIMD3(0, 0, Tuning.canalHalf + 0.002)), "the coolant is a drop; the bridges and the banks aren't")
-    check(!g.inCanal(g.edgePoint(near: SIMD3(1, 0, 0.005))), "nothing climbs back onto the board into the coolant")
-    g.ai.enabled = false
-    w.fight()
-    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    // A trooper sent up the middle walks along the bank to a bridge and crosses dry.
-    let walker = g.spawn(.troopers, team: .player, at: SIMD3(0, 0, 0.08), cardLevel: 1, count: 1).first!
-    var fell = false, crossed = false
-    for _ in 0..<(60 * 25) {
-        w.step()
-        if walker.state == .falling || !walker.isAlive { fell = true; break }
-        if walker.position.z < -Tuning.canalHalf - 0.01 { crossed = true; break }
-    }
-    check(crossed && !fell, "a robot sent up the middle goes round by a bridge, dry (z \(walker.position.z))")
-    // One knocked into the coolant is gone.
-    let drops = g.stats.pitDrops
-    let robot = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, -0.06), cardLevel: 1, count: 1).first!
-    robot.stats.speed = 0
-    robot.shield = false
-    w.idle(0.7)
-    g.launch(robot, along: SIMD3(0, 0, 1), power: 0.5)
-    w.idle(2.5)
-    check(!robot.isAlive && g.stats.pitDrops == drops + 1, "a robot knocked into the coolant drops through (landed z \(robot.position.z))")
 }
 
 @MainActor
@@ -2296,9 +2187,6 @@ func handleRoom(_ g: GameController) {
 
 @MainActor
 func balanceReport(runs: Int) {
-    // Each level on its own campaign map, as you play it (the other checks pin one map).
-    GameController.randomMaps = true
-    defer { GameController.randomMaps = false }
     print("Balance (\(runs) runs per cell): wins, average stars")
     var line = "level".padding(toLength: 22, withPad: " ", startingAt: 0)
     for s in Style.allCases { line += s.rawValue.padding(toLength: 16, withPad: " ", startingAt: 0) }
@@ -2419,7 +2307,6 @@ func siegeReport(runs: Int) {
 func main() {
     GameController.persistsProgress = false
     GameController.autoPlaces = false
-    GameController.randomMaps = false
     if ProcessInfo.processInfo.environment["NO_ART"] != "1" { FakeArt.install() }
     let env = ProcessInfo.processInfo.environment
     let runs = Int(env["RUNS"] ?? "") ?? 4
@@ -2449,7 +2336,6 @@ func main() {
             ("crawler", crawlerChecks),
             ("grip", gripChecks),
             ("difficulty", difficultyChecks),
-            ("canal", canalChecks),
             ("armDeck", armDeckChecks),
             ("city", cityChecks),
             ("feel", feelChecks),
@@ -2469,10 +2355,10 @@ func main() {
             ("siege", siegeChecks),
             ("feat", featChecks),
             ("boss", bossChecks),
-            ("pit", pitChecks),
+            ("arena", arenaChecks),
+            ("gap", gapChecks),
+            ("shaft", shaftChecks),
             ("grab", grabChecks),
-            ("map", mapChecks),
-            ("movingMap", movingMapChecks),
             ("mod", modChecks),
             ("saw", sawChecks),
             ("room", roomChecks),
@@ -2801,61 +2687,3 @@ func sawChecks() {
     check(g.saws.isEmpty, "and is cleared away")
 }
 
-@MainActor
-func movingMapChecks() {
-    print("Moving maps")
-    var w = quietFight(level: 9)
-    var g = w.game
-    func use(_ layout: MapLayout) {
-        g.board?.children.filter { $0.name == "pit" || $0.name == "belt" }.forEach { $0.removeFromParent() }
-        g.mapLayout = layout
-        g.buildPits()
-    }
-    use(.shutters)
-    check(g.pits.count == 3 && g.pitDoors.count == 3 && g.openPits.count == 1 && g.openPits[0] == g.pits[0],
-          "Shutter Row: three hatches, the middle one open first")
-    let side = g.pits[1]
-    check(g.onSolidGround(side) && !g.onSolidGround(g.pits[0]), "a shut hatch is solid ground")
-    let rider = g.spawn(.crusher, team: .enemy, at: side, cardLevel: 1).first!
-    rider.stats.speed = 0
-    w.idle(0.7)
-    check(rider.isAlive, "a robot can stand on a shut hatch")
-    g.mapClock = Tuning.shutterHalf - 0.2
-    w.idle(0.6)
-    check(!rider.isAlive && rider.pitDrop, "when it opens, whatever stands on it drops through")
-    check(g.openPits.count == 2 && g.onSolidGround(g.pits[0]), "and the middle one has shut")
-    w.idle(0.5)
-    check(g.pitDoors[1].open == 1 && !g.pitDoors[1].left.isEnabled && g.pitDoors[0].open == 0 && g.pitDoors[0].left.isEnabled,
-          "the doors slide back and shut again")
-
-    w = quietFight(level: 9)
-    g = w.game
-    use(.grinder)
-    check(g.pits.count == 2 && g.board?.findEntity(named: "belt") != nil, "the Grinder: a belt across the middle, a pit at each end")
-    check(g.beltDirection == 1, "it starts running one way")
-    g.mapClock = Tuning.beltHalf - 0.5
-    check(g.beltDirection == 0, "stops to turn")
-    g.mapClock = Tuning.beltHalf + 0.5
-    check(g.beltDirection == -1, "and runs back")
-    g.mapClock = 0
-    let pit = g.pits[1]
-    let rider2 = g.spawn(.crusher, team: .enemy, at: pit + SIMD3(-0.05, 0, 0), cardLevel: 1).first!
-    rider2.stats.speed = 0
-    w.idle(0.7)
-    let x0 = rider2.position.x
-    w.idle(1)
-    check(rider2.position.x > x0 + 0.01 || !rider2.isAlive, "it carries what stands on it")
-    w.idle(3)
-    check(!rider2.isAlive && rider2.pitDrop, "into the pit at the end")
-    let off = g.spawn(.crusher, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 1).first!
-    off.stats.speed = 0
-    w.idle(0.7)
-    let x1 = off.position.x
-    w.idle(1)
-    check(abs(off.position.x - x1) < 0.002, "off the belt nothing moves")
-    let boss = g.spawn(.titan, team: .enemy, at: pit + SIMD3(-0.04, 0, 0), cardLevel: 1).first!
-    boss.isBoss = true
-    boss.stats.speed = 0
-    w.idle(4)
-    check(boss.isAlive && !boss.pitDrop, "a boss keeps its footing: the map never drops it")
-}

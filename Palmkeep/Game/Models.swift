@@ -118,7 +118,7 @@ enum Models {
     /// object rather than a projection. Few, opaque parts: no hairline grid, no stacked
     /// transparent layers (they cost overdraw, and the real table showing through them is what
     /// went soft when you leaned in).
-    static func slab() -> Entity {
+    static func slab(_ arena: MapLayout) -> Entity {
         let slab = Entity()
         slab.name = "slab"
         let w = Layout.halfWidth * 2
@@ -126,25 +126,43 @@ enum Models {
         let t = Slab.thickness
         let deckDepth: Float = 0.006
         let rim = Slab.rim
-        let trench = Slab.trench
+        // A seam with a light in it parts your half from theirs; in Chrome Heights a gap does (Depths).
+        let trench = arena == .heights ? 2 * Tuning.gapHalf : Slab.trench
 
-        // Body: below the deck plates, out to the rim.
-        let body = add(slab, box(w + 2 * rim, t - deckDepth, d + 2 * rim, corner: 0.004), Slab.bodyMaterial,
+        // Body: below the deck, out to the rim (which has its own if it's the modelled one).
+        let out = Art.has("BoardRim") ? 0 : 2 * rim
+        let body = add(slab, box(w + out, t - deckDepth, d + out, corner: 0.004), Slab.bodyMaterial,
                        at: SIMD3<Float>(0, -deckDepth - (t - deckDepth) / 2, 0))
         body.components.set(GroundingShadowComponent(castsShadow: true))
 
-        // Deck plates, one block per half, the trench between them.
+        // The deck, a half each, the arena's own picture across both.
         let half = Layout.halfDepth - trench / 2
-        let textures = Slab.loadTextures()
+        let skin = Slab.loadTextures(arena.skin)
         for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
-            add(slab, box(w, deckDepth, half), Slab.deck(textures, tint: tint, width: w, depth: half),
-                at: SIMD3<Float>(0, -deckDepth / 2, sign * (trench / 2 + half / 2)))
+            let middle = sign * (trench / 2 + half / 2)
+            if let skin {
+                add(slab, Slab.sheet(width: w, from: middle - half / 2, to: middle + half / 2), Slab.deck(skin, tint: tint), at: .zero)
+            } else {
+                add(slab, box(w, deckDepth, half), Slab.deck(nil, tint: tint), at: SIMD3<Float>(0, -deckDepth / 2, middle))
+            }
         }
-        // The trench: a lit floor and faintly lit walls.
-        add(slab, box(w, 0.0006, trench), glow(Palette.magenta), at: SIMD3<Float>(0, -deckDepth + 0.0003, 0))
-        for sign: Float in [-1, 1] {
-            add(slab, box(w, deckDepth - 0.0008, 0.0006), Slab.trenchWall,
-                at: SIMD3<Float>(0, -deckDepth / 2 - 0.0004, sign * (trench / 2 - 0.0003)))
+        if arena == .docks, let edge = Slab.loadTextures("edge") {
+            // The way off is along both long sides: they're painted for it.
+            for sx: Float in [-1, 1] {
+                let band = add(slab, .generatePlane(width: d, depth: Slab.edgeBand), Slab.edge(edge, length: d),
+                               at: SIMD3<Float>(sx * (w / 2 - Slab.edgeBand / 2), 0.0003, 0))
+                band.orientation = yawRotation(sx * .pi / 2)
+            }
+        }
+        if trim(slab, arena: arena, w: w, d: d) { return slab }
+
+        // Without the modelled rim: the trench, a lit floor and faintly lit walls.
+        if arena != .heights {
+            add(slab, box(w, 0.0006, trench), glow(Palette.magenta), at: SIMD3<Float>(0, -deckDepth + 0.0003, 0))
+            for sign: Float in [-1, 1] {
+                add(slab, box(w, deckDepth - 0.0008, 0.0006), Slab.trenchWall,
+                    at: SIMD3<Float>(0, -deckDepth / 2 - 0.0004, sign * (trench / 2 - 0.0003)))
+            }
         }
 
         // The rim: brushed metal standing a little proud of the deck, all round.
@@ -164,6 +182,56 @@ enum Models {
             add(slab, box(w - 0.01, 0.0012, 0.0022), glow(color), at: SIMD3<Float>(0, rimTop - 0.0004, sz * (d / 2 + 0.0018)))
         }
         return slab
+    }
+
+    /// The rim round the deck and the seam across it, from the pieces in BoardRim: corners and blocks as they are, straight
+    /// bars stretched to what's left between them. The near half in your colour, the far one in theirs.
+    private static func trim(_ slab: Entity, arena: MapLayout, w: Float, d: Float) -> Bool {
+        // (The slab's body casts the shadow.)
+        guard let mine = Art.instance("BoardRim", team: .player, shadows: false), let theirs = Art.instance("BoardRim", team: .enemy, shadows: false),
+              let bare = Art.instance("BoardRim", shadows: false) else { return false }
+        func lay(_ name: String, of art: Entity, at p: SIMD3<Float>, turn: Float, length: Float? = nil) {
+            guard let part = piece(name, of: art) else { return }
+            part.position = p
+            part.orientation = yawRotation(turn)
+            // The straight pieces are modelled 100 mm long.
+            if let length { part.scale.x = length / 0.1 }
+            slab.addChild(part)
+        }
+        let arm: Float = 0.044, mid: Float = 0.022
+        for (art, sz) in [(mine, Float(1)), (theirs, Float(-1))] {
+            let back: Float = sz > 0 ? 0 : .pi
+            lay("RimBar", of: art, at: SIMD3<Float>(0, 0, sz * d / 2), turn: back, length: w - 2 * arm)
+            for sx: Float in [-1, 1] {
+                // The corner piece is the near right one; quarter turns make the others.
+                let turn: Float = sx > 0 ? (sz > 0 ? 0 : .pi / 2) : (sz > 0 ? -.pi / 2 : .pi)
+                lay("RimCorner", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * d / 2), turn: turn)
+                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w * 0.23, 0, sz * d / 2), turn: back)
+                let middle = (mid + d / 2 - arm) / 2
+                lay("RimBar", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2, length: d / 2 - arm - mid)
+                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2)
+            }
+        }
+        for sx: Float in [-1, 1] { lay("RimMid", of: bare, at: SIMD3<Float>(sx * w / 2, 0, 0), turn: sx * .pi / 2) }
+        if arena != .heights { lay("MidSeam", of: bare, at: .zero, turn: 0, length: w) }
+        return true
+    }
+
+    /// One piece of a model file that carries several, ready to place: its own origin at zero, on the game's axes. Each
+    /// call is a new copy.
+    static func piece(_ name: String, of art: Entity) -> Entity? {
+        guard let part = art.findEntity(named: name) else { return nil }
+        let copy = part.clone(recursive: true)
+        part.parent?.addChild(copy)
+        let holder = Entity()
+        holder.name = name
+        art.addChild(holder)
+        holder.position = part.position(relativeTo: art)
+        // (The part's own axes are Blender's, Z up.)
+        holder.addChild(copy, preservingWorldTransform: true)
+        holder.removeFromParent()
+        holder.position = .zero
+        return holder
     }
 
     /// Everything on the board but the slab, which comes and goes with a setting (`applyBoardLook`):

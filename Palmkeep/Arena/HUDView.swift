@@ -710,9 +710,7 @@ struct BriefView: View {
                 InfoRow(symbol: "map.fill", label: "Map") {
                     HStack(spacing: 8) {
                         Text(game.mapLayout.name.sentenceCased).font(Look.font(18, .semibold)).foregroundStyle(.white)
-                        if let note = game.mapLayout.note {
-                            Text(note).font(Look.font(16)).foregroundStyle(Look.secondary)
-                        }
+                        Text(game.mapLayout.note).font(Look.font(16)).foregroundStyle(Look.secondary)
                     }
                 }
                 if let run {

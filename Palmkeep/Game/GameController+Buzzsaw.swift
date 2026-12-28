@@ -101,9 +101,14 @@ extension GameController {
         }
         saw.rolled += Tuning.sawSpeed * dt
         saw.root.position.z = saw.start.z + forward * saw.rolled
+        // It's going too fast to fall into a hole: it leaps it.
+        saw.root.position.y = 0
+        if let half = holeHalf(at: saw.start.x).map({ $0 + radius }), abs(saw.root.position.z) < half {
+            saw.root.position.y = cos(saw.root.position.z / half * .pi / 2) * half * 0.45
+        }
         let at = saw.root.position
         // Sparks off the deck as it goes.
-        if Int(saw.rolled * 60) != Int((saw.rolled - Tuning.sawSpeed * dt) * 60) {
+        if at.y == 0, Int(saw.rolled * 60) != Int((saw.rolled - Tuning.sawSpeed * dt) * 60) {
             effects.sparks(at: at + SIMD3<Float>(0, 0.002, -forward * radius * 0.6), color: Palette.orange, count: 2, speed: 0.1, size: 0.0012)
         }
         for c in combatants where c.team != saw.team && c.isTargetable && !c.isFlying && !saw.hit.contains(c.id) {

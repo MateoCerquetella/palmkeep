@@ -39,8 +39,8 @@ enum Siege {
     static let rest: Float = 7
     /// Energy for beating a wave.
     static let waveBonus: Float = 2
-    /// Your robots with nothing to fight hold this line (board z), just past the middle.
-    static let guardZ: Float = -0.04
+    /// Your robots with nothing to fight hold this line (board z), on your side of the shaft.
+    static let guardZ: Float = 0.08
     /// The gate: centre of its opening (board units), and its radius.
     static var gateSpot: SIMD3<Float> { SIMD3<Float>(0, gateRadius * 1.05, -Layout.halfDepth + 0.012) }
     static let gateRadius: Float = 0.055

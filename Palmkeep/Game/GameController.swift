@@ -87,8 +87,8 @@ final class GameController {
     var siegeLine = ""
     @ObservationIgnored var siegeClock = SiegeClock()
     @ObservationIgnored var siegeGate: Entity?
-    /// This battle's map (see Map.swift).
-    var mapLayout: MapLayout = .open
+    /// This battle's arena (see Map.swift).
+    var mapLayout: MapLayout = .docks
     var progress = Progress.load()
     /// Your energy, shown on the tray (updated in small steps, not every frame).
     /// The energy the tray shows, in quarter steps (a finer step re-rendered the tray for nothing).
@@ -294,10 +294,10 @@ final class GameController {
     @ObservationIgnored var saws: [Buzzsaw] = []
     /// The slingshot on your core and its three rocks (GameController+Sling).
     @ObservationIgnored var sling: Sling?
-    /// Moving maps: seconds into the fight, the shutters' doors, the Grinder's belt.
-    @ObservationIgnored var mapClock: Float = 0
-    @ObservationIgnored var pitDoors: [PitDoors] = []
-    @ObservationIgnored var belt: (root: Entity, chevrons: [Entity], offset: Float)?
+    /// What's cut into the deck and lies under it (Depths.swift), and the deck's look the slab was built with.
+    @ObservationIgnored var depths: Depths?
+    @ObservationIgnored var slabSkin: String?
+    @ObservationIgnored var boardDressed = false
     @ObservationIgnored var unitStock: [String: [(root: Entity, visual: Entity, puppet: Puppet?)]] = [:]
     @ObservationIgnored var lastAlarm: Double = -10
     @ObservationIgnored var countdownTimer: Float = 0
@@ -420,6 +420,7 @@ final class GameController {
             dt *= slowMo.scale
         }
         Profile.measure("effects") { effects.update(dt: dt) }
+        Profile.measure("depths") { depths?.tick(dt: dt) }
         if phase == .battle {
             tickBattle(dt: dt, realDT: realDT)
         } else {

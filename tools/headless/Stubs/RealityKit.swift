@@ -97,6 +97,7 @@ public enum MeshBuffers {
     public struct Positions { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
     public struct Normals { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
     public struct TextureCoordinates { public let elements: [SIMD2<Float>]; public init(_ e: [SIMD2<Float>]) { elements = e } }
+    public struct Tangents { public let elements: [SIMD3<Float>]; public init(_ e: [SIMD3<Float>]) { elements = e } }
 }
 
 public struct MeshDescriptor {
@@ -104,6 +105,8 @@ public struct MeshDescriptor {
     public var name: String
     public var positions = MeshBuffers.Positions([])
     public var normals: MeshBuffers.Normals?
+    public var tangents: MeshBuffers.Tangents?
+    public var bitangents: MeshBuffers.Tangents?
     public var textureCoordinates: MeshBuffers.TextureCoordinates?
     public var primitives: Primitives?
     public init(name: String = "") { self.name = name }
@@ -184,7 +187,11 @@ public struct PhysicallyBasedMaterial: Material {
         public var texture: MaterialParameters.Texture?
         public init(tint: UIColor = .white, texture: MaterialParameters.Texture? = nil) { self.tint = tint; self.texture = texture }
     }
-    public struct EmissiveColor { public var color: UIColor; public init(color: UIColor = .black) { self.color = color } }
+    public struct EmissiveColor {
+        public var color: UIColor
+        public var texture: MaterialParameters.Texture?
+        public init(color: UIColor = .black, texture: MaterialParameters.Texture? = nil) { self.color = color; self.texture = texture }
+    }
     public struct Roughness: ExpressibleByFloatLiteral {
         public var scale: Float
         public var texture: MaterialParameters.Texture?
@@ -332,11 +339,14 @@ public struct PortalComponent: Component {
         case disabled
         case plane(Plane)
     }
+    public enum CrossingMode { case disabled, plane(ClippingMode.Plane) }
     public var target: Entity?
     public var clippingMode: ClippingMode = .disabled
+    public var crossingMode: CrossingMode = .disabled
     public init(target: Entity) { self.target = target }
 }
 public struct PortalMaterial: Material { public init() {} }
+public struct PortalCrossingComponent: Component { public init() {} }
 public struct OpacityComponent: Component {
     public var opacity: Float
     public init(opacity: Float) { self.opacity = opacity }
@@ -594,6 +604,22 @@ open class ModelEntity: Entity {
         super.init()
         model = ModelComponent(mesh: mesh, materials: materials)
     }
+}
+
+public struct PointLightComponent: Component {
+    public var color: UIColor = .white
+    public var intensity: Float = 0
+    public var attenuationRadius: Float = 10
+    public init() {}
+}
+
+@MainActor
+open class PointLight: Entity {
+    public var light: PointLightComponent {
+        get { components[PointLightComponent.self] ?? PointLightComponent() }
+        set { components[PointLightComponent.self] = newValue }
+    }
+    public required init() { super.init() }
 }
 
 // MARK: - Events

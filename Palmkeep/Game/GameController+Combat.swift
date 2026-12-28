@@ -38,7 +38,7 @@ extension GameController {
             c.modded = modded
             if modded { made.root.addChild(Models.modRing(radius: stats.radius * 1.5)) }
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
-            c.position = SIMD3<Float>(p.x, 0, p.z)
+            c.position = avoidPits(SIMD3<Float>(p.x, 0, p.z), radius: stats.radius)
             c.head?.orientation = yawRotation(team == .player ? .pi : 0)
             let bar = Models.healthBar(width: 0.03, team: team)
             bar.holder.position = SIMD3<Float>(0, 0.06, 0)
@@ -68,6 +68,7 @@ extension GameController {
             var spot = p + offset
             spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
             spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
+            if !stats.flying { spot = avoidPits(spot, radius: stats.radius) }
             c.position = SIMD3<Float>(spot.x, 0, spot.z)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
             // A modded robot's ring is gold instead (only your cards have mods): no extra model.
@@ -246,17 +247,17 @@ extension GameController {
     }
 
     func walk(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
-        var dir = (dest - c.position).flat
+        let next = c.stats.flying ? dest : way(from: c.position, to: dest, radius: c.stats.radius, lean: c.id % 2 == 0 ? 1 : -1)
+        var dir = (next - c.position).flat
         let length = simd_length(dir)
         guard length > 1e-4 else { return }
         dir /= length
         var p = c.position + dir * min(length, c.stats.speed * dt)
         p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
         p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
-        // On the Grinder's belt the belt decides where it goes.
-        if !c.stats.flying && (!onBelt(p) || c.isBoss) { p = avoidPits(p, radius: c.stats.radius) }
+        if !c.stats.flying { p = avoidPits(p, radius: c.stats.radius) }
         c.position = SIMD3<Float>(p.x, 0, p.z)
-        face(c, toward: dest, rate: 8 * dt)
+        face(c, toward: next, rate: 8 * dt)
     }
 
     func face(_ c: Combatant, toward p: SIMD3<Float>, rate: Float = 1) {
@@ -336,9 +337,9 @@ extension GameController {
                 }
             }
         }
-        // Nothing gets shoved off the table; only a flick does that.
+        // Nothing gets shoved off the table or down a hole; only a flick does that.
         for (k, u) in units.enumerated() {
-            var p = pos[k]
+            var p = avoidPits(pos[k], radius: u.stats.radius)
             p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
             p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
             if p != u.position { u.position = p }

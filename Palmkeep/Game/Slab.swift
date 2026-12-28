@@ -12,8 +12,6 @@ enum Slab {
     static let rimHeight: Float = 0.003
     /// The trench across the middle.
     static let trench: Float = 0.012
-    /// One deck plate (the texture's tile) is this square.
-    static let plate: Float = 0.12
 
     /// Your half a little cool, theirs a little warm: enough to tell them apart without neon.
     static let playerTint = UIColor(red: 0.80, green: 0.93, blue: 1.0, alpha: 1)
@@ -55,14 +53,20 @@ enum Slab {
         return Models.glow(UIColor(red: base + (r - base) * k, green: base + (g - base) * k, blue: base + (b - base) * k, alpha: 1))
     }
 
-    /// The deck plates for one half, `width` x `depth`, tiled so plates stay square.
-    @MainActor static func deck(_ textures: Textures?, tint: UIColor, width: Float, depth: Float) -> PhysicallyBasedMaterial {
+    /// How far the painted edge of the docks reaches in from the board's sides.
+    static let edgeBand: Float = 0.012
+
+    /// The deck of one half, wearing its arena's picture (`sheet` puts it in place).
+    @MainActor static func deck(_ skin: Textures?, tint: UIColor) -> PhysicallyBasedMaterial {
         var m = PhysicallyBasedMaterial()
-        if let textures {
-            m.baseColor = .init(tint: tint, texture: .init(textures.albedo))
-            m.roughness = .init(scale: 1, texture: .init(textures.roughness))
-            m.normal = .init(texture: .init(textures.normal))
-            m.textureCoordinateTransform = .init(scale: SIMD2<Float>(width / plate, depth / plate))
+        if let skin {
+            m.baseColor = .init(tint: tint, texture: .init(skin.albedo))
+            m.roughness = .init(scale: 1, texture: .init(skin.roughness))
+            m.normal = .init(texture: .init(skin.normal))
+            if let glow = skin.glow {
+                m.emissiveColor = .init(color: .white, texture: .init(glow))
+                m.emissiveIntensity = 1
+            }
         } else {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
             tint.getRed(&r, green: &g, blue: &b, alpha: &a)
@@ -73,21 +77,46 @@ enum Slab {
         return m
     }
 
-    typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource)
+    /// The docks' painted edge: a tile ten times as long as it's wide, over and over.
+    @MainActor static func edge(_ skin: Textures, length: Float) -> PhysicallyBasedMaterial {
+        var m = deck(skin, tint: .white)
+        m.textureCoordinateTransform = .init(scale: SIMD2<Float>((length / (10 * edgeBand)).rounded(), 1))
+        return m
+    }
 
-    /// The baked plate textures (tools/assets/make_board_textures.py), new ones for every slab. In the simulator
-    /// a set loaded a minute before it was drawn came out black, and `Models.textureKeeper` didn't save it. They
-    /// have no name because RealityKit tells textures apart by it.
-    @MainActor static func loadTextures() -> Textures? {
-        func load(_ name: String, _ semantic: TextureResource.Semantic) -> TextureResource? {
-            guard let image = UIImage(named: name)?.cgImage else { return nil }
+    /// The square an arena's picture covers, its middle the board's: the widest board there is. A narrower one shows
+    /// less of it.
+    static let skinSize: Float = 0.72
+
+    /// A flat strip of deck across the board from `near` to `far` (z), lying at y = 0, with the arena's picture in place on it.
+    @MainActor static func sheet(width: Float, from far: Float, to near: Float) -> MeshResource {
+        let x = width / 2
+        let corners = [SIMD3<Float>(-x, 0, near), SIMD3<Float>(x, 0, near), SIMD3<Float>(x, 0, far), SIMD3<Float>(-x, 0, far)]
+        var d = MeshDescriptor(name: "deck")
+        d.positions = MeshBuffers.Positions(corners)
+        d.normals = MeshBuffers.Normals(Array(repeating: SIMD3<Float>(0, 1, 0), count: 4))
+        // The picture seen from above: its right is +x, its top their end.
+        d.tangents = MeshBuffers.Tangents(Array(repeating: SIMD3<Float>(1, 0, 0), count: 4))
+        d.bitangents = MeshBuffers.Tangents(Array(repeating: SIMD3<Float>(0, 0, -1), count: 4))
+        d.textureCoordinates = MeshBuffers.TextureCoordinates(corners.map { SIMD2<Float>($0.x / skinSize + 0.5, 0.5 - $0.z / skinSize) })
+        d.primitives = .triangles([0, 1, 2, 0, 2, 3])
+        return (try? MeshResource.generate(from: [d])) ?? .generatePlane(width: width, depth: near - far)
+    }
+
+    typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource, glow: TextureResource?)
+
+    /// An arena's floor (tools/assets/own_arena.py), new textures for every slab. In the simulator a set loaded a minute
+    /// before it was drawn came out black, and `Models.textureKeeper` didn't save it. They have no name because RealityKit
+    /// tells textures apart by it.
+    @MainActor static func loadTextures(_ skin: String) -> Textures? {
+        func load(_ part: String, _ semantic: TextureResource.Semantic) -> TextureResource? {
+            guard let image = UIImage(named: "deck_\(skin)_\(part).jpg")?.cgImage else { return nil }
             return try? TextureResource(image: image, options: .init(semantic: semantic))
         }
-        guard let albedo = load("board_albedo", .color), let normal = load("board_normal", .normal),
-              let roughness = load("board_rough", .raw) else {
-            print("Palmkeep: board textures missing, using flat plates")
+        guard let albedo = load("albedo", .color), let normal = load("normal", .normal), let roughness = load("rough", .raw) else {
+            print("Palmkeep: deck \(skin) missing, using a flat one")
             return nil
         }
-        return (albedo, normal, roughness)
+        return (albedo, normal, roughness, load("glow", .color))
     }
 }

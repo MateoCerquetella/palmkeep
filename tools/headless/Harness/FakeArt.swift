@@ -31,9 +31,14 @@ enum FakeArt {
         }
         for name in ["GunTower", "EnemyTower", "Wreck", "Shadow"]
             + Art.propNames {
-            Art.install(model(name, joints: []), as: name)
+            Art.install(model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) }), as: name)
         }
     }
+
+    /// The files that carry several pieces, taken out one by one (`Models.piece`).
+    static let pieces = ["BoardRim": ["RimBar", "RimCorner", "RimBlock", "RimMid", "MidSeam"],
+                         "ArenaHeights": ["Bridge", "GapLip", "GapWall"],
+                         "ArenaCore": ["ShaftCollar", "ReactorHall", "ReactorCore"]]
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)
     private static func model(_ name: String, rootName: String? = nil,

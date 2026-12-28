@@ -344,7 +344,9 @@ extension GameController {
         guard let board else { return }
         // A new slab, not one kept hidden: its textures don't last out of sight (Slab.loadTextures).
         board.findEntity(named: "slab")?.removeFromParent()
-        if boardLook == .board { board.addChild(Models.slab()) }
+        if boardLook == .board { board.addChild(Models.slab(mapLayout)) }
+        slabSkin = boardLook == .board ? mapLayout.skin : nil
+        boardDressed = true
         board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
         poseBoard()
     }
@@ -370,7 +372,9 @@ extension GameController {
         root.addChild(newBoard)
         board = newBoard
         builtHalfWidth = Layout.halfWidth
-        applyBoardLook()
+        // The level that comes next lays its own deck on it (buildArena).
+        boardDressed = false
+        poseBoard()
         // On the left rim, where nothing ever stands in front of it.
         let keeper = Models.textureKeeper()
         keeper.position = SIMD3<Float>(-(Layout.halfWidth + Slab.rim / 2), Slab.rimHeight, 0)
@@ -524,8 +528,8 @@ extension GameController {
         for part in board.children {
             switch part.name {
             case "slab", "bareEdge": part.scale.x = k
-            // What the map cuts into the deck comes back with the new board.
-            case "pit", "canal", "belt", "gate": part.isEnabled = false
+            // What the arena cuts into the deck comes back with the new board.
+            case "depths", "gate": part.isEnabled = false
             default: break
             }
         }

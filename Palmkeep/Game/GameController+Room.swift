@@ -189,8 +189,8 @@ extension GameController {
     /// The nearest point on the board's edge to `p`, at table height.
     func edgePoint(near p: SIMD3<Float>) -> SIMD3<Float> {
         var e = SIMD3<Float>(min(max(p.x, -Layout.halfWidth), Layout.halfWidth), 0, min(max(p.z, -Layout.halfDepth), Layout.halfDepth))
-        // Never into The Canal's coolant: onto the nearer bank.
-        if inCanal(e) { e.z = (e.z >= 0 ? 1 : -1) * (Tuning.canalHalf + 0.012) }
+        // Never into the gap: onto the nearer bank.
+        if inPit(e) { e.z = (e.z >= 0 ? 1 : -1) * (Tuning.gapHalf + 0.012) }
         return e
     }
 

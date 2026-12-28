@@ -1,0 +1,211 @@
+import Foundation
+import RealityKit
+import UIKit
+import simd
+
+/// What's cut into the board, and what lies under it: Chrome Heights' gap with the city far below, The Core's shaft
+/// with the reactor in it. The hole is a portal lying on the deck, so you look down through your table into another world.
+@MainActor
+final class Depths {
+    /// The hole and its trim: a child of the board.
+    let root = Entity()
+    /// The world under the board, on the board's own axes. Only the hole shows it.
+    let world = Entity()
+
+    private var cars: [(entity: Entity, lane: SIMD3<Float>, along: SIMD3<Float>, speed: Float, offset: Float)] = []
+    private var reactor: Entity?
+    private var age: Float = 0
+    private var heat: Float = 0
+    private var flashes: [(entity: Entity, size: Float, age: Float)] = []
+
+    /// The world's far limits along a street (metres, board space).
+    private static let street: Float = 1.2
+
+    /// Nil for an arena with no hole in it.
+    init?(_ arena: MapLayout) {
+        root.name = "depths"
+        world.name = "depthsWorld"
+        world.components.set(WorldComponent())
+        root.addChild(world)
+        switch arena {
+        case .docks: return nil
+        case .heights: buildGap()
+        case .core, .gate: buildShaft()
+        }
+    }
+
+    // MARK: - Chrome Heights
+
+    private func buildGap() {
+        let width = Layout.halfWidth * 2, half = Tuning.gapHalf
+        cut(Self.pane, scale: SIMD3<Float>(width, 2 * half, 1))
+        let art = Art.instance("ArenaHeights", shadows: false)
+        for x in [Layout.lanes[0], Layout.lanes[2]] {
+            if let bridge = art.flatMap({ Models.piece("Bridge", of: $0) }) {
+                bridge.position.x = x
+                root.addChild(bridge)
+            } else {
+                Models.add(root, Models.box(1, 0.002, 1), Models.metal(UIColor(red: 0.42, green: 0.45, blue: 0.52, alpha: 1), roughness: 0.4, metallic: 0.6),
+                           at: SIMD3<Float>(x, 0.0006, 0), scale: SIMD3<Float>(2 * Tuning.bridgeHalf, 1, 2 * half + 0.012))
+            }
+        }
+        // The edge of the drop on both banks, as long as the board is wide.
+        for side: Float in [1, -1] {
+            let lip: Entity
+            if let piece = art.flatMap({ Models.piece("GapLip", of: $0) }) {
+                lip = piece
+                lip.scale.x = width / 0.1
+            } else {
+                lip = Entity()
+                Models.add(lip, Models.box(1, 0.0012, 0.0022), Models.glow(Palette.gold, opacity: 0.95), at: SIMD3<Float>(0, 0.0006, 0),
+                           scale: SIMD3<Float>(width, 1, 1))
+            }
+            lip.position.z = side * half
+            lip.orientation = yawRotation(side > 0 ? 0 : .pi)
+            root.addChild(lip)
+        }
+        if let wall = art.flatMap({ Models.piece("GapWall", of: $0) }) {
+            wall.position.z = -half
+            wall.scale.x = width / 0.1
+            Art.unlit(wall)
+            world.addChild(wall)
+        }
+        if let city = Art.instance("CityBelow", shadows: false) {
+            Art.unlit(city)
+            world.addChild(city)
+        } else {
+            Models.add(world, Models.box(1, 1, 1), Models.glow(UIColor(red: 0.1, green: 0.03, blue: 0.16, alpha: 1)), at: SIMD3<Float>(0, -1, -1),
+                       scale: SIMD3<Float>(4, 0.02, 4))
+        }
+        light(at: SIMD3<Float>(0, -0.02, 0.12), color: UIColor(red: 0.85, green: 0.75, blue: 1, alpha: 1), intensity: 900, reach: 1.6)
+        // Traffic: two streets, each with a stream either way on two levels.
+        var rng = SplitMix(seed: 77)
+        for (lane, along) in [(SIMD3<Float>(0, -0.42, -0.47), SIMD3<Float>(1, 0, 0)), (SIMD3<Float>(0, -0.42, -0.53), SIMD3<Float>(-1, 0, 0)),
+                              (SIMD3<Float>(0, -0.7, -0.48), SIMD3<Float>(1, 0, 0)), (SIMD3<Float>(0.024, -0.55, -0.9), SIMD3<Float>(0, 0, -1)),
+                              (SIMD3<Float>(-0.024, -0.55, -0.9), SIMD3<Float>(0, 0, 1))] {
+            let speed = Float.random(in: 0.22...0.34, using: &rng)
+            for k in 0..<4 {
+                let car = Entity()
+                car.name = "depthsCar"
+                // Coming toward you a car is two white lamps, going away two red ones: from up here, a light with a tail.
+                let toYou = along.z > 0
+                Models.add(car, Models.box(0.006, 0.003, 0.012), Models.glow(UIColor(red: 0.08, green: 0.08, blue: 0.12, alpha: 1)), at: .zero)
+                Models.add(car, Models.box(0.005, 0.0016, 0.002), Models.glow(UIColor(red: 0.9, green: 0.97, blue: 1, alpha: 1)), at: SIMD3<Float>(0, 0.001, 0.0065))
+                Models.add(car, Models.box(0.0045, 0.0014, 0.026), Models.glow(toYou || k % 2 == 0 ? Palette.cyan.dimmed(0.8) : Palette.magenta),
+                           at: SIMD3<Float>(0, 0.0008, -0.019))
+                car.orientation = yawRotation(atan2(along.x, along.z))
+                world.addChild(car)
+                cars.append((car, lane, along, speed, (Float(k) + Float.random(in: 0.1...0.8, using: &rng)) / 4))
+            }
+        }
+        placeCars()
+    }
+
+    private func placeCars() {
+        for car in cars {
+            var t = age * car.speed / (2 * Self.street) + car.offset
+            t -= t.rounded(.down)
+            car.entity.position = car.lane + car.along * ((t - 0.5) * 2 * Self.street)
+        }
+    }
+
+    // MARK: - The Core
+
+    private func buildShaft() {
+        let r = Tuning.shaftRadius
+        cut(Models.portalDisc, scale: SIMD3<Float>(r, r, 1))
+        let art = Art.instance("ArenaCore", shadows: false)
+        if let collar = art.flatMap({ Models.piece("ShaftCollar", of: $0) }) {
+            root.addChild(collar)
+        } else {
+            Models.add(root, Models.annulus(inner: 0.98, outer: 1.12, name: "shaftRim"), Models.glow(Palette.orange), at: SIMD3<Float>(0, 0.0008, 0),
+                       scale: SIMD3<Float>(r, 1, r))
+        }
+        if let hall = art.flatMap({ Models.piece("ReactorHall", of: $0) }) {
+            Art.unlit(hall)
+            world.addChild(hall)
+        } else {
+            // A dark well, seen from inside.
+            Models.add(world, Models.cylinder(1, 1), Models.glow(UIColor(red: 0.05, green: 0.015, blue: 0.01, alpha: 1)), at: SIMD3<Float>(0, -0.106, 0),
+                       scale: SIMD3<Float>(-0.17, 0.21, 0.17))
+        }
+        let heart: Entity
+        if let piece = art.flatMap({ Models.piece("ReactorCore", of: $0) }) {
+            Art.unlit(piece)
+            heart = piece
+        } else {
+            heart = Entity()
+            Models.add(heart, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.75, blue: 0.4, alpha: 1)), at: .zero, scale: SIMD3<Float>(repeating: 0.024))
+        }
+        heart.position = SIMD3<Float>(0, -0.06, 0)
+        world.addChild(heart)
+        reactor = heart
+        light(at: SIMD3<Float>(0, -0.06, 0), color: UIColor(red: 1, green: 0.6, blue: 0.25, alpha: 1), intensity: 120, reach: 0.5)
+    }
+
+    // MARK: - Both
+
+    /// A pane of 1 x 1, standing up and facing +z, like `Models.portalDisc`.
+    private static let pane: MeshResource = .generatePlane(width: 1, height: 1)
+
+    /// Cuts a hole of this shape in the deck: a portal lying on it, onto the world below.
+    private func cut(_ shape: MeshResource, scale: SIMD3<Float>) {
+        let hole = ModelEntity(mesh: shape, materials: [PortalMaterial()])
+        hole.name = "hole"
+        var portal = PortalComponent(target: world)
+        // Nothing down there pokes up out of the table, but a robot can be half in, half out.
+        portal.clippingMode = .plane(.positiveZ)
+        portal.crossingMode = .plane(.positiveZ)
+        hole.components.set(portal)
+        hole.scale = scale
+        hole.position.y = 0.0004
+        hole.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
+        root.addChild(hole)
+    }
+
+    /// The scenery has its light painted in; this is for the robots that fall past it (your room's light doesn't reach them).
+    private func light(at p: SIMD3<Float>, color: UIColor, intensity: Float, reach: Float) {
+        let lamp = PointLight()
+        lamp.light.color = color
+        lamp.light.intensity = intensity
+        lamp.light.attenuationRadius = reach
+        lamp.position = p
+        world.addChild(lamp)
+    }
+
+    /// A robot on its way down is in the world below from the moment it drops: what's still above the deck shows too.
+    func take(_ robot: Entity) {
+        guard robot.parent !== world else { return }
+        robot.components.set(PortalCrossingComponent())
+        world.addChild(robot)
+    }
+
+    /// Where one ends.
+    func flash(at p: SIMD3<Float>, size: Float) {
+        let ball = Models.add(world, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.93, blue: 0.8, alpha: 1)), at: p,
+                              scale: SIMD3<Float>(repeating: 0.001))
+        ball.name = "depthsFlash"
+        flashes.append((ball, size, 0))
+        heat = 1
+    }
+
+    func tick(dt: Float) {
+        age += dt
+        heat = max(0, heat - dt * 1.6)
+        placeCars()
+        if let reactor {
+            reactor.orientation = yawRotation(dt * (0.7 + 6 * heat)) * reactor.orientation
+            reactor.scale = SIMD3<Float>(repeating: 1 + 0.03 * sin(age * 3.2) + 0.16 * heat)
+        }
+        for i in flashes.indices.reversed() {
+            flashes[i].age += dt
+            let k = flashes[i].age / 0.32
+            if k >= 1 {
+                flashes[i].entity.removeFromParent()
+                flashes.remove(at: i)
+            } else {
+                flashes[i].entity.scale = SIMD3<Float>(repeating: max(0.001, flashes[i].size * sin(k.squareRoot() * .pi)))
+            }
+        }
+    }
+}

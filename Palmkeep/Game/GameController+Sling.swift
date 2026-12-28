@@ -537,6 +537,12 @@ extension GameController {
         way = simd_length(way) > 1e-4 ? simd_normalize(way) : SIMD3<Float>(0, 0, -1)
         rock.mark = nil
         rock.move(to: .gone)
+        if struck == nil && mark == nil && inPit(p) {
+            // Straight down the hole: nothing to hit.
+            play(.fall, at: p)
+            depths?.flash(at: SIMD3<Float>(p.x, -Tuning.reactorDepth, p.z), size: 0.02)
+            return
+        }
         effects.explosion(at: p, size: 0.02, color: color)
         effects.shockwave(at: SIMD3<Float>(p.x, max(p.y, 0.002), p.z), radius: Tuning.rockBlastRadius, color: color)
         effects.debris(at: p, color: Palette.stone, count: 9, size: 0.0035)

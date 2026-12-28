@@ -96,8 +96,8 @@ extension GameController {
 
     private func dropSupply(on board: Entity) {
         nextSupply = battleTime + Tuning.supplyEvery
-        let lane = Int.random(in: 0...2)
-        let spot = SIMD3<Float>(Layout.lanes[lane], 0, Float.random(in: -0.025...0.025))
+        let lane = openLanes.randomElement()!
+        let spot = SIMD3<Float>(Layout.lanes[lane], 0, mapLayout == .heights ? 0 : Float.random(in: -0.025...0.025))
         let entity = Entity()
         entity.addChild(Self.supplyCrate())
         // A pulsing gold ring on the table and a beacon of light: it has to read from across the room.

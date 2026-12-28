@@ -53,7 +53,7 @@ extension GameController {
         buildSling()
         applyBulwark()
         rollMap(seed: nextMapSeed)
-        buildPits()
+        buildArena()
         ai = EnemyAI(level: level)
         siegeGate = nil
         if lab { setUpLab() }
@@ -197,7 +197,7 @@ extension GameController {
         clearTrophy()
         clearNest()
         clearPods()
-        board?.children.filter { ["wreck", "pit", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "belt", "canal", "gate"].contains($0.name) }
+        board?.children.filter { ["wreck", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "gate"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
         for slot in cards { slot?.root.removeFromParent() }
@@ -229,10 +229,10 @@ extension GameController {
         layoutPanels()
         popup("3", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
         play(.countdown, at: .zero)
-        // The map's one rule, over the middle of the board, through the countdown.
-        if let rule = mapLayout.note, !(level.tutorial && !progress.tutorialDone) {
-            popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .open ? .cyan : .gold,
-                  detail: rule, life: Tuning.countdown)
+        // The arena's one rule, over the middle of the board, through the countdown.
+        if !(level.tutorial && !progress.tutorialDone) {
+            popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .docks ? .cyan : .gold,
+                  detail: mapLayout.note, life: Tuning.countdown)
         }
         if level.tutorial && !progress.tutorialDone {
             beginTutorial()
@@ -372,7 +372,6 @@ extension GameController {
             updateSling(dt: dt)
         }
         Profile.measure("combat") { updateCombat(dt: dt) }
-        Profile.measure("map") { tickMap(dt: dt) }
         Profile.measure("structureHP") { syncStructureHealth() }
     }
 

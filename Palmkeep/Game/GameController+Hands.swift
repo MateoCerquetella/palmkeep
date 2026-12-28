@@ -130,20 +130,31 @@ extension GameController {
                 return
             }
         }
+        var velocity = launchVelocity(c, along: dir, power: power)
         if c.stats.heavy {
             if interruptStomp(c) {
                 damage(c, flickDamage, from: nil, team: c.team.opponent)
                 return
             }
+            let reeling = charged || c.state == .stunned
             c.position += dir * 0.015
-            c.stun = 0.6
-            setState(c, .stunned)
-            damage(c, flickDamage, from: nil, team: c.team.opponent)
-            popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .white, life: 0.9)
-            return
+            // At the brink of a hole a second flick knocks it in while it's still reeling, or one charged one.
+            let over = c.position + dir * (c.stats.radius + 0.006)
+            let brink = !c.isBoss && !c.isFlying && inPit(over)
+            guard brink && reeling else {
+                c.stun = brink ? Tuning.brinkStun : 0.6
+                setState(c, .stunned)
+                damage(c, flickDamage, from: nil, team: c.team.opponent)
+                popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: brink ? .gold : .white,
+                      detail: brink ? "flick again" : nil, life: brink ? Tuning.brinkStun : 0.9)
+                return
+            }
+            // A hop that ends over the hole.
+            let time: Float = 0.24
+            velocity = (over - c.position).flat / time + SIMD3<Float>(0, Tuning.gravity * time / 2, 0)
         }
-        c.velocity = launchVelocity(c, along: dir, power: power)
-        c.chargedFlight = charged
+        c.velocity = velocity
+        c.chargedFlight = charged && !c.stats.heavy
         c.spin = SIMD3<Float>(Float.random(in: -1...1), 0.3, Float.random(in: -1...1)) * 14
         if !wasInRoom { c.position.y = max(c.position.y, 0.004) }
         c.target = nil
@@ -174,9 +185,9 @@ extension GameController {
     func updateAirborne(_ c: Combatant, dt: Float) {
         c.velocity.y -= Tuning.gravity * dt
         c.position += c.velocity * dt
-        if Int(c.age * 30) % 2 == 0 { effects.trail(at: c.aimPoint, color: Palette.gold) }
+        if Int(c.age * 30) % 2 == 0, !c.pitDrop { effects.trail(at: c.aimPoint, color: Palette.gold) }
         if c.state == .falling {
-            updateFall(c)
+            updateFall(c, dt: dt)
             return
         }
         // Bowling: anything of theirs it hits takes a knock too.
@@ -226,7 +237,6 @@ extension GameController {
                 c.pitDrop = true
                 c.toughFall = false
                 c.velocity = SIMD3<Float>(0, min(c.velocity.y, -0.2), 0)
-                effects.shockwave(at: SIMD3<Float>(c.position.x, 0.002, c.position.z), radius: Tuning.pitRadius * 1.6, color: Palette.magenta, life: 0.4)
                 stats.pitDrops += 1
             }
             setState(c, .falling)

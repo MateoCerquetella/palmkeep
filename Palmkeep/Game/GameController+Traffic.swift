@@ -54,8 +54,10 @@ extension GameController {
             cars == 1 ? 0 : -span + 2 * span * Float(i) / Float(cars - 1)
         }
         lanes.shuffle()
+        // Past the shaft or the gap, not over it.
+        let clear = mapLayout == .docks ? 0 : Tuning.shaftRadius + Tuning.trafficReach + 0.02
         traffic = lanes.enumerated().map { i, z in
-            TrafficRun(z: z + Float.random(in: -0.02...0.02), way: i % 2 == 0 ? 1 : -1, start: Float(i) * Tuning.trafficStagger)
+            TrafficRun(z: (abs(z) < clear ? (Bool.random() ? clear : -clear) : z) + Float.random(in: -0.02...0.02), way: i % 2 == 0 ? 1 : -1, start: Float(i) * Tuning.trafficStagger)
         }
     }
 

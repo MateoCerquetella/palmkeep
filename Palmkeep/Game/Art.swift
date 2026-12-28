@@ -14,9 +14,10 @@ enum Art {
                         "GunTower", "EnemyTower", "Archer", "Warden", "Shadow",
                         "Mech", "Soldier", "Crawler", "Turret", "EnemyCore",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: the slingshot and its rocks, supply crates, hatch rims, the sniper's
-    /// uplink, drop pods, the launcher map's platforms.
-    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate", "HatchRim",
+    /// Props the game uses: the slingshot and its rocks, supply crates, the board's rim and what's cut into it, the
+    /// sniper's uplink, drop pods, the launcher map's platforms.
+    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate",
+                            "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
                             "PropAntenna", "PropPod", "IslandA", "IslandB"] + City.towerNames
         + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
@@ -129,6 +130,21 @@ enum Art {
             entity.components.set(model)
         }
         for child in entity.children { wash(child, with: color) }
+    }
+
+    /// Shows a model's paint as it is, with no light on it: the scenery under the board has its light painted in, and
+    /// your room's doesn't reach it.
+    static func unlit(_ entity: Entity) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { material in
+                guard let pbr = material as? PhysicallyBasedMaterial else { return material }
+                var flat = UnlitMaterial()
+                flat.color = .init(tint: pbr.baseColor.tint, texture: pbr.baseColor.texture)
+                return flat
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { unlit(child) }
     }
 
     /// The textured material of every loaded model that has one (no model file carries two).

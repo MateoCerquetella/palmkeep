@@ -210,12 +210,12 @@ enum Demo {
         let pack = game.sendCrawlers(3)
         try? await Task.sleep(for: .seconds(1))
         for (k, c) in pack.enumerated() { c.position = spot + SIMD3<Float>(Float(k - 1) * 0.03, 0, -0.02) }
-        for _ in 0..<80 where game.clinging(to: 1).count < 3 { try? await Task.sleep(for: .seconds(0.05)) }
+        for _ in 0..<400 where game.clinging(to: 1).count < 3 { try? await Task.sleep(for: .seconds(0.05)) }
         // Up in front of you, its back to you, fingers up and to the left.
         let (eye, look) = game.viewer()
         let right = simd_normalize(simd_cross(look, SIMD3<Float>(0, 1, 0)))
         let tilt = simd_quatf(angle: -0.35, axis: look) * simd_quatf(angle: 1.05, axis: right)
-        let at = eye + look * 0.4 + right * 0.02 - SIMD3<Float>(0, 0.02, 0)
+        let at = eye + look * 0.42 + right * 0.13 - SIMD3<Float>(0, 0.03, 0)
         let high = low.map { at + tilt.act($0 - low.middleKnuckle) }
         for k in 1...20 {
             let t = Float(k) / 20
@@ -257,6 +257,19 @@ enum Demo {
         try? await Task.sleep(for: .seconds(0.06))
         await shot("3e-rock-lands", game)
         lend(to: game)
+    }
+
+    /// Drops one of theirs down the arena's hole and waits until it's in sight below.
+    private static func fall(_ game: GameController) async {
+        guard let robot = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(0.02, 0, -0.09), cardLevel: 1, count: 1).first else { return }
+        robot.stats.speed = 0
+        robot.bomb = false
+        game.breakShield(robot)
+        try? await Task.sleep(for: .seconds(0.7))
+        guard game.depths != nil else { return }
+        robot.position = SIMD3<Float>(0.004, 0, -0.004)
+        game.dropIntoPit(robot)
+        for _ in 0..<100 where robot.position.y > -0.035 && robot.state != .dead { try? await Task.sleep(for: .seconds(0.01)) }
     }
 
     private static func showcase(_ game: GameController) async {
@@ -357,7 +370,7 @@ enum Demo {
         // caught near the top of the cable, with the hook bitten into the lip (lower down, the
         // simulator room's sofa hides it).
         if let tough = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.halfWidth - 0.02, 0, -0.12), cardLevel: 1, count: 1).first {
-            // Up their end of the right edge, clear of Shutter Row's midline hatches (one swallowed it).
+            // Up their end of the right edge.
             tough.stats.speed = 0
             tough.elite = true
             tough.bomb = false
@@ -390,14 +403,11 @@ enum Demo {
         game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(Layout.lanes[1], 0, 0.1), cardLevel: 3)
         try? await Task.sleep(for: .seconds(0.38))
         await shot("4h-buzzsaw", game)
-        // The maps: The Canal, Twin Shafts' hazard rims, Shutter Row mid-swap, then the Grinder's belt.
-        for (layout, name, clock) in [(MapLayout.canal, "4k-canal", Float(0)), (.twinShafts, "4l-twin-shafts", 0),
-                                      (.shutters, "4i-shutters", Tuning.shutterHalf - 0.2), (.grinder, "4j-grinder", 2)] {
-            game.board?.children.filter { ["pit", "belt", "canal"].contains($0.name) }.forEach { $0.removeFromParent() }
+        // The other arenas: the docks' open deck, Chrome Heights' gap and The Core's shaft, a robot of theirs just flicked in.
+        for (layout, name) in [(MapLayout.docks, "4i-docks"), (.heights, "4k-heights"), (.core, "4l-core")] {
             game.mapLayout = layout
-            game.buildPits()
-            game.mapClock = clock
-            try? await Task.sleep(for: .seconds(0.4))
+            game.buildArena()
+            await fall(game)
             await shot(name, game)
         }
         // Take a turret for the banner.

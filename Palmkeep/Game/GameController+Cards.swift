@@ -226,7 +226,7 @@ extension GameController {
             for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= 0.06 { ok = true }
         }
         guard ok else { return false }
-        return kind.role != .building || !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
+        return kind.role != .building || !onBridge(p) && !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
     }
 
     private func tryDeploy(slot i: Int, at p: SIMD3<Float>) {
@@ -238,7 +238,7 @@ extension GameController {
             return
         }
         guard canDeploy(kind, at: p, team: .player) else {
-            // A robot could land there, so it's your side: the turret is too close to a building.
+            // A robot could land there, so it's your side: the turret is too close to a building, or on a bridge.
             let yours = canDeploy(.troopers, at: p, team: .player)
             popup(yours ? "NO ROOM HERE" : "YOUR SIDE ONLY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .red)
             play(.nope, at: p)
