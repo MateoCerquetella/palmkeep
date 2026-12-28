@@ -6,6 +6,7 @@ and each robot's act() puts the channels on its bones. Trail then swings what ha
 import math
 from contextlib import contextmanager
 
+import bmesh
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -141,8 +142,7 @@ def trim(s, gap=1.3):
                     break
             else:
                 gone.append(f)
-    for f in gone:
-        bm.faces.remove(f)
+    bmesh.ops.delete(bm, geom=gone, context="FACES")  # with their corners: finish() gives a loose one to every bone
     print(f"TRIMMED {len(gone)} faces nobody can see")
     return s
 

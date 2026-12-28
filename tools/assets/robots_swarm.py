@@ -98,6 +98,7 @@ def trail(bones, clips, chains, damp=0.25):
                 for k in range(8):
                     v += (swing ** 2 * (rest[i].lerp(rest[i + 1], (k + 1) / 8) - x) + 2 * damp * swing * (speed - v)) * dt
                     x += v * dt
+                    x.z = max(x.z, 1.0)
                 tips[i + 1] = x.copy()
             if loops:
                 tips[0] = tips[n]
@@ -439,11 +440,11 @@ def gunbot():
                         s.prism(12, 1.3, 0.85, "accent", bevel=0.25)
             s.tube([(0, 6.8, -1.0), (0, 8.2, -2.4), (0, 7.2, -4.2), (0, 5.0, -4.2)], 0.5, "copper", sides=5, smooth=2)
     with s.child("Eye", eye), s.at(*eye):
-        iris(s, 4.5, 24, 43, n=22)
+        iris(s, 4.5, 24, 43, n=20)
         iris(s, 4.5, 0, 13, n=12)
     with s.child("LidT", eye), s.at(*eye):
         lid(s, 5.9, 0.95, "hull", 28, 116, half=68, n=7, rings=8)
-        lid(s, 6.25, 0.8, "accent", 48, 68, half=32, n=2, rings=5)
+        lid(s, 6.25, 0.8, "accent", 48, 68, half=32, n=2, rings=4)
     with s.child("LidB", eye), s.at(*eye):
         lid(s, 5.85, 0.95, "hull", -104, -38, half=68, n=5, rings=8)
 
@@ -461,11 +462,11 @@ def gunbot():
         s.bar((8.3, -0.4, 17.0), (7.8, -3.4, 16.0), 1.3, 0.8, "accent", up=(0, 0.4, 1), sink=0.15, bevel=0.25)
     with s.child("HandL", wrist), s.at(*wrist):
         s.pod(1.2, 1.2, 1.2, "steel", n=8, rings=4, bevel=0)
-        with s.at(0, -2.4, -0.6):
-            s.box(5.0, 3.6, 1.3, "dark", top=(0.95, 0.95, 0, 0), bevel=0.4, foot=True)
-        for x, y in ((2.3, -1.5), (2.3, -3.3), (-2.3, -2.4)):
-            with s.at(x, y, 0.0, roll=-8 if x > 0 else 8):
-                s.box(1.1, 1.4, 3.2, "dark", top=(0.8, 0.8, 0, 0), bevel=0.28)
+        with s.at(-2.6, -0.9, -0.1):
+            s.box(4.9, 3.6, 1.3, "dark", top=(0.95, 0.95, 0, 0), bevel=0.4, foot=True)
+        for x, y in ((-4.9, 0.0), (-4.9, -1.8), (-0.3, -0.9)):
+            with s.at(x, y, 0.5, roll=-8 if x > -2 else 8):
+                s.box(1.1, 1.4, 3.1, "dark", top=(0.8, 0.8, 0, 0), bevel=0.28)
 
     # The right arm is the rifle from the elbow on.
     with s.child("ArmR", (-5.8, 0.6, 23.6)):
@@ -486,11 +487,11 @@ def gunbot():
             s.lathe([(0.9, 0), (1.25, 0.4), (1.25, 4.2), (0.9, 4.6)], 10, "dark", bevel=0)
         with s.at(0, -3.7, 2.5):
             s.box(1.2, 1.9, 0.9, "dark", bevel=0)
-        with s.at(0, -4.0, -3.7), s.frame(*FRONT):  # the drum, facing whoever it points at
-            s.lathe([(2.9, 0), (3.5, 0.5), (3.5, 2.8), (3.0, 3.3)], 16, "dark", bevel=0)
-            with s.at(z=3.1):
-                s.ring(16, 1.6, 2.6, 0.55, "accent", bevel=0)
-                s.prism(6, 1.0, 0.7, "steel", bevel=0)
+        with s.at(0, -6.2, -3.5), s.frame(*FRONT):  # the drum, facing whoever it points at
+            s.lathe([(2.6, 0), (3.2, 0.5), (3.2, 2.7), (2.7, 3.2)], 14, "dark", bevel=0)
+            with s.at(z=3.0):
+                s.ring(14, 1.45, 2.4, 0.55, "accent", bevel=0)
+                s.prism(6, 0.95, 0.7, "steel", bevel=0)
         with s.at(0, -8.3, 0), s.frame(*FRONT):
             s.prism(8, 1.75, 5.4, "dark", turn=22.5, bevel=0)
             for z in (0.0, 3.1):
@@ -521,18 +522,18 @@ def gunbot():
                 sole = [egg(3.4, 5.3, 1, 2 * math.pi * (i + 0.5) / 12, 0, 0.4)[:2] for i in range(12)]
                 s.extrude(sole, 1.5, "rubber", top=0.96, bevel=0.3, sharp=50, curved=True)
             with s.at(5.2, -1.4, 1.2):
-                s.pod(2.95, 4.75, 3.2, "hull", n=14, rings=3, square=0.4, low=0, bevel=0)
-                s.plate(3.2, 5.05, 3.45, 0.85, "accent", across=(-145, -35), up=(6, 50), n=5, rings=2, square=0.4, bevel=0.28)
+                s.pod(2.95, 4.75, 3.2, "hull", n=12, rings=3, square=0.4, low=0, bevel=0)
+                s.plate(3.2, 5.05, 3.45, 0.85, "accent", across=(-145, -35), up=(1, 48), n=5, rings=2, square=0.4, bevel=0.28)
             with s.at(5.1, 0.8, 2.6):
-                s.lathe([(2.5, 0), (2.5, 1.7), (2.15, 1.9)], 12, "hull", bevel=0)
+                s.lathe([(2.2, 0), (2.2, 1.7), (1.9, 1.9)], 10, "hull", bevel=0)
                 with s.at(z=1.5):
-                    s.lathe([(2.2, 0), (2.7, 0.3), (2.7, 1.0), (1.9, 1.5)], 12, "dark", bevel=0)
+                    s.lathe([(2.0, 0), (2.7, 0.3), (2.7, 1.0), (1.9, 1.5)], 10, "dark", bevel=0)
 
     parents = {"Chest": "Hips", "Neck": "Chest", "Neck2": "Neck", "Head": "Neck2", "Eye": "Head", "LidT": "Head", "LidB": "Head",
                "Whip": "Chest", "Whip2": "Whip", "ArmL": "Chest", "ArmR": "Chest", "ForearmL": "ArmL", "ForearmR": "ArmR", "HandL": "ForearmL",
                "ThighL": "Hips", "ThighR": "Hips", "ShinL": "ThighL", "ShinR": "ThighR", "FootL": "ShinL", "FootR": "ShinR"}
 
-    under = Vector(elbow) + Vector((0, -8.6, -2.6))   # where its wrist goes to hold the barrel
+    under = Vector(elbow) + Vector((2.6, -10.9, -3.3))   # where its wrist goes to hold the barrel
     perch = Vector(head) + Vector((0, -0.8, -0.5))
 
     def clips(bones):
@@ -797,8 +798,8 @@ def crawler():
             with s.at(0, y, 1.5):
                 s.box(4.0, 1.5, 1.4, "grey", bevel=0.35, foot=True)
         with s.at(0, 0.5, 2.0, pitch=180):
-            s.prism(12, 1.7, 0.8, "grey", bevel=0.25)
-            s.prism(12, 1.0, 1.0, "light", bevel=0)
+            s.prism(10, 1.7, 0.8, "grey", bevel=0.25)
+            s.prism(10, 1.0, 1.0, "light", bevel=0)
         with s.at(0, 1.8, 3.2):
             shell((5.7, 5.3, 4.6), -14, 28, rings=3)
             shell((5.95, 5.55, 4.8), -16, -6, side=17, paint="grey", rings=1)
@@ -809,7 +810,7 @@ def crawler():
             for hip, knee, _ in LEGS.values():
                 out = Vector((knee[0] - hip[0], knee[1] - hip[1], 1.5)).normalized()
                 with s.at(scale=(m, 1, 1)), s.at(*(Vector(hip) - out * 1.6)), s.frame(out.orthogonal().normalized(), out.cross(out.orthogonal().normalized()), out):
-                    s.prism(8, 1.35, 2.2, "steel", bevel=0.25)
+                    s.prism(8, 1.35, 2.2, "steel", bevel=0)
     with s.child("Core", (0, 1.0, 4.4)):
         with s.at(0, 1.0, 4.2):
             s.pod(3.7, 4.6, 3.2, "light", n=14, rings=4, low=8, bevel=0)
@@ -826,9 +827,9 @@ def crawler():
         with s.at(0, 5.8, 3.2):
             shell((4.7, 4.6, 4.9), -62, 20, n=10, rings=5)
             shell((5.0, 4.95, 5.25), -50, 13, side=78, thick=0.7, paint="accent", n=2, rings=4)
-            gills((4.75, 4.65, 4.95), (4, -8, -20, -32), (38, 56))
+            gills((4.75, 4.65, 4.95), (3, -10, -23), (38, 56))
         with s.at(0, 9.2, 4.7), s.frame((-1, 0, 0), (0, 0, 1), (0, 1, 0)):
-            s.prism(12, 1.9, 1.1, "grey", bevel=0.3)
+            s.prism(12, 1.9, 1.1, "grey", top=0.9, bevel=0)
             s.prism(12, 1.15, 1.3, "light", bevel=0)
         thorns(((4.0, 6.4, 4.3), (5.8, 8.3, 3.9), 0.55), ((2.7, 8.6, 4.3), (4.0, 10.6, 4.0), 0.5))
 
@@ -840,7 +841,7 @@ def crawler():
         lid(s, 3.15, 0.8, "grey", -150, -44, half=64, n=5, rings=6)
         for m in (1, -1):
             with s.at(2.3 * m, -0.9, -2.7):
-                s.prism(10, 1.2, 1.9, "dark", bevel=0.3, foot=True)
+                s.prism(10, 1.2, 1.9, "dark", bevel=0, foot=True)
     with s.child("Eyes", skull), s.at(*skull):
         for yaw, up, r in ((26, 8, 17.5), (-21, 13, 12.5), (-44, 0, 8.0), (1, 27, 7.0)):
             with s.at(yaw=yaw, pitch=-up):
@@ -848,7 +849,7 @@ def crawler():
                     iris(s, 2.8, 9.5, r, n=16)
                     iris(s, 2.8, 0, 5, n=8)
                 else:
-                    iris(s, 2.8, 0, r, n=12)
+                    iris(s, 2.8, 0, r, n=10)
     for side, m in (("L", 1), ("R", -1)):
         with s.child(f"Mandible{side}", (2.3 * m, -8.8, 2.5)), s.at(scale=(m, 1, 1)):
             horn(s, [(2.3, -8.6, 2.7), (5.0, -9.9, 3.3), (4.9, -12.3, 3.2), (2.5, -13.8, 2.3)], [0.95, 1.15, 0.9, 0.45], "steel", sides=8, smooth=4)
@@ -858,7 +859,7 @@ def crawler():
         with s.child(f"Feeler{side}", (1.3 * m, -8.0, 6.8)), s.at(scale=(m, 1, 1)):
             horn(s, [(1.3, -8.0, 6.6), (2.2, -9.6, 8.6), (3.8, -11.2, 9.4)], [0.42, 0.32, 0.22], "dark", sides=5)
             with s.at(3.9, -11.3, 9.45):
-                s.pod(0.5, 0.5, 0.5, "light", n=6, rings=3, bevel=0)
+                s.pod(0.55, 0.55, 0.55, "light", n=8, rings=3, bevel=0)
 
     # Six legs that stand taller than it does: an armoured thigh, a lit knee, a hooked claw.
     for i, (hip, knee, claw) in LEGS.items():
@@ -873,12 +874,12 @@ def crawler():
                 limb(s, hip + along * 1.0 + top * 0.55, knee - along * 0.5 + top * 0.45, (2.0, 1.2), (1.6, 1.0), "hull", front=top, bevel=0.38)
             with s.child(f"Shin{side}{i}", (knee.x * m, knee.y, knee.z)), s.at(scale=(m, 1, 1)):
                 with s.at(*(knee - across * 0.95)), s.frame(out, Vector((0, 0, 1)), across):
-                    s.prism(10, 1.15, 1.9, "accent", bevel=0.25, foot=True)
+                    s.prism(8, 1.18, 1.9, "accent", turn=22.5, bevel=0.25, foot=True)
                     with s.at(z=-0.25):
-                        s.prism(8, 0.6, 2.4, "dark", bevel=0)
+                        s.prism(6, 0.6, 2.4, "dark", bevel=0)
                 down = claw - knee
                 horn(s, [knee, knee + down * 0.3 + out * 0.9, knee + down * 0.62 + out * 0.75], [0.8, 0.95, 0.6], "dark", smooth=2)
-                horn(s, [knee + down * 0.56 + out * 0.85, knee + down * 0.8 + out * 0.75, claw], [0.75, 0.5, 0.1], "steel", sides=5)
+                horn(s, [knee + down * 0.56 + out * 0.85, knee + down * 0.8 + out * 0.75, claw], [0.75, 0.5, 0.1], "steel", sides=5, smooth=2)
                 limb(s, knee + down * 0.12 + out * 1.35, knee + down * 0.52 + out * 1.6, (1.9, 0.9), (1.2, 0.7), "hull", front=out, bevel=0.28)
                 horn(s, [knee + down * 0.62 + out * 0.6, knee + down * 0.7 + out * 2.0], [0.4, 0.08], "steel", sides=5, smooth=1)
 

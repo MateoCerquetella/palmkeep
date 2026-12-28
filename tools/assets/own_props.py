@@ -8,7 +8,7 @@ import math
 from contextlib import contextmanager
 
 import model_kit
-from model_kit import FRONT, SIDE, Shape, facing
+from model_kit import FRONT, Shape, facing
 from own_city import BACK, RIGHT, add_paints, decal, loft, square
 
 UPRIGHT = ((1, 0, 0), (0, 0, 1), (0, -1, 0))  # draws (x, z), like FRONT: for talons, which are centred on it
@@ -84,7 +84,7 @@ def drop_pod():
             s.plate(10.0, 10.0, 15.8, 1.8, "dark", across=(a - 44, a + 44), up=(-34, 44), n=4, rings=3, square=0.25, bevel=0.5)
             with s.at(yaw=a + 90):
                 for k in range(3):
-                    with s.at(0, -9.5, 0.5 - 3.0 * k, pitch=-4 + 5 * k):
+                    with s.at(0, -10.0, 0.5 - 3.0 * k, pitch=-4 + 5 * k):
                         s.box(7.4 - 0.7 * k, 1.8, 1.3, "rubber", bevel=0)
 
         # The hatch: a lid with light leaking out all round it.
@@ -296,17 +296,6 @@ def buzzsaw():
             paint.append("blade")
         s.solid(verts, faces, paint, bevel=0, shade=1)
 
-    def dial(n, r, height, lip, paints):
-        """A drum with its face cut into n wedges, painted in turn."""
-        rows = [(r, 0), (r, height - lip), (r - lip, height)]
-        verts = [(q * math.cos(2 * math.pi * i / n), q * math.sin(2 * math.pi * i / n), z) for q, z in rows for i in range(n)] + [(0, 0, height)]
-        faces, paint = [tuple(range(n))[::-1]], ["dark"]
-        for i in range(n):
-            j = (i + 1) % n
-            faces += [(i, j, n + j, n + i), (n + i, n + j, 2 * n + j, 2 * n + i), (2 * n + i, 2 * n + j, 3 * n)]
-            paint += [paints[i % len(paints)]] * 3
-        s.solid(verts, faces, paint, bevel=0, shade=1)
-
     with s.at(-1.4), s.frame(*RIGHT):
         blade(2.8, 12, 0)
     for side in (-1, 1):
@@ -314,7 +303,9 @@ def buzzsaw():
             with s.at(9.2), s.frame(*RIGHT):
                 blade(2.8, 0 if side < 0 else 24, 0.9)
                 with s.at(z=1.7):
-                    dial(10, 5.0, 1.0, 0.35, ["hazard", "dark"])
+                    s.prism(10, 5.0, 0.7, "dark", top=0.94, bevel=0)
+                    for _ in s.around(5):
+                        s.ring(1, 2.1, 4.55, 1.0, "hazard", sweep=36, top1=4.4, bevel=0)
                 with s.at(z=2.5):
                     s.prism(6, 1.9, 0.3, "light", bevel=0)
             # The motor: two collars, the side's colour between them, clamps across it.
