@@ -188,7 +188,7 @@ extension HandPose {
 }
 
 /// The short way round from one angle to another.
-private func turn(from a: Float, to b: Float) -> Float { atan2(sin(b - a), cos(b - a)) }
+private func shortWay(from a: Float, to b: Float) -> Float { atan2(sin(b - a), cos(b - a)) }
 
 extension GameController {
     func handPose(_ i: Int) -> HandPose? { i == 0 ? tracking.leftHand : tracking.rightHand }
@@ -431,7 +431,7 @@ extension GameController {
             if !c.entity.isEnabled { c.entity.isEnabled = true }
             // It keeps to the side of your hand you see, running round to it as you turn your hand over.
             if let seen = pose.roundFacing(eye, crawler.finger, crawler.reach) {
-                let way = turn(from: crawler.round, to: seen + crawler.lean)
+                let way = shortWay(from: crawler.round, to: seen + crawler.lean)
                 crawler.round += min(max(way, -5 * dt), 5 * dt)
             }
             let foot = pose.footing(crawler.finger, crawler.reach, round: crawler.round)
