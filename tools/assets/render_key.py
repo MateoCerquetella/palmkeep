@@ -1,11 +1,12 @@
-"""Palmkeep's key art: the four mode posters, the three districts that fill the menu's window (each with a layer close to the
-lens) and the app icon's three layers.
+"""Palmkeep's key art: the three districts that fill the menu's window (key-docks, key-heights, key-core), a layer close to the
+lens for each (key-docks-front ...), the tyrant at home for the loading screen and the store (key-boss), the four mode posters
+(poster-gauntlet, poster-daily, poster-siege, poster-lab) and the app icon's three layers (icon).
 
-    blender -b --factory-startup -noaudio --python tools/assets/render_key.py -- <folder> <picture>[:<variant>][,...] [draft|half|final]
+    blender -b --factory-startup -noaudio --python tools/assets/render_key.py -- <folder> <picture>[:<variant>][,...] [draft|half|stage|best|final]
 
-draft and half write <folder>/look/<picture>.jpg, final writes the finished files to <folder>/out. The robots, buildings and
-towers come from the scripts that build them; posing, light, materials and developing are render_cards.py's, so these
-pictures and the cards are one set.
+draft and half are for looking at: <folder>/look. The finished files go to <folder>/out: stage for the districts, the tyrant and
+the near layers, best for the posters, final for the icon. The robots, buildings and towers come from the scripts that build
+them; posing, light, materials and developing are render_cards.py's, so these pictures and the cards are one set.
 
 Units are render_cards.py's: a robot stands 1 tall, the camera looks along +Y, robots face it (-Y).
 """
@@ -372,7 +373,7 @@ def lab(v):
     rc.deck(wet=0.45, seed=8, x=(-5, 5), y=(-4, 6))
     haze(0.010, colour=(0.95, 0.92, 0.88), forward=0.3, low=(-4, -2.5, -0.2), high=(4, 5, 5))
     o = lamp(bulb + Vector((0, 0, -0.06)), (0.0, 0.0, 0.55), 0.18, 170, (1.0, 0.66, 0.34), haze=True)
-    o.data.spread = math.radians(105)
+    o.data.spread, o.visible_glossy = math.radians(105), False       # its image in the puddles would sit under the words
     rc.beam(bulb + Vector((0, 0, -0.02)), Vector((-0.42, -0.30, -1.0)), 1.9, 0.62, (1.0, 0.56, 0.24), 0.16, narrow=0.24, fade=1.6, edge=1.6)
     lamp((-1.5, -2.6, 2.3), (0, 0, 0.9), 1.2, 27, (0.70, 0.82, 1.0), floor=False)          # so its face can be read
     lamp((-1.6, 1.6, 1.7), (0, 0, 0.8), 0.5, 120, (0.12, 0.48, 1.0), tall=1.8, floor=False)
@@ -1075,8 +1076,8 @@ def near_docks():
     """A crate somebody left there, and what was plugged into it."""
     rc.set_air(fill=(0.10, 0.26, 0.32), light=0.10)
     dark = wardrobe(dim=0.30, wet=0.4, glow=0.0)
-    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.45, wet=0.5, glow=0.20)), 0.884, 0.600)
-    cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.950, 0.520, 1.08), (0.944, 0.600, 1.08), (0.965, 0.650, 1.12)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
+    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-32, size=0.44, look=wardrobe(dim=0.45, wet=0.5, glow=0.20)), 0.884, 0.580)
+    cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.952, 0.500, 1.08), (0.950, 0.580, 1.08), (0.968, 0.625, 1.14)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-1.2, 2.6, 1.3), (0.5, 1.1, 0.30), 0.5, 60, SODIUM)
     lamp((0.0, 0.1, 1.3), (0.5, 1.1, 0.25), 0.6, 2.6, (0.20, 0.62, 0.78))
@@ -1086,8 +1087,8 @@ def near_heights():
     """One of theirs that didn't make it over."""
     rc.set_air(fill=(0.20, 0.18, 0.50), light=0.12)
     dark = wardrobe(dim=0.30, glow=0.0)
-    tucked(Actor("Drone", (0.6, 1.25, 0.2), yaw=-34, pitch=20, roll=48, size=0.50, pivot=(0, 0, 38), look=wardrobe(side=RED, dim=0.40, glow=0.10)), 0.880, 0.560)
-    cables([([(0.984, -0.02, 1.1), (0.978, 0.140, 1.1), (0.984, 0.300, 1.1), (1.02, 0.420, 1.1)], 0.30), ([(1.004, -0.02, 1.15), (0.990, 0.200, 1.15), (0.996, 0.420, 1.15), (0.975, 0.560, 1.15), (0.968, 0.660, 1.2)], 0.22)], dark)
+    tucked(Actor("Drone", (0.6, 1.25, 0.2), yaw=-26, pitch=-16, roll=32, size=0.27, pivot=(0, 0, 38), look=wardrobe(side=RED, dim=0.45, glow=0.018)), 0.886, 0.570)
+    cables([([(0.984, -0.02, 1.1), (0.978, 0.140, 1.1), (0.984, 0.300, 1.1), (1.02, 0.420, 1.1)], 0.30), ([(1.004, -0.02, 1.15), (0.990, 0.180, 1.15), (0.994, 0.330, 1.15), (0.976, 0.440, 1.15), (0.950, 0.490, 1.2)], 0.22)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.6, 5.5, 1.7), (0.5, 1.2, 0.25), 0.5, 120, (1.0, 0.50, 0.26))
     lamp((0.2, 0.2, 1.6), (0.5, 1.1, 0.2), 0.6, 2.0, (0.45, 0.35, 1.0))
@@ -1097,7 +1098,7 @@ def near_core():
     """The last one of ours who came this far."""
     rc.set_air(fill=(0.40, 0.14, 0.10), light=0.05)
     dark = wardrobe(dim=0.26, glow=0.0)
-    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-30, pitch=-12, roll=64, size=0.42, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.018)), 0.888, 0.590)
+    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-30, pitch=-12, roll=64, size=0.42, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.011)), 0.888, 0.590)
     cables([([(0.980, -0.02, 1.1), (0.974, 0.160, 1.1), (0.982, 0.300, 1.1), (0.970, 0.400, 1.1), (0.978, 0.440, 1.1)], 0.34), ([(0.998, -0.02, 1.15), (0.988, 0.240, 1.15), (0.994, 0.460, 1.15), (0.982, 0.540, 1.15)], 0.24)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.5, 5.0, 0.35), (0.5, 1.2, 0.25), 0.6, 130, (1.0, 0.42, 0.10))
@@ -1185,7 +1186,7 @@ def studio(warm=1.0):
     lamp((-0.95, -1.55, 1.25), (0, 0, 0), 0.9, 34 * warm, (1.0, 0.95, 0.90))
     lamp((-1.15, 0.85, 0.75), (0, 0, 0), 0.4, 60, (0.10, 0.70, 1.0), tall=1.2)
     lamp((1.15, 0.75, 0.35), (0, 0, 0), 0.4, 70, (1.0, 0.12, 0.62), tall=1.2)
-    lamp((0.6, -1.1, -1.0), (0, 0, 0), 0.8, 5, (0.45, 0.25, 1.0))
+    lamp((0.6, -1.1, -1.0), (0, 0, 0), 0.8, 5, (0.45, 0.25, 1.0)).visible_glossy = False
 
 
 def square_lens():
@@ -1225,7 +1226,7 @@ def grin():
         print(f"EYE at {x:.1f} {z:.1f}, {len(vs)} points")
         for i in vs:
             co = me.vertices[i].co
-            co.x, co.z = x + (co.x - x) * 1.14, z + (co.z - z) * 1.14
+            co.x, co.z, co.y = x + (co.x - x) * 1.14, z + (co.z - z) * 1.14, co.y - 0.45
     square_lens().frame([face], 0.123, 0.905, 0.494)
 
 

@@ -2,6 +2,8 @@
 
 A tabletop robot war for Apple Vision Pro. A neon cyberpunk arena lands on your real table. Drop cards on your half and your robots march at the Rogue AI's towers and core, while its robots march at yours. What gets through, you deal with by hand: flick it off the table with your middle finger, or shoot it with the slingshot on your core.
 
+![The Overlord and its robots round the reactor, rendered in Blender from the game's own models](docs/hero.jpg)
+
 ![A battle on the table, in the Apple Vision Pro simulator](docs/battle.jpg)
 
 The thinking behind it: [docs/DESIGN.md](docs/DESIGN.md).
