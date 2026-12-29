@@ -2529,7 +2529,9 @@ func feelChecks() {
     check(abs(peak - 1) < 1e-3 && robot.puppet != nil && abs(robot.visual.scale.x - robot.stats.scale) < 1e-3, "a robot lands at its own size and gets up (peak \(peak))")
     check(shipPeak > 1.05 && abs(ship.visual.scale.x - ship.stats.scale) < 1e-3, "a ship, with no clip for it, pops in past its size and settles (peak \(shipPeak))")
     g.kill(ship, by: nil)
-    // A blow lands when the fist does, and a flick in the middle of the swing stops it.
+    // A blow lands when the fist does, and a flick in the middle of the swing stops it. The trooper stays out of it.
+    robot.stats.speed = 0
+    robot.stats.damage = 0
     let target = g.spawn(.crusher, team: .player, at: SIMD3(-0.1, 0, 0.1), cardLevel: 1).first!
     let brawler = g.spawn(.titan, team: .enemy, at: SIMD3(-0.1, 0, 0.055), cardLevel: 1).first!
     target.stats.speed = 0
@@ -2547,7 +2549,6 @@ func feelChecks() {
     check(target.hp == hurt, "and it never lands")
     g.kill(target, by: nil)
     g.kill(brawler, by: nil)
-    robot.stats.speed = 0
     robot.shield = false
     g.damage(robot, 1, from: nil, team: .player)
     w.step()
