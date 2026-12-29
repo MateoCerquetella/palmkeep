@@ -19,6 +19,12 @@ struct IntroScreen: View {
     /// Where the film settles on the menu's picture (s).
     static let stage = 7.95
     private static let seenKey = "introSeen"
+    #if DEBUG
+    /// CI slows it down to photograph it (`-filmPace 0.05`): one picture takes the simulator seconds.
+    static let pace = { $0 > 0 ? $0 : 1 }(UserDefaults.standard.double(forKey: "filmPace"))
+    #else
+    static let pace = 1.0
+    #endif
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -63,7 +69,7 @@ struct IntroScreen: View {
         while !Task.isCancelled && !leaving {
             loaded = Double(Art.loadedCount) / Double(max(Art.names.count, 1))
             if Art.ready { loaded = 1 }
-            let at = Date().timeIntervalSince(start) + (seen || still || !Film.there ? Self.stage : 0)
+            let at = Date().timeIntervalSince(start) * Self.pace + (seen || still || !Film.there ? Self.stage : 0)
             if at > Self.stage + 0.25 { title() }
             if at > Self.stage + 1.9, loaded >= 1 { return leave() }
             try? await Task.sleep(for: .seconds(0.05))
@@ -104,7 +110,7 @@ private struct FilmView: UIViewRepresentable {
         (screen.layer as? AVPlayerLayer)?.player = player
         (screen.layer as? AVPlayerLayer)?.videoGravity = .resizeAspectFill
         if from > 0 { player.seek(to: CMTime(seconds: from, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
-        player.play()
+        player.rate = Float(IntroScreen.pace)
         return screen
     }
 

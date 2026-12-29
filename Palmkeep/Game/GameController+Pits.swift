@@ -158,7 +158,7 @@ extension GameController {
         if mapLayout == .heights {
             c.velocity.z += (-Tuning.gapWind - c.velocity.z) * min(1, 5 * dt)
             if c.position.y < -Tuning.streetDepth {
-                depths.flash(at: c.position, size: 0.03)
+                depths.burst(at: c.position, size: 0.02)
                 kill(c, by: nil)
             }
         } else {
@@ -167,7 +167,7 @@ extension GameController {
             c.position.x -= c.position.x * k
             c.position.z -= c.position.z * k
             guard c.position.y < -Tuning.reactorDepth else { return }
-            depths.flash(at: c.position, size: 0.05)
+            depths.burst(at: c.position, size: 0.024)
             effects.beamIn(at: .zero, color: Palette.orange, radius: Tuning.shaftRadius * 0.8, height: 0.16)
             effects.shockwave(at: SIMD3<Float>(0, 0.002, 0), radius: Tuning.shaftRadius * 1.9, color: Palette.orange, life: 0.4)
             play(.flame, at: .zero)

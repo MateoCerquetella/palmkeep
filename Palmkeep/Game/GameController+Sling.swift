@@ -558,7 +558,7 @@ extension GameController {
         if struck == nil && mark == nil && inPit(p) {
             // Straight down the hole: nothing to hit.
             play(.fall, at: p)
-            depths?.flash(at: SIMD3<Float>(p.x, -Tuning.reactorDepth, p.z), size: 0.02)
+            depths?.burst(at: SIMD3<Float>(p.x, -Tuning.reactorDepth, p.z), size: 0.012)
             return
         }
         effects.explosion(at: p, size: 0.02, color: color)

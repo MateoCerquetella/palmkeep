@@ -77,21 +77,35 @@ enum Demo {
         spot = (board.position + board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.59, 0),
                 tip * board.orientation)
         game.panelTurn = tip.inverse
-        frame(game, panel: true)
+        frame(game, .panel)
     }
     private static var spot = (position: SIMD3<Float>.zero, orientation: simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)))
 
-    /// Fills the camera's 54 degrees: with a fight, from the scoreboard to the tray; with a panel (a brief, a pause, the results), which
-    /// stands taller than the scoreboard, on a smaller board further down.
-    private static func frame(_ game: GameController, panel: Bool) {
-        game.posedForCamera = (spot.position - SIMD3<Float>(0, panel ? 0.24 : 0, 0), spot.orientation, SIMD3<Float>(repeating: panel ? 1.05 : 1.4))
+    /// How the board fills the camera's 54 degrees: a fight from the scoreboard to the tray; a panel (a brief, a pause, the results),
+    /// which stands taller than the scoreboard, over a smaller board further down; and hands over one that's low enough to reach.
+    private enum Framing { case fight, panel, hands }
+    private static func frame(_ game: GameController, _ framing: Framing) {
+        let (down, scale): (Float, Float) = switch framing {
+        case .fight: (0, 1.4)
+        case .panel: (0.24, 1.05)
+        case .hands: (0.29, 0.9)
+        }
+        game.posedForCamera = (spot.position - SIMD3<Float>(0, down, 0), spot.orientation, SIMD3<Float>(repeating: scale))
         game.poseBoard()
         game.layoutPanels()
     }
 
     private static func begin(_ game: GameController) {
-        frame(game, panel: false)
+        frame(game, .fight)
         game.startBattle()
+        // Cards to play from the start, and lit.
+        game.energy = Tuning.maxEnergy
+    }
+
+    /// Waits on the fight's clock, not the wall's: CI's simulator draws so few frames that the game runs behind.
+    private static func wait(_ seconds: Float, _ game: GameController) async {
+        let until = game.battleTime + seconds
+        for _ in 0..<3000 where game.battleTime < until && game.phase == .battle { try? await Task.sleep(for: .seconds(0.01)) }
     }
 
     /// Another fight after a visit to the menu: every model has left the scene and come back by now.
@@ -124,7 +138,7 @@ enum Demo {
         game.progress = p
     }
 
-    /// Plays your cards and flicks robots, like a decent player would.
+    /// Plays your cards and flicks robots, like a decent player would: always something left, so most cards in the pictures are lit.
     private static func autopilot(_ game: GameController) async {
         var lane = 0
         while !Task.isCancelled && game.phase == .battle {
@@ -136,7 +150,7 @@ enum Demo {
                 continue
             }
             for i in 0..<4 {
-                guard let card = game.hand[i], game.energyShown >= Double(card.cost) else { continue }
+                guard let card = game.hand[i], game.energyShown >= Double(min(card.cost + 4, 10)) else { continue }
                 var spot = SIMD3<Float>(Layout.lanes[lane], 0, 0.2)
                 if card.role == .spell {
                     let foes = game.combatants.filter { $0.team == .enemy && $0.isTargetable }
@@ -219,7 +233,8 @@ enum Demo {
         let low = HandPose(demoAt: board.convert(position: spot + SIMD3<Float>(0, 0.04, 0), to: nil), loaded: false)
         lend(right: low, to: game)
         let pack = game.sendCrawlers(3)
-        try? await Task.sleep(for: .seconds(1))
+        // Up over the edge first: until they're on the deck, that's where they're going.
+        for _ in 0..<200 where pack.contains(where: { $0.inbound != nil }) { try? await Task.sleep(for: .seconds(0.05)) }
         for (k, c) in pack.enumerated() { c.position = spot + SIMD3<Float>(Float(k - 1) * 0.03, 0, -0.02) }
         for _ in 0..<400 where game.clinging(to: 1).count < 3 { try? await Task.sleep(for: .seconds(0.05)) }
         // Up in front of you, its back to you, fingers up and to the left.
@@ -331,10 +346,10 @@ enum Demo {
             game.cancelDrag()
         }
         game.pause()
-        frame(game, panel: true)
+        frame(game, .panel)
         try? await Task.sleep(for: .seconds(0.8))
         await shot("2c-pause", game)
-        frame(game, panel: false)
+        frame(game, .fight)
         game.resume()
         game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
         try? await Task.sleep(for: .seconds(5))
@@ -382,14 +397,20 @@ enum Demo {
         game.ai.enabled = false
         begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
+        func pass(_ seconds: Float) {
+            for _ in 0..<Int(seconds * 90) {
+                game.effects.update(dt: 1.0 / 90)
+                game.depths?.tick(dt: 1.0 / 90, eye: game.effects.eye)
+            }
+        }
         func still(_ name: String, _ steps: [(after: Float, act: () -> Void)], then rest: Float) async {
             // What the last picture set off comes to its end first: a tower's wreck, say.
-            for _ in 0..<90 { game.effects.update(dt: 1.0 / 90) }
+            pass(1)
             game.effects.clear()
             game.photoFreeze = true
             game.effects.eye = game.local(game.viewer().eye)
             for step in steps + [(rest, {})] {
-                for _ in 0..<Int(step.after * 90) { game.effects.update(dt: 1.0 / 90) }
+                pass(step.after)
                 step.act()
             }
             try? await Task.sleep(for: .seconds(0.4))
@@ -424,6 +445,10 @@ enum Demo {
                 fx.impact(at: SIMD3<Float>(0.03, 0.03, 0.1), color: Palette.red)
             }),
         ], then: 0.03)
+        // The rest is in The Core, first a robot's end in its reactor.
+        game.mapLayout = .core
+        game.buildArena()
+        await still("fx-reactor", [(0, { game.depths?.burst(at: SIMD3<Float>(0, -Tuning.reactorDepth, 0), size: 0.024) })], then: 0.16)
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core }) {
             await still("fx-tower", [(0, { game.damage(tower, tower.hp + 1, from: nil, team: .player) })], then: 0.14)
             await still("fx-wreck", [(0, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) })], then: 0.5)
@@ -445,33 +470,15 @@ enum Demo {
             game.damage(core, core.hp + 1, from: nil, team: .player)
         }
         try? await Task.sleep(for: .seconds(3))
-        frame(game, panel: true)
+        frame(game, .panel)
         try? await Task.sleep(for: .seconds(4))
     }
 
-    private static func showcase(_ game: GameController) async {
-        try? await Task.sleep(for: .seconds(3))
-        await shot("1-brief", game)
-        begin(game)
-        let pilot = Task { @MainActor in await autopilot(game) }
-        try? await Task.sleep(for: .seconds(16))
-        // A ship for each side, so the battle shot shows the air war too.
-        _ = game.spawn(.gunship, team: .player, at: SIMD3<Float>(Layout.lanes[2], 0, 0.12), cardLevel: 1)
-        _ = game.spawn(.gunship, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, -0.14), cardLevel: 1)
-        try? await Task.sleep(for: .seconds(6))
-        await shot("2-battle", game)
-        // A robot mid-flick (send one in if none is on the board right now).
-        if !game.combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
-            _ = game.spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, 0.02), cardLevel: 1, count: 2)
-            try? await Task.sleep(for: .seconds(1))
-        }
-        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
-            game.flickCharges = 3
-            game.tapFlick(robot)
-            try? await Task.sleep(for: .seconds(0.35))
-            await shot("3-flick", game)
-        }
-        // The gloves: the simulator has no hands, so lend it one, loaded and charged, over your half.
+    /// What your hands do. The simulator has none, so it's lent some.
+    private static func handShots(_ game: GameController) async {
+        frame(game, .hands)
+        defer { frame(game, .fight) }
+        // The gloves: a hand loaded and charged, over your half.
         if let board = game.board {
             let at = board.convert(position: SIMD3<Float>(0.1, 0.09, 0.22), to: nil)
             lend(right: HandPose(demoAt: at, loaded: true), to: game)
@@ -506,14 +513,39 @@ enum Demo {
             game.tracking.injectHandsAuthorized(false)
             game.cardsOnArm = false
         }
+    }
+
+    private static func showcase(_ game: GameController) async {
+        try? await Task.sleep(for: .seconds(3))
+        await shot("1-brief", game)
+        begin(game)
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(16))
+        // A ship for each side, so the battle shot shows the air war too.
+        _ = game.spawn(.gunship, team: .player, at: SIMD3<Float>(Layout.lanes[2], 0, 0.12), cardLevel: 1)
+        _ = game.spawn(.gunship, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, -0.14), cardLevel: 1)
+        try? await Task.sleep(for: .seconds(6))
+        await shot("2-battle", game)
+        // A robot mid-flick (send one in if none is on the board right now).
+        if !game.combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
+            _ = game.spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[0], 0, 0.02), cardLevel: 1, count: 2)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable && !$0.stats.heavy }) {
+            game.flickCharges = 3
+            game.tapFlick(robot)
+            await wait(0.3, game)
+            await shot("3-flick", game)
+        }
+        await handShots(game)
         try? await Task.sleep(for: .seconds(8))
         if !game.combatants.contains(where: { $0.team == .enemy && $0.isTargetable && $0.role == .unit }) {
             _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[2], 0, -0.05), cardLevel: 1, count: 3)
             try? await Task.sleep(for: .seconds(1))
         }
-        if let target = game.combatants.filter({ $0.team == .enemy && $0.isTargetable && $0.role == .unit }).first {
+        if let target = game.combatants.filter({ $0.team == .enemy && $0.isTargetable && $0.role == .unit }).max(by: { $0.position.z < $1.position.z }) {
             game.cast(.orbital, team: .player, at: target.position.flat, cardLevel: 2)
-            try? await Task.sleep(for: .seconds(0.85))
+            await wait(0.83, game)
             await shot("4-orbital", game)
         }
         // A supply crate landing on the midline.
@@ -526,7 +558,7 @@ enum Demo {
         _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(0.06, 0, -0.04), cardLevel: 1, count: 3)
         game.startEvent(.traffic)
         game.traffic = [TrafficRun(z: -0.04, way: 1, start: 0)]
-        try? await Task.sleep(for: .seconds(Double(Tuning.trafficWarning + Tuning.trafficCross * 0.6)))
+        await wait(Tuning.trafficWarning + Tuning.trafficCross * 0.6, game)
         await shot("4n-traffic", game)
         game.endEvent()
         // A wall breach on the wall behind their base, caught as it finishes opening, with its
@@ -534,7 +566,7 @@ enum Demo {
         if game.breach == nil {
             if let back = game.room.walls.first(where: { $0.normal.z > 0.9 }) { game.room.walls = [back] }
             game.openBreach()
-            try? await Task.sleep(for: .seconds(Double(Tuning.breachWarning * 0.35 + Tuning.portalOpen + 0.5)))
+            await wait(Tuning.breachWarning * 0.35 + Tuning.portalOpen + 0.5, game)
             await shot("4d-breach", game)
         }
         // A sniper on its perch (furniture ARKit found, or crates beside the board), aiming.
@@ -576,15 +608,15 @@ enum Demo {
         game.boardLook = .board
         // A buzzsaw rolling into their robots.
         _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.02), cardLevel: 1, count: 3)
-        try? await Task.sleep(for: .seconds(0.7))
+        await wait(0.7, game)
         game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(Layout.lanes[1], 0, 0.1), cardLevel: 3)
-        try? await Task.sleep(for: .seconds(0.38))
+        await wait(0.38, game)
         await shot("4h-buzzsaw", game)
         await arenaShots(game)
         // Take a turret for the banner.
         if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core && $0.isAlive }) {
             game.damage(tower, tower.hp + 1, from: nil, team: .player)
-            try? await Task.sleep(for: .seconds(0.4))
+            await wait(0.3, game)
             await shot("5-turret-down", game)
         }
         for _ in 0..<30 where !game.bossSpawned { try? await Task.sleep(for: .seconds(1)) }

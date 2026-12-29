@@ -438,7 +438,7 @@ final class GameController {
             effects.eye = local(viewer().eye)
             effects.update(dt: dt)
         }
-        Profile.measure("depths") { depths?.tick(dt: dt) }
+        Profile.measure("depths") { depths?.tick(dt: dt, eye: effects.eye) }
         if phase == .battle {
             tickBattle(dt: dt, realDT: realDT)
         } else {

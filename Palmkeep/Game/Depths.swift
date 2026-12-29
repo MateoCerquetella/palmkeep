@@ -11,12 +11,13 @@ final class Depths {
     let root = Entity()
     /// The world under the board, on the board's own axes. Only the hole shows it.
     let world = Entity()
+    /// The fire down there.
+    let effects = Effects()
 
     private var cars: [(entity: Entity, lane: SIMD3<Float>, along: SIMD3<Float>, speed: Float, offset: Float)] = []
     private var reactor: Entity?
     private var age: Float = 0
     private var heat: Float = 0
-    private var flashes: [(entity: Entity, size: Float, age: Float)] = []
 
     /// The world's far limits along a street (metres, board space).
     private static let street: Float = 1.2
@@ -26,6 +27,7 @@ final class Depths {
         root.name = "depths"
         world.name = "depthsWorld"
         world.components.set(WorldComponent())
+        world.addChild(effects.root)
         root.addChild(world)
         switch arena {
         case .docks: return nil
@@ -181,32 +183,22 @@ final class Depths {
         world.addChild(robot)
     }
 
-    /// Where one ends.
-    func flash(at p: SIMD3<Float>, size: Float) {
-        let ball = Models.add(world, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.93, blue: 0.8, alpha: 1)), at: p,
-                              scale: SIMD3<Float>(repeating: 0.001))
-        ball.name = "depthsFlash"
-        flashes.append((ball, size, 0))
+    /// Where one ends, in a ball of fire of this radius.
+    func burst(at p: SIMD3<Float>, size: Float) {
+        effects.explosion(at: p, size: size)
         heat = 1
     }
 
-    func tick(dt: Float) {
+    /// `eye`: yours, in the board's own space.
+    func tick(dt: Float, eye: SIMD3<Float>) {
+        effects.eye = eye
+        effects.update(dt: dt)
         age += dt
         heat = max(0, heat - dt * 1.6)
         placeCars()
         if let reactor {
             reactor.orientation = yawRotation(dt * (0.7 + 6 * heat)) * reactor.orientation
             reactor.scale = SIMD3<Float>(repeating: 1 + 0.03 * sin(age * 3.2) + 0.16 * heat)
-        }
-        for i in flashes.indices.reversed() {
-            flashes[i].age += dt
-            let k = flashes[i].age / 0.32
-            if k >= 1 {
-                flashes[i].entity.removeFromParent()
-                flashes.remove(at: i)
-            } else {
-                flashes[i].entity.scale = SIMD3<Float>(repeating: max(0.001, flashes[i].size * sin(k.squareRoot() * .pi)))
-            }
         }
     }
 }

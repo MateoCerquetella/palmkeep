@@ -222,12 +222,16 @@ func shaftChecks() {
     robot.velocity = .zero
     var last = robot.position
     let heart = g.depths?.world.position
+    let calm = g.depths?.effects.count ?? 0
     for _ in 0..<Int(3 / dt) {
         w.step()
         if robot.state == .falling { last = robot.position }
         if !g.combatants.contains(where: { $0 === robot }) { break }
     }
     check(heart != nil && !robot.isAlive && g.stats.pitDrops == 1 && abs(last.x) < 0.02, "a robot down the shaft is drawn into the reactor (last seen at \(last))")
+    let burning = g.depths?.effects.count ?? 0
+    w.idle(4)
+    check(calm == 0 && burning > 0 && g.depths?.effects.count == 0, "it goes up in fire down there, and the fire burns out (\(calm), \(burning), \(g.depths?.effects.count ?? -1))")
     let mech = dummy(.mech, at: SIMD3(r + 0.02, 0, 0), in: w)
     g.launch(mech, along: SIMD3(-1, 0, 0), power: 1)
     g.launch(mech, along: SIMD3(-1, 0, 0), power: 1)
