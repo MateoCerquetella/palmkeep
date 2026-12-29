@@ -12,7 +12,8 @@ extension GameController {
         let finger = Models.ghostFinger()
         board?.addChild(finger)
         tutorialProps = [finger]
-        popup("DRAG A CARD", at: SIMD3<Float>(0, 0.07, Layout.deployBack - 0.08), style: .hint, tone: .gold,
+        // Over the middle of your half: any nearer and your own core stands in front of it.
+        popup("DRAG A CARD", at: SIMD3<Float>(0, 0.08, 0.1), style: .hint, tone: .gold,
               detail: "onto your side of the board")
     }
 
@@ -48,8 +49,8 @@ extension GameController {
                 board?.addChild(cue)
                 tutorialProps = [cue]
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[2], 0, -0.1), cardLevel: 1, count: 2)
-                popup(tracking.handTrackingAvailable ? "FLICK THEM!" : "LOOK AND TAP TO FLICK",
-                      at: SIMD3<Float>(Layout.lanes[2], 0.08, 0.02), style: .hint, tone: .gold,
+                // Behind where they walk in: they come toward you, out from under it.
+                popup("FLICK THEM!", at: SIMD3<Float>(Layout.lanes[2], 0.06, -0.16), style: .hint, tone: .gold,
                       detail: tracking.handTrackingAvailable ? "middle finger on thumb, then snap it out" : "look at one and tap your fingers")
             }
         case 1:
@@ -67,7 +68,7 @@ extension GameController {
                 let finger = Models.ghostFinger()
                 board?.addChild(finger)
                 tutorialProps = [finger]
-                popup("SLINGSHOT", at: Layout.slingRest + SIMD3<Float>(0, 0.06, 0), style: .hint, tone: .gold, detail: Self.slingHint)
+                popup("SLINGSHOT", at: Self.slingHintSpot, style: .hint, tone: .gold, detail: Self.slingHint)
             }
         case 2:
             // The ghost fingertip closes on the rock, draws it back and lets go. Not while your own hand is on it.

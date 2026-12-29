@@ -371,7 +371,7 @@ enum Demo {
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.tapFlick(robot) }
         try? await Task.sleep(for: .seconds(1.6))
         await shot("tut-sling", game)
-        game.tapSling()
+        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.shootRock(at: robot) }
         try? await Task.sleep(for: .seconds(1.2))
         await shot("tut-core", game)
         print("PALMKEEP_SHOT done")

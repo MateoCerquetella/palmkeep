@@ -80,12 +80,14 @@ enum Look {
 
 extension String {
     /// Some game strings still arrive in capitals ("TURRET DOWN"): show those in sentence case.
-    /// Mixed-case text passes through untouched.
+    /// Whatever the string, it starts with a capital.
     var sentenceCased: String {
-        guard contains(where: { $0.isLetter }), !contains(where: { $0.isLowercase }) else { return self }
-        var s = lowercased()
-        for (word, keep) in [("emp", "EMP"), ("zero-g", "Zero-G"), ("ai", "AI"), ("overlord", "Overlord"), ("gauntlet", "Gauntlet")] {
-            s = s.replacingOccurrences(of: "\\b\(word)\\b", with: keep, options: .regularExpression)
+        var s = self
+        if contains(where: { $0.isLetter }), !contains(where: { $0.isLowercase }) {
+            s = lowercased()
+            for (word, keep) in [("emp", "EMP"), ("zero-g", "Zero-G"), ("ai", "AI"), ("overlord", "Overlord"), ("gauntlet", "Gauntlet")] {
+                s = s.replacingOccurrences(of: "\\b\(word)\\b", with: keep, options: .regularExpression)
+            }
         }
         if let i = s.firstIndex(where: { $0.isLetter || $0.isNumber }), s[i].isLetter {
             s.replaceSubrange(i...i, with: String(s[i]).uppercased())
@@ -158,16 +160,16 @@ struct PopupView: View {
             .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
             .fixedSize()
         case .hint:
-            VStack(spacing: 6) {
-                Text(popup.text.sentenceCased).font(Look.font(30, .bold)).foregroundStyle(color)
+            VStack(spacing: 4) {
+                Text(popup.text.sentenceCased).font(Look.font(26, .bold)).foregroundStyle(color)
                 if let detail = popup.detail {
-                    Text(detail.sentenceCased).font(Look.font(20)).foregroundStyle(.white.opacity(0.85))
+                    Text(detail.sentenceCased).font(Look.font(17, .medium)).foregroundStyle(.white.opacity(0.9))
                         .multilineTextAlignment(.center)
                 }
             }
-            .padding(.horizontal, 30)
-            .padding(.vertical, 18)
-            .roomPanel(corner: 18)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 13)
+            .roomPanel(corner: 16)
             .fixedSize()
         }
     }

@@ -231,7 +231,7 @@ extension GameController {
             beginTutorial()
         } else if !Prefs.bool(Prefs.usedSling, default: false) {
             // Until you've shot one: what's on top of your core.
-            popup("SLINGSHOT", at: Layout.slingRest + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .cyan,
+            popup("SLINGSHOT", at: Self.slingHintSpot, style: .callout, tone: .cyan,
                   detail: Self.slingHint, life: 9)
         }
     }
