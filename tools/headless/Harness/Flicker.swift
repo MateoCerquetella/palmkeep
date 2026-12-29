@@ -23,6 +23,9 @@ final class FlickerWatch {
     private var clips: [Int: [(clip: Puppet.Clip, frame: Int)]] = [:]
     /// Back to the clip from before the last within a few frames: how often, by who and what.
     private(set) var twitches: [String: Int] = [:]
+    /// Robots on their feet, where they were a frame ago, and those that were suddenly somewhere else.
+    private var feet: [Int: SIMD3<Float>] = [:]
+    private(set) var leaps: [String: Float] = [:]
     private(set) var frames = 0
 
     func look(at game: GameController) {
@@ -39,7 +42,16 @@ final class FlickerWatch {
         }
         fresh = Set(now.keys.filter { last[$0] == nil })
         last = now
-        for c in game.combatants where c.role == .unit && c.isAlive { note(c) }
+        var standing: [Int: SIMD3<Float>] = [:]
+        for c in game.combatants where c.role == .unit && c.isAlive {
+            note(c)
+            guard [.moving, .attacking, .stunned].contains(c.state), !c.inRoom, c.inbound == nil else { continue }
+            standing[c.id] = c.position
+            guard let was = feet[c.id] else { continue }
+            let step = simd_distance(was, c.position)
+            if step > 0.012 { leaps["\(c.card?.rawValue ?? "?") \(c.team) \(c.state)"] = step }
+        }
+        feet = standing
     }
 
     private func note(_ c: Combatant) {
@@ -119,9 +131,23 @@ func flickerChecks() {
     }
     check(cable && back.isAlive, "a climber throws its hook and gets back up")
 
+    // A card on your own core, then a turret on top of the robots.
+    g.energy = 10
+    w.force(.crusher)
+    w.drag(0, to: Layout.coreSpot(.player))
+    let mine = w.mine
+    func clear(_ c: Combatant, _ b: Combatant) -> Bool { simd_distance(c.flat, b.flat) > c.stats.radius + b.stats.radius - 0.001 }
+    check(mine.count == 1 && mine.allSatisfy { clear($0, w.base(.player, .core)!) }, "a robot dropped on your core stands beside it")
+    w.idle(1)
+    for c in w.mine { c.stats.speed = 0 }
+    let turret = g.spawn(.turret, team: .player, at: w.mine[0].position, cardLevel: 1).first!
+    w.idle(0.4)
+    check(w.mine.allSatisfy { clear($0, turret) }, "and makes room for a turret")
+
     for level in [5, 9] { _ = play(level: level, style: .skilled) }
     _ = play(level: 6, style: .skilled, siege: true)
     check(watch.jumps.isEmpty, "through two fights and a Last Stand nothing stands somewhere else for a frame (\(watch.jumps))")
+    check(watch.leaps.isEmpty, "no robot on its feet leaps from one frame to the next (\(watch.leaps))")
     // A robot whose target falls just as it reaches it does swap back: a few in every fight.
     let twitches = watch.twitches.values.reduce(0, +), minutes = Float(watch.frames) * dt / 60
     check(Float(twitches) < minutes * 15, "and no robot twitches between two clips (\(twitches) times in \(Int(minutes)) minutes: \(watch.twitches))")

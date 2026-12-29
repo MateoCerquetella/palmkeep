@@ -358,13 +358,13 @@ extension GameController {
                 pos[i] -= SIMD3<Float>(push.x, 0, push.y) * wa
                 pos[j] += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
             }
-            // Don't walk through buildings.
+            // Don't walk through buildings. (Under one that's just been built, it's pushed out quickly.)
             for s in walls {
                 let d = SIMD2<Float>(pos[i].x - s.at.x, pos[i].z - s.at.y)
                 let gap = a.stats.radius + s.radius
                 let length = simd_length(d)
-                if length < gap && length > 1e-5 {
-                    let out = d / length * (gap - length)
+                if length < gap {
+                    let out = (length > 1e-5 ? d / length : SIMD2<Float>(1, 0)) * min(gap - length, 0.006)
                     pos[i] += SIMD3<Float>(out.x, 0, out.y)
                 }
             }
