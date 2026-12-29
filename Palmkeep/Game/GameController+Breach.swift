@@ -274,14 +274,16 @@ extension GameController {
     /// it turns clockwise as you face the wall.
     /// `pull`: how wide the hole is and how far the storm has turned, every `dt * rate` so far added up (time times the rate
     /// would throw the sparks about when the rate changes). Nil, for a breach that's closing, leaves them where they are.
+    /// With Reduce Motion on the storm hangs still, and the lightning hardly flickers.
     func spinVortex(_ hole: Entity, pull: (radius: Float, turned: Float)?, age: Float, dt: Float, rate: Float) {
-        let z = SIMD3<Float>(0, 0, 1)
-        for (name, speed) in [("portalSwirlOuter", Float(1.1)), ("portalSwirlInner", Float(2.6))] {
+        let z = SIMD3<Float>(0, 0, 1), still = UIAccessibility.isReduceMotionEnabled
+        for (name, speed) in [("portalSwirlOuter", Float(1.1)), ("portalSwirlInner", Float(2.6))] where !still {
             guard let arm = hole.findEntity(named: name) else { continue }
             arm.orientation = simd_quatf(angle: -dt * speed * rate, axis: z) * arm.orientation
         }
         // Lightning is another picture eighteen times a second: all the time while it's opening, now and then after.
-        if Int(age * 18) != Int((age - dt) * 18), let cracks = hole.findEntity(named: "portalCracks"), cracks.isEnabled {
+        let flicker: Float = still ? 2 : 18
+        if Int(age * flicker) != Int((age - dt) * flicker), let cracks = hole.findEntity(named: "portalCracks"), cracks.isEnabled {
             for case let arc as ModelEntity in cracks.children {
                 arc.isEnabled = age < Tuning.breachWarning || Int.random(in: 0..<4) == 0
                 arc.model?.mesh = Sprites.card(.arcs, frame: .random(in: 0..<Sprite.arcs.frames))

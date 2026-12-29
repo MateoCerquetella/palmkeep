@@ -17,7 +17,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and ro
 | Your size stays | Resize the board, finish or leave, start another mission | The next board comes at the size you gave it. Fit goes back to the whole table |
 | Cards | Pinch one off the tray, hold it over the board, let go | A robot of light stands where it will land; the card goes with your fingers |
 | Cards on your arm | Settings > Cards on your arm, then raise a forearm like you're checking a watch | The cards come to that arm, and go back to the tray when you lower it. Off, they never leave the tray |
-| Flick | Middle finger on your thumb next to a robot, snap | It flies the way your finger went. Moving your hand about must not set it off |
+| Flick | Middle finger on your thumb next to a robot, snap | It flies the way your finger went, tumbling about its middle, and rolls back onto its feet if it lands on the board. Moving your hand about must not set it off |
 | Charged flick | Hold the pose until it turns magenta, snap | Further, through shields, and it stuns where it lands |
 | Slingshot | Thumb and index finger on the rock on your core, pull back, let go | The rock swells and clicks as your open fingers come near. Dots show the path. Three rocks, then it's empty |
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |

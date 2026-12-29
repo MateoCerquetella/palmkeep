@@ -105,7 +105,7 @@ struct RobotStage: View {
         func tick(_ dt: Float) {
             age += dt
             visual?.scale = SIMD3<Float>(repeating: size * min(1, 0.02 + age / 0.12))
-            turner.orientation = simd_quatf(angle: turns ? yaw + age * 0.5 : yaw + 0.06 * sin(age * 0.5), axis: SIMD3<Float>(0, 1, 0))
+            turner.orientation = simd_quatf(angle: turns && !UIAccessibility.isReduceMotionEnabled ? yaw + age * 0.5 : yaw + 0.06 * sin(age * 0.5), axis: SIMD3<Float>(0, 1, 0))
             for (i, fan) in fans.enumerated() { fan.orientation = simd_quatf(angle: age * (i == 0 ? 24 : -24), axis: SIMD3<Float>(0, 1, 0)) }
             if puppet == nil, flies {
                 // A ship has no clips: it hangs there and rolls a little.

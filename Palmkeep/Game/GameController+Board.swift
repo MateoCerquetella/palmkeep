@@ -340,8 +340,8 @@ extension GameController {
         if span != boardSpan { boardSpan = span }
     }
 
-    /// Something heavy lands: the whole board takes a knock, `hard` from 0 to 1.
-    func rattle(_ hard: Float) { jolt = max(jolt, hard) }
+    /// Something heavy lands: the whole board takes a knock, `hard` from 0 to 1. Not for someone who has asked for less motion.
+    func rattle(_ hard: Float) { if !UIAccessibility.isReduceMotionEnabled { jolt = max(jolt, hard) } }
 
     /// A knock moves it by a couple of millimetres, and has died out in a quarter of a second.
     func shakeBoard(dt: Float) {

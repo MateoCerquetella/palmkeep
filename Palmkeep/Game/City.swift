@@ -256,7 +256,7 @@ final class City {
 
     /// The cars fly.
     func update(dt: Float) {
-        for car in cars {
+        for car in cars where !UIAccessibility.isReduceMotionEnabled {
             car.pivot.orientation = yawRotation(car.speed * dt) * car.pivot.orientation
         }
     }

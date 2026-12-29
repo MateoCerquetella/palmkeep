@@ -1,6 +1,7 @@
 // Fire, smoke and light (Effects, Sprites), and what the biggest blasts do to a fight.
 import Foundation
 import RealityKit
+import UIKit
 
 @MainActor
 func blastChecks() {
@@ -52,6 +53,11 @@ func blastChecks() {
     check(moved > 0.0005 && moved < 0.005 && w.board.position == home,
           String(format: "a knock shakes the board (%.1f mm) and leaves it exactly where it was", moved * 1000))
     check(g.stats.flicks == flicks && robot.isAlive, "and a hand held still isn't read as a flick meanwhile")
+    UIAccessibility.isReduceMotionEnabled = true
+    g.rattle(1)
+    w.step()
+    check(w.board.position == home, "with Reduce Motion on, it stays put")
+    UIAccessibility.isReduceMotionEnabled = false
 
     // A boss goes with blasts all over it, then all at once.
     if let boss = g.spawnBoss(at: SIMD3(0, 0, -0.1)) {

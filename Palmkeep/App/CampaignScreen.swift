@@ -83,6 +83,7 @@ extension Level {
 struct MenuBackdrop<Shade: View>: View {
     let name: String
     @ViewBuilder var shade: Shade
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var drifted = false
 
     var body: some View {
@@ -96,7 +97,10 @@ struct MenuBackdrop<Shade: View>: View {
         }
         .frame(width: Menu.width, height: Menu.height)
         .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
-        .onAppear { withAnimation(.easeInOut(duration: 20).repeatForever(autoreverses: true)) { drifted = true } }
+        .onAppear {
+            guard !still else { return }
+            withAnimation(.easeInOut(duration: 20).repeatForever(autoreverses: true)) { drifted = true }
+        }
         .accessibilityHidden(true)
     }
 }

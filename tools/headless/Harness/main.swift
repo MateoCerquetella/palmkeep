@@ -1541,7 +1541,13 @@ func breachChecks() {
     w.step()
     g.flickCharges = 2
     let hole = g.breach!.entity
-    w.idle(0.3)
+    let storm = hole.findEntity(named: "portalSwirlInner")!, turn = storm.orientation.vector
+    UIAccessibility.isReduceMotionEnabled = true
+    w.idle(0.1)
+    let held = storm.orientation.vector == turn
+    UIAccessibility.isReduceMotionEnabled = false
+    w.idle(0.2)
+    check(held && storm.orientation.vector != turn, "its storm turns, but hangs still with Reduce Motion on")
     let parts = ["portalRim", "portalMouth", "portalScorch", "portalCracks"].map { hole.findEntity(named: $0)! }
     let opened = parts.map(\.scale.x)
     g.handleTap(on: hole, worldPoint: w.world(g.breach!.wall.spot))

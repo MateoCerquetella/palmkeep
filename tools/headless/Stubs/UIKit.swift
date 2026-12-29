@@ -26,6 +26,9 @@ public final class UIFont {
     public static func systemFont(ofSize size: CGFloat) -> UIFont { UIFont(size: size) }
 }
 
+/// The headset's accessibility settings. A check turns them on.
+@MainActor public enum UIAccessibility { public static var isReduceMotionEnabled = false }
+
 public enum CTTextAlignment { case left, right, center, justified, natural }
 public enum CTLineBreakMode { case byWordWrapping, byCharWrapping, byClipping, byTruncatingHead, byTruncatingTail, byTruncatingMiddle }
 
