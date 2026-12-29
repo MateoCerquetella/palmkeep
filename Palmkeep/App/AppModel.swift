@@ -34,7 +34,7 @@ final class AppModel {
     let roomWalls = RoomWalls()
     /// Whether the launcher window is on screen, so we never open a second copy of it.
     var launcherOpen = false
-    /// The launcher is up far enough to hold the models' textures (TextureKeeper).
+    /// The launcher is up far enough to keep the models' textures alive (KeepTextures).
     var launcherKeepsTextures = false
     /// The opening film has played (IntroScreen); the launcher shows itself then.
     var introDone = false

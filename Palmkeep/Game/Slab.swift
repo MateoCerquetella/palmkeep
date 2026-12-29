@@ -106,7 +106,7 @@ enum Slab {
     typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource, glow: TextureResource?)
 
     /// An arena's floor (tools/assets/own_arena.py), new textures for every slab. In the simulator a set loaded a minute
-    /// before it was drawn came out black, and `Models.textureKeeper` didn't save it. They have no name because RealityKit
+    /// before it was drawn came out black, and a `TextureKeeper` didn't save it. They have no name because RealityKit
     /// tells textures apart by it.
     @MainActor static func loadTextures(_ skin: String) -> Textures? {
         func load(_ part: String, _ semantic: TextureResource.Semantic) -> TextureResource? {

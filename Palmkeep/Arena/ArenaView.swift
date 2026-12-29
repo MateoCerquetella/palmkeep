@@ -19,6 +19,11 @@ struct ArenaView: View {
             await Art.preload()
             game.root.removeFromParent()
             content.add(game.root)
+            // In view wherever you look, from before the board is down.
+            let head = AnchorEntity(.head), keeper = TextureKeeper()
+            keeper.root.position = SIMD3<Float>(0, -0.1, -1)
+            head.addChild(keeper.root)
+            content.add(head)
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated { game.update(dt: dt) }

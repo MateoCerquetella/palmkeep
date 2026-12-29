@@ -741,23 +741,33 @@ func warmUpChecks() {
     } else {
         check(g.sparePortal != nil, "the brief builds the first breach portal (no room walls here to open it on)")
     }
-    // Two models with a texture each, on a part inside them.
-    let paints = ["board_rough", "board_normal"].compactMap { name in
-        UIImage(named: name)?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
+    // Models with a texture each, on a part inside them.
+    let paints = ["albedo", "normal", "rough"].compactMap { part in
+        UIImage(named: "deck_docks_\(part).jpg")?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
     }
-    for (name, paint) in zip(["Rock1", "SupplyCrate"], paints) {
+    func load(_ paint: TextureResource, as name: String) {
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: .white, texture: .init(paint))
         let file = Entity()
         file.addChild(ModelEntity(mesh: Models.box(1, 1, 1), materials: [material]))
         Art.install(file, as: name)
     }
+    Art.removeAll()
+    for (name, paint) in zip(["Rock1", "SupplyCrate"], paints) { load(paint, as: name) }
+    let keeper = TextureKeeper()
+    func kept() -> [TextureResource] {
+        keeper.root.children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
+            .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
+    }
+    check(paints.count == 3 && kept().count == 2 && paints.prefix(2).allSatisfy { paint in kept().contains { $0 === paint } },
+          "every model's texture is kept alive, once each (\(kept().count))")
+    // The first in the list, last to load.
+    if let paint = paints.last { load(paint, as: "Core") }
+    keeper.feed()
+    keeper.feed()
+    check(kept().count == 3 && kept().contains { $0 === paints.last }, "one that loads later joins them")
+    FakeArt.install()
     g.placeBoard(at: .zero)
-    let keeper = g.board?.findEntity(named: "textureKeeper")
-    let kept = (keeper?.children.map { $0 } ?? []).flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
-        .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
-    check(paints.count == 2 && kept.count == 2 && paints.allSatisfy { paint in kept.contains { $0 === paint } },
-          "the board keeps every model's texture in view, once each (\(kept.count))")
     // The deck's own are never kept: every slab brings new ones.
     func deckPaint() -> TextureResource? {
         g.board?.findEntity(named: "slab")?.children.compactMap {

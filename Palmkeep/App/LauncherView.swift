@@ -16,7 +16,7 @@ struct LauncherView: View {
             }
         }
         .frame(width: Menu.width, height: Menu.height)
-        .background(TextureKeeper())
+        .overlay(alignment: .bottomLeading) { KeepTextures().padding(48) }
         .onAppear {
             appModel.launcherOpen = true
             Task { await openCity() }

@@ -291,6 +291,7 @@ extension View {
     public func buttonStyle<S: ButtonStyle>(_ s: S) -> AnyView { AnyView(self) }
     public func textCase(_ c: Text.Case?) -> AnyView { AnyView(self) }
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
+    public func offset(z: CGFloat) -> AnyView { AnyView(self) }
     public func contentShape<S: Shape>(_ kind: ContentShapeKinds, _ shape: S) -> AnyView { AnyView(self) }
     public func hoverEffect() -> AnyView { AnyView(self) }
     public func tint(_ c: Color?) -> AnyView { AnyView(self) }

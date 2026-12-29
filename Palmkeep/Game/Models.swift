@@ -74,20 +74,6 @@ enum Models {
         return model
     }
 
-    /// Every model's texture, each on a box a tenth of a millimetre across, for a scene to keep drawing.
-    /// The simulator loses a texture that nothing in view has drawn for a few seconds, and it comes back black:
-    /// a rock after its throw, a supply crate. So keep the boxes in view. (The deck has its own way:
-    /// `Slab.loadTextures`.)
-    static func textureKeeper() -> Entity {
-        let keeper = Entity()
-        keeper.name = "textureKeeper"
-        keeper.scale = SIMD3<Float>(repeating: 1e-4)
-        let materials = Art.texturedMaterials()
-        for material in materials { add(keeper, box(1, 1, 1), material, at: .zero) }
-        print("Palmkeep: keeping \(materials.count) textured materials")
-        return keeper
-    }
-
     /// Makes an entity hittable by gaze, pinch and fingertip.
     /// Collision shapes are shared: each new one is an asset RealityKit stalls its engine queue to load.
     private static var shapeCache: [String: ShapeResource] = [:]
@@ -629,5 +615,32 @@ extension UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         getRed(&r, green: &g, blue: &b, alpha: &a)
         return UIColor(red: r * k, green: g * k, blue: b * k, alpha: 1)
+    }
+}
+
+/// Every model's texture, each on a box a tenth of a millimetre across, for a scene to draw all the time, from the moment
+/// it's loaded. The simulator drops a texture that nothing has drawn for a few seconds and it comes back black: a rock after
+/// its throw, every robot in a second fight. So it has to stay in view, with nothing in front of it. (The deck has its own
+/// way: `Slab.loadTextures`.)
+@MainActor
+final class TextureKeeper {
+    let root = Entity()
+    private var loaded = 0
+    private var held: Set<ObjectIdentifier> = []
+
+    init() {
+        root.name = "textureKeeper"
+        root.scale = SIMD3<Float>(repeating: 1e-4)
+        feed()
+    }
+
+    /// Takes in what has loaded since the last time.
+    func feed() {
+        guard Art.loadedCount != loaded else { return }
+        loaded = Art.loadedCount
+        for material in Art.texturedMaterials() {
+            guard let picture = material.baseColor.texture?.resource, held.insert(ObjectIdentifier(picture)).inserted else { continue }
+            Models.add(root, Models.box(1, 1, 1), material, at: .zero)
+        }
     }
 }

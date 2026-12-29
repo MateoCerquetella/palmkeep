@@ -611,6 +611,15 @@ open class ModelEntity: Entity {
     }
 }
 
+public struct AnchoringComponent: Component {
+    public enum Target { case head }
+}
+@MainActor
+open class AnchorEntity: Entity {
+    public required init() { super.init() }
+    public init(_ target: AnchoringComponent.Target) { super.init() }
+}
+
 public struct PointLightComponent: Component {
     public var color: UIColor = .white
     public var intensity: Float = 0

@@ -377,10 +377,6 @@ extension GameController {
         // The level that comes next lays its own deck on it (buildArena).
         boardDressed = false
         poseBoard()
-        // On the left rim, where nothing ever stands in front of it.
-        let keeper = Models.textureKeeper()
-        keeper.position = SIMD3<Float>(-(Layout.halfWidth + Slab.rim / 2), Slab.rimHeight, 0)
-        newBoard.addChild(keeper)
         newBoard.addChild(Models.lamps())
         newBoard.addChild(effects.root)
         let grips = Models.handles()
