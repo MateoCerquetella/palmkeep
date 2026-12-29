@@ -12,9 +12,9 @@ enum Art {
     static let names = ["Core", "EnemyCore", "Wreck", "GunTower", "EnemyTower", "Turret",
                         "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Overlord", "Crawler",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
+    /// Props the game uses: the gloves, the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
     /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars.
-    static let propNames = ["Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
+    static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
                             "PropAntenna", "PropPod", "GateFrame", "TrophyStar"] + City.towerNames
@@ -101,18 +101,24 @@ enum Art {
         return UIColor(red: r * r, green: g * g, blue: b * b, alpha: a)
     }
 
+    /// A model's lamps, eyes and painted panels: the saturated colours in its file.
+    static func isAccent(_ material: any RealityKit.Material) -> Bool {
+        guard let pbr = material as? PhysicallyBasedMaterial else { return false }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        pbr.baseColor.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let hi = max(r, g, b), lo = min(r, g, b)
+        return hi > 0.2 && (hi - lo) / hi > 0.6
+    }
+
     @discardableResult
     private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
         var count = 0
         let paint = Self.paint(color)
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
-                guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                guard var pbr = material as? PhysicallyBasedMaterial, isAccent(material) else { return material }
                 var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
                 pbr.baseColor.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
-                let hi = max(r, g, b), lo = min(r, g, b)
-                let saturation = hi > 0 ? (hi - lo) / hi : 0
-                guard saturation > 0.6, hi > 0.2 else { return material }
                 // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel keeps some of its shading.
                 let isEye = g < 0.05 && b < 0.05 || pbr.emissiveIntensity == eyeGlow
                 pbr.baseColor.tint = paint

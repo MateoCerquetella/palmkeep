@@ -72,7 +72,9 @@ public struct DeviceAnchor: Anchor {
 public final class HandTrackingProvider: DataProvider {
     public static var isSupported: Bool { true }
     public init() {}
+    public var state: DataProviderState { .running }
     public var anchorUpdates: AsyncStream<AnchorUpdate<HandAnchor>> { AsyncStream { $0.finish() } }
+    public func handAnchors(at timestamp: TimeInterval) -> (leftHand: HandAnchor?, rightHand: HandAnchor?) { (nil, nil) }
 }
 
 public final class PlaneDetectionProvider: DataProvider {

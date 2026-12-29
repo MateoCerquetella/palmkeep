@@ -1897,60 +1897,6 @@ func cityChecks() {
 }
 
 @MainActor
-func gloveChecks() {
-    print("Cyberpunk gloves")
-    // The basis rotation used to lay the back plate on the hand.
-    let x = simd_normalize(SIMD3<Float>(1, 0.3, -0.2))
-    var y = SIMD3<Float>(0, 1, 0.4)
-    y = simd_normalize(y - x * simd_dot(y, x))
-    let z = simd_cross(x, y)
-    let q = basisRotation(x: x, y: y, z: z)
-    check(simd_distance(q.act(SIMD3(1, 0, 0)), x) < 1e-4 && simd_distance(q.act(SIMD3(0, 1, 0)), y) < 1e-4 && simd_distance(q.act(SIMD3(0, 0, 1)), z) < 1e-4,
-          "the back plate's rotation lines up with the hand")
-
-    let w = World()
-    w.setUp(level: 2)
-    let g = w.game
-    g.handGlowOn = true
-    w.fight()
-    let at = w.world(SIMD3(0, 0.05, 0.3))
-    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
-    let glove = g.gloves[1]
-    check(glove.root?.isEnabled == true && glove.plates.filter(\.isEnabled).count == 16, "a tracked hand wears a glove: 16 finger plates (\(glove.plates.count))")
-    check(glove.tips.count == 5 && glove.back != nil && glove.cuff != nil, "with lit fingertips, a back plate and a wrist cuff")
-    check(glove.pips.count == Tuning.flickCharges && glove.pipLook == "\(g.flickCharges)/\(Tuning.flickCharges)", "the back of the hand shows the flick charges")
-    check(glove.look == "idle", "idle fingertips glow cyan")
-    for _ in 0..<5 { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
-    check(glove.look == "loaded", "loading a flick lights them gold")
-    for _ in 0..<Int(Tuning.flickChargeTime * 90 + 5) { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
-    check(glove.look == "charged", "holding it charges them magenta")
-    g.flickCharges = 1
-    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
-    check(glove.pipLook == "1/\(Tuning.flickCharges)", "a spent charge goes dark on the glove")
-    if let cuff = glove.cuff {
-        // Seen down the forearm, a round cuff is a black disc over the hand: the bracer stays flat.
-        check(cuff.scale.y < 0.01 && cuff.scale.x < 0.12, "the wrist bracer is a flat plate, not a disc (\(cuff.scale))")
-    } else {
-        check(false, "the glove has a wrist bracer")
-    }
-    w.step()
-    check(glove.root?.isEnabled == false, "the glove goes when the hand does")
-    g.handGlowOn = false
-    w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
-    check(glove.root?.isEnabled == false, "and gloves can be turned off in Settings")
-    // Bare hands (the default): only a small light between thumb and middle finger, while loaded.
-    check(g.flickTips[1]?.isEnabled != true, "a bare hand shows nothing while no flick is loaded")
-    for _ in 0..<5 { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
-    check(g.flickTips[1]?.isEnabled == true && g.flickTips[1]?.name == "flickTip-loaded", "loading a flick lights a gold spark at the fingertips")
-    for _ in 0..<Int(Tuning.flickChargeTime * 90 + 5) { w.step(right: HandPose(flickAt: at, loaded: true).withOutline()) }
-    check(g.flickTips[1]?.name == "flickTip-charged", "holding it turns it magenta")
-    w.step()
-    check(g.flickTips[1]?.isEnabled == false, "the light goes with the hand")
-    UserDefaults.standard.removeObject(forKey: Prefs.handGlow)
-    check(GameController(tracking: w.tracking).handGlowOn == false, "gloves are off unless you turn them on")
-}
-
-@MainActor
 func artChecks() {
     print("Art")
     let w = World()

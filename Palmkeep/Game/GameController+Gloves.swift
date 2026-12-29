@@ -3,51 +3,251 @@ import RealityKit
 import UIKit
 import simd
 
-/// A cyberpunk glove drawn over one tracked hand: armour plates along each finger bone with a
-/// neon edge, lit joints and fingertips, a back plate whose lights show your flick charges, and
-/// a wrist bracer. The fingertips that flick (or pull the slingshot) go gold when it's ready to let
-/// go and pulse magenta at full charge. Everything sits a centimetre toward your eyes so your real hand can't hide it.
+/// A gauntlet worn on one of your hands: the parts of one model (`tools/assets/own_gloves.py`), each hung on a joint and stretched
+/// to your own bones. Its lamps say what that hand can do: gold with a flick held back, flashing magenta at full charge, out with no
+/// flicks left, sputtering red while a crawler jams it.
 @MainActor
 final class Glove {
-    var root: Entity?
-    var plates: [ModelEntity] = []
-    var strips: [ModelEntity] = []
-    var joints: [ModelEntity] = []
-    var tips: [ModelEntity] = []
-    var back: ModelEntity?
+    /// A surface that lights up: whose, and which of its materials.
+    struct Lamp {
+        let entity: Entity
+        let slot: Int
+    }
+
+    let root = Entity()
+    /// Three a finger, from the hand out; the thumb's first.
+    let fingers: [[Entity]]
+    let palm: Entity
+    let web: Entity
+    let arm: Entity
+    /// By finger (the thumb is 0), then the rest of the hand's.
+    let lamps: [[Lamp]]
+    /// A light for every flick, in the tray behind the knuckles.
     var pips: [ModelEntity] = []
-    var cuff: ModelEntity?
-    var cuffBand: ModelEntity?
-    /// The look last applied (idle, loaded, charged), so materials only change when it does.
-    var look = ""
-    var pipLook = ""
+    /// From the elbow to the wrist, calmed down: ARKit guesses at an elbow it can't see.
+    fileprivate var forearm: SIMD3<Float>?
+    /// The colours showing now, so a material only changes when its colour does.
+    fileprivate(set) var shown: [UIColor?] = Array(repeating: nil, count: 6)
+    fileprivate(set) var pipsLit = -1
+
+    /// Nil without the model: your own hand will do.
+    init?(right: Bool) {
+        guard let art = Art.instance("Glove", shadows: false) else { return nil }
+        func part(_ name: String) -> Entity? { Models.piece(name, of: art) }
+        var fingers: [[Entity]] = []
+        for finger in 0..<5 {
+            let bones = [finger == 0 ? "Thumb1" : "Finger1", "Finger2", "Finger3"].compactMap(part)
+            guard bones.count == 3 else { return nil }
+            fingers.append(bones)
+        }
+        guard let palm = part(right ? "PalmR" : "PalmL"), let web = part("Web"), let arm = part("Arm") else { return nil }
+        self.fingers = fingers
+        self.palm = palm
+        self.web = web
+        self.arm = arm
+        lamps = fingers.map { $0.flatMap(Self.lamps) } + [[palm, web, arm].flatMap(Self.lamps)]
+        root.name = "glove"
+        for part in fingers.joined() { root.addChild(part) }
+        for part in [palm, web, arm] { root.addChild(part) }
+    }
+
+    /// The lamps are the only saturated colour in the file, like the robots' eyes.
+    private static func lamps(in entity: Entity) -> [Lamp] {
+        var found: [Lamp] = []
+        if let model = entity.components[ModelComponent.self] {
+            for (slot, material) in model.materials.enumerated() where Art.isAccent(material) {
+                found.append(Lamp(entity: entity, slot: slot))
+            }
+        }
+        for child in entity.children { found += lamps(in: child) }
+        return found
+    }
+
+    /// Lights one finger's lamps (5: the rest of the hand's).
+    fileprivate func light(_ group: Int, _ color: UIColor) {
+        guard shown[group] != color else { return }
+        shown[group] = color
+        let paint = Models.glow(Art.paint(color))
+        for lamp in lamps[group] {
+            guard var model = lamp.entity.components[ModelComponent.self] else { continue }
+            model.materials[lamp.slot] = paint
+            lamp.entity.components.set(model)
+        }
+    }
+
+    /// The forearm to draw this frame, on its way to where ARKit has it. (From the wrist: moving your hand about never makes it lag.)
+    fileprivate func swing(to pose: HandPose, dt: Float) -> SIMD3<Float>? {
+        guard let elbow = pose.forearm else { return forearm }
+        let now = pose.wrist - elbow
+        forearm = forearm.map { $0 + (now - $0) * min(Tuning.gloveArmGlide * dt, 1) } ?? now
+        return forearm
+    }
+
+    fileprivate func wear(_ fit: GloveFit) {
+        palm.transform = fit.palm
+        web.transform = fit.web
+        arm.transform = fit.arm
+        for (parts, places) in zip(fingers, fit.fingers) {
+            for (part, place) in zip(parts, places) { part.transform = place }
+        }
+    }
+}
+
+/// Where a glove's parts go on a hand: each at its joint, along its bone, the back of the hand up.
+struct GloveFit {
+    let palm: Transform
+    let web: Transform
+    let arm: Transform
+    /// Three a finger, the thumb's first.
+    let fingers: [[Transform]]
+
+    /// The hand the model was made on, in metres (own_gloves.py has the same numbers).
+    static let bones: [Float] = [0.044, 0.027, 0.024]
+    static let thumb: Float = 0.046
+    static let span: Float = 0.057
+    static let palmLength: Float = 0.095
+    static let webLength: Float = 0.040
+    static let armLength: Float = 0.24
+    /// How thick each finger is against the model's, the thumb's first.
+    static let stout: [Float] = [1.16, 1.0, 1.03, 0.98, 0.88]
+
+    /// `forearm`: from your elbow to your wrist, if that's known.
+    init?(_ pose: HandPose, right isRight: Bool, forearm: SIMD3<Float>? = nil) {
+        let chains = pose.outline.prefix(5).map { Array($0.suffix(4)) }
+        guard chains.count == 5, chains.allSatisfy({ $0.count == 4 }) else { return nil }
+        // From the index finger to the little one: to a right hand's right, its back up, and to a left one's left.
+        let row = pose.littleKnuckle - pose.indexKnuckle
+        let ahead = pose.middleKnuckle - pose.wrist
+        let right = isRight ? row : -row
+        guard let palmTurn = Self.turn(along: ahead, right: right) else { return nil }
+        let up = palmTurn.act(SIMD3<Float>(0, 1, 0))
+        let size = min(max(simd_dot(right, palmTurn.act(SIMD3<Float>(1, 0, 0))) / Self.span, 0.8), 1.25)
+
+        palm = Transform(scale: SIMD3<Float>(size, size, simd_length(ahead) / Self.palmLength), rotation: palmTurn, translation: pose.wrist)
+
+        // The gauntlet lies along your forearm. (Doubled right back under the hand, ARKit has lost the elbow.)
+        var along = simd_normalize(ahead) * Self.armLength
+        if let forearm, simd_length(forearm) > 0.1, simd_dot(simd_normalize(forearm), simd_normalize(ahead)) > 0 { along = forearm }
+        arm = Transform(scale: SIMD3<Float>(size, size, min(max(simd_length(along) / Self.armLength, 0.75), 1.3)),
+                        rotation: Self.turn(along: along, right: right) ?? palmTurn, translation: pose.wrist)
+
+        // From inside the palm, just behind the index finger's knuckle, to the thumb's middle joint.
+        let root = lerp(pose.indexKnuckle, pose.wrist, 0.42) + palmTurn.act(SIMD3<Float>(isRight ? 0.003 : -0.003, -0.002, 0)) * size
+        let reach = chains[0][1] - root
+        web = Transform(scale: SIMD3<Float>(size, size, simd_length(reach) / Self.webLength),
+                        rotation: Self.turn(along: reach, right: ahead) ?? palmTurn, translation: root)
+
+        // The back of a thumb faces out to the side and up.
+        let thumbBack = up * 0.55 - simd_normalize(row) * 0.85
+        fingers = chains.enumerated().map { finger, chain in
+            zip(chain, chain.dropFirst()).enumerated().map { k, bone in
+                let way = bone.1 - bone.0
+                let model = finger == 0 && k == 0 ? Self.thumb : Self.bones[k]
+                // (The thumb's first bone is a part of its own, made stout.)
+                let thick = size * (finger == 0 && k == 0 ? 1 : Self.stout[finger])
+                return Transform(scale: SIMD3<Float>(thick, thick, max(simd_length(way) / model, 0.05)),
+                                 rotation: Self.turn(along: way, right: finger == 0 ? simd_cross(way, thumbBack) : right) ?? palmTurn,
+                                 translation: bone.0)
+            }
+        }
+    }
+
+    /// Lying along `way`, its right side as near `right` as that allows. Nil with no way to tell.
+    static func turn(along way: SIMD3<Float>, right: SIMD3<Float>) -> simd_quatf? {
+        let long = simd_length(way)
+        guard long > 1e-4 else { return nil }
+        let ahead = way / long
+        let side = right - ahead * simd_dot(right, ahead)
+        guard simd_length(side) > 1e-5 else { return nil }
+        let x = simd_normalize(side)
+        return basisRotation(x: x, y: simd_cross(x, ahead), z: -ahead)
+    }
 }
 
 extension Tuning {
-    /// How far glove parts sit toward the eye from the joints they follow.
-    static let gloveLift: Float = 0.011
+    /// How much further out than your skin a glove's armour is, for what climbs on it.
+    static let gloveThickness: Float = 0.004
+    /// How quickly the gauntlet follows your elbow (per second): it swings round, it doesn't shake.
+    static let gloveArmGlide: Float = 14
 }
 
 extension GameController {
-    private var armor: PhysicallyBasedMaterial {
-        Models.metal(UIColor(red: 0.10, green: 0.11, blue: 0.15, alpha: 1), roughness: 0.3, metallic: 0.9)
-    }
+    /// Whether you have gloves on (the model may be missing: then your own hands do).
+    var wearsGloves: Bool { handGlowOn && Art.has("Glove") }
 
-    func updateGloves() {
-        let poses: [HandPose?] = [tracking.leftHand, tracking.rightHand]
-        let anyHand = handGlowOn && poses.contains { !($0?.outline.isEmpty ?? true) }
-        // Asking ARKit for the head pose is a round trip: only when there's a hand to draw.
-        let eye = anyHand ? tracking.devicePose()?.translation : nil
+    /// Every frame, paused or not. Your hands are drawn where they'll be when the frame is on screen.
+    func updateGloves(dt: Float) {
+        let on = wearsGloves
+        drawnHands = on || combatants.contains(where: { $0.state == .latched }) ? tracking.handsToDraw() : [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            let glove = gloves[i]
-            updateFlickTip(hand: i, pose: handGlowOn ? nil : poses[i])
-            guard handGlowOn, let pose = poses[i], pose.outline.count >= 6 else {
-                if let root = glove.root, root.isEnabled { root.isEnabled = false }
+            updateFlickTip(hand: i, pose: on ? nil : drawnHands[i])
+            guard on, let pose = drawnHands[i], let glove = glove(i), let fit = GloveFit(pose, right: i == 1, forearm: glove.swing(to: pose, dt: dt)) else {
+                if let glove = gloves[i], glove.root.isEnabled {
+                    glove.root.isEnabled = false
+                    glove.forearm = nil
+                }
                 continue
             }
-            let root = gloveRoot(glove)
-            if !root.isEnabled { root.isEnabled = true }
-            drawGlove(glove, pose: pose, hand: i, eye: eye)
+            if !glove.root.isEnabled { glove.root.isEnabled = true }
+            glove.wear(fit)
+            lightGlove(glove, hand: i)
+            countFlicks(on: glove, right: i == 1)
+        }
+    }
+
+    private func glove(_ i: Int) -> Glove? {
+        if gloves[i] == nil { gloves[i] = Glove(right: i == 1) }
+        if let glove = gloves[i], glove.root.parent !== root { root.addChild(glove.root) }
+        return gloves[i]
+    }
+
+    /// Thumb and the finger on it (the middle one for a flick, the index on the slingshot) show what's ready.
+    private func lightGlove(_ glove: Glove, hand i: Int) {
+        var trigger = Palette.cyan, rest = Palette.cyan
+        let slinging = isSlinging(i)
+        let charged = slinging ? sling?.aim?.isFull ?? false : hands[i].middle.isCharged
+        let flash = sin(clock * 38) > 0
+        if isJammed(i) {
+            // A short circuit: on and off, never in step.
+            for group in 0..<6 {
+                let live = sin(clock * 23 + Double(group) * 2.1) * sin(clock * 11 + Double(group)) > 0.05
+                glove.light(group, live ? Palette.red : Palette.steel)
+            }
+            return
+        }
+        if charged {
+            trigger = flash ? Palette.white : Palette.magenta
+            rest = Palette.magenta
+        } else if slinging ? sling?.aim != nil : hands[i].middle.loaded {
+            trigger = Palette.gold
+        } else if flickCharges == 0 && !zeroG && !slinging {
+            trigger = Palette.steel
+        }
+        for group in 0..<6 { glove.light(group, group == 0 || group == (slinging ? 1 : 2) ? trigger : rest) }
+    }
+
+    /// The tray behind the knuckles: a light for every flick you have, dark for every one you've spent.
+    private func countFlicks(on glove: Glove, right: Bool) {
+        let total = maxFlickCharges
+        if glove.pips.count != total {
+            glove.pips.forEach { $0.removeFromParent() }
+            let tray: Float = 0.0372
+            let wide = tray / Float(total)
+            let side: Float = right ? 1 : -1
+            glove.pips = (0..<total).map { k in
+                // They run from the thumb's side to the little finger's, on either hand.
+                let x = side * (0.0015 + (Float(k) + 0.5) * wide - tray / 2)
+                let pip = Models.add(glove.palm, Models.box(1, 1, 1), Models.glow(Palette.steel), at: SIMD3<Float>(x, 0.0164, -0.073 + side * x * 0.07))
+                pip.orientation = simd_quatf(angle: side * -0.07, axis: SIMD3<Float>(0, 1, 0))
+                pip.scale = SIMD3<Float>(wide - 0.0018, 0.0012, 0.0038)
+                return pip
+            }
+            glove.pipsLit = -1
+        }
+        guard glove.pipsLit != flickCharges else { return }
+        glove.pipsLit = flickCharges
+        for (k, pip) in glove.pips.enumerated() {
+            pip.model?.materials = [Models.glow(Art.paint(k < flickCharges ? Palette.cyan : Palette.steel))]
         }
     }
 
@@ -78,159 +278,5 @@ extension GameController {
         let grow = min(hands[i].middle.heldTime / Tuning.flickChargeTime, 1)
         let pulse: Float = charged ? 1 + 0.25 * sin(Float(clock) * 18) : 1
         tip.scale = SIMD3<Float>(repeating: (0.6 + 0.4 * grow) * pulse)
-    }
-
-    private func gloveRoot(_ glove: Glove) -> Entity {
-        if let root = glove.root, root.parent === self.root { return root }
-        let holder = Entity()
-        holder.name = "glove"
-        self.root.addChild(holder)
-        glove.root = holder
-        glove.plates = []; glove.strips = []; glove.joints = []; glove.tips = []; glove.pips = []
-        glove.back = nil; glove.cuff = nil; glove.cuffBand = nil
-        glove.look = ""; glove.pipLook = ""
-        return holder
-    }
-
-    private func drawGlove(_ glove: Glove, pose: HandPose, hand i: Int, eye: SIMD3<Float>?) {
-        guard let holder = glove.root else { return }
-        let lift: (SIMD3<Float>) -> SIMD3<Float> = { p in
-            guard let eye else { return p }
-            let to = eye - p
-            let d = simd_length(to)
-            return d > 1e-4 ? p + to / d * Tuning.gloveLift : p
-        }
-        let chains = pose.outline.map { $0.map(lift) }
-        // Finger bones: the thumb from its base, the fingers from the knuckle (the back plate covers the palm).
-        var bones: [(SIMD3<Float>, SIMD3<Float>, Float)] = []
-        for (c, chain) in chains.prefix(5).enumerated() {
-            let start = (c == 1 || c == 4) ? 1 : 0
-            guard chain.count > start + 1 else { continue }
-            for k in (start + 1)..<chain.count {
-                let width: Float = c == 0 ? 0.0125 : (c == 4 ? 0.0095 : 0.011)
-                bones.append((chain[k - 1], chain[k], width))
-            }
-        }
-        for (n, (a, b, width)) in bones.enumerated() {
-            let length = simd_distance(a, b)
-            let plate = part(&glove.plates, n, in: holder, mesh: Models.box(1, 1, 1, corner: 0), material: armor)
-            let strip = part(&glove.strips, n, in: holder, mesh: Models.box(1, 1, 1, corner: 0), material: Models.glow(Palette.cyan))
-            let joint = part(&glove.joints, n, in: holder, mesh: Models.sphere(1), material: Models.glow(Palette.magenta, opacity: 0.9))
-            let ok = length > 1e-4
-            plate.isEnabled = ok; strip.isEnabled = ok; joint.isEnabled = ok
-            guard ok else { continue }
-            let dir = (b - a) / length
-            let turn = rotation(from: SIMD3<Float>(0, 1, 0), to: dir)
-            plate.position = (a + b) / 2
-            plate.orientation = turn
-            plate.scale = SIMD3<Float>(width, length * 0.86, width * 0.75)
-            // The neon edge rides on the eye-facing side of the plate.
-            var toward = SIMD3<Float>(0, 1, 0)
-            if let eye { toward = simd_normalize(eye - plate.position) }
-            let side = toward - dir * simd_dot(toward, dir)
-            let offset = simd_length(side) > 1e-4 ? simd_normalize(side) * width * 0.4 : .zero
-            strip.position = plate.position + offset
-            strip.orientation = turn
-            strip.scale = SIMD3<Float>(0.0016, length * 0.7, 0.0016)
-            joint.position = a
-            joint.scale = SIMD3<Float>(repeating: width * 0.42)
-        }
-        for k in bones.count..<glove.plates.count {
-            glove.plates[k].isEnabled = false; glove.strips[k].isEnabled = false; glove.joints[k].isEnabled = false
-        }
-        // Fingertips: the thumb and the finger on it (the middle for a flick, the index on the slingshot) show what's ready.
-        let slinging = isSlinging(i)
-        let finger = slinging ? 1 : 2
-        let snap = hands[i].middle
-        let charged = slinging ? sling?.aim?.isFull ?? false : snap.isCharged
-        let loaded = slinging ? sling?.aim != nil : snap.loaded
-        let state = flickCharges == 0 && !zeroG && !slinging ? "empty" : (charged ? "charged" : (loaded ? "loaded" : "idle"))
-        let tipColor: UIColor = state == "charged" ? Palette.magenta : (state == "loaded" ? Palette.gold : (state == "empty" ? Palette.smoke : Palette.cyan))
-        for (c, chain) in chains.prefix(5).enumerated() {
-            guard let last = chain.last else { continue }
-            let tip = part(&glove.tips, c, in: holder, mesh: Models.sphere(1), material: Models.glow(Palette.cyan))
-            tip.position = last
-            let flicking = c == 0 || c == finger
-            let pulse: Float = charged && flicking ? 1 + 0.35 * sin(Float(clock) * 18) : 1
-            tip.scale = SIMD3<Float>(repeating: (flicking ? 0.0052 : 0.0038) * pulse)
-        }
-        let look = state + (slinging ? "-sling" : "")
-        if look != glove.look {
-            glove.look = look
-            for (c, tip) in glove.tips.enumerated() {
-                let flicking = c == 0 || c == finger
-                tip.model?.materials = [Models.glow(flicking ? tipColor : Palette.cyan, opacity: flicking ? 1 : 0.8)]
-            }
-            for strip in glove.strips { strip.model?.materials = [Models.glow(charged ? Palette.magenta : Palette.cyan)] }
-        }
-        drawBack(glove, pose: pose, chains: chains, eye: eye, in: holder)
-    }
-
-    /// The back plate (with a light per flick charge) and the wrist cuff.
-    private func drawBack(_ glove: Glove, pose: HandPose, chains: [[SIMD3<Float>]], eye: SIMD3<Float>?, in holder: Entity) {
-        let knuckles = chains[5]
-        guard knuckles.count == 4, let wrist = chains[1].first else { return }
-        let indexK = knuckles[0], littleK = knuckles[3]
-        let mid = (knuckles[1] + knuckles[2]) / 2
-        var forward = mid - wrist
-        let length = simd_length(forward)
-        guard length > 1e-3 else { return }
-        forward /= length
-        var side = indexK - littleK
-        side -= forward * simd_dot(side, forward)
-        let width = simd_length(side)
-        guard width > 1e-3 else { return }
-        side /= width
-        var up = simd_cross(side, forward)
-        if let eye, simd_dot(up, eye - mid) < 0 { up = -up }
-        side = simd_cross(forward, up)
-        let basis = basisRotation(x: side, y: up, z: forward)
-        let center = wrist + (mid - wrist) * 0.55
-
-        let back = glove.back ?? Models.add(holder, Models.box(1, 1, 1, corner: 0), armor, at: .zero)
-        glove.back = back
-        back.position = center
-        back.orientation = basis
-        back.scale = SIMD3<Float>(width * 1.15, 0.006, length * 0.8)
-
-        // One light per flick charge across the back of the hand: lit cyan when ready.
-        let total = maxFlickCharges
-        for k in 0..<total {
-            let pip = part(&glove.pips, k, in: holder, mesh: Models.sphere(1), material: Models.glow(Palette.cyan))
-            let across = (Float(k) - Float(total - 1) / 2) * width * 0.35
-            pip.position = center + side * across + up * 0.0035
-            pip.scale = SIMD3<Float>(repeating: 0.0042)
-            pip.isEnabled = true
-        }
-        for k in total..<max(total, glove.pips.count) { glove.pips[k].isEnabled = false }
-        let pipLook = "\(flickCharges)/\(total)"
-        if pipLook != glove.pipLook {
-            glove.pipLook = pipLook
-            for (k, pip) in glove.pips.enumerated() {
-                pip.model?.materials = [k < flickCharges ? Models.glow(Palette.cyan) : Models.glow(Palette.smoke, opacity: 0.6)]
-            }
-        }
-
-        // The cuff: a bracer plate over the back of the wrist with a magenta band across it. Flat on
-        // purpose: you look down your forearm at your hand, so anything round would show its end cap.
-        let cuff = glove.cuff ?? Models.add(holder, Models.box(1, 1, 1, corner: 0), armor, at: .zero)
-        glove.cuff = cuff
-        let band = glove.cuffBand ?? Models.add(holder, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.magenta, opacity: 0.95), at: .zero)
-        glove.cuffBand = band
-        let wristAt = wrist - forward * 0.014
-        cuff.position = wristAt
-        cuff.orientation = basis
-        cuff.scale = SIMD3<Float>(width * 0.95, 0.007, 0.03)
-        band.position = wristAt + forward * 0.006 + up * 0.0037
-        band.orientation = basis
-        band.scale = SIMD3<Float>(width * 0.9, 0.0012, 0.0035)
-    }
-
-    private func part(_ parts: inout [ModelEntity], _ index: Int, in holder: Entity, mesh: MeshResource, material: any RealityKit.Material) -> ModelEntity {
-        if index < parts.count { return parts[index] }
-        let made = ModelEntity(mesh: mesh, materials: [material])
-        holder.addChild(made)
-        parts.append(made)
-        return made
     }
 }

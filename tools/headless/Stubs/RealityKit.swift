@@ -443,6 +443,17 @@ public final class AnimationPlaybackController {
 
 // MARK: - Entity
 
+public struct Transform: Equatable {
+    public var scale: SIMD3<Float>
+    public var rotation: simd_quatf
+    public var translation: SIMD3<Float>
+    public init(scale: SIMD3<Float> = .one, rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), translation: SIMD3<Float> = .zero) {
+        self.scale = scale
+        self.rotation = rotation
+        self.translation = translation
+    }
+}
+
 @MainActor
 open class Entity: Identifiable {
     public typealias ID = UInt64
@@ -453,6 +464,10 @@ open class Entity: Identifiable {
     public var position: SIMD3<Float> = .zero
     public var orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     public var scale: SIMD3<Float> = .one
+    public var transform: Transform {
+        get { Transform(scale: scale, rotation: orientation, translation: position) }
+        set { (scale, orientation, position) = (newValue.scale, newValue.rotation, newValue.translation) }
+    }
     public var isEnabled = true
     public var isEnabledInHierarchy: Bool { isEnabled && (parent?.isEnabledInHierarchy ?? true) }
     public var components = ComponentSet()

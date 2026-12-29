@@ -204,7 +204,9 @@ final class GameController {
     @ObservationIgnored var tableHighlights: [UUID: Entity] = [:]
     @ObservationIgnored var subscriptions: [EventSubscription] = []
     @ObservationIgnored var touch = TableTouch()
-    @ObservationIgnored var gloves = [Glove(), Glove()]
+    @ObservationIgnored var gloves: [Glove?] = [nil, nil]
+    /// Your hands this frame as they're drawn on (`TrackingService.handsToDraw`).
+    @ObservationIgnored var drawnHands: [HandPose?] = [nil, nil]
     /// Without the gloves: a light between thumb and middle finger while a flick is loaded.
     @ObservationIgnored var flickTips: [ModelEntity?] = [nil, nil]
     @ObservationIgnored var boardPose = BoardPose(position: .zero, yaw: 0, scale: 1)
@@ -423,7 +425,7 @@ final class GameController {
             sounds.music(musicForPhase, in: root)
         }
         Profile.measure("popups") { tickPopups(dt: realDT) }
-        Profile.measure("gloves") { updateGloves() }
+        Profile.measure("gloves") { updateGloves(dt: realDT) }
         if phase == .placing {
             syncTableHighlights()
             updateTouchPlacement(dt: realDT)

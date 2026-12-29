@@ -188,7 +188,7 @@ extension HandPose {
         let way = boneWay(finger, reach)
         let back = back(of: way)
         let up = back * cos(round) + simd_cross(way, back) * sin(round)
-        return (bone.at + up * bone.deep, up)
+        return (bone.at + up * (bone.deep + glove), up)
     }
 
     /// How far round the bone the side facing `eye` is. Nil looking along it, where there's no telling.
@@ -206,7 +206,14 @@ extension HandPose {
 private func shortWay(from a: Float, to b: Float) -> Float { atan2(sin(b - a), cos(b - a)) }
 
 extension GameController {
-    func handPose(_ i: Int) -> HandPose? { i == 0 ? tracking.leftHand : tracking.rightHand }
+    func handPose(_ i: Int) -> HandPose? { dressed(i == 0 ? tracking.leftHand : tracking.rightHand) }
+
+    /// A hand with its glove on, if you wear them.
+    private func dressed(_ pose: HandPose?) -> HandPose? {
+        guard var pose, wearsGloves else { return pose }
+        pose.glove = Tuning.gloveThickness
+        return pose
+    }
 
     /// What each hand is doing this frame, for everything that asks after.
     func trackHands(dt: Float) {
@@ -454,7 +461,7 @@ extension GameController {
         let grown = size / (Tuning.crawlerLength * max(boardScale, 0.01))
         for c in combatants where c.state == .latched {
             guard let crawler = c.crawler, let i = crawler.hand else { continue }
-            guard let pose = handPose(i) else {
+            guard let pose = dressed(drawnHands[i]) else {
                 if crawler.isOn && c.entity.isEnabled { c.entity.isEnabled = false }
                 continue
             }

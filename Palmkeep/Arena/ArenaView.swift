@@ -104,6 +104,9 @@ struct ArenaView: View {
         // Your room steps back while you fight, and the Home bar stays out from under your hands.
         .preferredSurroundingsEffect(dimming)
         .persistentSystemOverlays(game.phase == .battle && !game.paused ? .hidden : .automatic)
+        // Bare hands and the game hide each other by which is nearer: a robot on your hand is on it, a card behind it is
+        // behind it. Gloves are drawn over your hands, so there the game always is.
+        .upperLimbVisibility(game.handGlowOn ? .hidden : .automatic)
         .task {
             await appModel.tracking.start()
         }

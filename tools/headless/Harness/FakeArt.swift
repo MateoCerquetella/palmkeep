@@ -33,12 +33,16 @@ enum FakeArt {
         Art.install(bot, as: "Shockbot")
         for name in ["GunTower", "EnemyTower", "Wreck"]
             + Art.propNames where name != "Shockbot" {
-            Art.install(model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) }), as: name)
+            let file = model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) })
+            // The gloves' lamps are found by their paint.
+            if name == "Glove" { paint(file) }
+            Art.install(file, as: name)
         }
     }
 
     /// The files that carry several pieces, taken out one by one (`Models.piece`).
-    static let pieces = ["BoardRim": ["RimBar", "RimCorner", "RimBlock", "RimMid", "MidSeam"],
+    static let pieces = ["Glove": ["Finger1", "Finger2", "Finger3", "Thumb1", "PalmR", "PalmL", "Web", "Arm"],
+                         "BoardRim": ["RimBar", "RimCorner", "RimBlock", "RimMid", "MidSeam"],
                          "ArenaHeights": ["Bridge", "GapLip", "GapWall"],
                          "ArenaCore": ["ShaftCollar", "ReactorHall", "ReactorCore"]]
 

@@ -2,8 +2,9 @@
 
 // MARK: - UIKit / CoreText
 
-public final class UIColor: @unchecked Sendable {
+public final class UIColor: Equatable, @unchecked Sendable {
     public let rgba: SIMD4<Float>
+    public static func == (a: UIColor, b: UIColor) -> Bool { a.rgba == b.rgba }
     public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
         rgba = [Float(red), Float(green), Float(blue), Float(alpha)]
     }

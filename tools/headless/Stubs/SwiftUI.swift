@@ -330,6 +330,7 @@ extension View {
     public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
     public func persistentSystemOverlays(_ v: Visibility) -> AnyView { AnyView(self) }
+    public func upperLimbVisibility(_ v: Visibility) -> AnyView { AnyView(self) }
     public func preferredSurroundingsEffect(_ e: SurroundingsEffect?) -> AnyView { AnyView(self) }
     public func rotationEffect(_ a: Angle) -> AnyView { AnyView(self) }
     public func allowsHitTesting(_ on: Bool) -> AnyView { AnyView(self) }
@@ -458,7 +459,6 @@ extension ImmersionStyle where Self == ProgressiveImmersionStyle { public static
 extension Scene {
     public func defaultSize(width: CGFloat, height: CGFloat) -> AnyScene { AnyScene() }
     public func immersionStyle(selection: Binding<any ImmersionStyle>, in styles: any ImmersionStyle...) -> AnyScene { AnyScene() }
-    public func upperLimbVisibility(_ v: Visibility) -> AnyScene { AnyScene() }
     public func windowResizability(_ r: WindowResizability) -> AnyScene { AnyScene() }
     public func windowStyle(_ s: PlainWindowStyle) -> AnyScene { AnyScene() }
 }

@@ -19,6 +19,8 @@ struct HandPose {
     /// Joint chains that trace the hand (thumb, four fingers, knuckle row), for the glowing outline.
     /// Empty when built by hand (tests).
     var outline: [[SIMD3<Float>]] = []
+    /// How much a glove adds to your skin (metres), for what stands on it.
+    var glove: Float = 0
 
     init?(anchor: HandAnchor) {
         guard anchor.isTracked, let skeleton = anchor.handSkeleton else { return nil }

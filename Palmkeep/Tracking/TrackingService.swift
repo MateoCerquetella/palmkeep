@@ -65,6 +65,7 @@ final class TrackingService {
 
     @ObservationIgnored private var session: ARKitSession?
     @ObservationIgnored private var worldTracking: WorldTrackingProvider?
+    @ObservationIgnored private var handTracking: HandTrackingProvider?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Changes on every start/stop, so a start() that resumes after stop() knows to bail.
     @ObservationIgnored private var generation = 0
@@ -124,6 +125,7 @@ final class TrackingService {
 
         self.session = session
         self.worldTracking = world
+        handTracking = hands
         handsAuthorized = hands != nil
         isRunning = true
         status = planes == nil
@@ -145,6 +147,7 @@ final class TrackingService {
         session?.stop()
         session = nil
         worldTracking = nil
+        handTracking = nil
         leftHand = nil
         rightHand = nil
         handsAuthorized = false
@@ -189,6 +192,18 @@ final class TrackingService {
     func injectHead(_ pose: simd_float4x4?) { lentHead = pose }
     @ObservationIgnored private var lentHead: simd_float4x4?
     #endif
+
+    /// How long after an update its frame is on screen, near enough (seconds).
+    private static let drawAhead: TimeInterval = 1.0 / 60
+
+    /// Your hands (left, right) to draw things on: where they'll be when the frame is on screen, so what's on them doesn't trail
+    /// behind. That's a guess, a little less steady, so the game itself plays by `leftHand` and `rightHand`.
+    func handsToDraw() -> [HandPose?] {
+        guard let handTracking, handTracking.state == .running, leftHand != nil || rightHand != nil else { return [leftHand, rightHand] }
+        let ahead = handTracking.handAnchors(at: CACurrentMediaTime() + Self.drawAhead)
+        return [leftHand.map { now in ahead.leftHand.flatMap { HandPose(anchor: $0) } ?? now },
+                rightHand.map { now in ahead.rightHand.flatMap { HandPose(anchor: $0) } ?? now }]
+    }
 
     /// Head pose in world space, if world tracking is running.
     func devicePose() -> simd_float4x4? {
