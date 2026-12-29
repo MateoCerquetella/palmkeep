@@ -29,6 +29,7 @@ struct LauncherView: View {
         .task { if appModel.cityOn { await City.load() } }
         .onChange(of: appModel.introDone) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
+        .onChange(of: rainWanted, initial: true) { _, wanted in UISounds.rain(wanted) }
         // Back from a fight (the arena closed): Neon City comes back round the launcher.
         .onChange(of: appModel.immersiveState) { _, state in
             if state == .closed && appModel.launcherOpen { Task { await openCity() } }
@@ -82,6 +83,11 @@ struct LauncherView: View {
     /// The film and the arena have their own.
     private var musicWanted: Bool {
         appModel.launcherOpen && appModel.introDone && appModel.immersiveState == .closed && appModel.game.musicOn
+    }
+
+    /// Out on the rooftop it rains. (Behind your walls you don't hear it.)
+    private var rainWanted: Bool {
+        appModel.launcherOpen && appModel.cityOpen && !appModel.cityThroughWalls && appModel.game.soundEffectsOn
     }
 
     private func start() {

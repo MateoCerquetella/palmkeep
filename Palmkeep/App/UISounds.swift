@@ -9,29 +9,35 @@ import AVFoundation
 enum UISounds {
     #if canImport(AVFoundation)
     private static var players: [String: AVAudioPlayer] = [:]
-    private static var song: AVAudioPlayer?
+    private static var loops: [String: AVAudioPlayer] = [:]
     #endif
 
-    /// The menu's music, one of its two songs each time, faded in and out. Whatever you were already listening to keeps playing under it.
-    static func music(_ on: Bool) {
+    /// The menu's music, one of its two songs each time.
+    static func music(_ on: Bool) { loop("music", on, file: Bool.random() ? "music_menu.m4a" : "music_menu2.m4a", volume: 0.3) }
+
+    /// Rain on your rooftop, and the city far below it.
+    static func rain(_ on: Bool) { loop("rain", on, file: "cityRain.wav", volume: 0.3) }
+
+    /// Round and round, faded in and out. Whatever you were already listening to keeps playing under it.
+    private static func loop(_ name: String, _ on: Bool, file: String, volume: Float) {
         #if canImport(AVFoundation)
         if on {
-            if song == nil, let url = Bundle.main.url(forResource: Bool.random() ? "music_menu" : "music_menu2", withExtension: "m4a") {
+            if loops[name] == nil, let url = Bundle.main.url(forResource: file, withExtension: nil) {
                 try? AVAudioSession.sharedInstance().setCategory(.ambient)
-                song = try? AVAudioPlayer(contentsOf: url)
-                song?.numberOfLoops = -1
-                song?.volume = 0
+                loops[name] = try? AVAudioPlayer(contentsOf: url)
+                loops[name]?.numberOfLoops = -1
+                loops[name]?.volume = 0
             }
-            song?.play()
-            song?.setVolume(0.3, fadeDuration: 2)
-        } else if let playing = song, playing.isPlaying {
+            loops[name]?.play()
+            loops[name]?.setVolume(volume, fadeDuration: 2)
+        } else if let playing = loops[name], playing.isPlaying {
             playing.setVolume(0, fadeDuration: 0.8)
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(0.9))
                 // Unless it was asked for again meanwhile.
-                guard playing.volume < 0.01, song === playing else { return }
+                guard playing.volume < 0.01, loops[name] === playing else { return }
                 playing.stop()
-                song = nil
+                loops[name] = nil
             }
         }
         #endif

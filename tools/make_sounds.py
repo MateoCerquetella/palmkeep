@@ -800,7 +800,40 @@ def s_roar():
     return finish(reverb(mul(x, env), wet=0.22, size=0.7, decay=0.82, tail=0.3), D, sat=1.4, fade=0.08)
 
 
+def s_cityRain():
+    """Your rooftop in Neon City, round and round: rain, the drops that ring on the steel near you, two hover cars going by
+    and the streets far below. Its end runs into its start."""
+    D, X = 14.0, 1.5
+    L = D + X
+    gusts = slow_random(L, 0.5, R)
+    x = mul(norm(band(noise(L, R), 1100, 7000)), [0.75 + 0.25 * g for g in gusts])
+    x = [v * 0.30 for v in x]
+    low = norm(svf(svf(noise(L, R), 170, 0.6), 240, 0.6))
+    place(x, mul(low, [0.8 + 0.2 * g for g in slow_random(L, 0.3, R)]), 0, 0.42)
+    for f, g in ((55.0, 0.030), (82.7, 0.020), (110.6, 0.011)):
+        place(x, osc(f, L), 0, g)
+    t = 0.0
+    while t < L - 0.1:                      # most of them small and far, a few right beside you
+        near, f = R.random() ** 7, R.uniform(1100, 3900)
+        ping = modal([(f, 1.0, R.uniform(0.004, 0.011)), (f * 1.58, 0.45, 0.004), (f * 0.52, 0.5 * near, 0.014)], 0.09)
+        place(x, mix((ping, 1.0), (burst(0.006, 2500, 11000, 0.0001, 0.0009), 0.5)), n(t), 0.035 + 0.30 * near)
+        t += R.expovariate(17)
+    for at, long, f in ((1.2, 5.2, 104), (8.1, 5.6, 78)):
+        pass_by = [math.exp(-((i / RATE - long / 2) / (long * 0.17)) ** 2) for i in range(n(long))]
+        glide = seg([(0, f * 1.07), (long * 0.42, f * 1.06), (long * 0.58, f * 0.95), (long, f * 0.94)], long)
+        motor = svf(mix((osc(glide, long, "saw"), 1.0), (osc([v * 1.503 for v in glide], long, "saw"), 0.5)), 420, 0.8)
+        air = svf(noise(long, R), 700, 0.9, "bp")
+        place(x, mul(mix((norm(motor), 0.10), (norm(air), 0.16)), pass_by), n(at))
+    out, k = x[:n(D)], n(X)
+    for i in range(k):
+        w = math.pi / 2 * i / k
+        out[i] = out[i] * math.sin(w) + x[n(D) + i] * math.cos(w)
+    g = 10 ** ((-24 - loudness(out)) / 20)
+    return [v * g for v in out]
+
+
 SOUNDS = {
+    "cityRain": s_cityRain,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,
     "orbitalBoom": s_orbitalBoom, "explode": s_explode, "bigExplode": s_bigExplode, "hit": s_hit,

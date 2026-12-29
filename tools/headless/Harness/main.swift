@@ -1902,6 +1902,7 @@ func cityChecks() {
         if city.squad.contains(where: { $0.puppet.current == .taunt }) { showedOff = true }
     }
     check(showedOff, "now and then one of them shows off")
+    check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     let models = count(city.root)
     check(models < 60, "it stays light: \(models) models")
     city.build()
