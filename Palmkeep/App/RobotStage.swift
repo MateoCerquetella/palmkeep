@@ -97,7 +97,7 @@ struct RobotStage: View {
             fans = unit.visual.children.filter { $0.name == "fan" }
             age = 0
             restless = 4
-            rim.components.set(DirectionalLightComponent(color: view.team.color, intensity: 9000))
+            rim.components.set(DirectionalLightComponent(color: Art.paint(view.team.color), intensity: 9000))
             lit(unit.root)
             puppet?.once(.rise, blend: 0)
         }

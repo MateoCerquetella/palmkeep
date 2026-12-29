@@ -91,11 +91,20 @@ enum Art {
         if recolor(entity, to: color) == 0 { wash(entity, with: color) }
     }
 
-    private static let eyeGlow: Float = 2.5
+    private static let eyeGlow: Float = 1.5
+    private static let panelGlow: Float = 0.5
+
+    /// A colour as paint on a model: purer, every channel squared. The renderer washes a bright one out (their red came out pink).
+    static func paint(_ color: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return UIColor(red: r * r, green: g * g, blue: b * b, alpha: a)
+    }
 
     @discardableResult
     private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
         var count = 0
+        let paint = Self.paint(color)
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
                 guard var pbr = material as? PhysicallyBasedMaterial else { return material }
@@ -106,9 +115,9 @@ enum Art {
                 guard saturation > 0.6, hi > 0.2 else { return material }
                 // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel keeps some of its shading.
                 let isEye = g < 0.05 && b < 0.05 || pbr.emissiveIntensity == eyeGlow
-                pbr.baseColor.tint = color
-                pbr.emissiveColor = .init(color: color)
-                pbr.emissiveIntensity = isEye ? eyeGlow : 0.35
+                pbr.baseColor.tint = paint
+                pbr.emissiveColor = .init(color: paint)
+                pbr.emissiveIntensity = isEye ? eyeGlow : panelGlow
                 count += 1
                 return pbr
             }

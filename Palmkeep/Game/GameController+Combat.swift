@@ -385,6 +385,7 @@ extension GameController {
     private func slide(_ c: Combatant, dt: Float) {
         guard [.moving, .attacking, .stunned].contains(c.state), !c.inRoom else {
             c.knock = .zero
+            c.sawn = false
             return
         }
         let step = simd_length(c.knock) < 0.0005 ? c.knock : c.knock * min(1, dt * 18)

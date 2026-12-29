@@ -316,7 +316,7 @@ final class Effects {
     /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on whatever is under them.
     func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004) {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
-        let panel = Models.metal(color, roughness: 0.4)
+        let panel = Models.metal(Art.paint(color), roughness: 0.4)
         let floor = ground(p)
         for i in 0..<count where live.count < budget {
             // Three shared meshes, scaled: each distinct size would be a new mesh to build.
