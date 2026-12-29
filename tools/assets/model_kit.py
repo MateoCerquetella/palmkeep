@@ -26,7 +26,6 @@ PAINT = {
     "hazard": ((0.62, 0.40, 0.045), 0.7),
     "glass": ((0.012, 0.014, 0.02), 0.0),
     "stone": ((0.36, 0.325, 0.28), 1.0),
-    "stone_in": ((0.15, 0.13, 0.115), 0.0),  # a crack's walls
 }
 PAINTS = list(PAINT)
 # Flat materials, not baked. The game finds Accent and Light by their colour and gives them the side's; Gold
@@ -486,29 +485,18 @@ def bake_shader(image, look):
     at = s.add("NewGeometry", out="Position")
     wide = s.add("AmbientOcclusion", {"Distance": look["ao"] * MM}, out="AO", samples=16)
     tight = s.add("AmbientOcclusion", {"Distance": 1.8 * MM}, out="AO", samples=8)
-    if look["stone"]:
-        # Stone: two sizes of mottling, faint beds running through it, dark pits.
-        big, small = s.noise(at, 170, 4), s.noise(at, 900, 5)
-        beds = s.noise(at, 260, 3, stretch=(0.35, 0.5, 2.4))
-        col = s.mix(s.span(big, 0.35, 0.68), paint, s.mix(1.0, paint, (0.62, 0.64, 0.70), "MULTIPLY"))
-        col = s.mix(s.math("MULTIPLY", s.span(beds, 0.52, 0.66), 0.45), col, (0.50, 0.43, 0.34))
-        col = s.mix(s.math("MULTIPLY", s.span(small, 0.58, 0.72), 0.55), col, (0.13, 0.115, 0.10))
-        col = s.mix(s.math("MULTIPLY", s.span(small, 0.40, 0.26), 0.35), col, (0.62, 0.58, 0.52))
-        chips = s.span(s.noise(at, 420, 3), 0.36, 0.56)
-        col = s.mix(s.math("MULTIPLY", wear, s.math("ADD", s.math("MULTIPLY", chips, 0.5), 0.12)), col, (0.70, 0.655, 0.58))
-    else:
-        mottle = s.noise(at, 110, 4)
-        fine = s.noise(at, 620, 3)
-        drips = s.noise(at, 330, 3, stretch=(1.0, 1.0, 0.16))
-        col = s.mix(s.math("MULTIPLY", s.span(mottle, 0.42, 0.72), 0.22), paint, s.mix(1.0, paint, (0.62, 0.62, 0.66), "MULTIPLY"))
-        col = s.mix(s.math("MULTIPLY", s.span(fine, 0.60, 0.74), 0.22), col, s.mix(1.0, paint, (0.55, 0.53, 0.5), "MULTIPLY"))
-        low = s.span(s.add("SeparateXYZ", {0: at}, out=2), 0.012 if look["ground"] else -1, 0.0 if look["ground"] else -2)
-        dirt = s.math("MULTIPLY", s.span(wide, 0.85, 0.25), s.span(drips, 0.36, 0.62))
-        dirt = s.math("ADD", s.math("MULTIPLY", dirt, 0.55), s.math("MULTIPLY", low, 0.25), clamp=True)
-        col = s.mix(dirt, col, s.mix(1.0, col, (0.36, 0.32, 0.29), "MULTIPLY"))
-        chips = s.span(s.noise(at, 480, 4), 0.40, 0.60)
-        bright = s.mix(1.0, s.mix(0.35, col, (0.62, 0.62, 0.61)), (1.35, 1.35, 1.35), "MULTIPLY")
-        col = s.mix(s.math("MULTIPLY", wear, s.math("ADD", s.math("MULTIPLY", chips, 0.7), 0.25)), col, bright)
+    mottle = s.noise(at, 110, 4)
+    fine = s.noise(at, 620, 3)
+    drips = s.noise(at, 330, 3, stretch=(1.0, 1.0, 0.16))
+    col = s.mix(s.math("MULTIPLY", s.span(mottle, 0.42, 0.72), 0.22), paint, s.mix(1.0, paint, (0.62, 0.62, 0.66), "MULTIPLY"))
+    col = s.mix(s.math("MULTIPLY", s.span(fine, 0.60, 0.74), 0.22), col, s.mix(1.0, paint, (0.55, 0.53, 0.5), "MULTIPLY"))
+    low = s.span(s.add("SeparateXYZ", {0: at}, out=2), 0.012 if look["ground"] else -1, 0.0 if look["ground"] else -2)
+    dirt = s.math("MULTIPLY", s.span(wide, 0.85, 0.25), s.span(drips, 0.36, 0.62))
+    dirt = s.math("ADD", s.math("MULTIPLY", dirt, 0.55), s.math("MULTIPLY", low, 0.25), clamp=True)
+    col = s.mix(dirt, col, s.mix(1.0, col, (0.36, 0.32, 0.29), "MULTIPLY"))
+    chips = s.span(s.noise(at, 480, 4), 0.40, 0.60)
+    bright = s.mix(1.0, s.mix(0.35, col, (0.62, 0.62, 0.61)), (1.35, 1.35, 1.35), "MULTIPLY")
+    col = s.mix(s.math("MULTIPLY", wear, s.math("ADD", s.math("MULTIPLY", chips, 0.7), 0.25)), col, bright)
     # Shadow where the sky can't reach: a touch cool, never black.
     col = s.mix(s.span(wide, 0.05, 0.95), s.mix(1.0, col, (0.26, 0.28, 0.33), "MULTIPLY"), col)
     col = s.mix(s.span(tight, 0.15, 0.95), s.mix(1.0, col, (0.48, 0.48, 0.52), "MULTIPLY"), col)
@@ -555,7 +543,7 @@ def select_only(objects):
     layer.objects.active = objects[0]
 
 
-def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, stone=False, floor=True, jointed=False):
+def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, floor=True, jointed=False):
     """Turns a Shape into objects in a collection called name: an unwrapped, baked body plus flat accents."""
     dropped = drop_buried(shape, floor, jointed)
     bm = shape.bm
@@ -591,7 +579,7 @@ def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, sto
     amount = me.attributes.new("paint_wear", "FLOAT", "CORNER")
     for p in me.polygons:
         colour, chip = PAINT[PAINTS[paint[p.index]]] if paint[p.index] < ACCENT else ((0.5, 0.5, 0.5), 0)
-        k = 1 if stone else shade[p.index]
+        k = shade[p.index]
         for i in p.loop_indices:
             rgb.data[i].color = (*(c * k for c in colour), 1)
             amount.data[i].value = wear[p.index] * chip
@@ -600,7 +588,7 @@ def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, sto
     home.objects.link(whole)
 
     image = bpy.data.images.new(f"{name}_body", texture, texture, alpha=False)
-    baker = bake_shader(image, {"ao": ao, "stone": stone, "ground": floor})
+    baker = bake_shader(image, {"ao": ao, "ground": floor})
     for _ in range(4):
         me.materials.append(baker)
     select_only([whole])

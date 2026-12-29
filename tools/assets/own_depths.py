@@ -251,7 +251,7 @@ def world(name, shape, texture=2048, ao=9.0, samples=256, turns=1, stretch=1.0, 
 
     day = bpy.data.images.new("day", texture, texture, alpha=False)
     film = bpy.data.images.new("film", texture, texture, alpha=False, float_buffer=True)
-    me.materials.append(model_kit.bake_shader(day, {"ao": ao, "stone": False, "ground": False}))
+    me.materials.append(model_kit.bake_shader(day, {"ao": ao, "ground": False}))
     rest.materials.append(model_kit.flat_material("dull", (0.05, 0.045, 0.043), roughness=1.0))
     select_only([whole])
     scene.render.engine = "CYCLES"
@@ -1099,7 +1099,7 @@ def photograph(s, wide, size, samples):
     s.bm.free()
     colour(me)
     blank = bpy.data.images.new("blank", 8, 8)
-    look = model_kit.bake_shader(blank, {"ao": 9.0, "stone": False, "ground": False})
+    look = model_kit.bake_shader(blank, {"ao": 9.0, "ground": False})
     tree = look.node_tree
     n = model_kit.Nodes(tree)
     paint = next(x for x in tree.nodes if x.type == "EMISSION").inputs["Color"].links[0].from_socket

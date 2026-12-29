@@ -1,7 +1,7 @@
 """Palmkeep's own models: every one is built here, in Blender, from nothing.
 
 Each model is a function that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py): the
-rocks and the crate here, the buildings in own_buildings.py, the ships in own_ships.py, the city round the menu in
+shockbot and the crate here, the buildings in own_buildings.py, the ships in own_ships.py, the city round the menu in
 own_city.py, what stands on and round the board in own_props.py. build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
@@ -12,7 +12,7 @@ The robots have a script of their own (own_robots.py: they're rigged and animate
 What lies under two of the boards is lit once and for all in own_depths.py; build() does those too, by name.
 
 Build all:      blender -b --factory-startup -noaudio --python tools/assets/own_models.py -- <out_dir>
-                ONLY=Core,Rock1 builds a subset (and leaves the .blend alone); BLEND=<path> saves it somewhere else.
+                ONLY=Core,Shockbot builds a subset (and leaves the .blend alone); BLEND=<path> saves it somewhere else.
                 On GitHub's machines instead of yours: .github/workflows/blender.yml.
 Edit by hand:   change palmkeep_models.blend in Blender, save it, then export what's in it:
                 blender -b tools/assets/palmkeep_models.blend -noaudio --python tools/assets/own_models.py -- <out_dir>
@@ -21,17 +21,13 @@ Blender MCP:    in the running Blender, put this folder on sys.path, import own_
                 own_ships and own_models, in that order.
 Then copy the USDZ files into Palmkeep/Resources/Models.
 
-Conventions: metres, origin at the base's centre (a rock: its own centre), up is Blender +Z (RealityKit
+Conventions: metres, origin at the base's centre (a shockbot: its own centre), up is Blender +Z (RealityKit
 +Y), the front faces Blender -Y (RealityKit +Z). Every random number is seeded: a rebuild gives the same models.
 """
-import bmesh
 import bpy
-import math
 import os
-import random
 import sys
-from itertools import combinations
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
@@ -41,166 +37,53 @@ import own_depths  # noqa: E402
 import own_props  # noqa: E402
 from own_buildings import core, enemy_core, enemy_tower, gun_tower, sling, sling_pouch, turret, wreck  # noqa: E402
 from own_ships import gunship, raider  # noqa: E402
-from model_kit import FRONT, LIGHT, MM, PAINTS, SIDE, Shape, export, facing, finish, flat_material, select_only  # noqa: E402
+from model_kit import FRONT, Shape, export, finish, flat_material, select_only  # noqa: E402
 
 
-# MARK: Rocks
+# MARK: The shockbot
 
-def hull(points, flat=0.02):
-    """The convex hull of a few dozen points as a bmesh, one face per flat side. (bmesh's own hull comes out
-    in a different order every run, and with it the texture.)"""
-    sides = {}
-    for tri in combinations(range(len(points)), 3):
-        a, b, c = (points[i] for i in tri)
-        n = (b - a).cross(c - a)
-        if n.length < 1e-6:
-            continue
-        n.normalize()
-        out = [n.dot(p - a) for p in points]
-        if max(out) > flat:
-            if min(out) < -flat:
-                continue
-            n, out = -n, [-d for d in out]
-        on = frozenset(i for i, d in enumerate(out) if d > -flat)
-        if not any(on <= other for other in sides):
-            for other in [o for o in sides if o < on]:
-                del sides[other]
-            sides[on] = n
-    t = bmesh.new()
-    verts = [t.verts.new(p) for p in points]
-    for on, n in sides.items():
-        middle = sum((points[i] for i in sorted(on)), Vector()) / len(on)
-        u = (points[min(on)] - middle).normalized()
-        w = n.cross(u)
-        t.faces.new([verts[i] for i in sorted(on, key=lambda i: math.atan2((points[i] - middle).dot(w), (points[i] - middle).dot(u)))])
-    bmesh.ops.delete(t, geom=[v for v in t.verts if not v.link_faces], context="VERTS")
-    assert all(len(e.link_faces) == 2 for e in t.edges), "the stone has a hole"
-    return t
+ROUND = ((0, -1, 0), (0, 0, 1), (-1, 0, 0))  # for pods and plates round the axle (X): 0 degrees is the front, 90 the top
 
 
-def block(rng, size, planes, near=0.60, chips=4):
-    """One chiselled lump, size (x, y, z) mm across, round the origin: a cube sliced by planes set at uneven
-    distances (so some faces are broad and some are slivers), then its corners knocked off."""
-    t = bmesh.new()
-    bmesh.ops.create_cube(t, size=2.6)
+def shockbot():
+    """What the slingshot throws: a little ball of a robot, all eye, with two armoured lids on an axle (X). Shut, there's only a
+    seam of light; the wider they open, the more of the coil under them shows. LidT and LidB turn about the middle and are
+    posed shut. 21 mm across without its fins, the eye toward -Y."""
+    s = Shape(71)
+    s.pod(8.9, 8.9, 8.9, "dark", n=16, rings=8, bevel=0)
+    with s.frame(*ROUND):
+        for a in (57, 71, 85, 99, 113, -57, -71, -85):  # the coil, a winding at a time
+            s.plate(9.15, 9.15, 9.15, 0.6, "light", across=(a - 3, a + 3), up=(-33, 33), n=1, rings=4, bevel=0)
+        for a in (64, 78, 92, 106, -64, -78):
+            s.plate(9.1, 9.1, 9.1, 0.6, "copper", across=(a - 2.2, a + 2.2), up=(-36, 36), n=1, rings=4, bevel=0)
+    with s.frame(*FRONT):  # the eye, behind glass
+        s.lathe([(6.5, 5.6), (6.3, 6.5), (5.6, 7.1), (5.1, 6.9), (4.75, 7.3), (4.25, 7.7), (3.65, 8.1), (2.0, 8.65), (0, 8.85)], 20,
+                ["steel", "steel", "dark", "glass", "light", "glass", "light", "light"], bevel=0)
+    with s.at(0, 6.5, 0), s.frame(*own_city.BACK):  # the socket it charges through
+        s.lathe([(4.7, 0), (4.5, 1.2), (3.9, 1.7), (3.3, 1.3), (2.2, 1.3), (1.9, 1.8), (0, 1.8)], 12, ["steel", "steel", "steel", "dark", "dark", "copper"], bevel=0)
+    for side in (-1, 1):  # the axle's hubs, each with a fin swept back
+        with s.at(scale=(side, 1, 1)), s.frame(*own_city.RIGHT):
+            s.lathe([(5.9, 5.8), (6.3, 7.0), (6.3, 8.2), (5.5, 9.0), (4.8, 9.0), (4.4, 8.4), (2.3, 8.4), (2.0, 9.3), (0, 9.5)], 16,
+                    ["dark", "grey", "hull", "accent", "dark", "dark", "steel", "light"], bevel=0)
+            for _ in s.around(3, start=90):
+                s.bolt(3.35, 0, 8.4, r=0.6, h=0.35)
+            with s.at(z=7.1):
+                s.extrude([(0.4, 5.4), (4.6, 3.4), (7.4, 6.4), (9.6, 11.2), (5.6, 9.7), (1.8, 7.7)], 1.4, "grey", top=(0.97, 0.97, 0.1, 0.1), bevel=0.3, foot=True)
+                with s.at(z=1.3):
+                    s.extrude([(4.4, 6.0), (6.4, 7.4), (8.4, 10.3), (5.4, 8.9)], 0.35, "accent", bevel=0)
+    for name, shut, back in (("LidT", 3, 122), ("LidB", -3, -96)):
+        way = 1 if back > 0 else -1
 
-    def cut(normal, distance):
-        bmesh.ops.bisect_plane(t, geom=t.verts[:] + t.edges[:] + t.faces[:], dist=1e-5, plane_co=normal * distance,
-                               plane_no=normal, clear_outer=True)
-        rim = [e for e in t.edges if e.is_boundary]
-        if rim:
-            bmesh.ops.contextual_create(t, geom=rim)
-
-    for i in range(planes):  # spread round the sphere, then jittered
-        z = 1 - 2 * (i + 0.5) / planes
-        a = i * 2.39996 + rng.uniform(-0.45, 0.45)
-        r = math.sqrt(1 - z * z)
-        cut(Vector((r * math.cos(a), r * math.sin(a), z + rng.uniform(-0.3, 0.3))).normalized(), rng.uniform(near, 1.0))
-    for _ in range(chips):
-        corner = max(t.verts, key=lambda v: v.co.length + rng.uniform(0, 0.25)).co.copy()
-        n = (corner.normalized() + Vector([rng.uniform(-0.5, 0.5) for _ in range(3)])).normalized()
-        cut(n, corner.dot(n) * rng.uniform(0.84, 0.94))
-    points = [v.co.copy() for v in t.verts]
-    t.free()
-    lo = [min(p[k] for p in points) for k in range(3)]
-    hi = [max(p[k] for p in points) for k in range(3)]
-    points = [Vector([((p[k] - lo[k]) / (hi[k] - lo[k]) - 0.5) * size[k] for k in range(3)]) for p in points]
-    kept = []
-    for p in points:  # no slivers: they would starve the edge bevels
-        if all((p - q).length > 1.5 for q in kept):
-            kept.append(p)
-    t = hull(kept)
-    bmesh.ops.dissolve_limit(t, angle_limit=math.radians(7), verts=t.verts[:], edges=t.edges[:])
-    t.faces.layers.int.new("cut")
-    return t
-
-
-def halves(t, co, no):
-    """The two pieces of a block either side of a plane; the faces the cut made are marked."""
-    out = []
-    for side in (1, -1):
-        h = t.copy()
-        bmesh.ops.bisect_plane(h, geom=h.verts[:] + h.edges[:] + h.faces[:], dist=1e-4, plane_co=co, plane_no=no * side,
-                               clear_outer=True)
-        rim = [e for e in h.edges if e.is_boundary]
-        for f in bmesh.ops.contextual_create(h, geom=rim)["faces"]:
-            f[h.faces.layers.int["cut"]] = 1
-        out.append(h)
-    return out
-
-
-def swing(t, hinge, axis, degrees):
-    turn = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(degrees), 4, axis) @ Matrix.Translation(-hinge)
-    bmesh.ops.transform(t, matrix=turn, verts=t.verts[:])
-
-
-def stone(seed, size, planes, cracks, lumps):
-    """A stone: a chiselled block split by cracks that gape on one side and close on the other, light deep
-    inside them, with smaller lumps fused to its flanks so the outline isn't a gem's.
-    cracks: (plane normal, offset mm, widest toward, degrees open). lumps: (centre as a share of size, scale)."""
-    rng = random.Random(seed)
-    s = Shape(seed)
-    pieces = [block(rng, size, planes)]
-    for normal, offset, toward, angle in cracks:
-        # Each crack splits the piece on its far side again: one crack, then a branch off it.
-        no = Vector(normal).normalized()
-        t = pieces.pop()
-        a, b = halves(t, no * offset, no)
-        t.free()
-        toward = Vector(toward)
-        toward = (toward - no * toward.dot(no)).normalized()
-        hinge = no * offset - toward * max(size) * 0.5
-        axis = no.cross(toward)
-        swing(a, hinge, axis, angle / 2)
-        swing(b, hinge, axis, -angle / 2)
-        pieces += [a, b]
-    for centre, scale in lumps:
-        t = block(rng, [d * scale * rng.uniform(0.85, 1.15) for d in size], planes - 2, chips=2)
-        bmesh.ops.translate(t, verts=t.verts[:], vec=[c * d for c, d in zip(centre, size)])
-        pieces.append(t)
-    every = [v.co for t in pieces for v in t.verts]
-    lo = [min(p[k] for p in every) for k in range(3)]
-    hi = [max(p[k] for p in every) for k in range(3)]
-    for t in pieces:
-        for v in t.verts:
-            v.co = [((v.co[k] - lo[k]) / (hi[k] - lo[k]) - 0.5) * size[k] for k in range(3)]
-        cut_l = t.faces.layers.int["cut"]
-        paint_l = t.faces.layers.int.new("paint")
-        wear_l = t.faces.layers.float.new("wear")
-        bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
-        edges = [e for e in t.edges if e.is_manifold and e.is_convex and math.degrees(e.calc_face_angle(0)) > 14]
-        made = bmesh.ops.bevel(t, geom=edges, offset=0.55, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES",
-                               clamp_overlap=True, material=-1, loop_slide=True)
-        new = set(made["faces"])
-        for f in t.faces:
-            f[paint_l] = PAINTS.index("stone")
-            f[wear_l] = f in new
-        for f in [f for f in t.faces if f[cut_l] and f not in new]:
-            f[paint_l] = LIGHT
-            for w in bmesh.ops.inset_region(t, faces=[f], thickness=0.5, depth=0, use_even_offset=True)["faces"]:
-                w[paint_l] = PAINTS.index("stone_in")
-        s.take(t, paint_l, wear_l, shade=1.0)
-    return s
-
-
-ROCK = dict(texture=512, ao=8.0, roughness=0.88, metallic=0.0, stone=True, floor=False)
-
-
-def rock1():
-    return stone(216, (17.6, 19.6, 19.4), 9, [((0.64, 0.12, 0.78), -1.47, (0.18, -0.7, 0.7), 3.2),
-                                              ((-0.03, -0.51, -0.07), 0.17, (0.44, -0.6, 0.6), 2.9)],
-                 [((-0.21, 0.21, 0.04), 0.65), ((-0.25, 0.18, -0.07), 0.53)]), ROCK
-
-
-def rock2():
-    return stone(207, (17.6, 19.6, 19.4), 9, [((-0.51, 0.1, 0.98), 0.47, (-0.02, -0.7, 0.7), 2.8),
-                                              ((1.0, 0.51, -0.2), 0.19, (0.25, -0.6, 0.6), 3.1)],
-                 [((0.2, -0.25, -0.02), 0.53), ((0.19, -0.17, -0.15), 0.58)]), ROCK
-
-
-def rock3():
-    return stone(202, (18.6, 22.6, 18.2), 10, [((-0.7, 0.14, 0.34), 0.64, (0.13, -0.7, 0.7), 2.9)],
-                 [((-0.25, -0.23, -0.11), 0.54), ((-0.19, -0.23, -0.05), 0.58)]), ROCK
+        def arc(a, b):
+            return tuple(sorted((a * way, b * way)))
+        with s.child(name), s.frame(*ROUND):
+            far = abs(back)
+            s.plate(10.0, 10.0, 10.0, 0.75, "dark", across=arc(4, far - 1), up=(-45.5, 45.5), n=8, rings=6, bevel=0)  # what the armour is bolted to
+            for low, high in ((-47, -17), (-15, 15), (17, 47)):
+                s.plate(10.6, 10.6, 10.6, 1.1, "hull", across=arc(abs(shut), far), up=(low, high), n=8, rings=2, bevel=0.3)
+            s.plate(11.05, 11.05, 11.05, 1.0, "grey", across=arc(abs(shut), 12), up=(-43, 43), n=1, rings=6, bevel=0.3)  # the brow
+            s.plate(10.85, 10.85, 10.85, 0.5, "accent", across=arc(19, far - 6), up=(-6, 6), n=8, rings=1, bevel=0)
+    return s, dict(texture=512, ao=4.0, roughness=0.36, metallic=0.2, floor=False, jointed=True)
 
 
 # MARK: Supplies
@@ -255,7 +138,7 @@ def supply_crate():
 
 # MARK: Build
 
-MODELS = {"Core": core, "GunTower": gun_tower, "Sling": sling, "SlingPouch": sling_pouch, "Rock1": rock1, "Rock2": rock2, "Rock3": rock3,
+MODELS = {"Core": core, "GunTower": gun_tower, "Sling": sling, "SlingPouch": sling_pouch, "Shockbot": shockbot,
           "EnemyCore": enemy_core, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
           "ShipPlayer": gunship, "ShipEnemy": raider, "SupplyCrate": supply_crate, **own_props.MODELS, **own_city.MODELS}
 

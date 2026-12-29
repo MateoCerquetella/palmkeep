@@ -127,8 +127,8 @@ def core():
 
 def sling():
     """The fork that stands on the core's pylons, its origin the core's: two armoured prongs on the front pair,
-    tied by a yoke, and a cup on each of the back pair for the rocks that wait. The game hangs the pouch at
-    (0, -16, 118) and runs its bands from the rollers at (+-27, -10, 128); the rocks (r 10.5) sit in the cups
+    tied by a yoke, and a cup on each of the back pair for the shockbots that wait. The game hangs the pouch at
+    (0, -16, 118) and runs its bands from the rollers at (+-27, -10, 128); the shockbots (r 10.5) sit in the cups
     with their middles at (+-19.5, 19.5, 103)."""
     s = Shape(15)
     for side in (-1, 1):
@@ -192,13 +192,13 @@ def sling():
 
 
 def sling_pouch():
-    """What you pinch: a cradle round the back half of a rock (its middle is the origin), an eye on each side
-    for a band at (+-10.8, -1, 0), and a tab for thumb and finger."""
+    """What you pinch: a low cradle behind a shockbot, which looks out over it (its middle is the origin), an eye on each
+    side for a band at (+-10.8, -1, 0), and a tab for thumb and finger."""
     s = Shape(16)
-    s.plate(12.6, 12.6, 12.6, 1.7, "rubber", across=(-168, -12), up=(-36, 22), n=12, rings=5)
-    s.plate(13.7, 13.7, 13.7, 1.5, "hull", across=(-128, -52), up=(-26, 15), n=8, rings=4)
+    s.plate(12.6, 12.6, 12.6, 1.4, "rubber", across=(-168, -12), up=(-42, 5), n=12, rings=5)
+    s.plate(13.7, 13.7, 13.7, 1.5, "hull", across=(-128, -52), up=(-34, 1), n=8, rings=4)
     for side in (-1, 1):
-        s.plate(13.4, 13.4, 13.4, 1.3, "accent", across=(-90 + side * 45, -90 + side * 60) if side > 0 else (-150, -135), up=(-22, 11), n=3, rings=3)
+        s.plate(13.4, 13.4, 13.4, 1.3, "accent", across=(-90 + side * 45, -90 + side * 60) if side > 0 else (-150, -135), up=(-30, -2), n=3, rings=3)
         with s.at(side * 10.2, -1.0, 0), s.frame((0, 0, 1), (0, side, 0), (side, 0, 0)):  # the band's eye
             s.lathe([(3.0, 0), (3.0, 2.2), (1.7, 2.8), (1.7, 3.4)], 10, "steel", bevel=0, foot=True)
     # The tab, ribbed so it reads as something to hold.
