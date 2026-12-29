@@ -31,8 +31,10 @@ jobs:
           if [ "$(uname -m)" = arm64 ]; then
             what=(-scheme Palmkeep -destination 'generic/platform=visionOS' -derivedDataPath build)
           else
-            # An Intel Mac has the visionOS SDK but no visionOS "destination": build the target itself.
-            what=(-target Palmkeep -sdk xros "SYMROOT=$PWD/build/Build/Products" "OBJROOT=$PWD/build/obj")
+            # An Intel Mac has the visionOS SDK, but no visionOS "destination" and nothing to compile the icon with: build the
+            # target itself, without it. (It's put back from an earlier app file: the artifact is called ipa-no-icon.)
+            what=(-target Palmkeep -sdk xros "SYMROOT=$PWD/build/Build/Products" "OBJROOT=$PWD/build/obj"
+                  EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets ASSETCATALOG_COMPILER_APPICON_NAME=)
           fi
           xcodebuild -project Palmkeep.xcodeproj "${what[@]}" -configuration Release CODE_SIGNING_ALLOWED=NO build 2>&1 \
             | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
@@ -41,7 +43,7 @@ jobs:
           zip -qry Palmkeep-unsigned.ipa Payload && ls -la Palmkeep-unsigned.ipa
       - uses: actions/upload-artifact@v5
         with:
-          name: ipa
+          name: ${{ endsWith(matrix.mac, 'intel') && 'ipa-no-icon' || 'ipa' }}
           path: Palmkeep-unsigned.ipa
           if-no-files-found: error
           overwrite: true
