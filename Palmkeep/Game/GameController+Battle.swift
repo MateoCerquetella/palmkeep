@@ -121,12 +121,13 @@ extension GameController {
             }
             Models.add(rack, Models.sphere(0.0028), Models.glow(Palette.gold), at: .zero)
             // Every mesh the effects use, so the first explosion or spell builds nothing.
-            for mesh in [Models.box(1, 1, 3), Models.box(1, 0.6, 1.2), Models.box(0.0008, 0.0008, 1)] {
+            let scrap = (0..<3).map { Models.scrap($0) }
+            for mesh in [Models.box(1, 1, 3), Models.box(0.0008, 0.0008, 1)] + scrap {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
             for sample in Sprites.samples() { Models.add(rack, sample.mesh, sample.material, at: .zero) }
             // And the pieces themselves, ready in the pool: cards, sparks and scrap.
-            effects.stock(cards: 50, [(Models.box(1, 1, 3), 40), (Models.box(1, 0.6, 1.2), 20)])
+            effects.stock(cards: 50, [(Models.box(1, 1, 3), 40)] + scrap.map { ($0, 7) })
             for team in [Team.player, .enemy] {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))

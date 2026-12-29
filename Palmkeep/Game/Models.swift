@@ -62,6 +62,32 @@ enum Models {
     static func cylinder(_ h: Float, _ r: Float) -> MeshResource { cached("c\(h),\(r)") { .generateCylinder(height: h, radius: r) } }
     static func cone(_ h: Float, _ r: Float) -> MeshResource { cached("k\(h),\(r)") { .generateCone(height: h, radius: r) } }
 
+    /// A torn bit of plating about 1 m across (scale it), in one of three shapes.
+    static func scrap(_ k: Int) -> MeshResource {
+        cached("scrap\(k % 3)") {
+            var rng = SplitMix(seed: UInt64(41 + k % 3))
+            // A flat box, each corner torn in by its own amount and each half of a face lit on its own.
+            let corners = (0..<8).map { i in
+                SIMD3<Float>((i & 1 == 0 ? -1 : 1) * Float.random(in: 0.2...0.62, using: &rng),
+                             (i & 2 == 0 ? -1 : 1) * Float.random(in: 0.06...0.2, using: &rng),
+                             (i & 4 == 0 ? -1 : 1) * Float.random(in: 0.25...0.75, using: &rng))
+            }
+            var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
+            for face in [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]] {
+                for half in [[0, 1, 2], [0, 2, 3]] {
+                    let p = half.map { corners[face[$0]] }
+                    positions += p
+                    normals += Array(repeating: simd_normalize(simd_cross(p[1] - p[0], p[2] - p[0])), count: 3)
+                }
+            }
+            var d = MeshDescriptor(name: "scrap")
+            d.positions = MeshBuffers.Positions(positions)
+            d.normals = MeshBuffers.Normals(normals)
+            d.primitives = .triangles((0..<UInt32(positions.count)).map { $0 })
+            return (try? MeshResource.generate(from: [d])) ?? .generateBox(size: SIMD3<Float>(1, 0.3, 1.2), cornerRadius: 0)
+        }
+    }
+
     @discardableResult
     static func add(_ parent: Entity, _ mesh: MeshResource, _ material: any RealityKit.Material,
                     at position: SIMD3<Float>, scale: SIMD3<Float> = .one,

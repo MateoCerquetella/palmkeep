@@ -311,9 +311,9 @@ final class Effects {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(color, roughness: 0.4)
         for i in 0..<count where live.count < budget {
-            // One shared mesh, scaled: each distinct size would be a new mesh to build.
-            let s = size * [0.7, 1, 1.3][i % 3]
-            let chunk = particle(Models.box(1, 0.6, 1.2), i % 3 == 0 ? panel : metal)
+            // Three shared meshes, scaled: each distinct size would be a new mesh to build.
+            let s = size * [0.9, 1.3, 1.7][i % 3]
+            let chunk = particle(Models.scrap(i), i % 3 == 0 ? panel : metal)
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
             add(Live(entity: chunk, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
                      scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), hold: 0.6,
