@@ -43,8 +43,9 @@ final class Effects {
         /// The share of its life before it starts to fade, or to shrink.
         var hold: Float = 0
         var spin: Float = 0
-        /// Bounces once on the table instead of falling through it.
-        var floor = false
+        /// Bounces on what's under it (`ground`) instead of falling through. This is what's under where it started: the floor
+        /// it's on is still there when it slides in under your table.
+        var floor: Float?
         /// The opacity last written, so it's only set again when it visibly changes.
         var opacity: Float = 1
         var picture: Picture?
@@ -58,6 +59,8 @@ final class Effects {
     private var parked = 0
     /// Keeps the scene light when a lot happens at once.
     var budget = 130
+    /// How high whatever is under a point is: the deck, unless you know better.
+    var ground: (SIMD3<Float>) -> Float = { _ in 0 }
 
     /// What's to happen in a moment, in the effects' own time (slow motion slows it too).
     private var waiting: [(left: Float, act: @MainActor () -> Void)] = []
@@ -98,9 +101,13 @@ final class Effects {
             } else {
                 live[i].velocity.y -= item.gravity * dt
                 var p = item.entity.position + live[i].velocity * dt
-                if item.floor && p.y < 0.001 {
-                    p.y = 0.001
-                    live[i].velocity = SIMD3<Float>(live[i].velocity.x * 0.4, -live[i].velocity.y * 0.25, live[i].velocity.z * 0.4)
+                if let floor = item.floor {
+                    let was = item.entity.position.y, here = ground(p)
+                    let stop = was >= here ? here : floor
+                    if p.y < stop + 0.001, was >= stop {
+                        p.y = stop + 0.001
+                        live[i].velocity = SIMD3<Float>(live[i].velocity.x * 0.4, -live[i].velocity.y * 0.25, live[i].velocity.z * 0.4)
+                    }
                 }
                 item.entity.position = p
                 let k = item.age / item.life
@@ -282,7 +289,7 @@ final class Effects {
         body.components.remove(CollisionComponent.self)
         let life = length + (blast ? 0.08 : 1)
         add(Live(entity: body, life: life, velocity: .zero, gravity: 2 * height / (0.55 * 0.55), scaleFrom: .one, scaleTo: .one,
-                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0), at: position)
+                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil), at: position)
     }
 
     /// Glowing bits that burst out and fall.
@@ -306,10 +313,11 @@ final class Effects {
         }
     }
 
-    /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on the table.
+    /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on whatever is under them.
     func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004) {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(color, roughness: 0.4)
+        let floor = ground(p)
         for i in 0..<count where live.count < budget {
             // Three shared meshes, scaled: each distinct size would be a new mesh to build.
             let s = size * [0.9, 1.3, 1.7][i % 3]
@@ -317,7 +325,7 @@ final class Effects {
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
             add(Live(entity: chunk, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
                      scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), hold: 0.6,
-                     spin: Float.random(in: 8...18), floor: true), at: p)
+                     spin: Float.random(in: 8...18), floor: floor), at: p)
         }
     }
 

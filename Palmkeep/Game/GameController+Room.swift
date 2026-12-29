@@ -204,6 +204,15 @@ extension GameController {
         return beside ? -deckLift : level(SIMD3<Float>(0, room.floorY, 0))
     }
 
+    /// What a loose piece at `p` comes down on: the deck, nothing over a hole, and past the board's edge your table or floor.
+    func landing(at p: SIMD3<Float>) -> Float {
+        if Layout.inBounds(p) {
+            if inPit(p) { return -10 }
+            if p.y > -0.02 { return 0 }
+        }
+        return groundY(at: p)
+    }
+
     /// The nearest point on the real table's edge to `p` (the board's, with no table), at table height.
     func tableEdge(near p: SIMD3<Float>) -> SIMD3<Float> {
         guard let t = room.table else { return edgePoint(near: p) }

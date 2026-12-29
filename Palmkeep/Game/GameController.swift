@@ -332,6 +332,7 @@ final class GameController {
         self.effects = Effects()
         self.sounds = SoundBank()
         root.name = "Palmkeep"
+        effects.ground = { [weak self] in self?.landing(at: $0) ?? 0 }
         sounds.effectsOn = soundEffectsOn
         sounds.musicOn = musicOn
         levelID = progress.nextLevel

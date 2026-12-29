@@ -207,9 +207,8 @@ extension GameController {
             let swing = c.entity.orientation.act(SIMD3<Float>(cos(a) * 0.012, 0.012 + sin(a) * 0.004, sin(a) * 0.012))
             place(hook.claw, at: holdAt + swing * c.stats.scale, pointing: swing)
             if hook.time >= Tuning.hookAim {
-                hook.phase = .flight
+                hook.phase = .flight // The cable shows once it's stretched (`span`): a metre of it would stand on the board till then.
                 hook.time = 0
-                hook.cable.isEnabled = true
                 play(.whoosh, at: c.position)
             }
         case .flight:
