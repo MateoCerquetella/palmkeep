@@ -1,6 +1,7 @@
 # Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the whole showcase:
 # the launcher's screens (menu), a fight, what your hands do in one (hands), the explosions (blasts), the arenas, fights from
-# close up (closeups), Neon City round the menu (city), or the first mission's lesson (tutorial). "film" is the app's first start and its second: the opening film, slowed down because
+# close up (closeups), Neon City round the menu (city), or the first mission's lesson (tutorial). "loads" takes none: it times
+# the ways to read a picture. "film" is the app's first start and its second: the opening film, slowed down because
 # the simulator can't record a video and needs seconds for a picture, and the menu after it.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, city, fight, hands, blasts, arenas, closeups, tutorial, showcase or film"
+        description: "menu, city, fight, hands, blasts, arenas, closeups, tutorial, showcase, loads or film"
         default: "menu"
       mac:
         description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"
@@ -45,20 +46,29 @@ jobs:
           if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
           dev=$(xcrun simctl create palmkeep "Apple Vision Pro" "$rt")
           app=$(find build/Build/Products -name Palmkeep.app -path "*xrsimulator*" | head -1)
+          # The first launch after an install shows every model black until the simulator has built its shaders, and what's black
+          # stays black: one for nothing, until its menu has been up for a while. (A slow Mac takes minutes to get there.)
+          warm() {
+            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo menu > shots/warm.log 2>&1 &
+            for i in $(seq 1 300); do
+              sleep 1
+              grep -q "PALMKEEP_SHOT" shots/warm.log && break
+            done
+            echo "warm after $i s"
+            sleep 20
+            xcrun simctl terminate "$dev" dev.palmkeep.app || true
+          }
           if [ "$STAGE" = film ]; then
             xcrun simctl boot "$dev"
             xcrun simctl bootstatus "$dev" -b
             xcrun simctl install "$dev" "$app"
-            # The first launch after an install can show every model black: one for nothing.
-            xcrun simctl launch "$dev" dev.palmkeep.app -demo menu || true
-            sleep 25
+            warm
             stills() { # <name> <for this many seconds>
               local end=$((SECONDS + $2)) i=100
               while [ $SECONDS -lt $end ]; do
                 i=$((i + 1)); xcrun simctl io "$dev" screenshot --type=jpeg "shots/$1-$i.jpg" || true
               done
             }
-            xcrun simctl terminate "$dev" dev.palmkeep.app || true
             xcrun simctl launch "$dev" dev.palmkeep.app -introSeen NO -filmPace 0.05
             stills first 300
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
@@ -73,10 +83,7 @@ jobs:
             xcrun simctl boot "$dev" || true
             xcrun simctl bootstatus "$dev" -b
             xcrun simctl install "$dev" "$app"
-            # The first launch after an install can show every model black: one for nothing.
-            xcrun simctl launch "$dev" dev.palmkeep.app -demo menu || true
-            sleep 25
-            xcrun simctl terminate "$dev" dev.palmkeep.app || true
+            warm
             log="shots/console-$attempt.log"
             xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo "$STAGE" > "$log" 2>&1 &
             docs="$(xcrun simctl get_app_container "$dev" dev.palmkeep.app data)/Documents"

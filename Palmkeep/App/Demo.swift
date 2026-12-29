@@ -25,6 +25,7 @@ enum Demo {
         guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
         return args[i + 1]
     }
+    static var loadsOnly: Bool { stage == "loads" }
     private static var started = false
 
     static func run(_ game: GameController) async {
