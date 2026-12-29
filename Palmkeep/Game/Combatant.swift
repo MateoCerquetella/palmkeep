@@ -223,6 +223,8 @@ final class Combatant {
 
     func canTarget(_ other: Combatant) -> Bool {
         guard other.team != team, other.isTargetable else { return false }
+        // Crawlers are too small and quick for your robots and guns: they're yours to deal with.
+        if other.crawler != nil && other.team == .enemy { return false }
         if other.isFlying && !stats.targetsAir { return false }
         // One that only wants buildings still has it out with another of its kind that blocks its way (on a bridge
         // they'd stand nose to nose for good).

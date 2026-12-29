@@ -16,6 +16,9 @@ downloaded meshes, no picture made by hand. Only the music and the typefaces are
 | `own_robots.py` | The robots: `robots_swarm` (Scrapper, Gunbot, Crawler, Drone), `robots_squad` (Trooper, Hazmat, Gunner), `robots_heavy` (Overlord, Crusher, Mech). Writes `Palmkeep/Game/ArtClips.swift` |
 | `own_arena.py` | The boards: `deck_*.jpg` for each floor, `BoardRim.usdz` |
 | `own_depths.py` | What's under the Heights and the Core. Lit once, in the bake, and drawn unlit |
+| `own_gloves.py` | The gauntlets, cut to the bones of a hand |
+| `render_city.py` | Neon City round the menu: `city-*.jpg`, six pictures from where your eyes are, and `CityNear.usdz`, the nearest towers wearing theirs |
+| `own_roof.py` | The roof you stand on in it, its steel and its puddles, the traffic, and `city-light.jpg`, what the metal mirrors |
 | `render_cards.py` | `card-*.jpg` and `portrait-*.png` |
 | `render_key.py` | The menu's pictures and their front layers, the posters, the app icon |
 | `render_film.py` | The opening film's frames |

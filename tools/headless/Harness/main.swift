@@ -85,12 +85,15 @@ final class World {
     func step(left: HandPose? = nil, right: HandPose? = nil) {
         time += Double(dt)
         headlessMediaTime = time
-        tracking.injectHands(left: left, right: right)
+        tracking.injectHands(left: left ?? resting?(time).left, right: right ?? resting?(time).right)
         game.update(dt: dt)
         frames += 1
         checkInvariants()
         World.watch?.look(at: game)
     }
+
+    /// Where your hands are, at that time, while nothing else says so.
+    var resting: (@MainActor (Double) -> (left: HandPose?, right: HandPose?))?
 
     /// Looks at every frame of every world while it's set.
     static var watch: FlickerWatch?
@@ -2042,9 +2045,9 @@ enum Style: String, CaseIterable { case idle, casual, skilled }
 @MainActor var lastResult: BattleResult?
 
 @MainActor
-func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
-    let w = World()
-    w.setUp(level: level)
+func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false, in made: World? = nil) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
+    let w = made ?? World()
+    if made == nil { w.setUp(level: level) }
     let g = w.game
     // The cards a player would have by this level.
     g.progress.unlocked = Campaign.starterDeck + Campaign.levels.filter { $0.id < level }.compactMap(\.unlocks)
@@ -2062,13 +2065,15 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
     w.fight()
     var think: Float = 0
     var lane = Int.random(in: 0...2)
+    /// Theirs that fight your robots. Crawlers it leaves alone: nothing but its hands is after them.
+    func foes() -> [Combatant] { w.enemies.filter { $0.crawler == nil } }
     /// Their robots within a shockbot's blast of `c`: worth one of your three when it's a crowd or a big one.
-    func crowd(_ c: Combatant) -> Int { w.enemies.filter { simd_distance($0.flat, c.flat) < Tuning.shockRadius }.count }
+    func crowd(_ c: Combatant) -> Int { foes().filter { simd_distance($0.flat, c.flat) < Tuning.shockRadius }.count }
     // Last Stand's eight waves run longer than a battle's clock.
     while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
         think -= dt
-        guard think <= 0, g.countdown == nil, g.endTimer == nil else { continue }
+        guard think <= 0, g.countdown == nil, g.endTimer == nil, !(g.isJammed(0) && g.isJammed(1)) else { continue }
         switch style {
         case .idle:
             think = 100
@@ -2078,16 +2083,16 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
             if Float.random(in: 0...1) < 0.3 { handleRoom(g) }
             // Or they use a hand on the board: a flick at one that's close, or now and then the slingshot.
             if Float.random(in: 0...1) < 0.3 {
-                if let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Float.random(in: 0...1) < 0.7 {
+                if let r = foes().filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Float.random(in: 0...1) < 0.7 {
                     g.tapFlick(r)
-                } else if let r = w.enemies.filter(\.isTargetable).randomElement() {
+                } else if let r = foes().filter(\.isTargetable).randomElement() {
                     g.shootBot(at: r)
                 }
             }
             if let i = (0..<4).filter({ g.hand[$0] != nil && g.energy >= Float(g.hand[$0]!.cost) }).randomElement() {
                 let card = g.hand[i]!
                 let p = card.role == .spell
-                    ? (w.enemies.randomElement()?.position.flat ?? SIMD3(0, 0, -0.25))
+                    ? (foes().randomElement()?.position.flat ?? SIMD3(0, 0, -0.25))
                     : SIMD3(Layout.lanes[Int.random(in: 0...2)], 0, 0.24)
                 w.drag(i, to: p)
             }
@@ -2099,18 +2104,18 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
                 g.tapFlick(boss)
             }
             // Flick anything of theirs that's well into your half.
-            if g.flickCharges > 0, let r = w.enemies.filter({ $0.position.z > 0.08 && $0.isTargetable && !$0.stats.heavy })
+            if g.flickCharges > 0, let r = foes().filter({ $0.position.z > 0.08 && $0.isTargetable && !$0.stats.heavy })
                 .max(by: { $0.position.z < $1.position.z }) {
                 let side: Float = r.position.x >= 0 ? 1 : -1
                 let tip = w.world(r.aimPoint + SIMD3(-side * 0.01, 0, 0))
                 g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(side, 0, -0.3), to: nil) * 2)
             }
             // One of the three shockbots for a crowd, or a big one closing in.
-            if let r = w.enemies.filter({ $0.position.z > -0.15 && $0.isTargetable }).max(by: { crowd($0) < crowd($1) }),
+            if let r = foes().filter({ $0.position.z > -0.15 && $0.isTargetable }).max(by: { crowd($0) < crowd($1) }),
                crowd(r) >= 3 || r.stats.heavy && r.position.z > 0 {
                 g.shootBot(at: r, full: true)
             }
-            let threats = w.enemies.filter { $0.position.z > -0.02 }
+            let threats = foes().filter { $0.position.z > -0.02 }
             if let lead = threats.max(by: { $0.position.z < $1.position.z }) {
                 // Defend: the best counter in front of them.
                 let flyers = threats.contains { $0.isFlying }
@@ -2322,6 +2327,7 @@ func main() {
             ("slingRoom", slingRoomChecks),
             ("shockbots", shockbotChecks),
             ("crawler", crawlerChecks),
+            ("crawlerFights", crawlerFights),
             ("grip", gripChecks),
             ("difficulty", difficultyChecks),
             ("armDeck", armDeckChecks),

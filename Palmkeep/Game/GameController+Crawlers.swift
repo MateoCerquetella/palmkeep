@@ -5,9 +5,10 @@ import simd
 
 /// Crawlers: small spider robots that don't want your base, they want your hands. They come over the
 /// edge of the board in twos and threes, run for the nearest hand wherever it is, crouch and leap: right
-/// off the board if they have to. With no hand in sight they wait for one at your edge. While one is on
-/// a hand that hand does nothing: no flick, no slingshot, no cards. Shake it off, or use your other
-/// hand: swat it, crush it between two fingers, or flick it away. Left alone, it burns out.
+/// off the board if they have to. With no hand in sight they wait for one at your edge. Your robots and
+/// guns leave them to you. While one is on a hand that hand does nothing: no flick, no slingshot, no
+/// cards. Shake it off, or use your other hand: swat it, crush it between two fingers, or flick it away.
+/// Left alone, it burns out.
 extension Tuning {
     /// Board units a second: on the march, and after a hand.
     static let crawlerSpeed: Float = 0.11

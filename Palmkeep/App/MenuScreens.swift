@@ -310,7 +310,7 @@ private struct Tip: Identifiable {
         Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy."),
         Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
         Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick a moment before you snap, or pull the slingshot all the way: it goes through shields."),
-        Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it. Shake them off, or hit them with the other one."),
+        Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it, and your robots can't hit them. Shake them off, or slap them with the other hand."),
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. The big ones only stagger, unless they're at the edge of a hole."),
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
         Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your own furniture and walls. The slingshot reaches them."),

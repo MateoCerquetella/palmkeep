@@ -12,7 +12,7 @@ The thinking behind it: [docs/DESIGN.md](docs/DESIGN.md).
 
 A fight takes 2 to 3 minutes.
 
-1. **The board finds your table.** Look at a table and the board lands on it. Drag a corner to resize it: the corner follows your fingers and the opposite one stays put. The bar moves it, the knob turns it, and with a pinch in each hand you can hold the whole thing. **Float** lifts it off the table, tilted toward you. Your next fight's board comes at the size you gave it; **Fit** makes the table itself the board again, edge to edge.
+1. **The board finds your table.** Look at a table and the board lands on it. Drag a corner to resize it: the corner follows your fingers and the opposite one stays put. The bar moves it, the knob turns it, and with a pinch in each hand you can hold the whole thing. **Float** lifts it off the table, tilted toward you. Your next fight's board comes at the size you gave it; **Fit** makes the table itself the board again, edge to edge. Lean in as close as you like: near your eyes the board grows, so nothing on it fades out.
 2. **Play cards.** Pinch one off the tray and drop it on your half; a robot made of light shows where it will stand. Energy fills at 1 every 2.2 s, up to 10. Troops march on the nearest enemy tower, then the core. Take a tower and that lane's half of their side opens for your cards.
 3. **Flick.** Rest your middle finger on your thumb next to an enemy robot, then snap it out. The robot flies the way your finger went. Off the edge is a RING OUT (+1 energy), into its friends is a strike, and a hard landing still hurts. Hold the pose for 0.7 s first to charge it: a charged flick throws harder, breaks shields and stuns whoever is standing where it lands. You have 2 flicks, each back after 6 s. Heavy robots only stagger, unless they're at the edge of a hole.
 4. **Slingshot.** It stands on your core with three shockbots a fight, and no more after that. A shockbot is a little ball of a robot: it wakes when your fingers come near. Take it between thumb and index finger, pull it back and let go: it goes off in a burst of lightning where it lands. Dots show its path and a ring where it comes down. Pulled all the way back it hits harder, goes through shields and leaves the board: after a sniper on your shelf or a breach in your wall.
@@ -22,7 +22,7 @@ Without hand tracking you can still play: look at a robot and pinch to flick it,
 
 ### What the Rogue AI does about you
 
-- **Crawlers** (from level 3). They climb over the edge of the board, run for your hand and jump on it. While one holds on, that hand can't flick, shoot or play cards. Shake it off, or swat, crush or flick it with the other hand. It burns out after 10 s.
+- **Crawlers** (from level 3). They don't want your base, they want your hands. They climb over the edge of the board, run for the nearest one and leap, right off the board if they have to. Your robots and guns can't hit them: they're yours to deal with. While one holds on, that hand can't flick, shoot or play cards. Shake it off, or swat, crush or flick it with the other hand. It burns out after 10 s.
 - **Wall breaches** (from level 2). A hole burns open in one of your real walls and robots come through it to the board. Pinch or touch it to seal it for one flick, or put a shockbot in it.
 - **Snipers** (from the second district). One sets up on your own furniture and picks off your troops. Flick it off its perch or shoot it.
 - **Climbers** (from the second district). A robot you flick off the table falls to your real floor. Some survive, run back, hook the table's edge and climb up again.
@@ -77,7 +77,7 @@ Eighteen **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
-Difficulty, sound, music, flick and slingshot strength, how far your room dims in a fight, how much of the board is drawn, its size, and the neon city behind the menu. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch and the cards come to it. **Glowing gloves** is off as well.
+Difficulty, sound, music, flick and slingshot strength, how far your room dims in a fight, how much of the board is drawn, its size, and the neon city behind the menu. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Glowing gloves** is off as well: armour up to your elbows that moves with your own hands.
 
 If the headset's own **Reduce Motion** is on, you get the title picture instead of the opening film, the board doesn't shake, portals don't swirl, and nothing drifts behind the menus.
 
@@ -127,6 +127,7 @@ Palmkeep/
       +Boss +Bombs +Buzzsaw +Drops +DropPod +Events +Hack +Mods +Traffic    one file per feature
       +Room +Breach +Scrapyard +Snipers                                     your room in the fight
       +Forearm +Gloves                                                      the optional arm deck and gloves
+      +LeanIn                                                               the board grows as your eyes come near it
       +HealthBars +Trophy +Tutorial +Lab
     Art, ArtClips, Models        the USDZ models, team colours, animation clips, everything built from them
     Slab, Depths, City           the board, what's below it, the city round the menu
@@ -140,6 +141,8 @@ All gameplay runs in **board-local space**: +Z points at the player and y = 0 is
 ## Art, sound and music
 
 Every model is Palmkeep's own, built in Blender from code: robots, buildings, ships, arenas, the city, the props. So are the card art, the posters, the explosions and the opening film. The scripts are in `tools/assets`, and `.claude/skills/palmkeep-art` says how to change or add something. Blender runs on GitHub's machines (`.github/workflows/blender.yml`).
+
+The city round the menu is rendered from where you stand. What's far off is a picture all round you; the nearest towers, the cars and the roof you're on are models.
 
 Robots carry their side's colour, set when they load: cyan for yours, red for theirs.
 

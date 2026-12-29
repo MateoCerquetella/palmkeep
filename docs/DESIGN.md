@@ -32,6 +32,11 @@ Rules that came out of playing it on a headset:
 - Nothing hangs from your hands unless you ask for it: cards on the arm and gloves are options, both off.
 - No gesture belongs to one hand. Either one flicks, shoots and holds the cards.
 - A hand that's lost from view lets things down gently. It never fires them.
+- Crawlers go for your hands and for nothing else, and only you can stop them. When they bit the base as well, they
+  were just one more robot; when your guns could shoot them, one in twelve got as far as a hand.
+- What you reach for holds still. The cards on your arm don't follow every tremble of it.
+- You can lean in as close as you like. visionOS fades whatever comes near your eyes, so near them the board grows
+  instead.
 - An enemy ability you can't answer with your hands doesn't belong here. The laser sweep was one, so it's gone.
 
 ## The board

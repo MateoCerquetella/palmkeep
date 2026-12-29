@@ -8,21 +8,24 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 
 | Point | Try this | You should see |
 |---|---|---|
-| Opening | Start the app | A 14 second film that ends on your squad in a steel hand, the name lands with the last chord, then the menu. A tap skips it |
+| Opening | Start the app | A 15 second film that ends on your squad in a steel hand, the name lands with the last chord, then the menu. A tap skips it |
 | Opening again | Quit it and start it once more | Only the last shot: the hand opens, the squad drops in, the name |
 | Menu | Look at Campaign, Modes, Deck, Feats, Settings | One big button per screen, text you can read from your seat, a robot standing in front of the window |
+| The city | Settings > City behind the menu > All round you. Turn the Digital Crown, look behind you, take a step | A skyline all the way round with a robot the size of a hill over it, a steel roof under your feet, cars passing, three of your robots standing beside the menu. No seam and no hole anywhere |
 | Placing | Start a mission and look at your table | The board lands on it by itself, square to it, your side nearest you |
 | Resizing | Drag a corner | The corner follows your fingers, the opposite corner stays where it is, nothing jumps when you let go |
 | Moving and turning | Drag the bar, then the knob, then pinch with both hands | The board goes with your hands; both hands resize, turn and slide it at once |
 | Fit and Float | Press each on the brief | Fit: the table is the board, edge to edge. Float: it hangs above the table, tilted toward you |
 | Your size stays | Resize the board, finish or leave, start another mission | The next board comes at the size you gave it. Fit goes back to the whole table |
 | Cards | Pinch one off the tray, hold it over the board, let go | A robot of light stands where it will land; the card goes with your fingers |
-| Cards on your arm | Settings > Cards on your arm, then raise a forearm like you're checking a watch | The cards come to that arm, and go back to the tray when you lower it. Off, they never leave the tray |
+| Cards on your arm | Settings > Cards on your arm, then raise a forearm like you're checking a watch | The cards come to that arm and hold still while you reach for one. The one you take follows your fingers to the board. They go back to the tray when you lower the arm. Off, they never leave the tray |
 | Flick | Middle finger on your thumb next to a robot, snap | It flies the way your finger went, tumbling about its middle, and rolls back onto its feet if it lands on the board. Moving your hand about must not set it off |
 | Charged flick | Hold the pose until it turns magenta, snap | Further, through shields, and it stuns where it lands |
 | Slingshot | Thumb and index finger on the shockbot on your core, pull back, let go | It opens its eye, chirps and swells as your open fingers come near, goes gold as you aim and magenta at full power. Dots show the path, and it bursts into lightning where it lands. Three, then it's empty |
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
-| Crawlers | Room Lab > Crawlers, hand near the board | They jump on it and grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand |
+| Gloves | Settings > Glowing gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
+| Leaning in | Put your face right up to the board | The robots stay solid and grow. (A glove or a card held at your nose can still fade: visionOS does that) |
+| Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand |
 | Explosions | Drop a tower | Fire, then smoke, a flash that lights the board, a short shake. No square edges on any of it |
 | Holes | Missions 5 and 9 | Look down past the rim: the city, or the reactor, deep below your table |
 | Breach | Mission 2, or Room Lab | A hole in your wall with robots coming through it. A pinch or a touch seals it |

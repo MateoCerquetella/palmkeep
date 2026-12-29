@@ -114,14 +114,16 @@ func crawlerChecks() {
           "they come up over the side of the board")
     check(ProcessInfo.processInfo.environment["NO_ART"] == "1"
           || pair.allSatisfy { $0.visual.findEntity(named: "asset:Crawler") != nil && $0.stats.scale == 1 }, "they're their own model, full size")
-    for c in pair { (c.maxHP, c.hp) = (1e6, 1e6) }
-    var swung = false
+    var swung = false, shot = false
     for _ in 0..<Int(15 / dt) {
         w.step()
         swung = swung || pair.contains { $0.state == .attacking || $0.target != nil }
+        shot = shot || g.combatants.contains { $0.team == .player && $0.target?.crawler != nil }
     }
     check(pair.allSatisfy { $0.isAlive && $0.position.z > Layout.halfDepth - 0.05 && $0.guarding }, "with no hand in sight they wait at your edge")
     check(!swung && base.map(\.hp) == whole, "and never touch your base")
+    check(!shot && pair.allSatisfy { $0.hp == $0.maxHP }, "and your guns leave them to you")
+    for c in pair { (c.maxHP, c.hp) = (1e6, 1e6) }
     // One out of reach: they stay on the board, at the spot nearest it.
     let far = w.open(SIMD3(-1.25, 0.3, 0.2))
     w.keep(right: far, for: 4)
@@ -408,4 +410,46 @@ func crawlerChecks() {
     g.labCrawlers()
     check(unasked == 0 && w.enemies.filter { $0.crawler != nil }.count == 3, "in the Room Lab a button sends three")
     g.lab = false
+}
+
+/// Whole fights with your hands resting at the board's edge: do crawlers get to them, through everything that goes on there?
+@MainActor
+func crawlerFights() {
+    print("Crawlers in real fights")
+    let runs = max(1, Int(ProcessInfo.processInfo.environment["RUNS"] ?? "") ?? 2)
+    var all = (sent: 0, on: 0)
+    for level in [3, 5, 8, 10, 12] {
+        var sent: Set<Int> = [], on: Set<Int> = [], waits: [Float] = [], started: [Int: Float] = [:]
+        var wins = 0, seconds = 0
+        for run in 0..<runs {
+            let w = World()
+            w.setUp(level: level)
+            w.tracking.injectHandsAuthorized(true)
+            let g = w.game
+            let left = w.open(SIMD3(-0.13, 0.03, 0.43)), right = w.open(SIMD3(0.13, 0.03, 0.43))
+            // Two seconds after one has hold of you, you shake it off.
+            var jammed: [Double?] = [nil, nil]
+            w.resting = { now in
+                for c in g.combatants where c.crawler != nil && c.team == .enemy {
+                    let id = run * 100_000 + c.id
+                    if sent.insert(id).inserted { started[id] = g.battleTime }
+                    if c.crawler!.isOn, on.insert(id).inserted { waits.append(g.battleTime - started[id]!) }
+                }
+                @MainActor func pose(_ i: Int, _ rest: HandPose) -> HandPose {
+                    jammed[i] = g.isJammed(i) ? jammed[i] ?? now : nil
+                    guard let since = jammed[i], now - since > 2 else { return rest }
+                    return rest.moved(SIMD3(Float(sin((now - since) * 28)) * 0.04, 0, 0))
+                }
+                return (pose(0, left), pose(1, right))
+            }
+            let r = play(level: level, style: .skilled, in: w)
+            wins += r.won ? 1 : 0
+            seconds += r.seconds
+        }
+        waits.sort()
+        print("  mission \(level): \(sent.count) came in \(runs) fights, \(on.count) got to a hand"
+              + (waits.isEmpty ? "" : ", after \(Int(waits[waits.count / 2].rounded())) s as a rule") + "; won \(wins), \(seconds / runs) s")
+        all = (all.sent + sent.count, all.on + on.count)
+    }
+    check(all.sent > 0 && all.on * 4 >= all.sent * 3, "most of them get to your hands (\(all.on) of \(all.sent))")
 }
