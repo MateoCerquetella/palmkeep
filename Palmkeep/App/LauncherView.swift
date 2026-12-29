@@ -63,6 +63,7 @@ struct LauncherView: View {
             if appModel.launcherTab != .campaign, SetUpControls.wanted(appModel.immersiveState, game) {
                 SetUpControls(game: game, session: appModel.immersiveState, leave: leave)
                     .padding(32)
+                    .menuPanel(corner: 24)
                     .menuPanel(corner: 24, fill: Menu.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background { RoundedRectangle(cornerRadius: 44, style: .continuous).fill(Menu.ink.opacity(0.78)) }

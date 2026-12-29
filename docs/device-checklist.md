@@ -14,6 +14,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and ro
 | Resizing | Drag a corner | The corner follows your fingers, the opposite corner stays where it is, nothing jumps when you let go |
 | Moving and turning | Drag the bar, then the knob, then pinch with both hands | The board goes with your hands; both hands resize, turn and slide it at once |
 | Fit and Float | Press each on the brief | Fit: the table is the board, edge to edge. Float: it hangs above the table, tilted toward you |
+| Your size stays | Resize the board, finish or leave, start another mission | The next board comes at the size you gave it. Fit goes back to the whole table |
 | Cards | Pinch one off the tray, hold it over the board, let go | A robot of light stands where it will land; the card goes with your fingers |
 | Cards on your arm | Settings > Cards on your arm, then raise a forearm like you're checking a watch | The cards come to that arm, and go back to the tray when you lower it. Off, they never leave the tray |
 | Flick | Middle finger on your thumb next to a robot, snap | It flies the way your finger went. Moving your hand about must not set it off |
