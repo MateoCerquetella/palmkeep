@@ -8,7 +8,7 @@ import UIKit
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
-/// and the tray), `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml).
+/// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -48,6 +48,7 @@ enum Demo {
         if stage == "showcase" { return await showcase(game) }
         if stage == "arenas" { return await arenas(game) }
         if stage == "fight" { return await fight(game) }
+        if stage == "hands" { return await handsOnly(game) }
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
         try? await Task.sleep(for: .seconds(6))
@@ -513,6 +514,16 @@ enum Demo {
             game.tracking.injectHandsAuthorized(false)
             game.cardsOnArm = false
         }
+    }
+
+    /// Just the hands, over a fight that's going on.
+    private static func handsOnly(_ game: GameController) async {
+        begin(game)
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(14))
+        await handShots(game)
+        pilot.cancel()
+        print("PALMKEEP_SHOT done")
     }
 
     private static func showcase(_ game: GameController) async {
