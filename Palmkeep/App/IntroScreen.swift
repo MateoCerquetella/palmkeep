@@ -97,7 +97,6 @@ private struct FilmView: UIViewRepresentable {
         // Whatever you're listening to keeps playing.
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         let player = AVPlayer(url: url)
-        player.allowsExternalPlayback = false
         (screen.layer as? AVPlayerLayer)?.player = player
         (screen.layer as? AVPlayerLayer)?.videoGravity = .resizeAspectFill
         if from > 0 { player.seek(to: CMTime(seconds: from, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
