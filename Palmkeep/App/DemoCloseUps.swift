@@ -202,7 +202,8 @@ extension Demo {
         game.layoutPanels()
     }
 
-    /// The picture: the world stops, clips and all, with any blasts at the age they look best.
+    /// The picture: the world stops, the robots' clips too, with any blasts at the age they look best. (Not the guards' on the towers:
+    /// the simulator only draws while something moves, and a screenshot waits for it to draw.)
     private static func still(_ name: String, _ game: GameController, on p: SIMD3<Float>, away: Float, down: Float, round: Float,
                               blasts: [(at: SIMD3<Float>, size: Float, color: UIColor, age: Float)] = []) async {
         game.photoFreeze = true
@@ -212,10 +213,10 @@ extension Demo {
             game.effects.explosion(at: blast.at, size: blast.size, color: blast.color)
             pass(blast.age, game)
         }
-        for c in game.combatants { c.puppet?.setPaused(true) }
+        for c in game.combatants where c.role == .unit { c.puppet?.setPaused(true) }
         try? await Task.sleep(for: .seconds(0.6))
         await shot(name, game)
-        for c in game.combatants { c.puppet?.setPaused(false) }
+        for c in game.combatants where c.role == .unit { c.puppet?.setPaused(false) }
     }
 
     private static func pass(_ seconds: Float, _ game: GameController) {
