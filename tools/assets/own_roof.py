@@ -168,8 +168,9 @@ def water(out):
     rc.save(os.path.join(out, "roof_water.png"), np.repeat(wet()[..., None], 3, 2), most=10 ** 9)
 
 
-def puddles(cell=0.5):
-    """A sheet over the roof, but only where there's water: (corners, faces, where each corner is in the picture)."""
+def puddles(cell=0.125):
+    """A sheet over the roof, but only where there's water: (corners, faces, where each corner is in the picture). Cut close: in
+    the app what's see-through still mirrors a little."""
     mask = wet()[::2, ::2]
     k = mask.shape[1] / (2 * WIDE)
     verts, faces, uvs = [], [], []
@@ -263,23 +264,37 @@ RINGS = (("Close", 31.0, 6, 1, 1.0, 0.9), ("Low", 78.0, 30, 1, 0.45, 2.2), ("Hig
 
 
 def traffic():
-    """Each ring in one piece: nothing is there that can't be seen from its middle."""
-    shape, look = own_city.hover_car()
-    own_city.finish("PropHoverCar", shape, **look)
-    car = next(o for o in bpy.data.collections["PropHoverCar"].objects if not o.parent)
-    long = car.dimensions.y
+    """Each ring in one piece: nothing is there that can't be seen from its middle. Cabs, and cars of three other paints."""
+    fleet, looks = [], []       # each car, with its materials' places in the ring's own list
+    for title, paint in (("PropHoverCar", "cab"), ("CarInk", "ink"), ("CarIce", "ice"), ("CarWine", "wine")):
+        shape, look = own_city.hover_car(paint)
+        own_city.finish(title, shape, **look)
+        car = next(o for o in bpy.data.collections[title].objects if not o.parent)
+        own = [next((k for k, m in enumerate(looks) if m.name.split(".")[0] == mine.name.split(".")[0]), None) for mine in car.data.materials]
+        for k, mine in enumerate(car.data.materials):
+            if own[k] is None:
+                own[k] = len(looks)
+                looks.append(mine)
+        fleet.append((car, own))
+    long = fleet[0][0].dimensions.y
     home = own_depths.collection("CityTraffic")
     root = bpy.data.objects.new("CityTraffic", None)
     home.objects.link(root)
     glow = flat_material("Glow", (1, 1, 1))
     for name, far, count, way, kept, stray in RINGS:
-        o = bpy.data.objects.new("light", car.data.copy())
-        bpy.context.scene.collection.objects.link(o)
-        if kept < 1:
-            o.modifiers.new("Fewer", "DECIMATE").ratio = kept
-        model = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-        bpy.data.objects.remove(o)
+        models = []
+        for car, own in fleet:
+            o = bpy.data.objects.new("light", car.data.copy())
+            bpy.context.scene.collection.objects.link(o)
+            if kept < 1:
+                o.modifiers.new("Fewer", "DECIMATE").ratio = kept
+            models.append(bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+            models[-1].polygons.foreach_set("material_index", [own[p.material_index] for p in models[-1].polygons])
+            bpy.data.objects.remove(o)
         rng = random.Random(len(name) * 31 + count)
+        # As many of each as there's room for, in no order.
+        paints = [k % len(models) for k in range(count)]
+        rng.shuffle(paints)
         ring = bmesh.new()
         cards = {"Heads": ([], []), "Tails": ([], [])}
         for i in range(count):
@@ -290,7 +305,7 @@ def traffic():
             turn = math.atan2(ahead.x, -ahead.y)          # its nose is -Y
             size = CAR / long * rng.uniform(0.92, 1.12)
             m = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Scale(size, 4)
-            one = model.copy()
+            one = models[paints[i]].copy()
             one.transform(m)
             ring.from_mesh(one)
             bpy.data.meshes.remove(one)
@@ -308,7 +323,7 @@ def traffic():
         me = bpy.data.meshes.new(name + "Mesh")
         ring.to_mesh(me)
         ring.free()
-        for m in car.data.materials:
+        for m in looks:
             me.materials.append(m)
         o = bpy.data.objects.new(name, me)
         o.parent = root

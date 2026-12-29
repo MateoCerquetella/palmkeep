@@ -214,7 +214,9 @@ final class City {
         guard !built else { return }
         built = true
         if let air = Self.air {
-            light.components.set(ImageBasedLightComponent(source: .single(air), intensityExponent: 1.5))
+            var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: 1.5)
+            sky.inheritsRotation = true
+            light.components.set(sky)
             world.addChild(light)
         }
         for side in Self.sides {
@@ -323,6 +325,8 @@ final class City {
                     model.materials = model.materials.map { material in
                         guard var pbr = material as? PhysicallyBasedMaterial else { return material }
                         pbr.blending = .transparent(opacity: .init(scale: 0.85, texture: .init(water)))
+                        // See-through or not, it mirrors as much as its colour says: none where there's no water.
+                        pbr.baseColor.texture = .init(water)
                         return pbr
                     }
                 }
@@ -340,6 +344,11 @@ final class City {
         moon.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.7, blue: 0.48, alpha: 1), intensity: 1400))
         moon.look(at: .zero, from: Self.toward(-33, up: 17), relativeTo: nil)
         roof.addChild(moon)
+        // The city's own glow on what stands with its back to the moon.
+        let glow = Entity()
+        glow.components.set(DirectionalLightComponent(color: UIColor(red: 0.62, green: 0.5, blue: 1, alpha: 1), intensity: 450))
+        glow.look(at: .zero, from: Self.toward(140, up: 38), relativeTo: nil)
+        roof.addChild(glow)
 
         // You face -Z: x to your right, z behind you.
         for (name, x, z, size, wide, turn) in [("PropAirCon", Float(1.5), Float(3.2), Float(1.0), false, Float(0.1)), ("PropAirCon", 2.9, 3.3, 0.9, false, -0.15),

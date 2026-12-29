@@ -886,8 +886,13 @@ def repainted(s, test, paint):
             f[s.paint] = model_kit.code(paint)
 
 
-def hover_car():
-    """A cab: a wedge of a nose with a face on it, a bubble canopy, fat wings over four lift pads."""
+add_paints({"ink": ((0.030, 0.034, 0.050), 0.8), "ice": ((0.52, 0.56, 0.62), 0.5), "wine": ((0.27, 0.012, 0.055), 0.6)}, {})
+
+
+def hover_car(paint="cab"):
+    """A wedge of a nose with a face on it, a bubble canopy, fat wings over four lift pads. A cab has checks along its doors and
+    its sign on the roof; in any other paint it's somebody's own, with a dark stripe and nothing on top."""
+    cab = paint == "cab"
     s = Shape(44)
     s.night = 0.5
     loft(s, [(-25.0, [(6.4, 3.6), (8.4, 4.4), (8.2, 5.8), (6.6, 6.6)]),
@@ -896,7 +901,7 @@ def hover_car():
              (0.0, [(8.6, 2.7), (10.4, 4.0), (10.0, 9.0), (8.0, 11.0)]),
              (12.0, [(8.8, 2.7), (11.2, 4.2), (10.8, 9.6), (8.4, 11.6)]),
              (21.0, [(8.6, 3.2), (11.0, 4.8), (10.6, 9.8), (8.4, 11.4)]),
-             (24.6, [(7.4, 4.6), (9.4, 5.6), (9.0, 9.0), (7.4, 10.2)])], ["deep", "deep", "cab", "cab", "cab"], bevel=0.6, shade=1)
+             (24.6, [(7.4, 4.6), (9.4, 5.6), (9.0, 9.0), (7.4, 10.2)])], ["deep", "deep", paint, paint, paint], bevel=0.6, shade=1)
 
     for side in (-1, 1):
         with s.at(scale=(side, 1, 1)):
@@ -905,11 +910,12 @@ def hover_car():
                 with s.at(x, y):
                     s.lathe([(3.4, 0), (4.4, 0.3), (4.4, 1.6), (4.9, 1.8), (4.9, 4.2), (4.4, 5.4)], 9, ["cyan", "cyan", "deep", "dark", "dark"], bevel=0)
                     with s.at(z=4.6):
-                        s.pod(rx, ry, rz, "cab", n=12, rings=3, square=0.35, low=0, bevel=0, shade=1)
+                        s.pod(rx, ry, rz, paint, n=12, rings=3, square=0.35, low=0, bevel=0, shade=1)
             # Checks along the door.
             with s.at(10.0, 0.6, 6.4), s.frame(*RIGHT):
-                s.box(13.0, 3.4, 1.0, "hull", bevel=0.3)
-                panes(s, [(-6.2 + 1.55 * k, -1.5 + 1.5 * ((k + j) % 2), -4.65 + 1.55 * k, 1.5 * ((k + j) % 2)) for k in range(8) for j in (0,)], "deep", 1.08)
+                s.box(13.0, 3.4, 1.0, "hull" if cab else "deep", bevel=0.3)
+                if cab:
+                    panes(s, [(-6.2 + 1.55 * k, -1.5 + 1.5 * ((k + j) % 2), -4.65 + 1.55 * k, 1.5 * ((k + j) % 2)) for k in range(8) for j in (0,)], "deep", 1.08)
             # Nozzles and the tail lights over them.
             with s.at(5.2, 23.6, 6.6), s.frame(*BACK):
                 s.lathe([(2.6, 0), (2.8, 2.4), (2.1, 2.6), (1.9, 1.6)], 8, ["dark", "dark", "steel"], bevel=0)
@@ -922,7 +928,7 @@ def hover_car():
         s.box(17.0, 2.4, 1.1, "deep", bevel=0.35)
         panes(s, [(-7.8, -0.65, 7.8, 0.65)], "magenta", 1.2)
     with s.at(0, 21.8, 15.2, pitch=-6):
-        s.box(21.5, 5.0, 1.3, "cab", top=(0.96, 0.8, 0, 0), bevel=0.45, foot=True)
+        s.box(21.5, 5.0, 1.3, paint, top=(0.96, 0.8, 0, 0), bevel=0.45, foot=True)
 
     # The canopy: a dome that is glass all round but for its pillars, its back and the crown its lamp stands on.
     def glass(f):
@@ -930,11 +936,12 @@ def hover_car():
         turn = math.degrees(math.atan2(abs(c.x) / 7.6, -(c.y - 0.4) / 13.6))  # 0 is dead ahead, 180 behind
         return c.z > 10.9 and (turn < 52 if c.z > 15.2 else turn < 58 or 72 < turn < 128)
     with repainted(s, glass, "glass"), s.at(0, 0.4, 9.0):
-        s.pod(7.6, 13.6, 7.4, "cab", n=18, rings=5, square=0.22, low=0, turn=10, bevel=0, shade=1)
-    with s.at(0, 3.0, 15.9):
-        s.box(8.0, 3.6, 1.3, "dark", bevel=0.35)
-        with s.at(z=1.0):
-            s.box(6.2, 2.3, 1.7, "warm", top=(0.86, 0.7, 0, 0), bevel=0)
+        s.pod(7.6, 13.6, 7.4, paint, n=18, rings=5, square=0.22, low=0, turn=10, bevel=0, shade=1)
+    if cab:
+        with s.at(0, 3.0, 15.9):
+            s.box(8.0, 3.6, 1.3, "dark", bevel=0.35)
+            with s.at(z=1.0):
+                s.box(6.2, 2.3, 1.7, "warm", top=(0.86, 0.7, 0, 0), bevel=0)
 
     # The face: black glass down the nose, two lit eyes, a lit lip under it.
     with s.at(0, -19.4, 7.75, pitch=14.5):

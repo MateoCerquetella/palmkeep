@@ -17,6 +17,9 @@ struct LauncherView: View {
             }
         }
         .frame(width: Menu.width, height: Menu.height)
+        #if DEBUG
+        .opacity(outOfTheWay ? 0 : 1)
+        #endif
         #if targetEnvironment(simulator)
         .overlay(alignment: .bottomLeading) { KeepTextures().padding(48) }
         #endif
@@ -46,7 +49,6 @@ struct LauncherView: View {
             }
         }
         #if DEBUG
-        .opacity(outOfTheWay ? 0 : 1)
         .task { await enterForDemo() }
         #endif
     }
