@@ -150,12 +150,12 @@ enum Art {
         for child in entity.children { unlit(child, tint: tint) }
     }
 
-    /// Every material with a picture on it, of every model.
-    static func texturedMaterials() -> [PhysicallyBasedMaterial] {
-        var found: [PhysicallyBasedMaterial] = []
+    /// The pictures every model wears.
+    static func pictures() -> [TextureResource] {
+        var found: [TextureResource] = []
         func collect(_ entity: Entity) {
             let materials = entity.components[ModelComponent.self]?.materials ?? []
-            found += materials.compactMap { $0 as? PhysicallyBasedMaterial }.filter { $0.baseColor.texture != nil }
+            found += materials.compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
             entity.children.forEach(collect)
         }
         names.compactMap { templates[$0] }.forEach(collect)

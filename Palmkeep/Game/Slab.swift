@@ -64,7 +64,8 @@ enum Slab {
             m.roughness = .init(scale: 1, texture: .init(skin.roughness))
             m.normal = .init(texture: .init(skin.normal))
             if let glow = skin.glow {
-                m.emissiveColor = .init(color: .white, texture: .init(glow))
+                // Only the picture: a colour is added to it, and white lit up the whole floor.
+                m.emissiveColor = .init(texture: .init(glow))
                 m.emissiveIntensity = 1
             }
         } else {

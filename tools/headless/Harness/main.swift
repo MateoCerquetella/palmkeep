@@ -757,7 +757,7 @@ func warmUpChecks() {
     let keeper = TextureKeeper()
     func kept() -> [TextureResource] {
         keeper.root.children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
-            .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
+            .compactMap { ($0 as? UnlitMaterial)?.color.texture?.resource }
     }
     check(paints.count == 3 && kept().count == 2 && paints.prefix(2).allSatisfy { paint in kept().contains { $0 === paint } },
           "every model's texture is kept alive, once each (\(kept().count))")

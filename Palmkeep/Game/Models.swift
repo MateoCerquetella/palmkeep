@@ -656,10 +656,9 @@ extension UIColor {
     }
 }
 
-/// Every picture the models and effects wear, each on a piece a tenth of a millimetre across, for a scene to draw all the
-/// time, from the moment it's loaded. The simulator drops a texture that nothing has drawn for a few seconds and it comes
-/// back black: a rock after its throw, every robot in a second fight, every explosion. So it has to stay in view, with
-/// nothing in front of it. (The deck has its own way: `Slab.loadTextures`.)
+/// Every picture the models and effects wear, each on a card of its own that is drawn all the time, from the moment it's
+/// loaded. The simulator drops a picture no pixel has asked for in a few seconds, and it comes back black. So the cards are a few
+/// pixels wide, side by side, and too faint to see.
 @MainActor
 final class TextureKeeper {
     let root = Entity()
@@ -668,7 +667,7 @@ final class TextureKeeper {
 
     init() {
         root.name = "textureKeeper"
-        root.scale = SIMD3<Float>(repeating: 1e-4)
+        root.scale = SIMD3<Float>(repeating: 0.0015)
         feed()
     }
 
@@ -677,27 +676,30 @@ final class TextureKeeper {
         let now = Art.loadedCount + Sprites.loadedCount
         guard now != loaded else { return }
         loaded = now
-        for material in Art.texturedMaterials() {
-            guard let picture = material.baseColor.texture?.resource, held.insert(ObjectIdentifier(picture)).inserted else { continue }
-            hold(Models.box(1, 1, 1), material)
+        let faint: Float = 0.002
+        let (colors, opacities) = Sprites.pictures
+        for picture in Art.pictures() + colors {
+            hold(picture, .init(tint: .black, texture: .init(picture)), opacity: .init(scale: faint))
         }
-        for sample in Sprites.samples(everyFrame: false) where held.insert(ObjectIdentifier(sample.mesh)).inserted {
-            hold(sample.mesh, sample.material)
-        }
+        for picture in opacities { hold(picture, .init(tint: .black), opacity: .init(scale: faint, texture: .init(picture))) }
     }
 
-    /// Side by side: what's behind another piece isn't drawn.
-    private func hold(_ mesh: MeshResource, _ material: any RealityKit.Material) {
+    private func hold(_ picture: TextureResource, _ color: UnlitMaterial.BaseColor, opacity: PhysicallyBasedMaterial.Opacity) {
+        guard held.insert(ObjectIdentifier(picture)).inserted else { return }
+        var material = UnlitMaterial(applyPostProcessToneMap: false)
+        material.color = color
+        material.blending = .transparent(opacity: opacity)
         let k = root.children.count
-        Models.add(root, mesh, material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
+        Models.add(root, Sprites.card(.glow, frame: 0), material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
     }
 
-    /// A metre away, a little to the left of where you look. (An `AnchorEntity(.head)` never showed in the simulator.)
+    /// Nearer than the board and above your line of sight, so nothing covers them. (An `AnchorEntity(.head)` never showed in the
+    /// simulator.)
     func follow(eye: SIMD3<Float>, look: SIMD3<Float>) {
         let across = simd_cross(look, SIMD3<Float>(0, 1, 0))
         guard simd_length(across) > 1e-3 else { return }
         let x = simd_normalize(across), y = simd_cross(x, look)
-        root.position = eye + look - x * 0.3 - y * 0.05
+        root.position = eye + look * 0.4 - x * 0.12 + y * 0.08
         root.orientation = basisRotation(x: x, y: y, z: -look)
     }
 }

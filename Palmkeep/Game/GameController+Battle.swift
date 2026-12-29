@@ -124,7 +124,7 @@ extension GameController {
             for mesh in [Models.box(1, 1, 3), Models.box(1, 0.6, 1.2), Models.box(0.0008, 0.0008, 1)] {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
-            for sample in Sprites.samples(everyFrame: true) { Models.add(rack, sample.mesh, sample.material, at: .zero) }
+            for sample in Sprites.samples() { Models.add(rack, sample.mesh, sample.material, at: .zero) }
             // And the pieces themselves, ready in the pool: cards, sparks and scrap.
             effects.stock(cards: 50, [(Models.box(1, 1, 3), 40), (Models.box(1, 0.6, 1.2), 20)])
             for team in [Team.player, .enemy] {
