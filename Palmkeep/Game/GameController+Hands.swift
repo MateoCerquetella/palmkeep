@@ -224,7 +224,6 @@ extension GameController {
             let impact = max(0, -c.velocity.y)
             let hurt = flickDamage * (0.6 + impact)
             c.velocity = .zero
-            c.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
             c.stun = 0.7
             c.squash = Combatant.squashTime
             setState(c, .stunned)

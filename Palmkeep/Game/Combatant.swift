@@ -267,24 +267,40 @@ final class Combatant {
         // robots and all the buildings stand still most frames.
         let scale = SIMD3<Float>(s * wide, s * tall, s * wide)
         if visual.scale != scale { visual.scale = scale }
-        if role == .unit {
-            if isFlying && state != .airborne && state != .falling {
-                // Ships (no clips) are modelled round their middle: that flies where shots aim.
-                visual.position.y = (puppet == nil ? aimPoint.y - position.y : 0.012) + sin(age * 3 + walkPhase) * 0.003
-            }
-        }
-        if state == .airborne || state == .falling {
-            visual.orientation = simd_quatf(angle: simd_length(spin) * age, axis: simd_length(spin) > 0 ? simd_normalize(spin) : SIMD3<Float>(1, 0, 0))
-        } else if role == .unit && isFlying && puppet == nil {
-            // A ship with no clips banks and pitches a little as it flies.
-            let roll = sin(age * 1.7 + walkPhase) * 0.12
-            let pitch: Float = state == .moving ? 0.1 : 0.03 * sin(age * 2.3)
-            visual.orientation = simd_quatf(angle: roll, axis: SIMD3<Float>(0, 0, 1)) * simd_quatf(angle: pitch, axis: SIMD3<Float>(1, 0, 0))
-            for (i, fan) in fans.enumerated() where state != .stunned { fan.orientation = yawRotation(age * (i == 0 ? 24 : -24)) }
-        } else if role == .unit && visual.orientation.vector != Combatant.upright.vector {
-            visual.orientation = Combatant.upright
-        }
+        if role == .unit { balance(dt: dt) }
         animate(dt: dt)
+    }
+
+    /// Which way up a robot is, and how high it hovers.
+    private func balance(dt: Float) {
+        let middle = SIMD3<Float>(0, aimPoint.y - position.y, 0)
+        // Ships (no clips) are modelled round their middle: that flies where shots aim.
+        let hover = SIMD3<Float>(0, isFlying ? (puppet == nil ? middle.y : 0.012) + sin(age * 3 + walkPhase) * 0.003 : 0, 0)
+        let isShip = isFlying && puppet == nil
+        if isShip && state != .stunned {
+            for (i, fan) in fans.enumerated() { fan.orientation = yawRotation(age * (i == 0 ? 24 : -24)) }
+        }
+        // On the rope it leans as it pulls (GameController.updateHook).
+        if let phase = hook?.phase, [.tug, .zip, .mantle].contains(phase) { return }
+        var way = Combatant.upright
+        if state == .airborne || state == .falling {
+            // It tumbles.
+            let rate = simd_length(spin)
+            way = simd_quatf(angle: rate * age, axis: rate > 0 ? spin / rate : SIMD3<Float>(1, 0, 0))
+        } else {
+            // A ship banks and pitches a little as it flies.
+            if isShip {
+                way = simd_quatf(angle: sin(age * 1.7 + walkPhase) * 0.12, axis: SIMD3<Float>(0, 0, 1))
+                    * simd_quatf(angle: state == .moving ? 0.1 : 0.03 * sin(age * 2.3), axis: SIMD3<Float>(1, 0, 0))
+            }
+            // Not at once: a robot that lands rolls back onto its feet.
+            let left = simd_slerp(visual.orientation, way, 1 - exp(-20 * dt))
+            if abs((left.inverse * way).real) < 0.99999 { way = left }
+        }
+        // It turns about its middle, not its feet. (Most stand still most of the time: nothing to write.)
+        let at = middle - way.act(middle - hover)
+        if visual.orientation.vector != way.vector { visual.orientation = way }
+        if visual.position != at { visual.position = at }
     }
 
     private func animate(dt: Float) {

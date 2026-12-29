@@ -666,7 +666,8 @@ extension GameController {
         for c in combatants where c.state == .airborne || c.state == .falling {
             if c.state == .airborne && Layout.inBounds(c.position) {
                 c.position.y = 0
-                c.visual.orientation = yawRotation(0)
+                c.visual.orientation = Combatant.upright
+                c.visual.position = .zero
             } else {
                 c.state = .dead
                 c.entity.removeFromParent()

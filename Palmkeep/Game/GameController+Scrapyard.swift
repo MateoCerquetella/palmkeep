@@ -95,7 +95,6 @@ extension GameController {
         c.toughFall = false
         c.survivedFall = true
         c.velocity = .zero
-        c.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
         if c.position.y < lipY - 0.002 {
             // On the floor: to the foot of the table's nearest edge.
             let edge = tableEdge(near: c.position)
@@ -241,7 +240,7 @@ extension GameController {
             let eased = k * k * (3 - 2 * k)
             let top = hook.anchor.y - 0.032 * c.stats.scale
             c.position.y = hook.base.y + (top - hook.base.y) * eased
-            c.visual.orientation = simd_quatf(angle: -0.3, axis: SIMD3<Float>(1, 0, 0))
+            c.visual.orientation = simd_quatf(angle: -0.3 * min(1, hook.time / 0.15), axis: SIMD3<Float>(1, 0, 0))
             span(hook.cable, from: hand(of: c), to: hook.anchor)
             if k >= 1 {
                 hook.phase = .mantle
@@ -254,7 +253,7 @@ extension GameController {
             let to = SIMD3<Float>(hook.anchor.x, lipY, hook.anchor.z) + hook.inward * 0.012
             c.position = from * (1 - k) + to * k + SIMD3<Float>(0, 0.04 * c.stats.scale * sin(k * .pi * 0.5) * (1 - k * 0.5), 0)
             if k >= 1 { c.position.y = lipY }
-            c.visual.orientation = simd_quatf(angle: 0.4 * sin(k * .pi), axis: SIMD3<Float>(1, 0, 0))
+            c.visual.orientation = simd_quatf(angle: 0.4 * sin(k * .pi) - 0.3 * max(0, 1 - 3 * k), axis: SIMD3<Float>(1, 0, 0))
             // The cable reels back into the robot's arm.
             let reel = hook.anchor * (1 - k) + hand(of: c) * k
             place(hook.claw, at: reel, pointing: hook.inward)
@@ -272,7 +271,6 @@ extension GameController {
     func stowHook(_ c: Combatant) {
         c.hook?.root.removeFromParent()
         c.hook = nil
-        c.visual.orientation = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
     }
 
     /// Points the claw's tip (+Y) along `dir`, at `p`.
