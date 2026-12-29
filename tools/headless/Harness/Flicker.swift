@@ -95,7 +95,7 @@ func flickerChecks() {
         return c
     }
     let weak = overTheEdge(tough: false)
-    for _ in 0..<Int(4 / dt) where weak.isAlive { w.step() }
+    for _ in 0..<Int(4 / dt) where weak.state != .dead { w.step() }
     func plates() -> [Entity] { g.effects.root.children.filter { $0.isEnabled && $0.components[ModelComponent.self]?.mesh.kind == "scrap" } }
     w.idle(0.3)
     let pieces = plates()
@@ -112,7 +112,7 @@ func flickerChecks() {
     check(plates().allSatisfy { !g.inPit($0.position) || $0.position.y < -0.1 }, "and over a hole they fall in")
     let back = overTheEdge(tough: true)
     var cable = false
-    for _ in 0..<Int(12 / dt) where back.isAlive {
+    for _ in 0..<Int(12 / dt) where back.state != .dead {
         w.step()
         cable = cable || back.hook?.cable.isEnabled == true
         if cable && back.hook == nil { break }

@@ -286,7 +286,8 @@ extension GameController {
             let rho = r * (1.85 - 0.9 * fall)
             let theta = phase * 2 * .pi * 2.3 - p * 2.6 - age * 0.4 * rate
             mote.position = SIMD3<Float>(cos(theta) * rho, sin(theta) * rho, 0.0025)
-            mote.scale = SIMD3<Float>(repeating: max(0.0001, r * 0.3 * (1 - 0.8 * fall)))
+            // Out of nothing at the edge, and into nothing at the end.
+            mote.scale = SIMD3<Float>(repeating: max(0.0001, r * 0.3 * (1 - 0.8 * fall) * min(1, p * 8, (1 - p) * 8)))
         }
     }
 
