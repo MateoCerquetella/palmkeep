@@ -380,6 +380,7 @@ func grabChecks() {
     // goes along with what ARKit learns after that until you touch it.
     GameController.autoPlaces = true
     defer { GameController.autoPlaces = false }
+    w.neverSized() // your hands did, above, and a size you gave it stays
     g.resetToPlacement()
     let id = UUID()
     func onTable(_ t: TableSurface) -> Bool {
