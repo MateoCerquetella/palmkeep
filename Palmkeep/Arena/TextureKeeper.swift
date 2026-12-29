@@ -13,6 +13,7 @@ final class TextureKeeper {
     private var loaded = 0
     private var models: Set<String> = []
     private var effects = false
+    private var twitch: Float = 0.0005
 
     init() {
         root.name = "textureKeeper"
@@ -48,10 +49,12 @@ final class TextureKeeper {
         }
     }
 
-    /// Into the top left corner of the simulator's picture (54 degrees high): a close-up leaves the board's edge out.
+    /// Into the top left corner of the simulator's picture (54 degrees high): a close-up leaves the board's edge out. It never
+    /// quite stands still there: while nothing at all moves the simulator draws no new frame, and `simctl io screenshot` waits for one.
     func stay(inSightOf viewer: (eye: SIMD3<Float>, look: SIMD3<Float>)) {
         let ahead = simd_normalize(viewer.look.flat), up = SIMD3<Float>(0, 1, 0)
-        root.setPosition(viewer.eye + (ahead - simd_cross(ahead, up) * 0.84 + up * 0.47) * 0.25, relativeTo: nil)
+        twitch = -twitch
+        root.setPosition(viewer.eye + (ahead - simd_cross(ahead, up) * 0.84 + up * (0.47 + twitch)) * 0.25, relativeTo: nil)
         root.setOrientation(yawRotation(atan2(-ahead.x, -ahead.z)), relativeTo: nil)
         root.setScale(SIMD3<Float>(repeating: 5e-5), relativeTo: nil)
     }
