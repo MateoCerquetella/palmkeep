@@ -273,6 +273,11 @@ def siege(v):
     Lens(eye, eye + Vector((0, 10, 0.0)), 38).focus((0, 0, 0.9), 0.9)
 
 
+def title(v):
+    import the_palm
+    the_palm.title(v)
+
+
 def lab(v):
     """Hold on, this may tickle."""
     rc.set_air(stops=((0.0, (0.003, 0.003, 0.006)), (0.42, (0.005, 0.009, 0.018)), (0.72, (0.007, 0.013, 0.027)), (1.0, (0.003, 0.004, 0.011))),
@@ -388,13 +393,14 @@ def lab(v):
 
 STAGE, LENS = (2560, 1600), 64.0          # 40 mm on a frame 36 mm wide
 EYE = Vector((0, 0, 0.40))                # chest height, looking level
+LEVEL = 0.48                              # where the horizon is, from the top of the picture
 SPOT = Vector((0.64, 2.96, 0))            # where the menu's own robot stands, 1 tall: feet at 72 percent of the height, x at 74
 
 
 def seen(x, y, far):
     """The point that is seen at (x, y), 0-1 from the top left, this far into a stage."""
     f = LENS / 36
-    return Vector(((x - 0.5) * 1.6 / f * far, far, EYE.z - (y - 0.48) / f * far))
+    return Vector(((x - 0.5) * 1.6 / f * far, far, EYE.z - (y - LEVEL) / f * far))
 
 
 def ground(x, far):
@@ -404,28 +410,39 @@ def ground(x, far):
 def behind(p):
     """Whether a point is in the patch the menu's robot stands before: nothing small goes there."""
     f = LENS / 36
-    return 0.625 < 0.5 + p.x / p.y * f / 1.6 < 0.815 and 0.26 < 0.48 - (p.z - EYE.z) / p.y * f < 0.62
+    return 0.625 < 0.5 + p.x / p.y * f / 1.6 < 0.815 and 0.26 < LEVEL - (p.z - EYE.z) / p.y * f < 0.62
 
 
-def stage_camera(stop=3.0):
-    lens = Lens(EYE, EYE + Vector((0, 10, 0)), LENS).focus(SPOT, stop)
-    lens.data.shift_y = -0.02             # the horizon is at 48 percent of the height
+def look_from(eye=Vector((0, 0, 0.40)), lens=64.0, level=0.48):
+    """Where a picture is taken from, still looking level along +Y. Without arguments, where the menu's stages are."""
+    global EYE, LENS, LEVEL
+    EYE, LENS, LEVEL = eye, lens, level
+
+
+def stage_camera(stop=3.0, sharp=None):
+    lens = Lens(EYE, EYE + Vector((0, 10, 0)), LENS).focus(sharp or SPOT, stop)
+    lens.data.shift_y = LEVEL - 0.5
     return lens
 
 
 class Sky(rc.Air):
-    """The air of a stage. It is painted where it's seen, 0-1 from the bottom left, but by direction: puddles mirror it too."""
+    """The air of a stage. It is painted where it's seen, 0-1 from the bottom left, but by direction: puddles mirror it too.
+    cloudy: how much darker and brighter its clouds are than the air between them."""
+
+    def __init__(self, cloudy=(0.62, 1.38), **kw):
+        super().__init__(**kw)
+        self.cloudy = cloudy
 
     def colour(self, s):
         way = s.add("SeparateXYZ", {0: s.add("NewGeometry", out="Incoming")}, out=0).node.outputs
         x = s.math("ADD", 0.5, s.math("MULTIPLY", s.math("DIVIDE", way[0], way[1]), LENS / 36 / 1.6))
-        y = s.math("ADD", 0.52, s.math("MULTIPLY", s.math("DIVIDE", way[2], way[1]), LENS / 36))
+        y = s.math("ADD", 1 - LEVEL, s.math("MULTIPLY", s.math("DIVIDE", way[2], way[1]), LENS / 36))
         out = tuple(self.stops[0][1])
         for (h0, _), (h1, c) in zip(self.stops, self.stops[1:]):
             out = s.mix(s.span(y, h0, h1), out, tuple(c))
         wide = s.add("CombineXYZ", {0: s.math("MULTIPLY", x, 1.6), 1: s.math("MULTIPLY", y, 1.7), 2: self.seed})
         cloud = s.add("TexNoise", {"Vector": wide, "Scale": 2.6, "Detail": 7.0, "Roughness": 0.56, "Distortion": 0.5}, noise_dimensions="3D")
-        k = s.span(cloud, 0.25, 0.75, 0.62, 1.38)
+        k = s.span(cloud, 0.25, 0.75, *self.cloudy)
         out = s.mix(1.0, out, s.add("CombineXYZ", {0: k, 1: k, 2: k}), "MULTIPLY")
         for gx, gy, across, up, c, *ragged in self.glows:
             dx, dy = (s.math("DIVIDE", s.math("SUBTRACT", a, b), wide_) for a, b, wide_ in ((x, gx, across), (y, gy, up)))
@@ -765,6 +782,23 @@ def traffic(lanes, seed=5):
         rc.ribbons("Cars", items, look)
 
 
+def moon(at, r, veil=(0.06, 0.93), torn=2.4):
+    """Big and orange, its foot in the city's haze. veil: how much of it is hidden, top and bottom; torn: how ragged that is."""
+    def look(s):
+        here = s.add("TexCoord", out="Object")
+        z = s.add("SeparateXYZ", {0: here}, out=2)
+        seas = s.span(s.noise(here, 1.5, 5), 0.42, 0.64)
+        for scale, deep in ((3.2, 0.16), (7.5, 0.10)):      # craters, every one its own size: a dark floor and a bright rim
+            pit = s.add("TexVoronoi", {"Vector": here, "Scale": scale}, out="Distance").node.outputs
+            q = s.math("DIVIDE", pit["Distance"], s.span(pit["Color"], 0.2, 0.9, 0.06, 0.30))
+            seas = s.math("ADD", seas, s.math("MULTIPLY", s.math("SUBTRACT", s.span(q, 0.95, 0.55), s.math("SUBTRACT", s.span(q, 0.75, 1.0), s.span(q, 1.0, 1.5))), deep))
+        face = s.mix(1.0, s.mix(seas, (1.0, 0.50, 0.21), (0.60, 0.22, 0.10)), s.mix(s.span(z, -1.0, 0.6), (0.85, 0.42, 0.50), (1.0, 1.0, 1.0)), "MULTIPLY")
+        cloud = s.noise(here, 2.2, 6, stretch=(0.55, 1.0, 3.2))
+        f = s.span(s.math("ADD", z, s.math("MULTIPLY", s.math("SUBTRACT", cloud, 0.5), torn)), 0.45, -1.15, *veil)
+        return s.add("MixShader", {0: f, 1: s.add("Emission", {"Color": face, "Strength": 1.9}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
+    return ball(at, r, material("Moon", look), n=96)
+
+
 def span_bridge(n):
     """The arena's own bridge, n of them in a row along +X, on an arch of trusses."""
     import own_depths
@@ -823,16 +857,7 @@ def heights(v):
             glows=((0.735, 0.62, 0.15, 0.19, (0.56, 0.17, 0.12), 0.3), (0.73, 0.49, 0.32, 0.10, (0.26, 0.050, 0.30), 0.5), (0.50, 0.47, 0.24, 0.09, (0.010, 0.080, 0.22), 0.5)),
             density=0.0105, start=9.0, fill=(0.22, 0.20, 0.55), light=0.15, seed=23.0)
     rng = random.Random(8)
-
-    def moon(s):
-        at = s.add("TexCoord", out="Object")
-        z = s.add("SeparateXYZ", {0: at}, out=2)
-        seas = s.span(s.noise(at, 1.5, 5), 0.42, 0.64)
-        face = s.mix(1.0, s.mix(seas, (1.0, 0.50, 0.21), (0.60, 0.22, 0.10)), s.mix(s.span(z, -1.0, 0.6), (0.85, 0.42, 0.50), (1.0, 1.0, 1.0)), "MULTIPLY")
-        cloud = s.noise(at, 2.2, 6, stretch=(0.55, 1.0, 3.2))
-        veil = s.span(s.math("ADD", z, s.math("MULTIPLY", s.math("SUBTRACT", cloud, 0.5), 2.4)), 0.45, -1.15, 0.06, 0.93)
-        return s.add("MixShader", {0: veil, 1: s.add("Emission", {"Color": face, "Strength": 1.9}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
-    ball(seen(0.735, 0.335, 360), 0.185 * 360 * 36 / LENS, material("Moon", moon), n=96)
+    moon(seen(0.735, 0.335, 360), 0.185 * 360 * 36 / LENS)
 
     dim, lit = [], []
     for spot in ((3, 0.09, -0.10, 40, 10), (1, 0.215, 0.04, 58, 30), (5, 0.33, 0.15, 74, 0), (2, 0.40, 0.10, 90, 20)):
@@ -1152,13 +1177,15 @@ def graded(img, calm, bloom=0.10, vignette=0.40, vivid=1.0, lift=(0.0016, 0.0010
 POSTER = (840, 1200)
 FOOT = {"bottom": (0.56, 0.84, 0.86)}
 MENU = {"left": (0.58, 0.32, 0.87), "top": (0.17, 0.02, 0.62), "bottom": (0.70, 0.90, 0.80)}
-PICTURES = {"key-docks": (docks, STAGE, MENU | {"left": (0.58, 0.32, 0.77), "bottom": (0.69, 0.87, 0.83)}),
+PICTURES = {"title": (title, STAGE, {"bottom": (0.70, 1.0, 0.45)}),
+            "key-docks": (docks, STAGE, MENU | {"left": (0.58, 0.32, 0.77), "bottom": (0.69, 0.87, 0.83)}),
             "key-heights": (heights, STAGE, MENU), "key-core": (core, STAGE, MENU), "key-boss": (boss, STAGE, {"bottom": (0.72, 0.88, 0.88)}),
             "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, {"bottom": (0.62, 0.82, 0.93), "top": (0.22, 0.0, 0.55)}), "poster-lab": (lab, POSTER, {"bottom": (0.63, 0.82, 0.92)})}
 SHOTS = {"draft": (0.42, 1, 28), "half": (0.75, 1, 64), "final": (1.0, 1, 192), "best": (2.0, 2, 72), "stage": (1.0, 1, 128)}     # how big it's rendered, how much that's shrunk, samples
 
 
 def fresh(size):
+    look_from()
     rc.MODELS.clear()
     rc.STUDIO.clear()
     rc.SIZE = size

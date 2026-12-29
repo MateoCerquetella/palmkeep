@@ -56,14 +56,18 @@ def shockbot():
             s.plate(9.15, 9.15, 9.15, 0.6, "light", across=(a - 3, a + 3), up=(-33, 33), n=1, rings=4, bevel=0)
         for a in (64, 78, 92, 106, -64, -78):
             s.plate(9.1, 9.1, 9.1, 0.6, "copper", across=(a - 2.2, a + 2.2), up=(-36, 36), n=1, rings=4, bevel=0)
-    with s.frame(*FRONT):  # the eye, behind glass
-        s.lathe([(6.5, 5.6), (6.3, 6.5), (5.6, 7.1), (5.1, 6.9), (4.75, 7.3), (4.25, 7.7), (3.65, 8.1), (2.0, 8.65), (0, 8.85)], 20,
-                ["steel", "steel", "dark", "glass", "light", "glass", "light", "light"], bevel=0)
-    with s.at(0, 6.5, 0), s.frame(*own_city.BACK):  # the socket it charges through
-        s.lathe([(4.7, 0), (4.5, 1.2), (3.9, 1.7), (3.3, 1.3), (2.2, 1.3), (1.9, 1.8), (0, 1.8)], 12, ["steel", "steel", "steel", "dark", "dark", "copper"], bevel=0)
+    with s.frame(*FRONT):  # the eye: a slotted iris, a pupil and the spark in it
+        s.lathe([(6.5, 5.6), (6.3, 6.6), (5.7, 7.15), (5.25, 7.35), (4.9, 7.6), (4.25, 8.1), (2.1, 8.95), (1.95, 8.8), (0, 9.05)], 28,
+                ["steel", "steel", "steel", "dark", "glass", "light", "dark", "glass"], bevel=0)
+        for _ in s.around(8, start=22.5):
+            s.bar((4.3, 0, 8.09), (2.05, 0, 8.98), 0.34, 0.1, "dark", up=(0.35, 0, 1), bevel=0)
+        with s.at(-0.72, 0.76, 8.9):
+            s.prism(8, 0.42, 0.25, "light", bevel=0)
+    with s.at(0, 7.4, 0), s.frame(*own_city.BACK):  # the socket it charges through
+        s.lathe([(4.7, 0), (4.5, 1.2), (3.9, 1.7), (3.3, 1.3), (2.2, 1.35), (1.9, 1.8), (0, 1.8)], 20, ["steel", "steel", "steel", "dark", "copper", "light"], bevel=0)
     for side in (-1, 1):  # the axle's hubs, each with a fin swept back
         with s.at(scale=(side, 1, 1)), s.frame(*own_city.RIGHT):
-            s.lathe([(5.9, 5.8), (6.3, 7.0), (6.3, 8.2), (5.5, 9.0), (4.8, 9.0), (4.4, 8.4), (2.3, 8.4), (2.0, 9.3), (0, 9.5)], 16,
+            s.lathe([(5.9, 5.8), (6.3, 7.0), (6.3, 8.2), (5.5, 9.0), (4.8, 9.0), (4.4, 8.4), (2.3, 8.4), (2.0, 9.3), (0, 9.5)], 20,
                     ["dark", "grey", "hull", "accent", "dark", "dark", "steel", "light"], bevel=0)
             for _ in s.around(3, start=90):
                 s.bolt(3.35, 0, 8.4, r=0.6, h=0.35)

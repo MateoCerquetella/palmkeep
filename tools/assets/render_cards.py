@@ -357,20 +357,21 @@ def grown(rgb, k):
     return tuple(c * k for c in rgb)
 
 
-def body(size=1.0, dim=1.0, wet=0.0):
-    """Painted armour, bare metal, black glass: whatever the face says it is. Worn bright along its edges, dirt in its corners."""
+def body(size=1.0, dim=1.0, wet=0.0, grain=1.0, wear=1.0):
+    """Painted armour, bare metal, black glass: whatever the face says it is. Worn bright along its edges, dirt in its corners.
+    grain: how much finer its marks are (what's huge has small ones); wear: how much of its edges is bare."""
     def build(s):
         at = s.add("VectorMath", {0: s.add("TexCoord", out="Object"), 3: 0.001}, operation="SCALE")   # model space, metres: the bake's own
         paint = s.add("Attribute", attribute_name="tint")
         stuff = s.add("SeparateXYZ", {0: s.add("Attribute", attribute_name="stuff", out="Vector")}, out=0).node.outputs
         chip = s.add("Attribute", attribute_name="chip", out="Fac")
         near = s.add("AmbientOcclusion", {"Distance": 5.0 * K * size}, out="AO", samples=4)
-        mottle, fine = s.noise(at, 110, 4), s.noise(at, 700, 4)
-        drips = s.noise(at, 330, 3, stretch=(1.0, 1.0, 0.16))
+        mottle, fine = s.noise(at, 110 * grain, 4), s.noise(at, 700 * grain, 4)
+        drips = s.noise(at, 330 * grain, 3, stretch=(1.0, 1.0, 0.16))
         col = s.mix(s.math("MULTIPLY", s.span(mottle, 0.42, 0.72), 0.16), paint, s.mix(1.0, paint, (0.62, 0.62, 0.68), "MULTIPLY"))
         dirt = s.math("MULTIPLY", s.span(near, 0.80, 0.25), s.span(drips, 0.30, 0.62), clamp=True)
         col = s.mix(s.math("MULTIPLY", dirt, 0.75), col, s.mix(1.0, col, (0.25, 0.23, 0.24), "MULTIPLY"))
-        worn = s.math("MULTIPLY", chip, s.span(s.noise(at, 480, 4), 0.42, 0.60), clamp=True)
+        worn = s.math("MULTIPLY", s.math("MULTIPLY", chip, wear), s.span(s.noise(at, 480 * grain, 4), 0.42, 0.60), clamp=True)
         col = s.mix(s.math("MULTIPLY", worn, 0.75), col, (0.74, 0.75, 0.77))
         if dim != 1.0:
             col = s.mix(1.0, col, (dim, dim, dim), "MULTIPLY")
@@ -403,9 +404,9 @@ def emitter(name, rgb, strength):
     return material(name, lambda s: AIR.over(s, s.add("Emission", {"Color": (*rgb, 1), "Strength": strength})))
 
 
-def wardrobe(side=CYAN, size=1.0, dim=1.0, glow=1.0, wet=0.0, neon=1.0, hacked=None):
+def wardrobe(side=CYAN, size=1.0, dim=1.0, glow=1.0, wet=0.0, neon=1.0, hacked=None, grain=1.0, wear=1.0):
     """A model's materials, in slot_of's order."""
-    return [body(size, dim, wet), glowing("Accent", grown(side, 0.62), side, 0.55 * glow, hacked=hacked),
+    return [body(size, dim, wet, grain, wear), glowing("Accent", grown(side, 0.62), side, 0.55 * glow, hacked=hacked),
             glowing("Light", (0.01, 0.01, 0.01), tuple(min(1.0, c * 1.05 + 0.04) for c in side), 7.0 * glow, hacked=hacked),
             glowing("Gold", (0.6, 0.3, 0.05), (1.0, 0.55, 0.10), 3.0 * glow)] \
         + [emitter("Neon" + n, rgb, 2.6 * neon) for n, rgb in zip(NEON, ((0.08, 0.62, 0.90), (0.90, 0.09, 0.58), (1.0, 0.60, 0.24)))]
