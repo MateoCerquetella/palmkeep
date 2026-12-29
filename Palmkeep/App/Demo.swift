@@ -263,8 +263,8 @@ enum Demo {
         game.tracking.injectHandsAuthorized(false)
     }
 
-    /// The slingshot drawn back between finger and thumb (nobody's: a hand that size would hide it), on a robot, then its rock
-    /// landing.
+    /// The slingshot drawn back between finger and thumb (nobody's: a hand that size would hide it), on a robot, then its
+    /// shockbot landing.
     private static func slingShots(_ game: GameController) async {
         guard let board = game.board,
               let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, -0.02), cardLevel: 1).first else { return }
@@ -282,11 +282,11 @@ enum Demo {
         await hold(back, closed: true, for: 0.4)
         await shot("3d-slingshot", game)
         await hold(back, closed: false, for: 0.1)
-        for _ in 0..<40 where game.stats.rocks > 0 && game.sling?.rocks.contains(where: { $0.place == .air }) == true {
+        for _ in 0..<40 where game.stats.shockbots > 0 && game.sling?.bots.contains(where: { $0.place == .air }) == true {
             try? await Task.sleep(for: .seconds(0.02))
         }
         try? await Task.sleep(for: .seconds(0.06))
-        await shot("3e-rock-lands", game)
+        await shot("3e-shockbot-lands", game)
         lend(to: game)
     }
 
@@ -400,7 +400,7 @@ enum Demo {
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.tapFlick(robot) }
         await wait(1.6, game)
         await shot("tut-sling", game)
-        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.shootRock(at: robot) }
+        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.shootBot(at: robot) }
         await wait(1.2, game)
         await shot("tut-core", game)
         print("PALMKEEP_SHOT done")

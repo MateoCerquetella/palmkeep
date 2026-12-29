@@ -5,16 +5,21 @@ import RealityKit
 enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
-    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, rockPick, rockHit
-    case slingStretch, slingShot, crawlerSkitter, crawlerLatch, crawlerBite
+    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
+    case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
+    /// The robots' voices: landing (yours, a big one of yours, theirs), thrown in the air, and losing power.
+    case botReady, botHeavy, foeReady, botYelp1, botYelp2, botYelp3, botDown
 
     /// Per-sound loudness trim, in decibels.
     var gain: Double {
         switch self {
         case .laser, .hit: return -14
         case .punch, .flame, .cannon: return -9
-        case .countdown, .click, .coin, .cardLift, .rockPick, .slingStretch, .crawlerSkitter, .crawlerBite: return -8
-        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom: return -3
+        case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite: return -8
+        case .shockCrackle: return -12
+        case .botHeavy, .botDown: return -10
+        case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3: return -7
+        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom, .shockHit: return -3
         default: return -5
         }
     }
@@ -24,9 +29,21 @@ enum Sound: String, CaseIterable {
         switch self {
         case .laser, .hit: return 0.05
         case .punch, .explode, .flame, .cannon: return 0.07
+        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown: return 0.25
         default: return 0.02
         }
     }
+
+    /// Heard over and over in a fight, so no two are quite alike: how much faster or slower one can be.
+    var variety: Double {
+        switch self {
+        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter: return 0.07
+        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop: return 0.1
+        default: return 0
+        }
+    }
+
+    static var yelp: Sound { [.botYelp1, .botYelp2, .botYelp3].randomElement() ?? .botYelp1 }
 }
 
 /// Plays spatial one-shots from short-lived emitter entities placed where the action is.
@@ -144,6 +161,7 @@ final class SoundBank {
         emitter.position = position
         let controller = emitter.playAudio(resource)
         controller.gain = sound.gain
+        if sound.variety > 0 { controller.speed = .random(in: 1 - sound.variety...1 + sound.variety) }
         emitters.append((entity: emitter, expires: clock + 2.5, reuse: true))
     }
 

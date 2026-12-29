@@ -15,7 +15,7 @@ A fight takes 2 to 3 minutes.
 1. **The board finds your table.** Look at a table and the board lands on it. Drag a corner to resize it: the corner follows your fingers and the opposite one stays put. The bar moves it, the knob turns it, and with a pinch in each hand you can hold the whole thing. **Float** lifts it off the table, tilted toward you. Your next fight's board comes at the size you gave it; **Fit** makes the table itself the board again, edge to edge.
 2. **Play cards.** Pinch one off the tray and drop it on your half; a robot made of light shows where it will stand. Energy fills at 1 every 2.2 s, up to 10. Troops march on the nearest enemy tower, then the core. Take a tower and that lane's half of their side opens for your cards.
 3. **Flick.** Rest your middle finger on your thumb next to an enemy robot, then snap it out. The robot flies the way your finger went. Off the edge is a RING OUT (+1 energy), into its friends is a strike, and a hard landing still hurts. Hold the pose for 0.7 s first to charge it: a charged flick throws harder, breaks shields and stuns whoever is standing where it lands. You have 2 flicks, each back after 6 s. Heavy robots only stagger, unless they're at the edge of a hole.
-4. **Slingshot.** It stands on your core with three rocks a fight, and no more after that. Take the rock between thumb and index finger, pull it back and let go. Dots show its path and a ring where it comes down. Pulled all the way back it hits harder, goes through shields and leaves the board: after a sniper on your shelf or a breach in your wall.
+4. **Slingshot.** It stands on your core with three shockbots a fight, and no more after that. A shockbot is a little ball of a robot: it wakes when your fingers come near. Take it between thumb and index finger, pull it back and let go: it goes off in a burst of lightning where it lands. Dots show its path and a ring where it comes down. Pulled all the way back it hits harder, goes through shields and leaves the board: after a sniper on your shelf or a breach in your wall.
 5. **Stars.** One per tower, three for the core. Destroying the core wins at once. At 2:00, more stars wins. A tie goes to a minute of overtime with double energy, then to whoever has more base health left.
 
 Without hand tracking you can still play: look at a robot and pinch to flick it, look at the slingshot and pinch to shoot it.
@@ -23,7 +23,7 @@ Without hand tracking you can still play: look at a robot and pinch to flick it,
 ### What the Rogue AI does about you
 
 - **Crawlers** (from level 3). They climb over the edge of the board, run for your hand and jump on it. While one holds on, that hand can't flick, shoot or play cards. Shake it off, or swat, crush or flick it with the other hand. It burns out after 10 s.
-- **Wall breaches** (from level 2). A hole burns open in one of your real walls and robots come through it to the board. Pinch or touch it to seal it for one flick, or put a rock in it.
+- **Wall breaches** (from level 2). A hole burns open in one of your real walls and robots come through it to the board. Pinch or touch it to seal it for one flick, or put a shockbot in it.
 - **Snipers** (from the second district). One sets up on your own furniture and picks off your troops. Flick it off its perch or shoot it.
 - **Climbers** (from the second district). A robot you flick off the table falls to your real floor. Some survive, run back, hook the table's edge and climb up again.
 - **Drop pods** (third district). A hatch opens in your ceiling and a pod comes down on the red target. Bosses always arrive this way.
@@ -121,7 +121,7 @@ Palmkeep/
       +Cards      the hand, the tray, drag to play, the robot of light
       +Combat     spawning, targeting, attacks, damage, spells, what a building does when it falls
       +Hands      the flick, robots in the air, ring-outs
-      +Sling      the slingshot and its rocks
+      +Sling      the slingshot and its shockbots
       +Crawlers   the robots that climb on your hands
       +Pits       the gap and the shaft
       +Boss +Bombs +Buzzsaw +Drops +DropPod +Events +Hack +Mods +Traffic    one file per feature

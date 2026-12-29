@@ -12,7 +12,7 @@ downloaded meshes, no picture made by hand. Only the music and the typefaces are
 
 | Script | Makes |
 |---|---|
-| `own_models.py` | Rocks, crate; and runs `own_buildings`, `own_ships`, `own_props`, `own_city`, `own_depths` by name. Saves `palmkeep_models.blend` |
+| `own_models.py` | Shockbot, crate; and runs `own_buildings`, `own_ships`, `own_props`, `own_city`, `own_depths` by name. Saves `palmkeep_models.blend` |
 | `own_robots.py` | The robots: `robots_swarm` (Scrapper, Gunbot, Crawler, Drone), `robots_squad` (Trooper, Hazmat, Gunner), `robots_heavy` (Overlord, Crusher, Mech). Writes `Palmkeep/Game/ArtClips.swift` |
 | `own_arena.py` | The boards: `deck_*.jpg` for each floor, `BoardRim.usdz` |
 | `own_depths.py` | What's under the Heights and the Core. Lit once, in the bake, and drawn unlit |
@@ -28,7 +28,7 @@ Kits: `model_kit.py` (Shape, bake, export) and `rig_kit.py` (bones, clips). Each
     gh workflow run blender.yml --ref <branch> -f script=tools/assets/own_models.py -f vars="ONLY=Core" -f args="@OUT@"
     gh run download <run id> -n out -D <folder>
 
-`ONLY` is needed: without any `vars` the workflow builds one rock. The machine has 4 cores and no graphics card, so a
+`ONLY` is needed: without any `vars` the workflow builds one shockbot. The machine has 4 cores and no graphics card, so a
 round takes minutes: change several things at once, and run several jobs side by side. GitHub takes 5000 requests an
 hour from one account, so ask how a run is doing every 30 seconds at most, once for everybody.
 

@@ -1,6 +1,6 @@
 # Runs one of tools/assets' Blender scripts on GitHub's machines and keeps what it makes (models,
 # previews, film frames): every model here is built by a script, so no Blender is needed at home.
-#   gh workflow run blender.yml --ref <branch> -f script=tools/assets/own_models.py -f vars="ONLY=Rock1" -f args="@OUT@"
+#   gh workflow run blender.yml --ref <branch> -f script=tools/assets/own_models.py -f vars="ONLY=Shockbot" -f args="@OUT@"
 # @OUT@ is the folder that's kept (the artifact "out"), @REPO@ the checkout.
 name: Blender
 on:
@@ -42,7 +42,7 @@ jobs:
       - name: Run it
         env:
           SCRIPT: ${{ inputs.script || 'tools/assets/own_models.py' }}
-          VARS: ${{ inputs.vars || 'ONLY=Rock1' }}
+          VARS: ${{ inputs.vars || 'ONLY=Shockbot' }}
           ARGS: ${{ inputs.args || '@OUT@' }}
           OVERLAY: ${{ inputs.overlay }}
         run: |

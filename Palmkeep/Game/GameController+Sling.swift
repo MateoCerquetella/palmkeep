@@ -3,23 +3,23 @@ import RealityKit
 import UIKit
 import simd
 
-/// The slingshot on top of your core: three rocks a battle, and no more after that. Take the rock
-/// between thumb and index finger, pull it back toward you and let go. It flies the way you pulled
+/// The slingshot on top of your core: three shockbots a battle, and no more after that. Take the one in the
+/// pouch between thumb and index finger, pull it back toward you and let go. It flies the way you pulled
 /// it from, further the further back you pull; dots show its path and a ring where it comes down.
 extension Tuning {
-    static let rocks = 3
-    static let rockRadius: Float = 0.0105
+    static let shockbots = 3
+    static let shockbotRadius: Float = 0.0105
     /// What it does to the one it hits, to the rest of theirs round it, and a building's share.
-    static let rockDamage: Float = 240
-    static let rockBlast: Float = 110
-    static let rockBlastRadius: Float = 0.05
-    static let rockStructureShare: Float = 0.6
+    static let shockDamage: Float = 240
+    static let shockBlast: Float = 110
+    static let shockRadius: Float = 0.05
+    static let shockStructureShare: Float = 0.6
     /// Pulled all the way it hits this much harder, and goes through shields.
-    static let rockFullBoost: Float = 1.25
+    static let shockFullBoost: Float = 1.25
 
-    /// How far from the rock your fingers can be and still take it (metres of your room).
+    /// How far from the bot your fingers can be and still take it (metres of your room).
     static let slingReach: Float = 0.055
-    /// A pinch that was already closed takes it only right on the rock.
+    /// A pinch that was already closed takes it only right on the bot.
     static let slingTouch: Float = 0.02
     /// A hand moving faster than this is on its way somewhere else (m/s).
     static let slingSteady: Float = 0.7
@@ -31,109 +31,47 @@ extension Tuning {
     /// How far the lightest and the longest shot fly (board units).
     static let slingNear: Float = 0.12
     static let slingFar: Float = 0.74
-    /// A rock coming down this close to one of theirs goes for it.
+    /// One coming down this close to one of theirs goes for it.
     static let slingLock: Float = 0.05
     /// Pulled all the way it leaves the board, for something of theirs out in your room that's
     /// within this angle of where it points (radians).
     static let slingRoomCone: Float = 0.16
     /// Opening your fingers moves them, so the aim is the one from this long before (seconds).
     static let slingLookBack: Double = 0.05
-    /// A hand ARKit loses for longer than this lets the rock down gently.
+    /// A hand ARKit loses for longer than this lets the bot down gently.
     static let slingLostHand: Float = 0.4
-    /// Seconds for the next rock to hop into the pouch.
+    /// Seconds for the next bot to hop into the pouch.
     static let slingReload: Float = 0.35
+    /// From this far off the bots watch your hand come (metres of your room).
+    static let slingWatch: Float = 0.3
 }
 
 extension Layout {
     /// Where the pouch hangs, and the two tips its bands run from (board space).
     static var slingRest: SIMD3<Float> { coreSpot(.player) + SIMD3<Float>(0, 0.118, 0.016) }
     static func slingTip(_ side: Float) -> SIMD3<Float> { coreSpot(.player) + SIMD3<Float>(side * 0.027, 0.128, 0.01) }
-    /// The two cups behind the fork, where the next rocks wait.
+    /// The two cups behind the fork, where the next ones wait.
     static func slingCup(_ i: Int) -> SIMD3<Float> {
         coreSpot(.player) + SIMD3<Float>(i == 0 ? -0.0195 : 0.0195, 0.103, -0.0195)
     }
 }
 
-/// What a rock goes for: one of theirs (by id), a supply crate, or the hole they burnt in your wall.
-enum RockMark: Equatable {
+/// What a shot goes for: one of theirs (by id), a supply crate, or the hole they burnt in your wall.
+enum SlingMark: Equatable {
     case foe(Int)
     case crate
     case breach
 }
 
-/// Where a rock goes if you let go now.
+/// Where the bot goes if you let go now.
 struct SlingAim: Equatable {
     /// 0 for the lightest shot, 1 pulled all the way back.
     var power: Float
     var landing: SIMD3<Float>
-    var mark: RockMark?
+    var mark: SlingMark?
 
     var isFull: Bool { Self.isFull(power) }
     static func isFull(_ power: Float) -> Bool { power >= 0.98 }
-}
-
-/// One of your three rocks.
-@MainActor
-final class Rock {
-    enum Place: Equatable {
-        /// Waiting in a cup behind the fork.
-        case cup(Int)
-        /// In the pouch, or on its way into it.
-        case pouch
-        case air
-        /// Smashed.
-        case gone
-    }
-
-    /// The light in its cracks: cool until you pull, warm while you aim, hot at full power.
-    enum Heat: Int { case cool, warm, hot }
-
-    let entity: Entity
-    /// The same stone in each heat's colour, one shown at a time.
-    private let looks: [Entity]
-    private(set) var place: Place
-    /// Seconds in that place, and where it was when it got there.
-    var time: Float = 10
-    private(set) var from: SIMD3<Float>
-
-    // In the air: what it's going for, where that is, and the seconds until it gets there.
-    var mark: RockMark?
-    var goal = SIMD3<Float>.zero
-    var velocity = SIMD3<Float>.zero
-    var flight: Float = 0
-    var full = false
-
-    var heat = Heat.cool {
-        didSet {
-            guard heat != oldValue else { return }
-            for (i, look) in looks.enumerated() { look.isEnabled = i == heat.rawValue }
-        }
-    }
-
-    init(_ i: Int, place: Place, at p: SIMD3<Float>) {
-        let made = Models.rock(i)
-        entity = made.root
-        looks = made.looks
-        self.place = place
-        from = p
-        for (i, look) in looks.enumerated() { look.isEnabled = i == 0 }
-        entity.position = p
-        entity.orientation = yawRotation(Float(i) * 1.9)
-    }
-
-    var position: SIMD3<Float> {
-        get { entity.position }
-        set { entity.position = newValue }
-    }
-
-    func move(to place: Place) {
-        self.place = place
-        time = 0
-        from = position
-        entity.scale = .one
-        entity.isEnabled = place != .gone
-        if place != .air { heat = .cool }
-    }
 }
 
 /// The slingshot and what's in it.
@@ -149,12 +87,14 @@ final class Sling {
     let dots: [ModelEntity]
     let ring: Entity
     let reticle: Entity
-    let rocks: [Rock]
+    let bots: [Shockbot]
 
     var grip: Grip?
-    /// Open fingers are round the loaded rock, which swells a little (0 to 1).
+    /// Open fingers are round the loaded bot, which swells a little (0 to 1).
     var isNear = false
     var swell: Float = 0
+    /// The fingertip they're watching, on its way to them (board space). Without one they look at you.
+    var watched: SIMD3<Float>?
     /// Seconds held, and seconds since its hand was last seen.
     var held: Float = 0
     var unseen: Float = 0
@@ -171,8 +111,9 @@ final class Sling {
     /// Seconds since it was let go. After a shot the empty pouch twangs; otherwise it goes back quietly.
     var loose: Float = 10
     var twangs = false
-    /// How many thirds of the way back it is, for the creak as the bands stretch.
+    /// How many thirds of the way back it is: each has its own sound. At the last it crackles, every so often.
     var notch = 0
+    var nextCrackle: Float = 0
     var look = ""
 
     init() {
@@ -186,19 +127,19 @@ final class Sling {
         dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0024), materials: [Models.glow(Palette.gold)]) }
         ring = Models.ring(Palette.gold, fill: 0.5)
         ring.name = "slingRing"
-        reticle = Models.rockReticle()
-        rocks = (0..<Tuning.rocks).map { i in
-            i == 0 ? Rock(i, place: .pouch, at: Layout.slingRest) : Rock(i, place: .cup(i - 1), at: Layout.slingCup(i - 1))
+        reticle = Models.slingReticle()
+        bots = (0..<Tuning.shockbots).map { i in
+            i == 0 ? Shockbot(place: .pouch, at: Layout.slingRest) : Shockbot(place: .cup(i - 1), at: Layout.slingCup(i - 1))
         }
         (bands + dots).forEach { root.addChild($0) }
-        ([ring, reticle] + rocks.map(\.entity)).forEach { root.addChild($0) }
+        ([ring, reticle] + bots.map(\.entity)).forEach { root.addChild($0) }
         (dots + [ring, reticle]).forEach { $0.isEnabled = false }
     }
 
-    /// The rock in the pouch, once it's settled there.
-    var loaded: Rock? { rocks.first { $0.place == .pouch && $0.time >= Tuning.slingReload } }
-    /// Rocks you still have.
-    var left: Int { rocks.filter { $0.place != .gone && $0.place != .air }.count }
+    /// The bot in the pouch, once it's settled there.
+    var loaded: Shockbot? { bots.first { $0.place == .pouch && $0.time >= Tuning.slingReload } }
+    /// The ones you still have.
+    var left: Int { bots.filter { $0.place != .gone && $0.place != .air }.count }
 
     func letGo(shot: Bool = false) {
         twangs = shot
@@ -220,8 +161,8 @@ extension GameController {
     /// This hand has the slingshot's pouch between its fingers.
     func isSlinging(_ hand: Int) -> Bool { sling?.grip == .hand(hand) }
 
-    static let slingHint = "pinch the rock, pull back, let go"
-    /// Up and to the left of the rock: over it, the words would hide the robots you're aiming at.
+    static let slingHint = "pinch the shockbot, pull back, let go"
+    /// Up and to the left of the bot: over it, the words would hide the robots you're aiming at.
     static var slingHintSpot: SIMD3<Float> { Layout.slingRest + SIMD3<Float>(-0.14, 0.05, -0.02) }
 
     func buildSling() {
@@ -256,7 +197,7 @@ extension GameController {
             if sling.grip == .hand(i) {
                 sling.unseen = 0
                 if activeSlot != nil && sling.held < 0.4 {
-                    // That pinch was for a card, not for the rock behind it.
+                    // That pinch was for a card, not for the bot behind it.
                     dropSling()
                 } else if change == .opened {
                     release(sling)
@@ -276,15 +217,17 @@ extension GameController {
         if isNear != sling.isNear {
             sling.isNear = isNear
             if sling.grip == nil { sling.loaded?.heat = isNear ? .warm : .cool }
-            if isNear { play(.click, at: Layout.slingRest) }
+            if isNear { play(.shockWake, at: Layout.slingRest) }
         }
         sling.swell += ((isNear ? 1 : 0) - sling.swell) * (1 - exp(-dt * 16))
+        sling.watched = poses.compactMap { $0.map { local($0.indexTip) } }.min { simd_distance($0, Layout.slingRest) < simd_distance($1, Layout.slingRest) }
+            .flatMap { simd_distance($0, Layout.slingRest) * boardScale < Tuning.slingWatch ? $0 : nil }
         guard case .hand(let i)? = sling.grip, poses[i] == nil else { return }
         sling.unseen += dt
         if sling.unseen > Tuning.slingLostHand { dropSling() }
     }
 
-    /// Thumb and index finger have just closed on the rock, or a closed pinch is right on it.
+    /// Thumb and index finger have just closed on the bot, or a closed pinch is right on it.
     private func canTake(_ sling: Sling, hand i: Int, pose: HandPose, justClosed: Bool) -> Bool {
         guard canShoot, activeSlot == nil, sling.loaded != nil, !hands[i].middle.loaded, hands[i].pinch.isClosed, let board else { return false }
         // A hand takes over from the look-and-pinch the same fingers just began.
@@ -303,8 +246,8 @@ extension GameController {
         sling.letGo()
         sling.grip = grip
         sling.took = p
-        effects.puff(at: Layout.slingRest, color: Palette.stone, count: 3, size: 0.002, speed: 0.03)
-        play(.rockPick, at: Layout.slingRest)
+        effects.sparks(at: Layout.slingRest, color: Palette.cyan, count: 3, speed: 0.08, size: 0.001)
+        play(.shockGrab, at: Layout.slingRest)
     }
 
     /// The system says you're pinching the pouch. From your lap (look at it, pinch, pull) it's the
@@ -346,7 +289,7 @@ extension GameController {
     func tapSling() {
         guard canShoot, let sling else { return }
         if sling.left == 0 {
-            popup("NO ROCKS LEFT", at: Layout.slingRest + SIMD3<Float>(0, 0.045, 0), style: .callout, tone: .magenta, detail: "three a battle", life: 1.4)
+            popup("NO SHOCKBOTS LEFT", at: Layout.slingRest + SIMD3<Float>(0, 0.045, 0), style: .callout, tone: .magenta, detail: "three a battle", life: 1.4)
             play(.nope, at: Layout.slingRest)
         } else {
             popup("PULL IT BACK", at: Layout.slingRest + SIMD3<Float>(0, 0.045, 0), style: .callout, tone: .cyan, detail: Self.slingHint, life: 2)
@@ -374,16 +317,16 @@ extension GameController {
         sling.aim = sling.isPulled ? slingAim(pull: sling.pull, keeping: before?.mark) : nil
         sling.lockTime = sling.aim?.mark == before?.mark ? sling.lockTime + dt : 0
         let notch = sling.aim.map { $0.isFull ? 3 : Int($0.power * 3) } ?? 0
-        if notch > sling.notch { play(.slingStretch, at: Layout.slingRest) }
+        if notch > sling.notch { play([.shockCharge1, .shockCharge2, .shockCharge3][notch - 1], at: Layout.slingRest) }
         sling.notch = notch
         sling.loaded?.heat = sling.aim.map { $0.isFull ? .hot : .warm } ?? .cool
     }
 
     // MARK: - The shot
 
-    /// Where a rock goes if you let go of a pull like this (board units, from the pouch's rest).
+    /// Where the bot goes if you let go of a pull like this (board units, from the pouch's rest).
     /// Nil if it's barely pulled, or pushed forward: then letting go just puts it down.
-    func slingAim(pull: SIMD3<Float>, keeping current: RockMark? = nil) -> SlingAim? {
+    func slingAim(pull: SIMD3<Float>, keeping current: SlingMark? = nil) -> SlingAim? {
         let metres = simd_length(pull) * boardScale
         guard metres > Tuning.slingMinPull else { return nil }
         // Pulled down more than back, it's steadier with a little more "back" in it.
@@ -403,9 +346,9 @@ extension GameController {
     }
 
     /// Something of theirs right where it would come down, or, pulled all the way, out in your room dead ahead.
-    private func slingMark(at landing: SIMD3<Float>, way: SIMD3<Float>, power: Float, keeping current: RockMark?) -> RockMark? {
-        var best: (mark: RockMark, off: Float)?
-        func consider(_ mark: RockMark, off: Float, within limit: Float) {
+    private func slingMark(at landing: SIMD3<Float>, way: SIMD3<Float>, power: Float, keeping current: SlingMark?) -> SlingMark? {
+        var best: (mark: SlingMark, off: Float)?
+        func consider(_ mark: SlingMark, off: Float, within limit: Float) {
             guard off < limit else { return }
             // The one it's on keeps it unless another is clearly better: the brackets don't flicker.
             let off = mark == current ? off * 0.7 : off
@@ -435,7 +378,7 @@ extension GameController {
     }
 
     /// Where a mark is now (board space), or nil once it's gone.
-    private func spot(of mark: RockMark?) -> SIMD3<Float>? {
+    private func spot(of mark: SlingMark?) -> SIMD3<Float>? {
         switch mark {
         case .foe(let id): return combatants.first { $0.id == id && $0.isTargetable }?.aimPoint
         case .crate: return supply.flatMap { $0.landed ? $0.spot + SIMD3<Float>(0, 0.012, 0) : nil }
@@ -447,38 +390,38 @@ extension GameController {
     private func release(_ sling: Sling) {
         let then = clock - Tuning.slingLookBack
         let pull = sling.trail.last { $0.time <= then }?.pull ?? sling.trail.first?.pull ?? .zero
-        guard canShoot, sling.isPulled, let rock = sling.loaded, let aim = slingAim(pull: pull, keeping: sling.aim?.mark) else {
+        guard canShoot, sling.isPulled, let bot = sling.loaded, let aim = slingAim(pull: pull, keeping: sling.aim?.mark) else {
             dropSling()
             return
         }
         sling.letGo(shot: true)
-        shoot(rock, aim)
+        shoot(bot, aim)
     }
 
-    /// Without fingers (the checks, the demo): the rock in the pouch at one of theirs.
+    /// Without fingers (the checks, the demo): the bot in the pouch at one of theirs.
     @discardableResult
-    func shootRock(at c: Combatant, full: Bool = false) -> Bool {
-        guard canShoot, let sling, let rock = sling.loaded, c.isTargetable else { return false }
+    func shootBot(at c: Combatant, full: Bool = false) -> Bool {
+        guard canShoot, let sling, let bot = sling.loaded, c.isTargetable else { return false }
         sling.pull = SIMD3<Float>(0, 0, 0.08)
         sling.letGo(shot: true)
-        shoot(rock, SlingAim(power: full ? 1 : 0.5, landing: c.position.flat, mark: .foe(c.id)))
+        shoot(bot, SlingAim(power: full ? 1 : 0.5, landing: c.position.flat, mark: .foe(c.id)))
         return true
     }
 
-    private func shoot(_ rock: Rock, _ aim: SlingAim) {
+    private func shoot(_ bot: Shockbot, _ aim: SlingAim) {
         let from = Layout.slingRest
-        rock.mark = aim.mark
-        rock.goal = spot(of: aim.mark) ?? aim.landing
-        rock.full = aim.isFull
-        rock.flight = Self.flightTime(from: from, to: rock.goal)
-        rock.velocity = Self.lob(from: from, to: rock.goal, in: rock.flight)
-        rock.position = from
-        rock.move(to: .air)
-        rock.heat = aim.isFull ? .hot : .warm
-        stats.rocks += 1
+        bot.mark = aim.mark
+        bot.goal = spot(of: aim.mark) ?? aim.landing
+        bot.full = aim.isFull
+        bot.flight = Self.flightTime(from: from, to: bot.goal)
+        bot.velocity = Self.lob(from: from, to: bot.goal, in: bot.flight)
+        bot.position = from
+        bot.move(to: .air)
+        bot.heat = aim.isFull ? .hot : .warm
+        stats.shockbots += 1
         if !Prefs.bool(Prefs.usedSling, default: false) { UserDefaults.standard.set(true, forKey: Prefs.usedSling) }
-        effects.sparks(at: from, color: aim.isFull ? Palette.magenta : Palette.gold, count: aim.isFull ? 10 : 5, speed: 0.14)
-        play(.slingShot, at: from)
+        effects.launch(at: from, color: bot.heat.color, strong: aim.isFull)
+        play(.shockLaunch, at: from)
     }
 
     /// A lob: longer for a longer way, and straighter for something across your room.
@@ -493,50 +436,52 @@ extension GameController {
 
     // MARK: - In the air
 
-    /// The rocks in flight, the next one into the pouch, and the slingshot itself.
+    /// The bots in flight, the next one into the pouch, and the slingshot itself.
     func moveSling(dt: Float) {
         guard let sling else { return }
-        for rock in sling.rocks {
-            rock.time += dt
-            if rock.place == .air { fly(rock, dt: dt) }
+        for bot in sling.bots {
+            bot.time += dt
+            if bot.place == .air { fly(bot, dt: dt) }
         }
         sling.loose += dt
-        if sling.grip == nil, sling.loose > 0.2, !sling.rocks.contains(where: { $0.place == .pouch }),
-           let next = sling.rocks.first(where: { if case .cup = $0.place { true } else { false } }) {
+        if sling.grip == nil, sling.loose > 0.2, !sling.bots.contains(where: { $0.place == .pouch }),
+           let next = sling.bots.first(where: { if case .cup = $0.place { true } else { false } }) {
             next.move(to: .pouch)
-            play(.rockPick, at: Layout.slingRest)
+            play(.shockHop, at: Layout.slingRest)
         }
         drawSling(sling, dt: dt)
     }
 
-    private func fly(_ rock: Rock, dt: Float) {
-        let p = rock.position
+    private func fly(_ bot: Shockbot, dt: Float) {
+        let p = bot.position
         // Kept on course as its mark walks: the lob that lands on it in the time that's left.
-        if let now = spot(of: rock.mark) { rock.goal = now } else { rock.mark = nil }
-        let left = max(rock.flight, dt)
-        rock.velocity = Self.lob(from: p, to: rock.goal, in: left)
-        rock.flight -= dt
+        if let now = spot(of: bot.mark) { bot.goal = now } else { bot.mark = nil }
+        let left = max(bot.flight, dt)
+        bot.velocity = Self.lob(from: p, to: bot.goal, in: left)
+        bot.flight -= dt
         // Halfway between the speed it has and the speed it will have: exact for a lob.
-        let next = rock.flight <= 0 ? rock.goal : p + rock.velocity * dt - SIMD3<Float>(0, Tuning.gravity * dt * dt / 2, 0)
-        rock.entity.orientation = simd_quatf(angle: 14 * dt, axis: simd_normalize(SIMD3<Float>(rock.velocity.z, 0.3, -rock.velocity.x)))
-            * rock.entity.orientation
-        if Int(rock.time * 45) != Int((rock.time - dt) * 45) { effects.trail(at: p, color: rock.full ? Palette.magenta : Palette.gold) }
-        rock.position = next
+        let next = bot.flight <= 0 ? bot.goal : p + bot.velocity * dt - SIMD3<Float>(0, Tuning.gravity * dt * dt / 2, 0)
+        bot.tumble(dt: dt)
+        /// `n` times a second.
+        func every(_ n: Float) -> Bool { Int(bot.time * n) != Int((bot.time - dt) * n) }
+        if every(45) { effects.trail(at: p, color: bot.heat.color) }
+        if every(bot.full ? 16 : 9) { effects.stunSparks(at: p, color: bot.heat.color) }
+        bot.position = next
         if let c = firstInPath(from: p, to: next) {
-            crash(rock, on: c)
-        } else if rock.flight <= 0 {
-            crash(rock, on: nil)
+            crash(bot, on: c)
+        } else if bot.flight <= 0 {
+            crash(bot, on: nil)
         }
     }
 
-    /// The first of theirs a rock runs into on its way from `a` to `b`: a robot is a ball round its
+    /// The first of theirs a bot runs into on its way from `a` to `b`: a robot is a ball round its
     /// middle, a building as tall as it looks.
     private func firstInPath(from a: SIMD3<Float>, to b: SIMD3<Float>) -> Combatant? {
         let ab = b - a
         let along = max(simd_length_squared(ab), 1e-9)
         return combatants.filter { c in
             guard c.team == .enemy, c.isTargetable else { return false }
-            let reach = c.stats.radius + Tuning.rockRadius
+            let reach = c.stats.radius + Tuning.shockbotRadius
             if c.isStructure { return min(a.y, b.y) < c.aimPoint.y + 0.015 && distanceToSegment(c.flat, a.xz, b.xz) < reach }
             let t = min(max(simd_dot(c.aimPoint - a, ab) / along, 0), 1)
             return simd_distance(c.aimPoint, a + ab * t) < reach
@@ -544,46 +489,44 @@ extension GameController {
         .min { simd_distance($0.aimPoint, a) < simd_distance($1.aimPoint, a) }
     }
 
-    /// It lands: hard on whatever it hits, and a blast through the rest of theirs round it.
+    /// It lands: hard on whatever it hits, and lightning through the rest of theirs round it.
     /// Whoever is still standing is thrown (heavy ones stagger, a shield takes it unless the pull was full).
-    private func crash(_ rock: Rock, on struck: Combatant?) {
-        let p = rock.position
-        let full = rock.full
-        let color = full ? Palette.magenta : Palette.gold
-        let mark = rock.mark
-        var way = rock.velocity.flat
+    private func crash(_ bot: Shockbot, on struck: Combatant?) {
+        let p = bot.position
+        let full = bot.full
+        let color = bot.heat.color
+        let mark = bot.mark
+        var way = bot.velocity.flat
         way = simd_length(way) > 1e-4 ? simd_normalize(way) : SIMD3<Float>(0, 0, -1)
-        rock.mark = nil
-        rock.move(to: .gone)
+        bot.mark = nil
+        bot.move(to: .gone)
         if struck == nil && mark == nil && inPit(p) {
             // Straight down the hole: nothing to hit.
             play(.fall, at: p)
             depths?.burst(at: SIMD3<Float>(p.x, -Tuning.reactorDepth, p.z), size: 0.012)
             return
         }
-        effects.explosion(at: p, size: 0.02, color: color)
-        effects.shockwave(at: SIMD3<Float>(p.x, max(p.y, 0.002), p.z), radius: Tuning.rockBlastRadius, color: color)
-        effects.debris(at: p, color: Palette.stone, count: 9, size: 0.0035)
-        effects.puff(at: p, color: Palette.stone, count: 5, size: 0.004, speed: 0.07)
+        var struckAt: [SIMD3<Float>] = []
+        defer { effects.shock(at: p, radius: Tuning.shockRadius, color: color, to: struckAt) }
         rattle(full ? 0.5 : 0.3)
-        play(.rockHit, at: p)
-        play(.explode, at: p)
+        play(.shockHit, at: p)
         hitStop(full ? 0.1 : 0.06)
         if mark == .breach {
             closeBreach(sealed: true)
             return
         }
-        if let crate = supply, crate.landed, simd_distance(crate.ground, p.xz) < Tuning.rockBlastRadius { bombCrate(against: .enemy) }
+        if let crate = supply, crate.landed, simd_distance(crate.ground, p.xz) < Tuning.shockRadius { bombCrate(against: .enemy) }
 
-        let boost = (flickDamage / Tuning.flickDamage) * (full ? Tuning.rockFullBoost : 1)
+        let boost = (flickDamage / Tuning.flickDamage) * (full ? Tuning.shockFullBoost : 1)
         var kills = 0
         for c in combatants where c.team == .enemy && c.isTargetable {
             let hit = c === struck
             if !hit {
                 // The blast is a ball on the board: a drone over it is out of reach, a sniper on your shelf too.
                 let off = c.isStructure ? simd_distance(c.flat, p.xz) : simd_distance(c.aimPoint, p)
-                guard !c.inRoom, off - c.stats.radius < Tuning.rockBlastRadius else { continue }
+                guard !c.inRoom, off - c.stats.radius < Tuning.shockRadius else { continue }
             }
+            struckAt.append(c.aimPoint)
             if c.bomb {
                 kills += 1
                 detonate(c, flicked: true)
@@ -593,7 +536,7 @@ extension GameController {
             out = simd_length(out) > 1e-4 ? simd_normalize(out) : way
             // Out in your room (on a perch, on its cable) the knock is what does it.
             if !c.inRoom && (full || !c.shield) {
-                damage(c, (hit ? Tuning.rockDamage : Tuning.rockBlast) * boost * (c.isStructure ? Tuning.rockStructureShare : 1), from: nil, team: .player)
+                damage(c, (hit ? Tuning.shockDamage : Tuning.shockBlast) * boost * (c.isStructure ? Tuning.shockStructureShare : 1), from: nil, team: .player)
             }
             guard c.role == .unit else { continue }
             if c.isAlive {
@@ -602,13 +545,13 @@ extension GameController {
                 kills += 1
             }
         }
-        stats.rockKills += kills
-        if kills > 1 { popup("ROCKED ×\(kills)", at: p + SIMD3<Float>(0, 0.045, 0), style: .callout, tone: .gold) }
+        stats.shockKills += kills
+        if kills > 1 { popup("SHOCKED ×\(kills)", at: p + SIMD3<Float>(0, 0.045, 0), style: .callout, tone: .gold) }
     }
 
     // MARK: - What you see
 
-    /// The pouch, its bands, the rock in it, and while you aim, where that goes.
+    /// The pouch, its bands, the bots, and while you aim, where the next one goes.
     private func drawSling(_ sling: Sling, dt: Float) {
         // Let go: it settles back, twanging past the fork after a shot.
         if sling.grip == nil { sling.pull = sling.loose < 0.8 ? sling.pull * exp(-9 * dt) : .zero }
@@ -630,11 +573,21 @@ extension GameController {
             let thick = 0.0024 * min(1, 0.02 / max(length, 0.02) + 0.55)
             band.scale = SIMD3<Float>(thick, thick, length)
         }
-        if let rock = sling.rocks.first(where: { $0.place == .pouch }) {
-            let k = min(rock.time / Tuning.slingReload, 1)
-            rock.position = lerp(rock.from, at, k * k * (3 - 2 * k)) + SIMD3<Float>(0, 0.02 * sin(k * .pi), 0)
-            rock.entity.scale = SIMD3<Float>(repeating: 1 + 0.18 * sling.swell)
-            if sling.grip != nil { rock.entity.orientation = turn }
+        let watched = sling.watched ?? effects.eye
+        for bot in sling.bots {
+            if case .cup = bot.place { bot.wait(watching: watched, keen: 0, dt: dt) }
+            guard bot.place == .pouch else { continue }
+            let k = min(bot.time / Tuning.slingReload, 1), eased = k * k * (3 - 2 * k)
+            bot.position = lerp(bot.from, at, eased) + SIMD3<Float>(0, 0.02 * sin(k * .pi), 0)
+            bot.entity.scale = SIMD3<Float>(repeating: 1 + 0.18 * sling.swell)
+            if k < 1 {
+                bot.hop(eased, dt: dt)
+            } else if sling.grip == nil {
+                bot.wait(watching: watched, keen: sling.swell, dt: dt)
+            } else {
+                bot.charge(facing: turn, power: sling.aim?.power ?? 0, dt: dt)
+                if bot.heat == .hot { strain(sling, bot, dt: dt) }
+            }
         }
         drawAim(sling)
         let look = sling.left == 0 ? "empty" : sling.aim.map { $0.isFull ? "full" : "aim" } ?? "ready"
@@ -643,6 +596,16 @@ extension GameController {
         let color = ["empty": Palette.smoke, "full": Palette.magenta, "aim": Palette.gold][look] ?? Palette.cyan
         for band in sling.bands { band.model?.materials = [Models.glow(color)] }
         for dot in sling.dots { dot.model?.materials = [Models.glow(look == "full" ? Palette.magenta : Palette.gold)] }
+    }
+
+    /// As charged as it gets: it trembles in your fingers, and sparks jump off it.
+    private func strain(_ sling: Sling, _ bot: Shockbot, dt: Float) {
+        bot.position += SIMD3<Float>(.random(in: -1...1), .random(in: -1...1), .random(in: -1...1)) * 0.0003
+        sling.nextCrackle -= dt
+        guard sling.nextCrackle < 0 else { return }
+        sling.nextCrackle = .random(in: 0.12...0.3)
+        effects.stunSparks(at: bot.position, color: bot.heat.color)
+        play(.shockCrackle, at: bot.position)
     }
 
     /// Dots running along the path, a ring as wide as the blast, and brackets on what it's going for.
@@ -670,7 +633,7 @@ extension GameController {
         let onBoard = Layout.inBounds(goal, margin: 0.02)
         sling.ring.isEnabled = onBoard
         sling.ring.position = SIMD3<Float>(goal.x, 0.002, goal.z)
-        sling.ring.scale = SIMD3<Float>(Tuning.rockBlastRadius, 1, Tuning.rockBlastRadius)
+        sling.ring.scale = SIMD3<Float>(Tuning.shockRadius, 1, Tuning.shockRadius)
         sling.reticle.isEnabled = mark != nil
         guard let mark else { return }
         var size: Float = 0.026
@@ -692,7 +655,7 @@ extension GameController {
 
 #if DEBUG
 extension GameController {
-    /// For the checks and the demo: where to draw the pouch back to (board space) so its rock
+    /// For the checks and the demo: where to draw the pouch back to (board space) so its bot
     /// comes down at `p`.
     func slingDraw(for p: SIMD3<Float>) -> SIMD3<Float> {
         let to = (p - Layout.slingRest).flat
@@ -721,7 +684,7 @@ extension Models {
         return root
     }
 
-    /// The pouch the rock sits in, and what you look at to pinch it from your lap.
+    /// The pouch the bot sits in, and what you look at to pinch it from your lap.
     static func slingPouch() -> Entity {
         let root = Entity()
         root.name = "slingPouch"
@@ -734,30 +697,10 @@ extension Models {
         return root
     }
 
-    /// Rock `i`, in each heat's colour (our own model, tools/assets/own_models.py).
-    static func rock(_ i: Int) -> (root: Entity, looks: [Entity]) {
-        let root = Entity()
-        root.name = "rock"
-        let looks = [Palette.cyan, Palette.gold, Palette.magenta].map { color -> Entity in
-            let look: Entity
-            if let art = Art.instance("Rock\(i + 1)") {
-                Art.tint(art, to: color)
-                look = art
-            } else {
-                look = Entity()
-                add(look, sphere(Tuning.rockRadius), matte(Palette.stone), at: .zero)
-                add(look, box(0.0016, 2.05, 0.0016), glow(color), at: .zero, scale: SIMD3<Float>(1, Tuning.rockRadius, 1))
-            }
-            root.addChild(look)
-            return look
-        }
-        return (root, looks)
-    }
-
     /// Lock-on brackets, radius 1, turned to face you.
-    static func rockReticle() -> Entity {
+    static func slingReticle() -> Entity {
         let root = Entity()
-        root.name = "rockReticle"
+        root.name = "slingReticle"
         root.components.set(BillboardComponent())
         add(root, reticleMesh, glow(Palette.gold), at: .zero)
         return root
@@ -781,7 +724,7 @@ extension Models {
                 bar(corner - SIMD2<Float>(0, sy * thick), corner - SIMD2<Float>(sx * thick, sy * arm))
             }
         }
-        var d = MeshDescriptor(name: "rockReticle")
+        var d = MeshDescriptor(name: "slingReticle")
         d.positions = MeshBuffers.Positions(positions)
         d.normals = MeshBuffers.Normals(positions.map { _ in SIMD3<Float>(0, 0, 1) })
         d.primitives = .triangles(indices)

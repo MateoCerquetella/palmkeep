@@ -4,7 +4,7 @@ What to try on a Vision Pro, and what you should see. Anything that doesn't matc
 The simulator has no hands, so nothing here about feel has been judged by anyone but you.
 
 Fastest way through most of it: **Modes > Room Lab**. A panel beside the board brings in crawlers, a breach, a
-sniper, a pod, a boss or robots to flick, and refills your energy, flicks and rocks.
+sniper, a pod, a boss or robots to flick, and refills your energy, flicks and shockbots.
 
 | Point | Try this | You should see |
 |---|---|---|
@@ -19,7 +19,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and ro
 | Cards on your arm | Settings > Cards on your arm, then raise a forearm like you're checking a watch | The cards come to that arm, and go back to the tray when you lower it. Off, they never leave the tray |
 | Flick | Middle finger on your thumb next to a robot, snap | It flies the way your finger went, tumbling about its middle, and rolls back onto its feet if it lands on the board. Moving your hand about must not set it off |
 | Charged flick | Hold the pose until it turns magenta, snap | Further, through shields, and it stuns where it lands |
-| Slingshot | Thumb and index finger on the rock on your core, pull back, let go | The rock swells and clicks as your open fingers come near. Dots show the path. Three rocks, then it's empty |
+| Slingshot | Thumb and index finger on the shockbot on your core, pull back, let go | It opens its eye, chirps and swells as your open fingers come near, goes gold as you aim and magenta at full power. Dots show the path, and it bursts into lightning where it lands. Three, then it's empty |
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
 | Crawlers | Room Lab > Crawlers, hand near the board | They jump on it and grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand |
 | Explosions | Drop a tower | Fire, then smoke, a flash that lights the board, a short shake. No square edges on any of it |

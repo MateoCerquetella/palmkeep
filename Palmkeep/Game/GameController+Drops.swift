@@ -159,7 +159,7 @@ extension GameController {
         bombCrate(against: c.team)
     }
 
-    /// Sets the crate off (a flicked robot or a rock hit it): a blast through `side`, and the energy is yours.
+    /// Sets the crate off (a flicked robot or a shockbot hit it): a blast through `side`, and the energy is yours.
     func bombCrate(against side: Team) {
         guard let crate = supply else { return }
         let at = crate.spot + SIMD3<Float>(0, 0.012, 0)

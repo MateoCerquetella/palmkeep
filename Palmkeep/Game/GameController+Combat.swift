@@ -91,6 +91,11 @@ extension GameController {
         effects.beamIn(at: SIMD3<Float>(p.x, 0, p.z), color: team.color, radius: 0.012 + 0.004 * Float(n) + stats.radius,
                        height: 0.1 * max(1, stats.scale * 0.8))
         play(.deploy, at: p)
+        // They report in as they get to their feet.
+        effects.later(0.4) { [weak self] in
+            guard let self, made.contains(where: \.isAlive) else { return }
+            self.play(team == .enemy ? .foeReady : stats.heavy ? .botHeavy : .botReady, at: p)
+        }
         return made
     }
 
@@ -605,6 +610,7 @@ extension GameController {
             if whole, let puppet = c.puppet {
                 effects.explosion(at: c.aimPoint, size: (c.isBoss ? 0.02 : 0.012) * c.stats.scale, color: c.team.color)
                 puppet.once(.die, blend: 0.05)
+                play(.botDown, at: p)
                 c.underglow?.removeFromParent()
                 // A flyer drops the little it hovers on top of the clip's own fall.
                 let height = c.isFlying ? c.visual.position.y : 0

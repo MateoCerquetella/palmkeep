@@ -21,7 +21,7 @@ Palmkeep puts a neon arena on any real table: two towers and a core a side, thre
 
 FLICK THEM OFF. Middle finger on your thumb, next to a robot. Snap. It flies off the table and breaks on your real floor, or bowls over its friends on the way.
 
-TAKE THE SLINGSHOT. Three rocks a fight. Pinch one, pull it back, let go.
+TAKE THE SLINGSHOT. Three shockbots a fight, small, round and furious. Pinch one, pull it back, let go: lightning jumps to everyone near.
 
 MIND YOUR HANDS. Crawlers climb over the edge and jump on you. The hand they're on can't do a thing until you shake them off.
 

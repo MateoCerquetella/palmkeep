@@ -1,4 +1,5 @@
 import RealityKit
+import UIKit
 import simd
 
 /// Stand-ins for the authored USDZ models, built with the same structure Blender exports:
@@ -26,8 +27,12 @@ enum FakeArt {
         for name in ["ShipPlayer", "ShipEnemy"] {
             Art.install(model(name, joints: [("FanL", nil, SIMD3(-0.02, -0.004, 0.001), .zero), ("FanR", nil, SIMD3(0.02, -0.004, 0.001), .zero)]), as: name)
         }
+        // The shockbot's two lids turn, and its paint shows how charged it is.
+        let bot = model("Shockbot", joints: [("LidT", nil, .zero, .zero), ("LidB", nil, .zero, .zero)])
+        paint(bot)
+        Art.install(bot, as: "Shockbot")
         for name in ["GunTower", "EnemyTower", "Wreck"]
-            + Art.propNames {
+            + Art.propNames where name != "Shockbot" {
             Art.install(model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) }), as: name)
         }
     }
@@ -63,6 +68,17 @@ enum FakeArt {
             made[jointName] = joint
         }
         return file
+    }
+
+    /// In the colour our models' accents have in their files.
+    private static func paint(_ entity: Entity) {
+        if var model = entity.components[ModelComponent.self] {
+            var accent = PhysicallyBasedMaterial()
+            accent.baseColor.tint = UIColor(red: 1, green: 0.4, blue: 0.05, alpha: 1)
+            model.materials = [accent]
+            entity.components.set(model)
+        }
+        entity.children.forEach { paint($0) }
     }
 
     private static func mesh(_ name: String) -> Entity {

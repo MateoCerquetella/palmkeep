@@ -62,7 +62,7 @@ extension GameController {
             }
             if stats.flicks >= 1 || battleTime > 40 || robots.isEmpty && battleTime > 8 {
                 tutorialStep = 2
-                tutorialRockEnds = battleTime + 25
+                tutorialSlingEnds = battleTime + 25
                 for p in popups where p.style == .hint { removePopup(p.id) }
                 tutorialProps.forEach { $0.removeFromParent() }
                 let finger = Models.ghostFinger()
@@ -71,7 +71,7 @@ extension GameController {
                 popup("SLINGSHOT", at: Self.slingHintSpot, style: .hint, tone: .gold, detail: Self.slingHint)
             }
         case 2:
-            // The ghost fingertip closes on the rock, draws it back and lets go. Not while your own hand is on it.
+            // The ghost fingertip closes on the shockbot, draws it back and lets go. Not while your own hand is on it.
             if let finger = tutorialProps.first {
                 let k = (t * 0.55).truncatingRemainder(dividingBy: 1)
                 let e = min(max((k - 0.15) / 0.55, 0), 1)
@@ -83,7 +83,7 @@ extension GameController {
             if !combatants.contains(where: { $0.team == .enemy && $0.role == .unit && $0.isAlive }) {
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.1), cardLevel: 1, count: 2)
             }
-            if stats.rocks >= 1 || battleTime > tutorialRockEnds {
+            if stats.shockbots >= 1 || battleTime > tutorialSlingEnds {
                 tutorialStep = 3
                 tutorialProps.forEach { $0.removeFromParent() }
                 tutorialProps = []

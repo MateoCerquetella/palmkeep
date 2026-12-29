@@ -489,68 +489,200 @@ def s_upgrade():
     return finish(reverb(x, wet=0.22, size=0.5, decay=0.78, tail=0.2), D, loud=-11, sat=1.2, fade=0.08)
 
 
-def stone(base, dur, decay=0.02):
-    """A dry knock on rock: a few close, short modes, no ring."""
-    return norm(modal([(base * r * (1 + R.uniform(-0.03, 0.03)), a, decay * d)
-                       for r, a, d in ((1, 1, 1), (1.71, 0.7, 0.7), (2.43, 0.5, 0.5), (3.9, 0.3, 0.3))], dur))
+def voice(notes, dur, buzz=0.12, wobble=0.012, lp=4600):
+    """A small robot talking: a whistle gliding through (time, Hz) points, out of a speaker the size of a coin."""
+    f = vibrato(seg(notes, dur, "exp"), dur, 31, wobble)
+    tone = mix((osc(f, dur), 1.0), (osc(f, dur, "square"), buzz), (osc([2.003 * v for v in f], dur), 0.22))
+    return norm(svf(svf(tone, 380, 0.8, "hp"), lp, 1.2, "lp"))
 
 
-def gravel(dur, count, start=0.03, span=0.3):
-    """Shards settling: small stone ticks, thinning out."""
+def say(*syllables, dur):
+    """Syllables one after another: (start, length, notes, loud)."""
     out = [0.0] * n(dur)
-    for _ in range(count):
-        t = start + span * R.random() ** 1.7
-        chip = mix((stone(R.uniform(900, 2600), 0.05, 0.007), 0.8), (burst(0.02, 700, 5000, 0.0003, 0.003), 0.5))
-        place(out, chip, n(t), math.exp(-(t - start) / (span * 0.45)) * R.uniform(0.25, 1.0))
+    for start, length, notes, loud in syllables:
+        x = mul(voice(notes, length), seg([(0, 0), (0.008, 1), (length * 0.7, 0.85), (length, 0)], length))
+        place(out, x, n(start), loud)
     return out
 
 
-def s_rockPick():
-    D = 0.16
-    scrape = mul(band(noise(0.07, R), 900, 4200), seg([(0, 0), (0.02, 1), (0.07, 0)], 0.07))
-    x = mix((norm(scrape), 0.35), (stone(820, D, 0.016), 1.0, 0.05), (burst(0.02, 1500, 9000, 0.0002, 0.003), 0.5, 0.05),
-            (thump(260, 120, 0.08, glide=0.02, decay=0.02, click=0.1), 0.45, 0.05))
-    return finish(reverb(x, wet=0.08, size=0.25, decay=0.65, tail=0.03), D, loud=-17)
+def arcing(dur, rate=0.55, lo=2600, shortest=0.002, longest=0.012):
+    """Electricity: high noise that jumps on and off, with the mains in it."""
+    gate, state, left = [], 0.0, 0
+    for _ in range(n(dur)):
+        if left <= 0:
+            state = 1.0 if R.random() < rate else 0.0
+            left = R.randint(int(shortest * RATE), int(longest * RATE))
+        left -= 1
+        gate.append(state)
+    x = mul(svf(noise(dur, R), lo, 0.7, "hp"), svf(gate, 1200, 0.7, "lp"))
+    return norm(mix((x, 1.0), (mul(x, osc(95, dur, "square")), 0.8)))
 
 
-def s_rockHit():
-    D = 0.45
-    crack = mix((burst(0.03, 1200, 11000, 0.0002, 0.006), 1.0), (burst(0.02, 2500, 12000, 0.0002, 0.004), 0.6, 0.011))
-    body = thump(210, 62, 0.25, glide=0.035, decay=0.06, click=0.2)
-    x = mix((norm(crack), 0.85), (body, 1.0), (stone(430, 0.2, 0.03), 0.7), (stone(760, 0.15, 0.022), 0.45, 0.012),
-            (norm(gravel(D, 16)), 0.4))
-    return finish(reverb(x, wet=0.12, size=0.35, decay=0.7, tail=0.06), D, sat=1.7)
+def servo(f0, f1, dur):
+    """A lid's little motor."""
+    x = svf(osc(seg([(0, f0), (dur, f1)], dur, "exp"), dur, "saw"), 2200, 1.6, "bp")
+    return norm(mul(x, seg([(0, 0), (0.006, 1), (dur * 0.8, 0.8), (dur, 0)], dur)))
 
 
-def s_slingStretch():
-    """One notch of the slingshot's bands taking the strain: a short rubbery creak, rising."""
-    D = 0.13
-    slips = [0.0] * n(D)
-    t, gap = 0.004, 0.011
-    while t < 0.085:  # rubber sticks and slips, faster and faster
-        tick = mul(svf(noise(0.012, R), 1150 + 5200 * t, 3.2, "bp"), perc(0.012, 0.0004, 0.0028))
-        i0, g = n(t), R.uniform(0.55, 1.0)
-        for i, v in enumerate(tick):
-            if i0 + i < len(slips):
-                slips[i0 + i] += v * g
-        t += gap * R.uniform(0.8, 1.2)
-        gap = max(0.004, gap * 0.86)
-    pull = mul(osc(seg([(0, 210), (0.09, 330), (D, 340)], D, "exp"), D, "saw"), seg([(0, 0), (0.03, 1), (0.09, 0.7), (D, 0)], D))
-    pull = svf(pull, 900, 1.4, "lp")
-    x = mix((norm(slips), 1.0), (norm(pull), 0.28))
-    return finish(reverb(x, wet=0.05, size=0.2, decay=0.6, tail=0.02), D, loud=-21, fade=0.02)
+def tick(base=2400, dur=0.05):
+    return norm(mix((metal(base, dur, decay=0.007, ratios=(1.0, 1.71, 2.6)), 1.0), (burst(0.01, 3000, 11000, 0.0002, 0.0014), 0.6)))
 
 
-def s_slingShot():
-    """The bands let go: a hard elastic slap, the twang behind it and the rock leaving."""
+def s_shockWake():
+    """Your fingers are close: its lids snap open and it asks who's there."""
     D = 0.42
-    slap = mix((burst(0.02, 1800, 11000, 0.0002, 0.0035), 1.0), (thump(330, 95, 0.12, glide=0.02, decay=0.03, click=0.2), 0.9))
-    wobble = [f * (1 + 0.05 * math.exp(-i / RATE / 0.09) * math.sin(TAU * 26 * i / RATE)) for i, f in enumerate(seg([(0, 262), (0.05, 176), (D, 158)], D, "exp"))]
-    twang = mix((osc(wobble, D, "saw"), 1.0), (osc([v * 2.01 for v in wobble], D, "saw"), 0.4))
-    twang = mul(svf(twang, seg([(0, 4200), (0.08, 1300), (D, 420)], D, "exp"), 1.6, "lp"), perc(D, 0.0008, 0.085))
-    rush = mul(sweep_noise(D, [(0, 900), (0.1, 3600), (D, 1100)], q=1.4), seg([(0, 0), (0.02, 0.25), (0.1, 1), (D, 0)], D))
-    x = mix((norm(slap), 1.0), (norm(twang), 0.62), (rush, 0.42))
-    return finish(reverb(x, wet=0.09, size=0.3, decay=0.65, tail=0.05), D, loud=-12, sat=1.6)
+    talk = say((0.05, 0.075, [(0, 640), (0.075, 980)], 0.8), (0.155, 0.17, [(0, 900), (0.06, 1020), (0.17, 1880)], 1.0), dur=D)
+    x = mix((talk, 1.0), (servo(320, 980, 0.05), 0.35), (tick(2100), 0.5, 0.045))
+    return finish(reverb(x, wet=0.1, size=0.2, decay=0.6, tail=0.04), D, loud=-17, fade=0.03)
+
+
+def s_shockGrab():
+    """You have it: a clamp of magnets, and a squeak it didn't mean to make."""
+    D = 0.3
+    clamp = mix((thump(300, 105, 0.14, glide=0.02, decay=0.03, click=0.3), 1.0), (tick(1500, 0.08), 0.7), (tick(2300), 0.4, 0.014))
+    yip = say((0.03, 0.07, [(0, 1500), (0.03, 2100), (0.07, 1750)], 1.0), dur=D)
+    hum = mul(svf(osc(110, 0.26, "saw"), 700, 1.0, "lp"), seg([(0, 0), (0.03, 1), (0.26, 0)], 0.26))
+    x = mix((norm(clamp), 1.0), (yip, 0.55), (norm(hum), 0.28, 0.02))
+    return finish(reverb(x, wet=0.08, size=0.2, decay=0.6, tail=0.03), D, loud=-15, sat=1.3, fade=0.03)
+
+
+def s_shockHop():
+    """The next one rolls over the fork, delighted, and drops into the pouch."""
+    D = 0.5
+    glee = say((0.0, 0.10, [(0, 700), (0.1, 1150)], 0.8), (0.11, 0.17, [(0, 980), (0.09, 1700), (0.17, 1350)], 1.0), dur=D)
+    roll = mul(sweep_noise(0.32, [(0, 700), (0.16, 2100), (0.32, 900)], q=2.2), seg([(0, 0), (0.12, 1), (0.32, 0)], 0.32))
+    land = mix((thump(240, 95, 0.12, glide=0.02, decay=0.03, click=0.25), 1.0), (tick(1700, 0.07), 0.6))
+    x = mix((glee, 0.8), (roll, 0.22), (norm(land), 0.9, 0.335))
+    return finish(reverb(x, wet=0.1, size=0.22, decay=0.6, tail=0.03), D, loud=-17, fade=0.03)
+
+
+def charge(k, dur, loud):
+    """The coil winding up through its k-th third: two clicks of a ratchet, and a whine that ends higher than it began."""
+    low, high = 150 * 1.55 ** k, 150 * 1.55 ** (k + 1.15)
+    f = seg([(0, low), (dur * 0.55, high), (dur, high * 0.985)], dur, "exp")
+    coil = mix((osc(f, dur, "saw"), 1.0), (osc([2.004 * v for v in f], dur, "saw"), 0.5), (osc([4.01 * v for v in f], dur), 0.25))
+    coil = svf(coil, [min(9000, v * (5 + 2.5 * k)) for v in f], 2.2, "lp")
+    beat = [0.8 + 0.2 * math.sin(TAU * (17 + 9 * k) * i / RATE) for i in range(n(dur))]
+    coil = mul(mul(norm(coil), beat), seg([(0, 0), (0.04, 0.7), (dur * 0.5, 1), (dur, 0)], dur))
+    layers = [(coil, 0.75), (tick(1250 + 330 * k, 0.07), 0.8), (tick(1500 + 380 * k, 0.07), 0.6, 0.045)]
+    return layers, loud
+
+
+def s_shockCharge1():
+    layers, loud = charge(0, 0.34, -20)
+    return finish(reverb(mix(*layers), wet=0.06, size=0.2, decay=0.6, tail=0.03), 0.34, loud=loud, sat=1.3, fade=0.05)
+
+
+def s_shockCharge2():
+    layers, loud = charge(1, 0.38, -18.5)
+    return finish(reverb(mix(*layers), wet=0.07, size=0.2, decay=0.6, tail=0.03), 0.38, loud=loud, sat=1.4, fade=0.05)
+
+
+def s_shockCharge3():
+    """Full: it can't take any more, and says so."""
+    D = 0.62
+    layers, loud = charge(2, 0.55, -16)
+    layers += [(mul(arcing(0.45), seg([(0, 0), (0.05, 1), (0.45, 0)], 0.45)), 0.4, 0.08), (bell(hz(88), 0.4, decay=0.1), 0.32, 0.10), (bell(hz(95), 0.4, decay=0.12), 0.36, 0.17)]
+    return finish(reverb(mix(*layers), wet=0.1, size=0.25, decay=0.65, tail=0.05), D, loud=loud, sat=1.5, fade=0.06)
+
+
+def s_shockCrackle():
+    """A spark jumping off it while it's held at full."""
+    D = 0.16
+    x = mix((mul(arcing(D, rate=0.45, shortest=0.001, longest=0.007), perc(D, 0.001, 0.045)), 1.0), (mul(osc(seg([(0, 3100), (0.05, 900), (D, 700)], D, "exp"), D, "saw"), perc(D, 0.0005, 0.012)), 0.35))
+    return finish(x, D, loud=-18, sat=1.3, fade=0.03)
+
+
+def s_shockLaunch():
+    """The bands and the coil let go at once: a hard magnetic slap, a streak of current, and the bot, having the time of its life."""
+    D = 0.8
+    slap = mix((thump(420, 62, 0.26, glide=0.035, decay=0.06, click=0.3), 1.0), (burst(0.02, 1500, 12000, 0.0002, 0.004), 0.8), (metal(410, 0.2, decay=0.03), 0.3))
+    f = seg([(0, 3400), (0.09, 950), (0.3, 420), (D, 300)], D, "exp")
+    streak = svf(mix((osc(f, D, "saw"), 1.0), (osc([v * 1.51 for v in f], D, "square"), 0.35)), [min(12000, v * 4) for v in f], 2.0, "lp")
+    streak = mul(norm(streak), perc(D, 0.001, 0.07))
+    arcs = mul(arcing(0.3), perc(0.3, 0.001, 0.06))
+    whee = mul(voice([(0, 900), (0.10, 1850), (0.55, 1250), (0.66, 1180)], 0.66, wobble=0.03), seg([(0, 0), (0.05, 1), (0.25, 0.6), (0.66, 0)], 0.66))
+    rush = mul(sweep_noise(0.45, [(0, 900), (0.1, 3800), (0.45, 1100)], q=1.4), seg([(0, 0), (0.02, 0.3), (0.09, 1), (0.45, 0)], 0.45))
+    x = mix((norm(slap), 1.0), (streak, 0.5), (arcs, 0.4), (whee, 0.34, 0.05), (rush, 0.28))
+    return finish(reverb(x, wet=0.12, size=0.35, decay=0.7, tail=0.08), D, loud=-11.5, sat=1.6, fade=0.06)
+
+
+def s_shockHit():
+    """It goes off: the crack of a bolt, a body blow under it, current crawling away over the deck, bits of shell coming down."""
+    D = 1.15
+    crack = mix((burst(0.018, 1800, 15000, 0.0001, 0.003), 1.0), (burst(0.02, 2500, 14000, 0.0001, 0.004), 0.75, 0.013), (burst(0.03, 1200, 9000, 0.0002, 0.006), 0.5, 0.034))
+    f = seg([(0, 5200), (0.05, 1300), (0.28, 120), (0.5, 70)], 0.5, "exp")
+    rip = mul(svf(mix((osc(f, 0.5, "saw"), 1.0), (osc([v * 1.498 for v in f], 0.5, "square"), 0.45)), [min(14000, v * 4.5) for v in f], 1.8, "lp"), perc(0.5, 0.0006, 0.10))
+    boom = drive(thump(150, 36, 0.8, glide=0.07, decay=0.17, click=0.15), 2.2)
+    air = norm(mul(svf(noise(0.7, R), seg([(0, 9000), (0.12, 1500), (0.7, 260)], 0.7, "exp"), 0.8), perc(0.7, 0.001, 0.10)))
+    crawl = mul(arcing(D, rate=0.5), seg([(0, 0), (0.01, 1), (0.16, 0.55), (0.5, 0.28), (0.95, 0)], D))
+    late = [0.0] * n(D)                    # a few last jumps, further and further apart
+    for t in (0.36, 0.50, 0.68, 0.88):
+        place(late, mul(arcing(0.06, rate=0.6, shortest=0.001, longest=0.005), perc(0.06, 0.001, 0.016)), n(t), 1.25 - t)
+    bits = debris(D, 12, start=0.12, span=0.7, gain_decay=0.3)
+    x = mix((norm(crack), 0.9), (norm(rip), 0.6), (boom, 1.0), (air, 0.55), (crawl, 0.42), (late, 0.4), (norm(bits), 0.2))
+    return finish(reverb(x, wet=0.2, size=0.6, decay=0.8, tail=0.15), D, sat=1.9, fade=0.08)
+
+
+def s_botReady():
+    """A light robot of yours reporting in."""
+    D = 0.34
+    talk = say((0.02, 0.07, [(0, 760), (0.07, 1050)], 0.8), (0.105, 0.06, [(0, 1240), (0.06, 1180)], 0.7), (0.18, 0.11, [(0, 1080), (0.05, 1620), (0.11, 1560)], 1.0), dur=D)
+    squelch = mul(band(noise(0.03, R), 1500, 6000), perc(0.03, 0.001, 0.008))
+    x = mix((talk, 1.0), (norm(squelch), 0.18), (norm(squelch), 0.14, 0.295))
+    return finish(reverb(x, wet=0.1, size=0.22, decay=0.6, tail=0.03), D, loud=-18, fade=0.03)
+
+
+def s_botHeavy():
+    """A big one: two words from the bottom of its chest, and its hydraulics settling."""
+    D = 0.62
+    def word(notes, length):
+        f = vibrato(seg(notes, length, "exp"), length, 38, 0.02)
+        buzz = drive(norm(mix((osc(f, length, "saw"), 1.0), (osc([v * 0.5 for v in f], length, "square"), 0.7))), 1.8)
+        x = mix((svf(buzz, 430, 3.0, "bp"), 1.0), (svf(buzz, 980, 4.0, "bp"), 0.6), (svf(buzz, 2100, 5.0, "bp"), 0.25))
+        return mul(norm(x), seg([(0, 0), (0.015, 1), (length * 0.7, 0.8), (length, 0)], length))
+    hiss = mul(band(noise(0.26, R), 2200, 9000), seg([(0, 0), (0.02, 1), (0.26, 0)], 0.26))
+    x = mix((word([(0, 98), (0.14, 128)], 0.14), 0.9, 0.02), (word([(0, 146), (0.09, 118), (0.22, 104)], 0.22), 1.0, 0.18), (norm(hiss), 0.13, 0.35), (thump(120, 50, 0.16, glide=0.03, decay=0.04, click=0.1), 0.4, 0.36))
+    return finish(reverb(x, wet=0.12, size=0.35, decay=0.7, tail=0.05), D, loud=-15, sat=1.4, fade=0.04)
+
+
+def s_foeReady():
+    """One of theirs: a threat through a broken speaker."""
+    D = 0.42
+    f = vibrato(seg([(0, 430), (0.10, 300), (0.12, 520), (0.30, 210), (D, 190)], D, "exp"), D, 53, 0.05)
+    x = mul(mix((osc(f, D, "square"), 1.0), (osc([v * 1.414 for v in f], D, "saw"), 0.6)), osc(71, D))
+    stutter = [0.0 if 0.10 < i / RATE < 0.125 or 0.215 < i / RATE < 0.235 else 1.0 for i in range(n(D))]
+    x = mul(mul(svf(norm(x), 1500, 1.6, "bp"), svf(stutter, 500, 0.7, "lp")), seg([(0, 0), (0.01, 1), (0.28, 0.8), (D, 0)], D))
+    return finish(reverb(x, wet=0.12, size=0.3, decay=0.65, tail=0.04), D, loud=-18, sat=1.8, fade=0.04)
+
+
+def s_botYelp1():
+    """Flicked into the air: up it goes, and its voice with it."""
+    D = 0.36
+    x = mul(voice([(0, 780), (0.05, 1250), (0.22, 2350), (D, 2050)], D, wobble=0.045), seg([(0, 0), (0.012, 1), (0.2, 0.9), (D, 0)], D))
+    return finish(reverb(x, wet=0.1, size=0.25, decay=0.6, tail=0.04), D, loud=-17, fade=0.04)
+
+
+def s_botYelp2():
+    D = 0.38
+    x = say((0.0, 0.08, [(0, 1450), (0.03, 1980), (0.08, 1600)], 0.9), (0.10, 0.08, [(0, 1600), (0.03, 2200), (0.08, 1780)], 1.0), (0.20, 0.16, [(0, 1900), (0.04, 2450), (0.16, 1150)], 0.9), dur=D)
+    return finish(reverb(x, wet=0.1, size=0.25, decay=0.6, tail=0.04), D, loud=-17, fade=0.04)
+
+
+def s_botYelp3():
+    D = 0.46
+    x = mul(voice([(0, 1150), (0.05, 1900), (0.16, 1500), (D, 620)], D, buzz=0.2, wobble=0.07), seg([(0, 0), (0.012, 1), (0.25, 0.8), (D, 0)], D))
+    return finish(reverb(x, wet=0.1, size=0.25, decay=0.6, tail=0.04), D, loud=-17, fade=0.05)
+
+
+def s_botDown():
+    """Its power goes: a voice running down in steps, and a relay letting go."""
+    D = 0.75
+    f = vibrato(seg([(0, 920), (0.10, 760), (0.11, 560), (0.24, 470), (0.25, 330), (0.42, 250), (0.62, 82), (D, 70)], D, "exp"), D, 19, 0.02)
+    x = mix((osc(f, D), 1.0), (osc(f, D, "square"), 0.3), (osc([v * 1.5 for v in f], D), 0.2))
+    x = mul(svf(x, seg([(0, 4200), (0.6, 500), (D, 300)], D, "exp"), 1.2, "lp"), seg([(0, 0), (0.01, 1), (0.4, 0.7), (0.66, 0.3), (D, 0)], D))
+    x = mix((norm(x), 1.0), (tick(1300, 0.07), 0.35, 0.64))
+    return finish(reverb(x, wet=0.12, size=0.3, decay=0.65, tail=0.05), D, loud=-17, sat=1.2, fade=0.05)
 
 
 def s_whoosh():
@@ -675,8 +807,11 @@ SOUNDS = {
     "punch": s_punch, "flick": s_flick, "fall": s_fall, "thud": s_thud, "star": s_star, "horn": s_horn,
     "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
-    "build": s_build, "roar": s_roar, "upgrade": s_upgrade, "rockPick": s_rockPick, "rockHit": s_rockHit,
-    "slingStretch": s_slingStretch, "slingShot": s_slingShot,
+    "build": s_build, "roar": s_roar, "upgrade": s_upgrade,
+    "shockWake": s_shockWake, "shockGrab": s_shockGrab, "shockHop": s_shockHop, "shockCharge1": s_shockCharge1, "shockCharge2": s_shockCharge2,
+    "shockCharge3": s_shockCharge3, "shockCrackle": s_shockCrackle, "shockLaunch": s_shockLaunch, "shockHit": s_shockHit,
+    "botReady": s_botReady, "botHeavy": s_botHeavy, "foeReady": s_foeReady, "botYelp1": s_botYelp1, "botYelp2": s_botYelp2,
+    "botYelp3": s_botYelp3, "botDown": s_botDown,
     "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite,
 }
 

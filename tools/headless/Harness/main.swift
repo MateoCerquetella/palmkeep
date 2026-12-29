@@ -412,7 +412,7 @@ func tutorialChecks() {
     check(g.tutorialStep == 2 && g.popups.contains { $0.text == "SLINGSHOT" }, "then on to the slingshot")
     w.idle(2)
     check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to shoot at, and the AI still waiting")
-    if let robot = w.enemies.first { g.shootRock(at: robot) }
+    if let robot = w.enemies.first { g.shootBot(at: robot) }
     w.step()
     check(g.tutorialStep == nil && g.ai.enabled && g.popups.contains { $0.text == "DESTROY THEIR CORE" }, "one shot and the battle is on, with what it's about on screen")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
@@ -1374,12 +1374,12 @@ func featChecks() {
     w.fight()
     g.stats.ringOuts = 3
     g.stats.strikes = 1
-    g.stats.rockKills = 2
+    g.stats.shockKills = 2
     g.finish(won: true)
     w.idle(3)
     check(g.progress.lifetime(.ringOuts) == 3 && g.progress.lifetime(.strikes) == 1 && g.progress.lifetime(.wins) == 1
-          && g.progress.lifetime(.rockKills) == 2 && g.result?.rockKills == 2,
-          "a battle adds its ring-outs, strikes, rock kills and the win")
+          && g.progress.lifetime(.shockKills) == 2 && g.result?.shockKills == 2,
+          "a battle adds its ring-outs, strikes, shockbot kills and the win")
     check(g.result?.feats.contains(.firstOut) == true && g.progress.feats.contains(.firstOut), "and the results show the feat it earned")
 }
 
@@ -2159,8 +2159,8 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
     w.fight()
     var think: Float = 0
     var lane = Int.random(in: 0...2)
-    /// Their robots within a rock's blast of `c`: worth one of your three when it's a crowd or a big one.
-    func crowd(_ c: Combatant) -> Int { w.enemies.filter { simd_distance($0.flat, c.flat) < Tuning.rockBlastRadius }.count }
+    /// Their robots within a shockbot's blast of `c`: worth one of your three when it's a crowd or a big one.
+    func crowd(_ c: Combatant) -> Int { w.enemies.filter { simd_distance($0.flat, c.flat) < Tuning.shockRadius }.count }
     // Last Stand's eight waves run longer than a battle's clock.
     while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
@@ -2178,7 +2178,7 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
                 if let r = w.enemies.filter({ $0.position.z > 0.05 && $0.isTargetable }).randomElement(), Float.random(in: 0...1) < 0.7 {
                     g.tapFlick(r)
                 } else if let r = w.enemies.filter(\.isTargetable).randomElement() {
-                    g.shootRock(at: r)
+                    g.shootBot(at: r)
                 }
             }
             if let i = (0..<4).filter({ g.hand[$0] != nil && g.energy >= Float(g.hand[$0]!.cost) }).randomElement() {
@@ -2202,10 +2202,10 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
                 let tip = w.world(r.aimPoint + SIMD3(-side * 0.01, 0, 0))
                 g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(side, 0, -0.3), to: nil) * 2)
             }
-            // One of the three rocks for a crowd, or a big one closing in.
+            // One of the three shockbots for a crowd, or a big one closing in.
             if let r = w.enemies.filter({ $0.position.z > -0.15 && $0.isTargetable }).max(by: { crowd($0) < crowd($1) }),
                crowd(r) >= 3 || r.stats.heavy && r.position.z > 0 {
-                g.shootRock(at: r, full: true)
+                g.shootBot(at: r, full: true)
             }
             let threats = w.enemies.filter { $0.position.z > -0.02 }
             if let lead = threats.max(by: { $0.position.z < $1.position.z }) {
@@ -2243,7 +2243,7 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
     if ProcessInfo.processInfo.environment["BATTLE_LOG"] == "1" {
         let bases = g.combatants.filter(\.isBaseBuilding).map { "\($0.team == .player ? "P" : "E")\($0.role):\(Int(max(0, $0.hp)))" }
         print("    L\(level) \(style): won=\(g.result?.won ?? false) t=\(Int(g.battleTime)) bases=[\(bases.joined(separator: " "))] " +
-              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) rocks=\(g.stats.rocks)/\(g.stats.rockKills) " +
+              "mine=\(g.stats.deployed) ai=\(g.ai.played.count) flicks=\(g.stats.flicks) ringOuts=\(g.stats.ringOuts) shockbots=\(g.stats.shockbots)/\(g.stats.shockKills) " +
               "strikes=\(g.stats.strikes) bonus=\(g.result?.challengeMet ?? false) room=\(g.roomStats)")
     }
     lastResult = g.result
@@ -2417,6 +2417,7 @@ func main() {
             ("pinch", pinchChecks),
             ("sling", slingChecks),
             ("slingRoom", slingRoomChecks),
+            ("shockbots", shockbotChecks),
             ("crawler", crawlerChecks),
             ("grip", gripChecks),
             ("difficulty", difficultyChecks),

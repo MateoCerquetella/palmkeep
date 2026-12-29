@@ -68,7 +68,7 @@ enum Augment: String, CaseIterable, Identifiable {
         switch self {
         case .spareCell: return "One more flick charge."
         case .fastCharge: return "Flicks recharge 30% faster."
-        case .ironKnuckles: return "Flicks and rocks hit 60% harder."
+        case .ironKnuckles: return "Flicks and shockbots hit 60% harder."
         case .bulwark: return "Your turrets and core get 30% more armor."
         case .hotStart: return "Start each round with 3 more energy."
         case .generator: return "15% more energy, all battle."

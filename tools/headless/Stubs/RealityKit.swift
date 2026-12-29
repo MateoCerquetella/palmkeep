@@ -283,6 +283,7 @@ public final class AudioFileResource {
 @MainActor
 public final class AudioPlaybackController {
     public var gain: Double = 0
+    public var speed: Double = 1
     public let resource: AudioFileResource
     init(resource: AudioFileResource) { self.resource = resource }
     public func fade(to gain: Double, duration: TimeInterval) { self.gain = gain }

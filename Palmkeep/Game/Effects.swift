@@ -409,6 +409,59 @@ final class Effects {
         light(at: p, size: 0.03, Palette.cyan)
     }
 
+    /// A shockbot leaves the slingshot: a crack of light, and what was on the bands jumps off.
+    func launch(at p: SIMD3<Float>, color: UIColor, strong: Bool) {
+        show(.flash, color, at: p, from: 0.02, to: strong ? 0.05 : 0.034, life: 0.09, strength: SIMD2(1, 0.4), nearer: 0.01)
+        show(.arcs, color, at: p, from: 0.03, to: strong ? 0.07 : 0.045, life: 0.22, hold: 0.2, flicker: 26, nearer: 0.008)
+        sparks(at: p, color: color, count: strong ? 10 : 5, speed: 0.14)
+    }
+
+    /// A shockbot goes off: a crack of light, electricity over `radius`, and a bolt across to each of `targets`. A few bits of
+    /// its shell are left, and static that dies out along the deck.
+    func shock(at p: SIMD3<Float>, radius: Float, color: UIColor, to targets: [SIMD3<Float>]) {
+        show(.flash, at: p, from: radius * 0.8, to: radius * 1.4, life: 0.1, strength: SIMD2(1, 0.4), nearer: 0.012)
+        show(.glow, color, at: p, from: radius * 1.6, to: radius * 3.4, life: 0.36, nearer: 0.006)
+        show(.arcs, color, at: p, from: radius * 0.9, to: radius * 2, life: 0.5, hold: 0.35, flicker: 26, nearer: 0.014)
+        sparks(at: p, color: .white, count: 8, speed: 0.26, size: 0.0013)
+        debris(at: p, color: Palette.white, count: 6, size: 0.003)
+        light(at: p, size: 0.035, color)
+        for target in targets.prefix(5) {
+            bolt(from: p, to: target, color: color)
+            stunSparks(at: target, color: color)
+        }
+        guard abs(p.y) < radius, Layout.inBounds(p, margin: 0.02) else { return }
+        let deck = SIMD3<Float>(p.x, 0.003, p.z)
+        show(.arcs, color, at: deck, .flat, from: radius, to: radius * 2.3, life: 0.6, hold: 0.4, flicker: 20)
+        shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: radius, color: color)
+        scorch(at: p, radius: radius * 0.45)
+        for k in 0..<5 {
+            let way = Float.random(in: 0...(2 * .pi)), off = radius * .random(in: 0.35...1)
+            let spot = deck + SIMD3<Float>(cos(way), 0, sin(way)) * off
+            if k < 3 { bolt(from: p, to: spot, color: color) }
+            later(0.25 + Float(k) * 0.14) { [weak self] in self?.show(.arcs, color, at: spot, .flat, from: 0.02, to: 0.03, life: 0.14, flicker: 24) }
+        }
+    }
+
+    /// Lightning from `a` to `b`: white at first, then it finds another way across a few times before it's gone.
+    func bolt(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, strikes: Int = 4) {
+        let way = b - a, length = simd_length(way)
+        guard length > 0.012 else { return }
+        let side = simd_normalize(simd_cross(way, abs(way.y) < 0.9 * length ? SIMD3<Float>(0, 1, 0) : SIMD3<Float>(1, 0, 0)))
+        let up = simd_cross(side, way / length)
+        let n = min(max(Int(length / 0.012), 2), 6)
+        var from = a
+        for i in 1...n {
+            var to = a + way * (Float(i) / Float(n))
+            if i < n {
+                let aside = side * Float.random(in: -1...1), above = up * Float.random(in: -0.4...1)
+                to += (aside + above) * (length * 0.13)
+            }
+            tracer(from: from, to: to, color: strikes == 4 ? .white : color, width: strikes == 4 ? 2.2 : 1.4, life: 0.06)
+            from = to
+        }
+        if strikes > 1 { later(0.05) { [weak self] in self?.bolt(from: a, to: b, color: color, strikes: strikes - 1) } }
+    }
+
     /// Stunned: a spark jumps across it.
     func stunSparks(at p: SIMD3<Float>, color: UIColor = Palette.cyan) {
         show(.arcs, color, at: p, from: 0.02, to: 0.026, life: 0.16, flicker: 24, nearer: 0.012)
@@ -437,12 +490,12 @@ final class Effects {
     }
 
     /// A shot's trail while it flies.
-    func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor) {
+    func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, width: Float = 0.7, life: Float = 0.08) {
         let length = simd_distance(a, b)
         guard length > 1e-4 else { return }
         let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(color))
         line.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
-        add(Live(entity: line, life: 0.08, velocity: .zero, gravity: 0, scaleFrom: SIMD3<Float>(0.7, 0.7, length),
+        add(Live(entity: line, life: life, velocity: .zero, gravity: 0, scaleFrom: SIMD3<Float>(width, width, length),
                  scaleTo: SIMD3<Float>(0.1, 0.1, length)), at: (a + b) / 2)
     }
 

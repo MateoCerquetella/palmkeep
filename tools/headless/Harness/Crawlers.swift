@@ -197,7 +197,7 @@ func crawlerChecks() {
     w.quiet()
     jam = w.jam(over: SIMD3(0, 0, 0.1))
     w.keep(right: jam.hand, for: 0.8)
-    w.takeRock()
+    w.takeBot()
     check(g.isJammed(1) && w.sling.grip == nil && w.sling.left == 3, "it can't take the slingshot")
     w.keep(right: jam.hand, for: 0.8)
     let pouch = w.world(Layout.slingRest)
@@ -233,12 +233,12 @@ func crawlerChecks() {
     check(g.isJammed(1) && g.activeSlot == nil && g.hand[0] != nil && g.energy == 10, "goes back to the tray when one lands on it")
     g.handleDragEnded(on: card)
     w.quiet()
-    w.takeRock()
+    w.takeBot()
     let grip = HandPose(holding: pouch, gap: 0.01).withOutline()
     _ = w.crawlers(1, by: SIMD3(0.06, 0, 0.34), right: grip)
     let slinging = w.sling.grip
     w.keep(right: grip, for: 4) { g.isJammed(1) }
-    check(slinging == .hand(1) && g.isJammed(1) && w.sling.grip == nil && w.sling.left == 3, "and you let go of the slingshot, rock and all")
+    check(slinging == .hand(1) && g.isJammed(1) && w.sling.grip == nil && w.sling.left == 3, "and you let go of the slingshot, shockbot and all")
 
     // Getting rid of them.
     w.quiet()

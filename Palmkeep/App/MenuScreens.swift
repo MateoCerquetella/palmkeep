@@ -308,7 +308,7 @@ private struct Tip: Identifiable {
     static let howToPlay = [
         Tip(symbol: "hand.draw.fill", title: "Play a card", text: "Pinch one off the tray and drop it on your half of the board."),
         Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy."),
-        Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three rocks a fight. Pinch the rock with thumb and index finger, pull back, let go."),
+        Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
         Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick a moment before you snap, or pull the slingshot all the way: it goes through shields."),
         Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it. Shake them off, or hit them with the other one."),
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. The big ones only stagger, unless they're at the edge of a hole."),

@@ -12,9 +12,9 @@ enum Art {
     static let names = ["Core", "EnemyCore", "Wreck", "GunTower", "EnemyTower", "Turret",
                         "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Overlord", "Crawler",
                         "ShipPlayer", "ShipEnemy"] + propNames
-    /// Props the game uses: the slingshot and its rocks, supply crates, the buzzsaw and the climbers' hook, the board's
+    /// Props the game uses: the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
     /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars.
-    static let propNames = ["Rock1", "Rock2", "Rock3", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
+    static let propNames = ["Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
                             "PropAntenna", "PropPod", "GateFrame", "TrophyStar"] + City.towerNames

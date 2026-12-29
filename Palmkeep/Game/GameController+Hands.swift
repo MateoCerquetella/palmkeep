@@ -163,6 +163,7 @@ extension GameController {
         c.age = 0
         setState(c, .airborne)
         c.puppet?.loop(.fly, speed: 1.6, cutIn: true)
+        play(Sound.yelp, at: c.position)
     }
 
     /// Weight: a scrapper sails, a trooper flies, a hazmat trooper barely clears the table; and

@@ -19,7 +19,7 @@ Three moves, each with its own job:
 | Move | How | For | Limit |
 |---|---|---|---|
 | Flick | Middle finger off your thumb | What has reached you | 2, each back after 6 s |
-| Slingshot | Thumb and index finger: pinch, pull, let go | What hasn't, and what's in your room | 3 rocks a fight, no more |
+| Slingshot | Thumb and index finger: pinch, pull, let go | What hasn't, and what's in your room | 3 shockbots a fight, no more |
 | Cards | Pinch and drag | Everything else | Energy |
 
 And one thing done to them: **crawlers** jump on a hand and jam it until you shake them off. It's the only enemy
@@ -57,11 +57,12 @@ snipers, bombs, shields, climbers and hover traffic at 5; drop pods at 9.
 
 - **Weight.** A hit is a flash, then fire, then smoke, with light on the deck and a shake of a few millimetres that
   dies out in a quarter of a second. Picture and sound start on the same frame.
-- **Answers.** Everything you can take hold of tells you before you do: the rock swells and clicks as your fingers
-  come near, a card lifts, a handle lights up.
+- **Answers.** Everything you can take hold of tells you before you do: the shockbot wakes, turns its
+  eye to your fingers and chirps, a card lifts, a handle lights up.
 - **Words.** Short, and only when something happened: RING OUT, TOWER DOWN, INTERRUPTED. Real text, never under
   12 pt, never colour alone.
-- **Sound.** A synth voice for everything on the board, three states of music: menu, battle, overtime.
+- **Sound.** A synth voice for everything on the board (each robot says something as it lands, flies or falls, never
+  quite the same twice), three states of music: menu, battle, overtime.
 - **Comfort.** The room only dims, it never disappears. Nothing you need is above your eyes or behind you.
 
 ## Out of scope for the first version

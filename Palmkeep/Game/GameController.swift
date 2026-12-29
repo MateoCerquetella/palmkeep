@@ -36,7 +36,7 @@ struct BattleResult: Equatable {
     var newBest: Bool
     var flicks: Int
     var ringOuts: Int
-    var rockKills: Int
+    var shockKills: Int
     var bestCombo = 0
     var challengeMet = false
     /// Met for the first time: pays Challenge.reward.
@@ -57,8 +57,8 @@ struct BattleResult: Equatable {
 struct BattleStats {
     var flicks = 0, ringOuts = 0, deployed = 0, strikes = 0, bestCombo = 0, supplies = 0, crateBombs = 0
     var bombTosses = 0, hacks = 0, elites = 0, interrupts = 0, pitDrops = 0
-    /// Rocks shot, and robots they finished off.
-    var rocks = 0, rockKills = 0
+    /// Shockbots shot, and robots they finished off.
+    var shockbots = 0, shockKills = 0
     /// Packs of crawlers sent at you, and how many you've got off your hands.
     var crawlerPacks = 0, crawlers = 0
 }
@@ -228,7 +228,7 @@ final class GameController {
     static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
     /// When the tutorial stops waiting for you to use the slingshot.
-    @ObservationIgnored var tutorialRockEnds: Float = 0
+    @ObservationIgnored var tutorialSlingEnds: Float = 0
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
     @ObservationIgnored var mounted: [String: Entity] = [:]
     @ObservationIgnored var popupAnchors: [Int: PopupAnchor] = [:]
@@ -306,7 +306,7 @@ final class GameController {
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
     /// Buzzsaws rolling down the board.
     @ObservationIgnored var saws: [Buzzsaw] = []
-    /// The slingshot on your core and its three rocks (GameController+Sling).
+    /// The slingshot on your core and its three shockbots (GameController+Sling).
     @ObservationIgnored var sling: Sling?
     /// What's cut into the deck and lies under it (Depths.swift), and the deck's look the slab was built with.
     @ObservationIgnored var depths: Depths?
@@ -457,6 +457,7 @@ final class GameController {
         } else {
             // Units idle on the board between battles (results screen): keep them animating.
             for unit in combatants { unit.tickVisual(dt: dt) }
+            moveSling(dt: dt)
             // Wall time, not the clamped step: a slow frame mustn't hold the stars back.
             tickTrophy(dt: min(max(rawDT, 0), 0.25))
         }
@@ -677,7 +678,7 @@ struct FingerSnap {
 }
 
 /// Thumb and index finger closing on something, and opening again. What they close on has a size:
-/// held by its sides, a rock keeps the fingertips a few centimetres apart. So what counts is the
+/// held by its sides, a shockbot keeps the fingertips a few centimetres apart. So what counts is the
 /// movement, together by a good centimetre and later apart by nearly two, not one fixed gap.
 struct Pinch {
     enum Change { case closed, opened }

@@ -127,8 +127,8 @@ extension GameController {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
             for sample in Sprites.samples() { Models.add(rack, sample.mesh, sample.material, at: .zero) }
-            // And the pieces themselves, ready in the pool: cards, sparks and scrap.
-            effects.stock(cards: 50, [(Models.box(1, 1, 3), 40)] + scrap.map { ($0, 7) })
+            // And the pieces themselves, ready in the pool: cards, sparks, streaks of lightning and scrap.
+            effects.stock(cards: 50, [(Models.box(1, 1, 3), 32), (Models.box(0.0008, 0.0008, 1), 24)] + scrap.map { ($0, 7) })
             for team in [Team.player, .enemy] {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))
@@ -308,6 +308,7 @@ extension GameController {
                 }
             }
             for c in combatants { c.tickVisual(dt: dt) }
+            moveSling(dt: dt)
             return
         }
         if let left = endTimer {
@@ -560,7 +561,7 @@ extension GameController {
             popup("DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .red, life: 2.6)
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
-                                   flicks: stats.flicks, ringOuts: stats.ringOuts, rockKills: stats.rockKills)
+                                   flicks: stats.flicks, ringOuts: stats.ringOuts, shockKills: stats.shockKills)
         if let run = gauntlet {
             outcome.bestCombo = stats.bestCombo
             outcome.gauntletRound = run.round
@@ -630,7 +631,7 @@ extension GameController {
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
                                             (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops),
-                                            (.rockKills, stats.rockKills), (.crawlers, stats.crawlers)]
+                                            (.shockKills, stats.shockKills), (.crawlers, stats.crawlers)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()
@@ -661,7 +662,7 @@ extension GameController {
     }
 
     /// Nothing hangs in the air behind the results: a robot in mid-flick comes down where it is, and one
-    /// on its way off the board is gone, like any rock still flying.
+    /// on its way off the board is gone, like any shockbot still flying.
     private func settleBoard() {
         for c in combatants where c.state == .airborne || c.state == .falling {
             if c.state == .airborne && Layout.inBounds(c.position) {
@@ -673,7 +674,7 @@ extension GameController {
                 c.entity.removeFromParent()
             }
         }
-        for rock in sling?.rocks ?? [] where rock.place == .air { rock.move(to: .gone) }
+        for bot in sling?.bots ?? [] where bot.place == .air { bot.move(to: .gone) }
     }
 
     // MARK: - Upgrades
