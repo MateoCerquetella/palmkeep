@@ -296,9 +296,9 @@ final class GameController {
     @ObservationIgnored var carryingHand: Int?
     @ObservationIgnored var pinchRefused = false
     @ObservationIgnored var lastJamHint: Double = -10
-    /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     /// Where the buildings stood at the last step (`solids`): robots steer round them.
     @ObservationIgnored var walls: [(at: SIMD2<Float>, radius: Float)] = []
+    /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
     /// Robot models built during the brief, a few per card, for the fight's first deploys:
     /// cloning three or four in the frame a card lands was a hitch (GameController+Combat).

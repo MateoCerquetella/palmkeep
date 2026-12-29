@@ -136,14 +136,11 @@ extension GameController {
             damage(c, saw.damage * CardKind.spellStructureShare, from: nil, team: saw.team)
             return
         }
-        // Shoved back the way it rolls (a robot fighting in place loses its spot).
-        let knock = Tuning.sawKnock * (c.stats.heavy ? 0.5 : 1)
-        var p = c.position + SIMD3<Float>(0, 0, forward * knock)
-        p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
-        c.position = p
+        // Shoved back the way it rolls (a robot fighting in place loses its spot), into a hole if there's one there.
+        shove(c, by: SIMD3<Float>(0, 0, forward * Tuning.sawKnock * (c.stats.heavy ? 0.5 : 1)))
+        c.sawn = true
         c.target = nil
         damage(c, saw.damage, from: nil, team: saw.team)
-        if c.isAlive && inPit(c.position) { dropIntoPit(c) }
     }
 
     func clearSaws() {

@@ -73,6 +73,9 @@ final class Combatant {
     /// Seconds a boss stands where it is after a stomp, getting its hammer back up.
     var rooted: Float = 0
     var bowled: Set<Int> = []
+    /// Knocked back: what's left of the push (GameController.slide). A saw's can take it into a hole.
+    var knock = SIMD3<Float>.zero
+    var sawn = false
     /// Set for the boss Overlord.
     var isBoss = false
     /// Boss fight state: time toward the next stomp, the windup left, the warning ring.

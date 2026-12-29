@@ -97,10 +97,18 @@ extension GameController {
     /// How many robots a card brings (its Troopers' mod adds one).
     static func squad(_ card: CardKind, modded: Bool) -> Int { card.stats.count + (modded && card == .troopers ? 1 : 0) }
 
-    /// Where the `k`th robot of `n` stands when its card lands at `p`: in a ring round it, on the board and clear of any hole.
+    /// Where the `k`th robot of `n` stands when its card lands at `p`: in a ring round it, on the board and clear of any hole
+    /// or building.
     func landing(_ stats: UnitStats, _ k: Int, of n: Int, at p: SIMD3<Float>) -> SIMD3<Float> {
         let a = Float(k) / Float(n) * 2 * .pi + 0.4
         var spot = p.flat + (n == 1 ? .zero : SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n)))
+        for wall in walls where !stats.flying {
+            let away = spot.xz - wall.at, d = simd_length(away), clear = wall.radius + stats.radius
+            guard d < clear else { continue }
+            // Right on top of it: to the side the fight is on.
+            let out = wall.at + (d > 1e-3 ? away / d : SIMD2<Float>(0, spot.z > 0 ? -1 : 1)) * clear
+            spot = SIMD3<Float>(out.x, 0, out.y)
+        }
         spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
         spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
         return stats.flying ? spot : avoidPits(spot, radius: stats.radius)
@@ -114,6 +122,7 @@ extension GameController {
             c.stateTime += dt
             c.cooldown -= dt
             if c.hackedFrom != nil && c.isAlive { tickHack(c, dt: dt) }
+            if c.knock != .zero { slide(c, dt: dt) }
             switch c.state {
             case .spawning:
                 if c.inbound != nil {
@@ -341,7 +350,8 @@ extension GameController {
                 let length = simd_length(d)
                 guard length < gap else { continue }
                 if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }
-                let push = simd_normalize(d) * (gap - length) * 0.5
+                // (A few millimetres a frame: one that lands on another eases off it.)
+                let push = simd_normalize(d) * min(gap - length, 0.003) * 0.5
                 // Heavier units shove lighter ones.
                 let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
                     : givesWay(a, at: pos[i], to: b, at: pos[j]).map { $0 ? 2 : 0 } ?? 1
@@ -369,11 +379,27 @@ extension GameController {
     }
 
     /// Something shoves a robot: it slides, but stays on the deck. (Only a flick or a saw sends one over an edge.)
-    func shove(_ c: Combatant, by push: SIMD3<Float>) {
-        var p = c.position + push
+    func shove(_ c: Combatant, by push: SIMD3<Float>) { c.knock += push }
+
+    /// Fast at first, and over in a fifth of a second: from one frame to the next it would only be somewhere else.
+    private func slide(_ c: Combatant, dt: Float) {
+        guard [.moving, .attacking, .stunned].contains(c.state), !c.inRoom else {
+            c.knock = .zero
+            return
+        }
+        let step = simd_length(c.knock) < 0.0005 ? c.knock : c.knock * min(1, dt * 18)
+        c.knock -= step
+        var p = c.position + step
         p.x = min(max(p.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
         p.z = min(max(p.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
+        if c.sawn && !c.isFlying && !c.isBoss && inPit(p) {
+            c.position = p
+            c.knock = .zero
+            dropIntoPit(c)
+            return
+        }
         c.position = c.isFlying ? p : avoidPits(p, radius: c.stats.radius)
+        if c.knock == .zero { c.sawn = false }
     }
 
     // MARK: - Attacks

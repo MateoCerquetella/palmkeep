@@ -137,11 +137,12 @@ extension GameController {
                 return
             }
             let reeling = charged || c.state == .stunned
-            c.position += dir * 0.015
+            let push = dir * 0.015
             // At the brink of a hole a second flick knocks it in while it's still reeling, or one charged one.
-            let over = c.position + dir * (c.stats.radius + 0.006)
+            let over = c.position + push + dir * (c.stats.radius + 0.006)
             let brink = !c.isBoss && !c.isFlying && inPit(over)
             guard brink && reeling else {
+                if wasInRoom { c.position += push } else { shove(c, by: push) }
                 c.stun = brink ? Tuning.brinkStun : 0.6
                 setState(c, .stunned)
                 damage(c, flickDamage, from: nil, team: c.team.opponent)
