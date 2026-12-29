@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 jobs:
   upload:
-    runs-on: macos-15
+    runs-on: macos-26  # the one visionos-build.yml builds on
     timeout-minutes: 60
     env:
       TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -94,7 +94,7 @@ jobs:
             xcrun altool --upload-app -f "$ipa" -t visionos --apiKey "$KEY_ID" --apiIssuer "$ISSUER" 2>&1 | tee -a export.log
             grep -qiE "No errors uploading|UPLOAD SUCCEEDED" export.log
           fi
-          echo "Build 1.0.0 ($BUILD_NUMBER) is processing in App Store Connect. It shows up in TestFlight in about 5 to 30 minutes."
+          echo "Build $BUILD_NUMBER is processing in App Store Connect. It shows up in TestFlight in about 5 to 30 minutes."
       - name: Remove the API key
         if: always()
         run: rm -rf ~/.appstoreconnect

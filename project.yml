@@ -20,6 +20,8 @@ targets:
       path: Palmkeep/Info.plist
       properties:
         CFBundleDisplayName: Palmkeep
+        CFBundleShortVersionString: $(MARKETING_VERSION)  # XcodeGen writes 1.0 and 1 here unless told otherwise
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.strategy-games
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts: [ChakraPetch-Regular.ttf, ChakraPetch-Medium.ttf, ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, Orbitron-Black.ttf]  # bundled flat from Resources/Fonts
