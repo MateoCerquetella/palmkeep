@@ -10,13 +10,16 @@ on:
       stage:
         description: "menu, city, fight, hands, blasts, arenas, closeups, tutorial, showcase or film"
         default: "menu"
+      mac:
+        description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"
+        default: "macos-26"
   push:
     paths: [.github/workflows/preview.yml]
 permissions:
   contents: read
 jobs:
   preview:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 60
     env:
       STAGE: ${{ inputs.stage || 'menu' }}
