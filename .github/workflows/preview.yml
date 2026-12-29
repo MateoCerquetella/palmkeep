@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, arenas or showcase"
+        description: "menu, fight, arenas or showcase"
         default: "menu"
   push:
     paths: [.github/workflows/preview.yml]

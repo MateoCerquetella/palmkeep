@@ -458,6 +458,8 @@ extension GameController {
 
     /// What your hands do about the ones on them.
     func fightCrawlers() {
+        let jammed = isJammed(0) || isJammed(1)
+        if jammed != handJammed { handJammed = jammed }
         for i in 0..<2 where isJammed(i) {
             let moving = hands[i].palm.velocity(over: 0.05)
             if hands[i].isShaken {

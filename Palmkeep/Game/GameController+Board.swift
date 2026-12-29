@@ -236,7 +236,6 @@ extension GameController {
         boardSize = fit.scale
         fittedTable = table
         placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift, 0), yaw: fit.yaw)
-        say("Fitted to your table", for: 2)
     }
 
     /// The table the board could be fitted to: the one under it, else the one in front of you.
@@ -325,6 +324,9 @@ extension GameController {
         board.position = p.position + SIMD3<Float>(0, deckLift * p.scale + floating * Self.floatHeight(p.scale), 0)
         board.orientation = yawRotation(p.yaw) * simd_quatf(angle: floating * Tuning.floatTilt, axis: SIMD3<Float>(1, 0, 0))
         board.scale = SIMD3<Float>(repeating: p.scale)
+        #if DEBUG
+        if let shown = posedForCamera { (board.position, board.orientation, board.scale) = shown }
+        #endif
         let rim = Slab.rim
         let span = SIMD2<Int>(Int((200 * (Layout.halfWidth + rim) * p.scale).rounded()), Int((200 * (Layout.halfDepth + rim) * p.scale).rounded()))
         if span != boardSpan { boardSpan = span }
@@ -379,6 +381,7 @@ extension GameController {
         let keeper = Models.textureKeeper()
         keeper.position = SIMD3<Float>(-(Layout.halfWidth + Slab.rim / 2), Slab.rimHeight, 0)
         newBoard.addChild(keeper)
+        newBoard.addChild(Models.lamps())
         newBoard.addChild(effects.root)
         let grips = Models.handles()
         newBoard.addChild(grips)
@@ -516,7 +519,6 @@ extension GameController {
         boardPose.position.z = middle.z
         stretch(to: halfWidth)
         layoutHandles(held: true)
-        saySize()
     }
 
     /// The board wider or narrower while you drag: the slab stretches and the buildings keep to
@@ -553,7 +555,6 @@ extension GameController {
         let up = y - deck - rest
         if boardFloats != (up > Tuning.floatPull) {
             boardFloats.toggle()
-            say(boardFloats ? "Floating" : "On the table", for: 1)
             play(.click, at: .zero)
         }
         boardPose.position.y = boardFloats ? max(rest, y - deck - lift) : rest
@@ -580,11 +581,6 @@ extension GameController {
         guard abs(Layout.halfWidth - builtHalfWidth) > 5e-4, phase == .ready else { return }
         buildBoard()
         prepareLevel(levelID)
-    }
-
-    private func saySize() {
-        let text = "\(boardSpan.x) × \(boardSpan.y) cm"
-        if toast != text { say(text, for: 0.8) }
     }
 
     // MARK: - Both hands
@@ -638,7 +634,6 @@ extension GameController {
         liftBoard(deckTo: grab.deckY + grab.hands.mid.y - grab.midY)
         poseBoard()
         layoutHandles(held: true)
-        saySize()
     }
 
     /// Whether a hand (world) is at the board: over it or by its edge.
@@ -665,7 +660,6 @@ extension GameController {
         boardPose.scale = min(max((pinchStart ?? 1) * magnification, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
         poseBoard()
         layoutHandles(held: true)
-        saySize()
     }
 
     func endPinchZoom() {
@@ -685,7 +679,6 @@ extension GameController {
         boardPose.scale = boardSize
         poseBoard()
         layoutHandles()
-        saySize()
     }
 
     /// "Float" and "Set it down": off your table, or back onto it.

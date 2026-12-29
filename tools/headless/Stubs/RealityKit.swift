@@ -330,7 +330,12 @@ public struct PhysicsMotionComponent: Component {
 }
 
 public struct InputTargetComponent: Component { public init() {} }
-public struct HoverEffectComponent: Component { public init() {} }
+public struct HoverEffectComponent: Component {
+    public struct HighlightHoverEffectStyle { public init(color: UIColor, strength: Float) {} }
+    public struct HoverEffect { public static func highlight(_ style: HighlightHoverEffectStyle) -> HoverEffect { HoverEffect() } }
+    public init() {}
+    public init(_ effect: HoverEffect) {}
+}
 public struct BillboardComponent: Component { public init() {} }
 public struct WorldComponent: Component { public init() {} }
 public struct PortalComponent: Component {

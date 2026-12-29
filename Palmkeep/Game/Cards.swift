@@ -64,15 +64,6 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    var rarityColor: UIColor {
-        switch rarity {
-        case .common: return Palette.cyan
-        case .rare: return Palette.lime
-        case .epic: return Palette.magenta
-        case .legendary: return Palette.gold
-        }
-    }
-
     func title(for team: Team = .player) -> String {
         switch (self, team) {
         case (.troopers, .player): return "Troopers"

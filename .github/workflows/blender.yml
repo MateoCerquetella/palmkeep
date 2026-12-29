@@ -48,7 +48,9 @@ jobs:
         run: |
           out="$PWD/out"; mkdir -p "$out"
           if [ -n "$OVERLAY" ]; then
-            printf %s "$OVERLAY" | base64 -d | tar -xzv | while read -r f; do
+            printf %s "$OVERLAY" | base64 -d > /tmp/overlay.tar.gz
+            tar -xzf /tmp/overlay.tar.gz
+            tar -tzf /tmp/overlay.tar.gz | while read -r f; do
               case "$f" in *.py) sed -i "s#@OUT@#$out#g; s#@REPO@#$PWD#g" "$f";; esac
             done
           fi

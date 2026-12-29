@@ -7,8 +7,8 @@ import UIKit
 /// Debug-only autopilot for unattended runs (CI screenshots in the visionOS simulator).
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
-/// waits for before it captures the screen. `-demo menu` (the launcher) and `-demo arenas` (the
-/// three arenas and a boss) are short versions of it, for a quick look (preview.yml).
+/// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
+/// and the tray) and `-demo arenas` are short versions of it, for a quick look (preview.yml).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -47,6 +47,7 @@ enum Demo {
         placeForCamera(game)
         if stage == "showcase" { return await showcase(game) }
         if stage == "arenas" { return await arenas(game) }
+        if stage == "fight" { return await fight(game) }
         try? await Task.sleep(for: .seconds(6))
         game.startBattle()
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -63,6 +64,7 @@ enum Demo {
 
     /// Level 8 on a board the simulator's camera can see all of.
     private static func placeForCamera(_ game: GameController) {
+        game.posedForCamera = nil
         game.choose(level: 8)
         game.placeInFront()
         guard let board = game.board else { return }
@@ -71,16 +73,8 @@ enum Demo {
         // lift it and push it out so the camera, which looks level, sees all of it.
         board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
         board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-        board.scale = SIMD3<Float>(repeating: 0.9)
-        cameraPose = (board.position, board.orientation, board.scale)
-    }
-    private static var cameraPose = (SIMD3<Float>.zero, yawRotation(0), SIMD3<Float>.one)
-
-    /// Another look for the board. The game puts the board back on its table then: up to the camera again.
-    private static func look(_ look: BoardLook, _ game: GameController) {
-        game.boardLook = look
-        guard let board = game.board else { return }
-        (board.position, board.orientation, board.scale) = cameraPose
+        game.posedForCamera = (board.position, board.orientation, SIMD3<Float>(repeating: 0.9))
+        game.poseBoard()
     }
 
     /// Another fight after a visit to the menu: every model has left the scene and come back by now.
@@ -295,6 +289,62 @@ enum Demo {
         print("PALMKEEP_SHOT done")
     }
 
+    /// The panels and the tray: the brief, a base that's been hit, a card on its way down, a pause, the boss, and a win that
+    /// brings a new card.
+    private static func fight(_ game: GameController) async {
+        try? await Task.sleep(for: .seconds(3))
+        await shot("1-brief", game)
+        game.startBattle()
+        let pilot = Task { @MainActor in await autopilot(game) }
+        try? await Task.sleep(for: .seconds(14))
+        pilot.cancel()
+        for building in game.combatants where building.isBaseBuilding { building.hp *= building.team == .player ? 0.7 : 0.45 }
+        try? await Task.sleep(for: .seconds(0.2))
+        await shot("2-battle", game)
+        game.energy = 10
+        try? await Task.sleep(for: .seconds(0.8))
+        if let i = (0..<4).first(where: { game.hand[$0]?.role == .unit }), let board = game.board {
+            let home = GameController.cardHome(i), over = SIMD3<Float>(Layout.lanes[2], 0.09, 0.17)
+            for k in 1...20 {
+                game.dragCard(i, to: board.convert(position: lerp(home, over, Float(k) / 20), to: nil))
+                try? await Task.sleep(for: .seconds(0.04))
+            }
+            try? await Task.sleep(for: .seconds(0.5))
+            await shot("2b-carry", game)
+            game.cancelDrag()
+        }
+        game.pause()
+        try? await Task.sleep(for: .seconds(0.8))
+        await shot("2c-pause", game)
+        game.resume()
+        game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
+        try? await Task.sleep(for: .seconds(5))
+        await shot("6-boss", game)
+        game.progress.unlocked.removeAll { $0 == game.level.unlocks }
+        await win(game)
+        await shot("7-victory", game)
+        game.startGauntlet()
+        game.gauntlet?.advance()
+        game.gauntlet?.advance()
+        game.gauntlet?.augments = [.spareCell, .hardware, .hardware]
+        game.prepareLevel(game.levelID)
+        try? await Task.sleep(for: .seconds(2))
+        await shot("8-gauntlet", game)
+        game.startBattle()
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
+        await win(game)
+        await shot("9-augments", game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    /// Their core goes down; the results come up after the slow-motion beat, then the three stars land.
+    private static func win(_ game: GameController) async {
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
+            game.damage(core, core.hp + 1, from: nil, team: .player)
+        }
+        try? await Task.sleep(for: .seconds(7))
+    }
+
     private static func showcase(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
@@ -413,13 +463,13 @@ enum Demo {
             await shot("4m-climb", game)
         }
         // The same fight with just the lanes, then with nothing drawn: straight on the table.
-        look(.lanes, game)
+        game.boardLook = .lanes
         try? await Task.sleep(for: .seconds(0.5))
         await shot("4f-lanes", game)
-        look(.none, game)
+        game.boardLook = .none
         try? await Task.sleep(for: .seconds(0.5))
         await shot("4g-no-board", game)
-        look(.board, game)
+        game.boardLook = .board
         // A buzzsaw rolling into their robots.
         _ = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.02), cardLevel: 1, count: 3)
         try? await Task.sleep(for: .seconds(0.7))
@@ -437,11 +487,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(5))
         await shot("6-boss", game)
         pilot.cancel()
-        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
-            game.damage(core, core.hp + 1, from: nil, team: .player)
-        }
-        // The results come up after the slow-motion beat; then the three stars land.
-        try? await Task.sleep(for: .seconds(7))
+        await win(game)
         await shot("7-victory", game)
         // The Gauntlet: round three's brief, with its protocol.
         game.startGauntlet()
@@ -454,10 +500,7 @@ enum Demo {
         // Win the round for the augment draft.
         game.startBattle()
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
-        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
-            game.damage(core, core.hp + 1, from: nil, team: .player)
-        }
-        try? await Task.sleep(for: .seconds(4.5))
+        await win(game)
         await shot("9-augments", game)
         // Last Stand: its brief, then wave 5 coming through the gate.
         game.startSiege()

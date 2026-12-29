@@ -52,7 +52,7 @@ final class Combatant {
     var head: Entity?
     /// A gunship's lift fans.
     private lazy var fans = visual.children.filter { $0.name == "fan" }
-    var healthBar: (holder: Entity, fill: Entity)?
+    var healthBar: HealthBar?
     var shadow: Entity?
 
     weak var target: Combatant?
@@ -321,16 +321,6 @@ final class Combatant {
 
     /// Once through the attack clip per shot.
     var attackPace: Float { max(0.8, (puppet?.length(of: .attack) ?? 0) / max(stats.interval, 0.1)) }
-
-    func setHealthBar(visible: Bool) {
-        guard let bar = healthBar else { return }
-        let share = max(0, min(1, hp / maxHP))
-        let shown = visible && share < 0.999 && isAlive
-        if bar.holder.isEnabled != shown { bar.holder.isEnabled = shown }
-        guard shown else { return }
-        let fill = SIMD3<Float>(max(share, 0.001), 1, 1)
-        if bar.fill.scale != fill { bar.fill.scale = fill }
-    }
 }
 
 /// A shot in flight. Damage lands when it arrives.

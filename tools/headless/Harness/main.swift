@@ -295,10 +295,12 @@ func overtimeChecks() {
     l.setUp(level: 2)
     l.game.ai.enabled = false
     l.fight()
+    for c in l.game.combatants where c.team == .player && c.isBaseBuilding && c.role != .core { c.hp *= 0.5 }
     if let core = l.base(.player, .core) { l.game.damage(core, core.hp + 1, from: nil, team: .enemy) }
     l.idle(3)
     check(l.game.result?.won == false && l.game.phase == .results, "losing your core loses")
-    check(l.game.healthBars.count == 6 && l.game.healthBars.enumerated().allSatisfy { $1.isEnabled == ($0 != 1) }, "and only its health bar goes with it")
+    check(l.game.healthBars.count == 6 && l.game.healthBars.enumerated().allSatisfy { $1.holder.isEnabled == ($0 == 0 || $0 == 2) },
+          "only what's hurt has a health bar, and a fallen core's goes")
     check(l.game.progress.stars[2] == nil, "a loss keeps no stars")
     check(l.game.trophy == nil, "a loss shows no stars")
 }
@@ -2557,27 +2559,60 @@ func landingChecks() {
     g.ai.enabled = false
     w.fight()
     g.energy = 10
+    g.hand[0] = .troopers
+    g.hand[1] = .orbital
+    g.hand[2] = .turret
+    for i in 0..<3 { g.rebuildCard(i) }
     w.idle(1.2)
-    check(g.cards.compactMap { $0 }.allSatisfy { !$0.face.components.has(OpacityComponent.self) },
-          "cards you can afford are solid, not see-through")
-    let home = GameController.cardHome(0)
-    let spot = SIMD3<Float>(0.05, 0.06, 0.15)
-    for k in 1...8 {
-        g.dragCard(0, to: w.world(lerp(home, spot, Float(k) / 8)))
-        w.step()
+    check(g.cards.compactMap { $0 }.count == 4 && g.cards.allSatisfy { $0!.affordable }, "with full energy every card can be played")
+
+    /// Lifts card `i` off the tray and holds it over `spot`.
+    func carry(_ i: Int, over spot: SIMD3<Float>) {
+        let home = GameController.cardHome(i)
+        for k in 1...8 {
+            g.dragCard(i, to: w.world(lerp(home, spot, Float(k) / 8)))
+            w.step()
+        }
+        w.idle(0.4)
     }
-    guard let ghost = g.ghost, let beam = ghost.beam else { check(false, "a carried card shows where it will land"); return }
-    let top = ghost.root.position.y + beam.position.y + beam.scale.y / 2
-    check(ghost.root.isEnabled && beam.isEnabled && abs(top - (g.cards[0]!.root.position.y - 0.006)) < 0.01
-          && abs(beam.position.x + ghost.root.position.x - g.cards[0]!.root.position.x) < 0.01,
-          "a laser runs from the carried card straight down to the landing ring")
+    let spot = SIMD3<Float>(0.05, 0.06, 0.15)
+    g.dragCard(0, to: w.world(GameController.cardHome(0) + SIMD3(0, 0.03, 0)))
+    w.step()
+    check(g.ghost?.root.isEnabled == false, "a card just lifted off the tray shows nothing on the board yet")
+    carry(0, over: spot)
+    guard let light = g.ghost else { check(false, "a carried card shows where it will land"); return }
+    let ahead = light.robots.map { $0.position + light.root.position }
+    check(light.root.isEnabled && light.valid && ahead.count == GameController.squad(.troopers, modded: false),
+          "over your side it shows as many robots of light as will land")
+    check(g.cards[0]!.root.scale.x < 0.6, "and the card shrinks out of their way")
     g.dropCard(0)
     w.step()
-    check(ghost.root.isEnabled == false, "and goes when the card is dropped")
+    check(!light.root.isEnabled, "they go when the card is dropped")
+    let landed = g.combatants.filter { $0.card == .troopers && $0.team == .player }.map(\.position)
+    check(landed.count == ahead.count && ahead.allSatisfy { a in landed.contains { simd_distance($0.xz, a.xz) < 0.004 } },
+          "and the real ones land right where they stood")
+
+    carry(2, over: SIMD3(0.05, 0.06, -0.2))
+    check(g.ghost?.kind == .turret && g.ghost?.robots.count == 1 && g.ghost?.valid == false, "a turret over their side shows red")
+    g.cancelDrag()
+    w.step()
+    check(g.ghost?.root.isEnabled == false && g.cards[2]!.carried == nil, "letting go of it on nothing puts it back")
+    carry(1, over: SIMD3(0.05, 0.06, -0.2))
+    check(g.ghost?.robots.isEmpty == true && g.ghost?.valid == true, "a spell shows its reach instead, anywhere on the board")
+    g.cancelDrag()
+
     g.energy = 0
     w.idle(0.6)
-    check(g.cards.compactMap { $0 }.contains { $0.face.components.has(OpacityComponent.self) },
-          "cards you can't afford dim")
+    check(g.cards.compactMap { $0 }.allSatisfy { !$0.affordable }, "with none, none can")
+
+    let bar = HealthBar(width: 0.05, height: 0.004, team: .player)
+    bar.show(1, visible: true, dt: dt)
+    check(!bar.holder.isEnabled, "nothing hurt, no health bar")
+    bar.show(0.5, visible: true, dt: dt)
+    let (white, own) = (bar.holder.children[1], bar.holder.children[2])
+    check(bar.holder.isEnabled && own.scale.x == 0.5 && white.scale.x == 1, "a hit shows in white what it took")
+    for _ in 0..<90 { bar.show(0.5, visible: true, dt: dt) }
+    check(abs(white.scale.x - 0.5) < 0.01, "which drains away")
 }
 
 /// A quiet board for checking one thing: no AI, both bases switched off.

@@ -93,13 +93,17 @@ struct DeckScreen: View {
     }
 }
 
-/// A card: its picture, what it costs and its level. In the deck screen and on the results.
+/// A card: its picture, what it costs and its level. In the deck screen, on your tray and on the results.
 struct CardFace: View {
     let card: CardKind
     /// 0 while it's locked.
     let level: Int
     var picked = false
     var upgrade = false
+    /// How much bigger than in the deck screen its words are.
+    var type: CGFloat = 1
+    /// The share of its cost you haven't got yet: that much of it is in the shade.
+    var short: Double = 0
     let width: CGFloat
     let height: CGFloat
 
@@ -118,14 +122,15 @@ struct CardFace: View {
                 }
             }
             .frame(width: width, height: height)
-            .saturation(level > 0 ? 1 : 0)
+            .saturation(level == 0 ? 0 : short > 0 ? 0.45 : 1)
             .opacity(level > 0 ? 1 : 0.4)
+            Menu.ink.opacity(0.64).frame(width: width, height: height * short)
             LinearGradient(stops: [.init(color: Menu.ink.opacity(0), location: 0.52), .init(color: Menu.ink.opacity(0.86), location: 0.8),
                                    .init(color: Menu.ink.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: small ? 4 : 6) {
-                Text(card.title()).font(Look.font(small ? 14 : 18, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+            VStack(alignment: .leading, spacing: (small ? 4 : 6) * type) {
+                Text(card.title()).font(Look.font((small ? 14 : 18) * type, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
                 if level > 0 {
-                    LevelPips(card: card, level: level, width: small ? 9 : 15)
+                    LevelPips(card: card, level: level, width: (small ? 9 : 15) * type)
                 } else {
                     Image(systemName: "lock.fill").font(.system(size: small ? 11 : 14, weight: .bold)).foregroundStyle(Menu.soft)
                 }
@@ -134,10 +139,10 @@ struct CardFace: View {
             .padding(.bottom, small ? 9 : 13)
             .frame(width: width, height: height, alignment: .bottomLeading)
             Text("\(card.cost)")
-                .font(Look.logo(small ? 16 : 22))
+                .font(Look.logo((small ? 16 : 22) * type))
                 .foregroundStyle(Menu.ink)
-                .frame(width: small ? 32 : 46, height: small ? 30 : 42)
-                .background { (level > 0 ? Look.cyan : Color.white.opacity(0.5)).clipShape(Cut(corner: corner * 0.72)) }
+                .frame(width: (small ? 32 : 46) * type, height: (small ? 30 : 42) * type)
+                .background { (level > 0 && short == 0 ? Look.cyan : Color(white: 0.6)).clipShape(Cut(corner: corner * 0.72)) }
             if upgrade {
                 Image(systemName: "arrow.up")
                     .font(.system(size: small ? 12 : 16, weight: .black))

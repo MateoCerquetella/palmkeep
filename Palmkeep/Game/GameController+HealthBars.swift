@@ -3,59 +3,75 @@ import RealityKit
 import UIKit
 import simd
 
-/// The bases' health bars, as plain 3D bars over each building: a dark backing and a fill in the
-/// side's colour, scaled to the health left. They were SwiftUI attachments, which re-rendered all
-/// six as textures whenever anything took a hit; scaling an entity costs nothing.
-extension GameController {
-    /// Bar widths (board units): the core's is wider.
-    static let barWidth: (core: Float, tower: Float) = (0.088, 0.062)
-    static let barHeight: Float = 0.0085
+/// A thin bar over something that's been hurt: in its side's colour what's left, and in white what the last hit took, which
+/// drains away a moment later. 3D boxes, not SwiftUI: scaling an entity costs nothing.
+@MainActor
+final class HealthBar {
+    let holder = Entity()
+    private let left = Entity()
+    private let lost = Entity()
+    private var share: Float = 1
+    /// How far the white reaches, and how long until it starts to drain.
+    private var trail: Float = 1
+    private var wait: Float = 0
 
-    private func makeHealthBar(_ k: Int, in board: Entity) -> Entity {
-        let team: Team = k < 3 ? .player : .enemy
-        let width = k % 3 == 1 ? Self.barWidth.core : Self.barWidth.tower
-        let bar = Entity()
-        bar.name = "hpBar\(k)"
-        let back = ModelEntity(mesh: Models.box(width + 0.003, Self.barHeight + 0.003, 0.0008, corner: 0.0015),
-                               materials: [Models.glow(UIColor(red: 0.04, green: 0.045, blue: 0.06, alpha: 1))])
-        bar.addChild(back)
-        // The fill grows from the left edge: its pivot is there, so scaling x shrinks it toward it.
-        let pivot = Entity()
-        pivot.name = "hpFill"
-        pivot.position = SIMD3<Float>(-width / 2, 0, 0.0006)
-        let fill = ModelEntity(mesh: Models.box(width, Self.barHeight, 0.0006, corner: 0.0012),
-                               materials: [Models.glow(team.color)])
-        fill.position.x = width / 2
-        pivot.addChild(fill)
-        bar.addChild(pivot)
-        bar.components.set(BillboardComponent())
-        board.addChild(bar)
-        return bar
+    /// Seconds the white stands, and how fast it goes (shares of the bar a second).
+    private static let hold: Float = 0.3
+    private static let drain: Float = 1.1
+
+    init(width: Float, height: Float, team: Team) {
+        holder.components.set(BillboardComponent())
+        holder.isEnabled = false
+        let edge = height * 0.35
+        Models.add(holder, Models.box(width + 2 * edge, height + 2 * edge, 0.0004, corner: 0.0002),
+                   Models.glow(UIColor(red: 0.03, green: 0.03, blue: 0.055, alpha: 1)), at: .zero)
+        // Each grows from the left end: its pivot is there.
+        for (pivot, color, z) in [(lost, Palette.white, Float(0.0004)), (left, team.color, Float(0.0008))] {
+            pivot.position = SIMD3<Float>(-width / 2, 0, z)
+            holder.addChild(pivot)
+            Models.add(pivot, Models.box(width, height, 0.0004), Models.glow(color), at: SIMD3<Float>(width / 2, 0, 0))
+        }
     }
 
-    /// Places, shows and fills the six bars; called with the panels' layout, every frame, so the
-    /// bars are kept in a list rather than looked up by name.
-    func layoutHealthBars() {
+    /// `now`: the share that's left. Nothing hurt shows no bar.
+    func show(_ now: Float, visible: Bool, dt: Float) {
+        let now = max(0, min(1, now))
+        if now < share - 0.0005 { wait = Self.hold }
+        share = now
+        wait -= dt
+        trail = max(share, wait > 0 ? trail : trail - Self.drain * dt)
+        let shown = visible && share < 0.999 && share > 0
+        if holder.isEnabled != shown { holder.isEnabled = shown }
+        guard shown else { return }
+        for (pivot, reach) in [(left, share), (lost, trail)] where abs(pivot.scale.x - reach) > 0.0005 {
+            pivot.scale = SIMD3<Float>(max(reach, 0.001), 1, 1)
+        }
+    }
+}
+
+extension GameController {
+    /// The six base buildings' bars, over each one once it's hurt. Kept in a list rather than looked up by name: this runs
+    /// every frame.
+    func updateHealthBars(dt: Float) {
         guard let board else { return }
-        let shown = phase == .battle || phase == .results
-        if healthBars.count != 6 || healthBars.first?.parent !== board {
-            guard shown else { return }
-            healthBars.forEach { $0.removeFromParent() }
-            healthBars = (0..<6).map { makeHealthBar($0, in: board) }
+        let live = phase == .battle || phase == .results
+        if healthBars.count != 6 || healthBars.first?.holder.parent !== board {
+            guard live else { return }
+            healthBars.forEach { $0.holder.removeFromParent() }
+            healthBars = (0..<6).map { k in
+                let bar = HealthBar(width: k % 3 == 1 ? 0.08 : 0.056, height: 0.0036, team: k < 3 ? .player : .enemy)
+                board.addChild(bar.holder)
+                return bar
+            }
         }
         for (k, bar) in healthBars.enumerated() {
-            let value = Float(structureHealth[k])
             let team: Team = k < 3 ? .player : .enemy
             let slot = k % 3
             let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
             // Yours clears the slingshot on top of your core.
-            bar.position = spot + SIMD3<Float>(0, k == 1 ? 0.165 : slot == 1 ? 0.135 : 0.125, 0)
-            // A fallen building's wreck says it all: its bar goes.
+            bar.holder.position = spot + SIMD3<Float>(0, k == 1 ? 0.165 : slot == 1 ? 0.135 : 0.125, 0)
             // Last Stand has no enemy base to show.
-            bar.isEnabled = shown && value > 0 && (team == .player || siege == nil)
-            guard bar.isEnabled, let fill = bar.children.first(where: { $0.name == "hpFill" }) else { continue }
-            let x = max(value, 0.0001)
-            if abs(fill.scale.x - x) > 0.0005 { fill.scale = SIMD3<Float>(x, 1, 1) }
+            bar.show(Float(structureHealth[k]), visible: live && (team == .player || siege == nil), dt: dt)
         }
     }
 }

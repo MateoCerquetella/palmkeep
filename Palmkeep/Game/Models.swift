@@ -459,62 +459,87 @@ enum Models {
         return (root, head)
     }
 
-    /// Billboarded health bar in the team's colour. Returns the holder and the fill to scale.
-    static func healthBar(width: Float, team: Team) -> (holder: Entity, fill: Entity) {
-        let holder = Entity()
-        holder.components.set(BillboardComponent())
-        add(holder, box(width + 0.002, 0.004, 0.0006, corner: 0.0008), glow(UIColor(red: 0.06, green: 0.06, blue: 0.07, alpha: 1)), at: .zero)
-        let pivot = Entity()
-        pivot.position = SIMD3<Float>(-width / 2, 0, 0.0005)
-        holder.addChild(pivot)
-        add(pivot, box(width, 0.0026, 0.0006), glow(team.color), at: SIMD3<Float>(width / 2, 0, 0))
-        return (holder, pivot)
-    }
-
     // MARK: - Cards
 
-    /// A card in your hand: a dark glass tile with a rarity rim and a miniature on top.
-    static func card(_ kind: CardKind) -> (root: Entity, face: Entity, figure: Entity, puppet: Puppet?) {
+    /// A card on your tray, in metres: the proportions of its picture.
+    static let cardSize = SIMD2<Float>(0.060, 0.084)
+
+    /// A card in your hand: a dark metal plate. Its face (`TrayCard`) is mounted on it.
+    static func card() -> (root: Entity, face: Entity) {
         let root = Entity()
         let face = Entity()
         face.name = "cardFace"
         root.addChild(face)
-        add(face, box(0.058, 0.003, 0.074, corner: 0.006), glow(kind.rarityColor, opacity: 0.95), at: SIMD3<Float>(0, -0.0012, 0))
-        add(face, box(0.054, 0.004, 0.07, corner: 0.005), metal(UIColor(red: 0.05, green: 0.06, blue: 0.09, alpha: 1), roughness: 0.25, metallic: 0.6),
-            at: .zero)
-        add(face, cylinder(0.0008, 0.017), glow(kind.rarityColor, opacity: 0.25), at: SIMD3<Float>(0, 0.0024, -0.008))
-        // The miniature stands toward the card's far end so it never hides the name along the near edge.
-        let figure = Entity()
-        figure.name = "cardFigure"
-        figure.position = SIMD3<Float>(0, 0.003, -0.009)
-        face.addChild(figure)
-        var puppet: Puppet?
-        switch kind.role {
-        case .unit:
-            let made = unit(kind, team: .player)
-            let size: Float = kind == .titan ? 0.36 : kind == .crusher || kind == .mech ? 0.48 : 0.66
-            made.visual.scale = SIMD3<Float>(repeating: size)
-            if kind.stats.flying { made.visual.position.y = 0.008 }
-            figure.addChild(made.root)
-            puppet = made.puppet
-            puppet?.loop(.idle)
-        case .building:
-            let made = turret(.player)
-            made.root.scale = SIMD3<Float>(repeating: 0.62)
-            figure.addChild(made.root)
-        case .spell where kind == .buzzsaw:
-            let saw = buzzsaw(.player, radius: 0.01, halfWidth: 0.012)
-            saw.root.position.y = 0.004
-            figure.addChild(saw.root)
-        case .spell:
-            let color = kind == .emp ? Palette.cyan : kind == .hack ? Palette.magenta : Palette.orange
-            add(figure, sphere(0.009), glow(color, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
-            add(figure, cylinder(0.03, 0.0025), glow(.white, opacity: 0.9), at: SIMD3<Float>(0, 0.016, 0))
-            add(figure, cylinder(0.001, 0.016), glow(color, opacity: 0.45), at: SIMD3<Float>(0, 0.001, 0))
-        }
+        // A little of the plate shows all round the picture: that lights up when you look at the card.
+        add(face, cutPlate(cardSize.x + 0.003, cardSize.y + 0.003, height: 0.0032, corner: 0.0075, bevel: 0.0009),
+            metal(UIColor(red: 0.2, green: 0.21, blue: 0.26, alpha: 1), roughness: 0.32, metallic: 0.85), at: SIMD3<Float>(0, -0.0032, 0))
         // Pinch it directly, or look at it and pinch: both start a drag.
-        interactive(root, size: SIMD3<Float>(0.06, 0.05, 0.076), center: SIMD3<Float>(0, 0.02, 0))
-        return (root, face, figure, puppet)
+        interactive(root, size: SIMD3<Float>(0.064, 0.03, 0.088), center: SIMD3<Float>(0, 0.006, 0), hover: false)
+        root.components.set(HoverEffectComponent(.highlight(.init(color: .white, strength: 2))))
+        return (root, face)
+    }
+
+    /// The game's shape (`Cut`, on screen) as a plate lying on y = 0: its top left and bottom right corners cut off, seen from above
+    /// with -z up, and its upper edge bevelled so it catches the light.
+    static func cutPlate(_ width: Float, _ depth: Float, height: Float, corner c: Float, bevel: Float) -> MeshResource {
+        cached("cut\(width),\(depth),\(height),\(c),\(bevel)") {
+            let x = width / 2, z = depth / 2
+            let foot = [SIMD2<Float>(-x + c, -z), SIMD2(x, -z), SIMD2(x, z - c), SIMD2(x - c, z), SIMD2(-x, z), SIMD2(-x, -z + c)]
+            let out = foot.indices.map { i -> SIMD2<Float> in
+                let d = simd_normalize(foot[(i + 1) % 6] - foot[i])
+                return SIMD2(d.y, -d.x)
+            }
+            // The outline moved in by the bevel, for the top.
+            let top = foot.indices.map { i -> SIMD2<Float> in
+                let a = out[(i + 5) % 6], b = out[i]
+                return foot[i] - (a + b) * (bevel / (1 + simd_dot(a, b)))
+            }
+            var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], indices: [UInt32] = []
+            func face(_ corners: [SIMD3<Float>], _ normal: SIMD3<Float>) {
+                let base = UInt32(positions.count)
+                positions += corners
+                normals += Array(repeating: normal, count: corners.count)
+                for k in 1..<UInt32(corners.count - 1) { indices += [base, base + k + 1, base + k] }
+            }
+            func at(_ p: SIMD2<Float>, _ y: Float) -> SIMD3<Float> { SIMD3<Float>(p.x, y, p.y) }
+            for i in 0..<6 {
+                let j = (i + 1) % 6, shoulder = height - bevel
+                let side = SIMD3<Float>(out[i].x, 0, out[i].y)
+                face([at(foot[i], 0), at(foot[j], 0), at(foot[j], shoulder), at(foot[i], shoulder)], side)
+                face([at(foot[i], shoulder), at(foot[j], shoulder), at(top[j], height), at(top[i], height)], simd_normalize(side + SIMD3<Float>(0, 1, 0)))
+            }
+            face(top.map { at($0, height) }, SIMD3<Float>(0, 1, 0))
+            face(foot.reversed().map { at($0, 0) }, SIMD3<Float>(0, -1, 0))
+            var d = MeshDescriptor(name: "cutPlate")
+            d.positions = MeshBuffers.Positions(positions)
+            d.normals = MeshBuffers.Normals(normals)
+            d.primitives = .triangles(indices)
+            return (try? MeshResource.generate(from: [d])) ?? .generateBox(size: SIMD3<Float>(width, height, depth), cornerRadius: 0)
+        }
+    }
+
+    /// Everything on a model in one material: a robot made of light.
+    static func paint(_ entity: Entity, _ material: any RealityKit.Material) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { _ in material }
+            entity.components.set(model)
+        }
+        for child in entity.children { paint(child, material) }
+    }
+
+    /// The board's own lamps, so its robots have a lit side, a dark side and a bright edge whatever your room is like: a warm one
+    /// over your left shoulder, a colder and stronger one from behind their base.
+    static func lamps() -> Entity {
+        let lamps = Entity()
+        lamps.name = "lamps"
+        for (from, color, lux) in [(SIMD3<Float>(-0.7, 1.2, 0.8), UIColor(red: 1, green: 0.93, blue: 0.84, alpha: 1), Float(1500)),
+                                   (SIMD3<Float>(0.6, 0.7, -1.2), UIColor(red: 0.66, green: 0.82, blue: 1, alpha: 1), Float(2600))] {
+            let lamp = Entity()
+            lamp.components.set(DirectionalLightComponent(color: color, intensity: lux))
+            lamps.addChild(lamp)
+            lamp.look(at: .zero, from: from, relativeTo: lamps)
+        }
+        return lamps
     }
 
     // MARK: - Markers and effects

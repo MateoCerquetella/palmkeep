@@ -38,9 +38,9 @@ extension GameController {
             c.modded = modded
             if modded { made.root.addChild(Models.modRing(radius: stats.radius * 1.5)) }
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
-            c.position = avoidPits(SIMD3<Float>(p.x, 0, p.z), radius: stats.radius)
+            c.position = landing(stats, 0, of: 1, at: p)
             c.head?.orientation = yawRotation(team == .player ? .pi : 0)
-            let bar = Models.healthBar(width: 0.03, team: team)
+            let bar = HealthBar(width: 0.03, height: 0.0018, team: team)
             bar.holder.position = SIMD3<Float>(0, 0.06, 0)
             made.root.addChild(bar.holder)
             c.healthBar = bar
@@ -51,25 +51,14 @@ extension GameController {
             return [c]
         }
         var made: [Combatant] = []
-        let n = count ?? stats.count + (modded && card == .troopers ? 1 : 0)
+        let n = count ?? Self.squad(card, modded: modded)
         for k in 0..<n {
-            let offset: SIMD3<Float>
-            if n == 1 {
-                offset = .zero
-            } else {
-                let a = Float(k) / Float(n) * 2 * .pi + 0.4
-                offset = SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n))
-            }
             let model = takeUnitModel(card, team: team, art: art)
             let c = Combatant(team: team, role: .unit, card: card, stats: stats, lane: lane, entity: model.root, visual: model.visual)
             c.puppet = model.puppet
             c.cardLevel = cardLevel
             c.modded = modded
-            var spot = p + offset
-            spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
-            spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
-            if !stats.flying { spot = avoidPits(spot, radius: stats.radius) }
-            c.position = SIMD3<Float>(spot.x, 0, spot.z)
+            c.position = landing(stats, k, of: n, at: p)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
             // A modded robot's ring is gold instead (only your cards have mods): no extra model.
             model.root.addChild(modded ? Models.modRing(radius: stats.radius * 1.3) : Models.teamRing(team, radius: stats.radius * 1.15))
@@ -80,9 +69,8 @@ extension GameController {
                 Models.interactive(model.root, size: SIMD3<Float>(stats.radius * 2.6, h, stats.radius * 2.6),
                                    center: SIMD3<Float>(0, h / 2, 0), hover: false)
             }
-            let bar = Models.healthBar(width: min(0.035, 0.014 + stats.radius * 0.9), team: team)
+            let bar = HealthBar(width: min(0.035, 0.014 + stats.radius * 0.9), height: 0.0018, team: team)
             bar.holder.position = SIMD3<Float>(0, (stats.flying ? 0.07 : 0.056) * stats.scale + 0.004, 0)
-            bar.holder.isEnabled = false
             model.root.addChild(bar.holder)
             c.healthBar = bar
             c.visual.scale = SIMD3<Float>(repeating: 0.01)
@@ -105,6 +93,18 @@ extension GameController {
                        height: 0.1 * max(1, stats.scale * 0.8))
         play(.deploy, at: p)
         return made
+    }
+
+    /// How many robots a card brings (its Troopers' mod adds one).
+    static func squad(_ card: CardKind, modded: Bool) -> Int { card.stats.count + (modded && card == .troopers ? 1 : 0) }
+
+    /// Where the `k`th robot of `n` stands when its card lands at `p`: in a ring round it, on the board and clear of any hole.
+    func landing(_ stats: UnitStats, _ k: Int, of n: Int, at p: SIMD3<Float>) -> SIMD3<Float> {
+        let a = Float(k) / Float(n) * 2 * .pi + 0.4
+        var spot = p.flat + (n == 1 ? .zero : SIMD3<Float>(cos(a), 0, sin(a)) * (0.008 + 0.004 * Float(n)))
+        spot.x = min(max(spot.x, -Layout.halfWidth + 0.01), Layout.halfWidth - 0.01)
+        spot.z = min(max(spot.z, -Layout.halfDepth + 0.01), Layout.halfDepth - 0.01)
+        return stats.flying ? spot : avoidPits(spot, radius: stats.radius)
     }
 
     // MARK: - The fight
@@ -161,7 +161,7 @@ extension GameController {
             }
             Profile.measure("unitVisuals") {
                 c.tickVisual(dt: dt)
-                c.setHealthBar(visible: c.state != .latched)
+                c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched, dt: dt)
             }
         }
         separate(dt: dt)

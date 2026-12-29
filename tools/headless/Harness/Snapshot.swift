@@ -166,7 +166,7 @@ enum Snapshot {
             "secondsLeft": game.secondsLeft, "overtime": game.overtime, "countdown": game.countdown ?? -1,
             "playerStars": game.playerStars, "enemyStars": game.enemyStars,
             "structureHealth": game.structureHealth, "flickCharges": game.flickCharges,
-            "bossHealth": game.bossHealth ?? -1, "paused": game.paused, "toast": game.toast ?? "",
+            "bossHealth": game.bossHealth ?? -1, "paused": game.paused,
             "tutorialStep": game.tutorialStep ?? -1, "popups": popups,
             "result": game.result.map { ["won": $0.won, "stars": $0.stars, "scrap": $0.scrap] as [String: Any] } ?? [:],
         ]

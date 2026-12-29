@@ -2,8 +2,8 @@ import SwiftUI
 import RealityKit
 import UIKit
 
-// The launcher's look: pictures of our own robots, big type, and dark panels with two corners cut off. Solid on purpose:
-// no glass, and nothing framed in neon. One bright button per screen says what's next.
+// The game's look, in the launcher and over the board: pictures of our own robots, big type, and dark panels with two
+// corners cut off. Solid on purpose: no glass, and nothing framed in neon. One bright button per screen says what's next.
 
 enum Menu {
     /// The window, in points: everything is laid out for this size, so it isn't resizable.
@@ -20,19 +20,23 @@ enum Menu {
     static let change = Animation.spring(duration: 0.4, bounce: 0.12)
 }
 
-/// A rectangle with its top left and bottom right corners cut off: the shape of everything in the launcher.
+/// A rectangle with its top left and bottom right corners cut off: the shape of everything on screen (and of the cards:
+/// `Models.cutPlate`). `mirrored`: the other two.
 struct Cut: Shape {
     var corner: CGFloat = 14
+    var mirrored = false
 
     func path(in rect: CGRect) -> Path {
         let c = min(corner, rect.width / 2, rect.height / 2)
+        let left = mirrored ? rect.maxX : rect.minX, right = mirrored ? rect.minX : rect.maxX
+        let inward = mirrored ? -c : c
         var path = Path()
-        path.move(to: CGPoint(x: rect.minX + c, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - c))
-        path.addLine(to: CGPoint(x: rect.maxX - c, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + c))
+        path.move(to: CGPoint(x: left + inward, y: rect.minY))
+        path.addLine(to: CGPoint(x: right, y: rect.minY))
+        path.addLine(to: CGPoint(x: right, y: rect.maxY - c))
+        path.addLine(to: CGPoint(x: right - inward, y: rect.maxY))
+        path.addLine(to: CGPoint(x: left, y: rect.maxY))
+        path.addLine(to: CGPoint(x: left, y: rect.minY + c))
         path.closeSubpath()
         return path
     }
@@ -126,10 +130,23 @@ struct Segments<Option: Identifiable & Equatable>: View {
     }
 }
 
+/// What a panel standing in your room is made of: nearly black, a little lighter where the light falls on it.
+struct PanelFill: View {
+    var body: some View {
+        LinearGradient(colors: [Color(red: 0.086, green: 0.09, blue: 0.157), Color(red: 0.035, green: 0.033, blue: 0.075)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 extension View {
-    /// The dark panel things sit on.
+    /// The dark panel things sit on, inside a window.
     func menuPanel(corner: CGFloat = 16, fill: Color = Menu.panel) -> some View {
         background { fill.clipShape(Cut(corner: corner)) }
+    }
+
+    /// The panel itself, over the board.
+    func roomPanel(corner: CGFloat = 20) -> some View {
+        background { PanelFill().clipShape(Cut(corner: corner)) }
     }
 
     /// Comes a little toward you when you look at it (cards and posters).
@@ -151,8 +168,11 @@ struct Stars: View {
         HStack(spacing: size * 0.22) {
             ForEach(0..<3, id: \.self) { i in
                 Image(systemName: "star.fill").font(.system(size: size, weight: .bold)).foregroundStyle(i < count ? on : off)
+                    .scaleEffect(i < count ? 1 : 0.86)
             }
         }
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: count)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(count) of 3 stars")
     }
 }

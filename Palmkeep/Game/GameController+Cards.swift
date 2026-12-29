@@ -9,39 +9,76 @@ final class CardSlot {
     let kind: CardKind
     let root: Entity
     let face: Entity
-    let figure: Entity
-    let puppet: Puppet?
     var home: SIMD3<Float>
     /// Set while carried: where the card hovers (board space).
     var carried: SIMD3<Float>?
     var pop: Float = 0
-    var dim: Float = 1
+    /// You had the energy for it last frame.
+    var affordable = false
 
-    init(kind: CardKind, root: Entity, face: Entity, figure: Entity, puppet: Puppet?, home: SIMD3<Float>) {
+    init(kind: CardKind, home: SIMD3<Float>) {
         self.kind = kind
-        self.root = root
-        self.face = face
-        self.figure = figure
-        self.puppet = puppet
         self.home = home
+        (root, face) = Models.card()
     }
 }
 
-/// The landing marker under a carried card.
+/// Where a carried card will land: its robots standing there as light, or a spell's reach. Red where it can't.
 @MainActor
 final class Ghost {
-    let root: Entity
-    var ring: Entity
-    var valid = true
-    var radius: Float = 0.02
-    /// A laser from the carried card straight down to where it will land.
-    var beam: ModelEntity?
+    let kind: CardKind
+    let root = Entity()
+    fileprivate(set) var robots: [Entity] = []
+    fileprivate var puppets: [Puppet] = []
+    fileprivate var ring: Entity?
     /// The Buzzsaw's path, out ahead of the ring.
-    var path: Entity?
+    fileprivate var path: Entity?
+    fileprivate(set) var valid = false
 
-    init(root: Entity, ring: Entity) {
-        self.root = root
-        self.ring = ring
+    init(_ kind: CardKind, count: Int) {
+        self.kind = kind
+        root.name = "ghost"
+        switch kind.role {
+        case .unit:
+            for _ in 0..<count {
+                let made = Models.unit(kind, team: .player)
+                made.root.orientation = yawRotation(.pi)
+                made.visual.scale = SIMD3<Float>(repeating: kind.stats.scale)
+                if kind.stats.flying { made.visual.position.y = made.puppet == nil ? 0.05 * kind.stats.scale : 0.012 }
+                // They look up as you lift them.
+                made.puppet?.once(.taunt, blend: 0)
+                if let puppet = made.puppet { puppets.append(puppet) }
+                robots.append(made.root)
+            }
+        case .building:
+            let made = Models.turret(.player)
+            made.head.orientation = yawRotation(.pi)
+            robots.append(made.root)
+        case .spell:
+            break
+        }
+        for robot in robots { root.addChild(robot) }
+    }
+
+    fileprivate func show(_ valid: Bool) {
+        guard valid != self.valid || !painted else { return }
+        self.valid = valid
+        painted = true
+        let color = !valid ? Palette.red : kind.role == .spell ? Palette.orange : Palette.cyan
+        for robot in robots { Models.paint(robot, Models.glow(color, opacity: 0.42)) }
+        guard kind.role == .spell else { return }
+        ring?.removeFromParent()
+        let made = Models.ring(color, fill: valid ? 0.18 : 0.1)
+        root.addChild(made)
+        ring = made
+    }
+    private var painted = false
+
+    fileprivate func tick(_ dt: Float) {
+        for puppet in puppets {
+            puppet.tick(dt: dt)
+            if puppet.busy <= 0 { puppet.loop(kind.stats.flying ? .fly : .idle) }
+        }
     }
 }
 
@@ -67,70 +104,57 @@ extension GameController {
         cards[i]?.root.removeFromParent()
         cards[i] = nil
         guard let tray, let kind = hand[i] else { return }
-        let made = Models.card(kind)
-        made.root.name = "card-\(i)"
-        let home = GameController.cardHome(i)
-        made.root.position = home + SIMD3<Float>(0, -0.03, 0.04)
-        made.root.orientation = GameController.cardTilt
-        tray.addChild(made.root)
-        let slot = CardSlot(kind: kind, root: made.root, face: made.face, figure: made.figure, puppet: made.puppet, home: home)
-        slot.pop = 0
+        let slot = CardSlot(kind: kind, home: GameController.cardHome(i))
+        slot.root.name = "card-\(i)"
+        slot.root.position = slot.home + SIMD3<Float>(0, -0.03, 0.04)
+        slot.root.orientation = GameController.cardTilt
+        tray.addChild(slot.root)
         cards[i] = slot
     }
 
     func rebuildNextCard() {
         nextCardEntity?.removeFromParent()
         nextCardEntity = nil
-        guard let tray, let kind = nextCard else { return }
-        let made = Models.card(kind)
-        made.root.components.remove(InputTargetComponent.self)
-        made.root.components.remove(CollisionComponent.self)
-        made.root.name = "nextCard"
+        guard let tray, nextCard != nil else { return }
+        let next = Models.card().root
+        next.components.remove(InputTargetComponent.self)
+        next.components.remove(CollisionComponent.self)
+        next.name = "nextCard"
         let pose = nextCardPose
-        made.root.position = pose.position
-        made.root.orientation = pose.orientation
-        made.root.scale = SIMD3<Float>(repeating: pose.scale)
-        made.root.components.set(OpacityComponent(opacity: 0.75))
-        tray.addChild(made.root)
-        nextCardEntity = made.root
+        next.position = pose.position
+        next.orientation = pose.orientation
+        next.scale = SIMD3<Float>(repeating: pose.scale)
+        tray.addChild(next)
+        nextCardEntity = next
     }
 
     /// Cards lean back toward you.
     static let cardTilt = simd_quatf(angle: 0.75, axis: SIMD3<Float>(1, 0, 0))
 
-    /// Hover, settle, dim what you can't afford, follow the hand while carried.
+    /// Hover, settle, hop once you can pay for one, follow the hand while carried.
     func animateTray(dt: Float) {
         let show = phase == .battle && result == nil
         // Following an arm needs a quicker step than settling on the tray.
         let quick = min(1, dt * (armDeck.raised ? 22 : 10))
+        if let ghost, ghost.root.isEnabled { ghost.tick(dt) }
         for (i, slot) in cards.enumerated() {
             guard let slot else { continue }
             slot.root.isEnabled = show || slot.carried != nil
-            slot.puppet?.tick(dt: dt)
-            slot.pop = min(1, slot.pop + dt * 4)
             let affordable = energy >= Float(slot.kind.cost) - 0.001
-            // Dimmed, not ghosted: a see-through card at low energy turned the whole tray to mud.
-            let targetDim: Float = affordable ? 1 : 0.62
-            slot.dim += (targetDim - slot.dim) * min(1, dt * 8)
-            // Only when it visibly changes, and none at all once fully lit: an opacity component
-            // makes the card see-through, and setting one every frame re-dirties it.
-            let shown = slot.face.components[OpacityComponent.self]?.opacity ?? 1
-            if slot.dim > 0.995 {
-                if shown < 1 { slot.face.components.remove(OpacityComponent.self) }
-            } else if abs(shown - slot.dim) > 0.02 {
-                slot.face.components.set(OpacityComponent(opacity: slot.dim))
-            }
-            slot.figure.orientation = yawRotation(sin(Float(clock) * 0.8 + Float(i)) * 0.5)
+            if affordable && !slot.affordable { slot.pop = min(slot.pop, 0.45) }
+            slot.affordable = affordable
+            slot.pop = min(1, slot.pop + dt * 4)
             if let carried = slot.carried {
                 slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
-                aimGhostBeam(from: slot.root.position)
                 slot.root.orientation = simd_slerp(slot.root.orientation, simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), min(1, dt * 12))
-                slot.root.scale = SIMD3<Float>(repeating: 0.8)
+                // Over the board it's the robots that count: the card shrinks out of their way.
+                let size: Float = carried.z < Layout.halfDepth ? 0.5 : 0.85
+                slot.root.scale += (SIMD3<Float>(repeating: size) - slot.root.scale) * min(1, dt * 12)
             } else {
                 let selected = activeSlot == i
                 let pose = cardPose(i)
                 slot.home = pose.position
-                let lift: Float = (selected ? 0.014 : 0) + (affordable ? 0.004 : 0)
+                let lift: Float = (selected ? 0.014 : 0) + (affordable ? 0.005 : 0)
                 let bob = sin(Float(clock) * 2 + Float(i) * 1.3) * 0.0015
                 let target = slot.home + SIMD3<Float>(0, (bob + lift) * pose.scale, 0)
                 slot.root.position = lerp(slot.root.position, target, quick)
@@ -158,8 +182,6 @@ extension GameController {
             activeSlot = i
             noteCarryingHand()
             play(.cardLift, at: slot.home)
-            // The robot on the card reacts to being picked up.
-            slot.puppet?.once(.taunt)
             showZones(true)
         }
         let p = local(world)
@@ -280,60 +302,33 @@ extension GameController {
 
     private func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool) {
         guard let board else { return }
-        let radius: Float
-        switch kind.role {
-        case .spell: radius = kind.spell.radius
-        case .building: radius = 0.02
-        case .unit: radius = kind.stats.radius + (kind.stats.count > 1 ? 0.018 : 0.006)
-        }
-        if ghost == nil || ghost?.root.parent == nil {
-            let root = Entity()
-            root.name = "ghost"
-            let ring = Models.ring(Palette.white, fill: 0.15)
-            root.addChild(ring)
-            board.addChild(root)
-            ghost = Ghost(root: root, ring: ring)
-            ghost?.valid = !valid
+        let modded = progress.level(of: kind) >= CardKind.modLevel
+        if ghost?.kind != kind || ghost?.root.parent !== board {
+            ghost?.root.removeFromParent()
+            ghost = Ghost(kind, count: Self.squad(kind, modded: modded))
+            board.addChild(ghost!.root)
         }
         guard let ghost else { return }
-        if ghost.valid != valid {
-            ghost.ring.removeFromParent()
-            let color = valid ? (kind.role == .spell ? Palette.orange : Palette.cyan) : Palette.red
-            ghost.ring = Models.ring(color, fill: valid ? 0.18 : 0.1)
-            ghost.root.addChild(ghost.ring)
-            ghost.beam?.removeFromParent()
-            ghost.beam = Models.add(ghost.root, Models.cylinder(1, 0.0007), Models.glow(color), at: .zero)
-            ghost.valid = valid
+        // Not while the card is still over the tray.
+        ghost.root.isEnabled = p.z < Layout.halfDepth
+        ghost.root.position = p.flat
+        ghost.show(valid)
+        for (k, robot) in ghost.robots.enumerated() {
+            robot.position = landing(kind.stats, k, of: ghost.robots.count, at: p) - p.flat
         }
-        ghost.root.isEnabled = true
-        ghost.root.position = SIMD3<Float>(p.x, 0.0015, p.z)
-        if kind == .buzzsaw {
-            if ghost.path == nil {
-                let path = Models.add(ghost.root, Models.box(1, 0.0006, 1), Models.glow(Palette.orange, opacity: 0.22), at: .zero)
-                ghost.path = path
-            }
-            let modded = progress.level(of: kind) >= CardKind.modLevel
-            let width = 2 * kind.spell.radius * (modded ? Tuning.serratedWidth : 1)
-            // As far as it rolls, or to the far edge.
-            let reach = min(Tuning.sawRange * (modded ? Tuning.serratedRange : 1), p.z + Layout.halfDepth)
-            ghost.path?.isEnabled = valid
-            ghost.path?.scale = SIMD3<Float>(width, 1, max(reach, 0.001))
-            ghost.path?.position = SIMD3<Float>(0, 0, Team.player.forward * reach / 2)
-        } else {
-            ghost.path?.isEnabled = false
+        guard kind.role == .spell, let ring = ghost.ring else { return }
+        let radius = kind.spell.radius * (1 + sin(Float(clock) * 8) * 0.04)
+        ring.position.y = 0.0015
+        ring.scale = SIMD3<Float>(radius, 1, radius)
+        guard kind == .buzzsaw else { return }
+        if ghost.path == nil {
+            ghost.path = Models.add(ghost.root, Models.box(1, 0.0006, 1), Models.glow(Palette.orange, opacity: 0.22), at: .zero)
         }
-        let pulse = 1 + sin(Float(clock) * 8) * 0.04
-        ghost.ring.scale = SIMD3<Float>(radius * pulse, 1, radius * pulse)
-    }
-
-    /// The laser from the card's underside (where it is now, following the hand) down to the ring.
-    private func aimGhostBeam(from card: SIMD3<Float>) {
-        guard let ghost, ghost.root.isEnabled, let beam = ghost.beam else { return }
-        let base = ghost.root.position
-        let height = max(0, card.y - 0.006 - base.y)
-        beam.isEnabled = height > 0.004
-        beam.position = SIMD3<Float>(card.x - base.x, height / 2, card.z - base.z)
-        beam.scale = SIMD3<Float>(1, max(height, 0.001), 1)
+        // As far as it rolls, or to the far edge.
+        let reach = max(0.001, min(Tuning.sawRange * (modded ? Tuning.serratedRange : 1), p.z + Layout.halfDepth))
+        ghost.path?.isEnabled = valid
+        ghost.path?.scale = SIMD3<Float>(2 * kind.spell.radius * (modded ? Tuning.serratedWidth : 1), 1, reach)
+        ghost.path?.position = SIMD3<Float>(0, 0.0015, Team.player.forward * reach / 2)
     }
 
     private func hideGhost() {

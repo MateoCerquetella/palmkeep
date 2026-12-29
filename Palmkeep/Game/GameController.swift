@@ -111,13 +111,14 @@ final class GameController {
     /// 0...1 per base building: player left, core, right; enemy left, core, right.
     /// Read by the 3D health bars each frame, not by SwiftUI: no need to observe it.
     @ObservationIgnored var structureHealth: [Double] = Array(repeating: 1, count: 6)
-    @ObservationIgnored var healthBars: [Entity] = []
+    @ObservationIgnored var healthBars: [HealthBar] = []
     var flickCharges = Tuning.flickCharges
     var flickRefill: Double = 0
     var popups: [Popup] = []
     var result: BattleResult?
     var paused = false
-    var toast: String?
+    /// A crawler is on one of your hands.
+    var handJammed = false
     /// Which hand slot is picked up (dragged or tapped), for the tray's highlight.
     var activeSlot: Int?
     /// Bumped whenever the board is rebuilt, so the view re-mounts its attachments.
@@ -239,7 +240,6 @@ final class GameController {
     @ObservationIgnored var energy: Float = Tuning.startEnergy
     @ObservationIgnored var deck: [CardKind] = []
     @ObservationIgnored var ai = EnemyAI()
-    @ObservationIgnored var toastTimer: Float = 0
     /// Slow motion after a big moment: remaining real seconds and the time scale.
     @ObservationIgnored var slowMo: (left: Float, scale: Float) = (0, 1)
     @ObservationIgnored var flickTimer: Float = 0
@@ -305,6 +305,10 @@ final class GameController {
     @ObservationIgnored var pendingResult: BattleResult?
     /// Demo screenshots: stops the world without the pause panel.
     @ObservationIgnored var photoFreeze = false
+    #if DEBUG
+    /// The simulator's camera can't look down at a table: the demo stands the board up in front of it, and there it stays.
+    @ObservationIgnored var posedForCamera: (SIMD3<Float>, simd_quatf, SIMD3<Float>)?
+    #endif
 
     init(tracking: TrackingService) {
         self.tracking = tracking
@@ -388,7 +392,6 @@ final class GameController {
         }
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
-        tickToast(dt: realDT)
         Profile.measure("sound") {
             sounds.update(dt: realDT)
             if phase != .battle || paused { sounds.preloadStep() }
@@ -410,7 +413,10 @@ final class GameController {
             updateArmDeck(dt: realDT)
             animateTray(dt: realDT)
         }
-        Profile.measure("panels") { layoutPanels() }
+        Profile.measure("panels") {
+            layoutPanels()
+            updateHealthBars(dt: realDT)
+        }
         poseCrawlers(dt: realDT)
         if paused || photoFreeze { return }
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
@@ -431,18 +437,7 @@ final class GameController {
         }
     }
 
-    // MARK: - Toasts and popups
-
-    private func tickToast(dt: Float) {
-        guard toast != nil else { return }
-        toastTimer -= dt
-        if toastTimer <= 0 { toast = nil }
-    }
-
-    func say(_ text: String, for seconds: Float = 3) {
-        toast = text
-        toastTimer = seconds
-    }
+    // MARK: - Popups
 
     struct PopupAnchor {
         let entity: Entity
@@ -510,17 +505,19 @@ final class GameController {
 
     /// Called by the view for each SwiftUI attachment it has: puts it where it belongs.
     func mount(_ id: String, _ entity: Entity) {
-        if id.hasPrefix("cost-") {
-            // A card's cost and name, lying on the card's face.
-            guard let i = Int(id.dropFirst(5)), i < cards.count, let card = cards[i] else {
+        if id.hasPrefix("face-") {
+            // A card's picture, lying on its plate; "face-next" is the one that's coming.
+            let plate = Int(id.dropFirst(5)).map { cards[$0]?.face } ?? nextCardEntity?.findEntity(named: "cardFace")
+            guard let plate else {
                 entity.removeFromParent()
                 return
             }
-            if entity.parent !== card.face {
+            if entity.parent !== plate {
                 entity.removeFromParent()
-                card.face.addChild(entity)
-                entity.position = SIMD3<Float>(0, 0.0032, 0)
+                plate.addChild(entity)
+                entity.position = SIMD3<Float>(0, 0.0003, 0)
                 entity.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
+                entity.scale = SIMD3<Float>(repeating: 1 / Self.cardDetail)
             }
             mounted[id] = entity
             return
@@ -547,10 +544,13 @@ final class GameController {
         layoutPanels()
     }
 
+    /// How many times bigger than its plate a card's picture is laid out, so it's sharp when you lean in.
+    static let cardDetail: Float = 2
+
     /// Where the fixed panels float, in board space.
     func layoutPanels() {
         let tilt = simd_quatf(angle: -0.5, axis: SIMD3<Float>(1, 0, 0))
-        for (id, entity) in mounted where !id.hasPrefix("pop-") && !id.hasPrefix("cost-") {
+        for (id, entity) in mounted where !id.hasPrefix("pop-") && !id.hasPrefix("face-") {
             switch id {
             case "scoreboard":
                 // High enough to clear their core and its health bar; hidden under the pause panel.
@@ -570,7 +570,8 @@ final class GameController {
                     entity.orientation = spot.orientation
                     entity.scale = SIMD3<Float>(repeating: spot.scale)
                 } else {
-                    entity.position = SIMD3<Float>(0, Layout.trayY - 0.02, Layout.trayZ + 0.05)
+                    // Toward you, so the cards' names show over it.
+                    entity.position = SIMD3<Float>(0, Layout.trayY - 0.023, Layout.trayZ + 0.087)
                     entity.orientation = tilt
                     if entity.scale.x != 1 { entity.scale = .one }
                 }
@@ -584,7 +585,6 @@ final class GameController {
                 break
             }
         }
-        layoutHealthBars()
     }
 }
 

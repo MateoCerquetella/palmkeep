@@ -432,7 +432,7 @@ extension GameController {
             return
         }
         if let run = gauntlet {
-            let line = "ROUND \(run.round)" + (run.twist.map { " · " + $0.title } ?? "")
+            let line = "ROUND \(run.round)" + (run.twist.map { ", " + $0.title } ?? "")
             if line != challengeLine { challengeLine = line }
             if challengeState != nil { challengeState = nil }
             return
