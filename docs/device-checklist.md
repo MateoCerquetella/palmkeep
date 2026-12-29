@@ -8,7 +8,8 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 
 | Point | Try this | You should see |
 |---|---|---|
-| Opening | Start the app | A short film, then the menu. A tap skips it |
+| Opening | Start the app | A 14 second film that ends on your squad in a steel hand, the name lands with the last chord, then the menu. A tap skips it |
+| Opening again | Quit it and start it once more | Only the last shot: the hand opens, the squad drops in, the name |
 | Menu | Look at Campaign, Modes, Deck, Feats, Settings | One big button per screen, text you can read from your seat, a robot standing in front of the window |
 | Placing | Start a mission and look at your table | The board lands on it by itself, square to it, your side nearest you |
 | Resizing | Drag a corner | The corner follows your fingers, the opposite corner stays where it is, nothing jumps when you let go |
@@ -29,7 +30,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
 | Boss | Mission 4 | A red ring grows before it stomps; a flick while it grows stops it |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
-| Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | No film, no board shake, still portals, no cars behind the menu |
+| Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | The title picture instead of the film, no board shake, still portals, no cars behind the menu |
 | Speed | Mission 12 in overtime | No stutter when the boss lands or something new appears |
 
 Things only you can answer: is any of it tiring after three fights, do the crawlers annoy you more than they

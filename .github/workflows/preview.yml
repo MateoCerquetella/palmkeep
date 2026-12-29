@@ -57,10 +57,10 @@ jobs:
             }
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
             xcrun simctl launch "$dev" dev.palmkeep.app -introSeen NO -filmPace 0.05
-            stills first 230
+            stills first 300
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
             xcrun simctl launch "$dev" dev.palmkeep.app -filmPace 0.05
-            stills second 70
+            stills second 90
             ls -la shots
             exit 0
           fi

@@ -64,7 +64,7 @@ App Store Connect asks whether a visionOS app has motion that can make people un
 
 App Store Connect asks which accessibility features the app supports. Answering is voluntary for now. What's true today:
 
-- **Reduced Motion:** yes. With Reduce Motion on in the headset's settings there's no opening film, the board doesn't shake, portals don't swirl, the robot in the deck doesn't turn round, and nothing drifts or drives past behind the menus.
+- **Reduced Motion:** yes. With Reduce Motion on in the headset's settings the title picture replaces the opening film, the board doesn't shake, portals don't swirl, the robot in the deck doesn't turn round, and nothing drifts or drives past behind the menus.
 - **Dark Interface:** yes, the game is always dark.
 - **Sufficient Contrast:** yes. Apple asks for 4.5 to 1; the dimmest text measures 7.7 to 1.
 - **VoiceOver, Voice Control, Larger Text, Differentiate Without Color Alone:** no. The menus are labelled for VoiceOver, but a fight can't be played without seeing it, and the two sides' robots differ mostly by colour.
