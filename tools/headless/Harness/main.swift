@@ -68,6 +68,13 @@ final class World {
 
     init() {
         game = GameController(tracking: tracking)
+        neverSized()
+    }
+
+    /// Somebody who never touched the board's size (it's kept between games, and so between checks).
+    func neverSized() {
+        game.boardSized = false
+        game.boardWidth = 0
     }
 
     var board: Entity { game.board! }
@@ -110,9 +117,7 @@ final class World {
         p.tutorialDone = tutorialDone
         game.progress = p
         game.levelID = level
-        // Somebody who never touched the board's size.
-        game.boardSized = false
-        game.boardWidth = 0
+        neverSized()
         game.placeInFront()
         game.levelID = level
         game.prepareLevel(level)
