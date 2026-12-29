@@ -49,14 +49,14 @@ extension GameController {
         min(max((speed - 0.5) * 1.4, 0.6), 2.4) * (charged ? 1.35 : 1)
     }
 
-    /// Flicks the enemy robot nearest `tip` along `velocity` (both in scene space). One robot a
+    /// Flicks the enemy robot nearest `tip` along `velocity` (both in your room). One robot a
     /// flick: to take out more, bowl it into the others.
     @discardableResult
     func fingerFlick(at tip: SIMD3<Float>, velocity: SIMD3<Float>, charge: Float = 0) -> Int {
         guard let board, phase == .battle, countdown == nil, endTimer == nil else { return 0 }
         let p = local(tip)
         let scale = max(boardScale, 0.01)
-        var dir = board.convert(direction: velocity, from: nil) / scale
+        var dir = board.convert(direction: velocity, from: root) / scale
         let speed = simd_length(velocity)
         dir = simd_length(dir.flat) > 1e-4 ? simd_normalize(dir.flat) : SIMD3<Float>(0, 0, -1)
         let ahead = p + dir * Tuning.flickReach * 0.5
@@ -335,7 +335,7 @@ extension GameController {
             return
         }
         if let crawler = combatant(owning: entity), crawler.state == .latched {
-            knockOff(crawler, along: board?.convert(direction: SIMD3<Float>(Float.random(in: -0.6...0.6), 0, -1), to: nil) ?? .zero)
+            knockOff(crawler, along: board?.convert(direction: SIMD3<Float>(Float.random(in: -0.6...0.6), 0, -1), to: root) ?? .zero)
             return
         }
         if let breach, isEntity(entity, inside: breach.entity) {

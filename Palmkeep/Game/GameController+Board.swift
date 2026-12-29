@@ -468,13 +468,13 @@ extension GameController {
     }
 
     /// A handle is being dragged (pinch it directly, or look at it and pinch). `world` is the drag
-    /// point in scene space.
+    /// point in your room (`inRoom`).
     func dragHandle(named name: String, to world: SIMD3<Float>) {
         guard let board, let parent = board.parent else { return }
         // Mid-fight the board stays put: pinch-drags on it there are for cards and flicks. And once
         // both hands have had hold of it, one of them letting go doesn't leave it to the other.
         guard boardAdjustable, boardGrab == nil, !dragSpent else { return }
-        let p = parent.convert(position: world, from: nil)
+        let p = parent.convert(position: world, from: root)
         if handleDrag == nil {
             let kind: HandleDrag.Kind
             switch name {
@@ -634,8 +634,8 @@ extension GameController {
             if !pinching[0] && !pinching[1] { dragSpent = false }
             return
         }
-        let l = parent.convert(position: left.pinchPoint, from: nil)
-        let r = parent.convert(position: right.pinchPoint, from: nil)
+        let l = parent.convert(position: left.pinchPoint, from: root)
+        let r = parent.convert(position: right.pinchPoint, from: root)
         let distance = simd_distance(l, r)
         let mid = (l + r) * 0.5
         let angle = atan2(r.x - l.x, r.z - l.z)
@@ -735,8 +735,8 @@ extension GameController {
         poseBoard()
     }
 
-    /// Board space from scene space.
+    /// Board space from the room.
     func local(_ world: SIMD3<Float>) -> SIMD3<Float> {
-        board?.convert(position: world, from: nil) ?? world
+        board?.convert(position: world, from: root) ?? world
     }
 }

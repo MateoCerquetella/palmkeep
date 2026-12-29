@@ -78,8 +78,9 @@ final class World {
     }
 
     var board: Entity { game.board! }
-    func world(_ local: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: local, to: nil) }
-    func local(_ world: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: world, from: nil) }
+    /// Between the board and the room your hands are in.
+    func world(_ local: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: local, to: game.root) }
+    func local(_ world: SIMD3<Float>) -> SIMD3<Float> { board.convert(position: world, from: game.root) }
 
     func step(left: HandPose? = nil, right: HandPose? = nil) {
         time += Double(dt)
@@ -2303,6 +2304,7 @@ func main() {
             ("drop", dropChecks),
             ("flickTuning", flickTuningChecks),
             ("glove", gloveChecks),
+            ("leanIn", leanInChecks),
             ("event", eventChecks),
             ("bomb", bombChecks),
             ("hack", hackChecks),

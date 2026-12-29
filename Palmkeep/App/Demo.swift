@@ -197,8 +197,8 @@ enum Demo {
         guard let board = game.board else { return }
         game.tracking.injectHandsAuthorized(true)
         let spot = SIMD3<Float>(0.07, 0, 0.12)
-        let over = board.orientation(relativeTo: nil)
-        let low = HandPose(bent: SIMD3<Float>(20, 26, 16)).at(board.convert(position: spot + SIMD3<Float>(0, 0.06, 0), to: nil), \.middleKnuckle, turn: over)
+        let over = board.orientation(relativeTo: game.root)
+        let low = HandPose(bent: SIMD3<Float>(20, 26, 16)).at(board.convert(position: spot + SIMD3<Float>(0, 0.06, 0), to: game.root), \.middleKnuckle, turn: over)
         lend(right: low, to: game)
         let pack = game.sendCrawlers(3)
         // (Your towers would have them first.)
@@ -233,7 +233,7 @@ enum Demo {
         game.buildSling()
         try? await Task.sleep(for: .seconds(0.8))
         func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Double) async {
-            lend(right: .pinching(closed: closed).at(board.convert(position: p, to: nil), \.pinchPoint, turn: board.orientation(relativeTo: nil)), to: game)
+            lend(right: .pinching(closed: closed).at(board.convert(position: p, to: game.root), \.pinchPoint, turn: board.orientation(relativeTo: game.root)), to: game)
             try? await Task.sleep(for: .seconds(seconds))
         }
         let rest = Layout.slingRest, back = game.slingDraw(for: target.position)
@@ -304,7 +304,7 @@ enum Demo {
         if let i = (0..<4).first(where: { game.hand[$0]?.role == .unit }), let board = game.board {
             let home = GameController.cardHome(i), over = SIMD3<Float>(Layout.lanes[2], 0.09, 0.17)
             for k in 1...20 {
-                game.dragCard(i, to: board.convert(position: lerp(home, over, Float(k) / 20), to: nil))
+                game.dragCard(i, to: board.convert(position: lerp(home, over, Float(k) / 20), to: game.root))
                 try? await Task.sleep(for: .seconds(0.04))
             }
             try? await Task.sleep(for: .seconds(0.5))
@@ -456,8 +456,8 @@ enum Demo {
         defer { frame(game, .fight) }
         // The gloves: a hand loaded and charged, over your half.
         if let board = game.board {
-            let at = board.convert(position: SIMD3<Float>(0.03, 0.08, 0.1), to: nil)
-            lend(right: .flicking.at(at, \.thumbTip, turn: board.orientation(relativeTo: nil)), to: game)
+            let at = board.convert(position: SIMD3<Float>(0.03, 0.08, 0.1), to: game.root)
+            lend(right: .flicking.at(at, \.thumbTip, turn: board.orientation(relativeTo: game.root)), to: game)
             game.hands[1].middle.loaded = true
             game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))

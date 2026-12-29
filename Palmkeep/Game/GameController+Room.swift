@@ -93,7 +93,7 @@ extension GameController {
     func scanRoom() -> Room {
         guard let board else { return Room() }
         let s = max(boardScale, 0.01)
-        let origin = board.convert(position: .zero, to: nil)
+        let origin = board.convert(position: .zero, to: root)
         var room = Room()
 
         // Floor and ceiling.
@@ -103,9 +103,9 @@ extension GameController {
         let ceiling = tracking.ceilings.values.filter { $0 > origin.y + 0.4 }.min() ?? floor + 2.5
         room.floorY = (floor - origin.y) / s
         room.ceilingY = (ceiling - origin.y) / s
-        room.up = simd_normalize(board.convert(direction: SIMD3<Float>(0, 1, 0), from: nil))
+        room.up = simd_normalize(board.convert(direction: SIMD3<Float>(0, 1, 0), from: root))
         if let t = table(under: origin, reach: boardFloats ? 0.7 : 0.05) {
-            var top = Room.Tabletop(center: board.convert(position: t.center, from: nil), yaw: t.yaw - boardYaw,
+            var top = Room.Tabletop(center: board.convert(position: t.center, from: root), yaw: t.yaw - boardYaw,
                                     halfWidth: t.width / 2 / s, halfDepth: t.depth / 2 / s)
             if boardFloats {
                 room.below = top
@@ -132,8 +132,8 @@ extension GameController {
             let y = min(max(origin.y + Tuning.breachHeight, wall.center.y - halfHeight), wall.center.y + halfHeight)
             var spot = wall.center + along * slide + n * 0.01
             spot.y = y
-            room.walls.append(Room.Wall(spot: board.convert(position: spot, from: nil),
-                                        normal: simd_normalize(board.convert(direction: n, from: nil))))
+            room.walls.append(Room.Wall(spot: board.convert(position: spot, from: root),
+                                        normal: simd_normalize(board.convert(direction: n, from: root))))
         }
         room.scannedWalls = room.walls.count
         if room.walls.isEmpty {
@@ -158,7 +158,7 @@ extension GameController {
             let x = min(max(local.x, -surface.width / 2 + 0.08), surface.width / 2 - 0.08)
             let z = min(max(local.z, -surface.depth / 2 + 0.08), surface.depth / 2 - 0.08)
             let spot = surface.center + yawRotation(surface.yaw).act(SIMD3<Float>(x, 0, z))
-            room.perches.append(Room.Perch(spot: board.convert(position: spot, from: nil), furniture: true))
+            room.perches.append(Room.Perch(spot: board.convert(position: spot, from: root), furniture: true))
         }
         room.scannedPerches = room.perches.count
         // Nearest first: a sniper picks from the two closest.

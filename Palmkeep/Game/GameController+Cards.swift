@@ -178,7 +178,7 @@ extension GameController {
 
     // MARK: - Dragging a card
 
-    /// The card is pinched and moving. `world` is the drag point in scene space.
+    /// The card is pinched and moving. `world` is the drag point in your room.
     func dragCard(_ i: Int, to world: SIMD3<Float>) {
         guard phase == .battle, !paused, countdown == nil, endTimer == nil, let slot = cards[i] else { return }
         if activeSlot != i {

@@ -72,7 +72,7 @@ struct ArenaView: View {
                 .targetedToAnyEntity()
                 .onEnded { value in
                     let point = value.convert(value.location3D, from: .local, to: .scene)
-                    game.handleTap(on: value.entity, worldPoint: point)
+                    game.handleTap(on: value.entity, worldPoint: game.inRoom(point))
                 }
         )
         // Cards and the board's handles: pinch them directly, or look at them and pinch, then move.
@@ -81,7 +81,7 @@ struct ArenaView: View {
                 .targetedToAnyEntity()
                 .onChanged { value in
                     let point = value.convert(value.location3D, from: .local, to: .scene)
-                    game.handleDrag(on: value.entity, to: point)
+                    game.handleDrag(on: value.entity, to: game.inRoom(point))
                 }
                 .onEnded { value in game.handleDragEnded(on: value.entity) }
         )
@@ -90,7 +90,7 @@ struct ArenaView: View {
             DragGesture(minimumDistance: 0)
                 .targetedToAnyEntity()
                 .onChanged { value in
-                    game.dragSling(on: value.entity, to: value.convert(value.location3D, from: .local, to: .scene))
+                    game.dragSling(on: value.entity, to: game.inRoom(value.convert(value.location3D, from: .local, to: .scene)))
                 }
                 .onEnded { _ in game.endSlingDrag() }
         )

@@ -416,6 +416,7 @@ final class GameController {
         }
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
+        leanIn()
         // A shaken board is back in its place while this frame reads your hands against it.
         if jolt > 0 { poseBoard() }
         defer { shakeBoard(dt: realDT) }

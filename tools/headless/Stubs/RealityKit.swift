@@ -447,6 +447,7 @@ public struct Transform: Equatable {
     public var scale: SIMD3<Float>
     public var rotation: simd_quatf
     public var translation: SIMD3<Float>
+    public static let identity = Transform()
     public init(scale: SIMD3<Float> = .one, rotation: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), translation: SIMD3<Float> = .zero) {
         self.scale = scale
         self.rotation = rotation

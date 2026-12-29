@@ -19,7 +19,7 @@ func armDeckChecks() {
     w.fight()
     let eye = g.seatEye
     let look = simd_normalize(w.world(.zero) - eye)
-    let right = simd_normalize(w.board.convert(direction: SIMD3(1, 0, 0), to: nil))
+    let right = simd_normalize(w.board.convert(direction: SIMD3(1, 0, 0), to: g.root))
     let up = SIMD3<Float>(0, 1, 0)
     /// A forearm centred on `mid`, running along `way` from elbow to wrist.
     func arm(at mid: SIMD3<Float>, along way: SIMD3<Float>) -> HandPose {
@@ -56,8 +56,8 @@ func armDeckChecks() {
     hold(left: across, 0.6)
     check(g.armDeck.raised && g.armDeck.onLeft && out, "raise your left forearm across your view: the cards hop to it")
     /// Card `i`, the way it faces, and how big it is there (1 is life size).
-    func at(_ i: Int) -> SIMD3<Float> { g.cards[i]!.root.position(relativeTo: nil) }
-    func face(_ i: Int) -> SIMD3<Float> { simd_normalize(w.board.convert(direction: g.cards[i]!.root.orientation.act(up), to: nil)) }
+    func at(_ i: Int) -> SIMD3<Float> { g.cards[i]!.root.position(relativeTo: g.root) }
+    func face(_ i: Int) -> SIMD3<Float> { simd_normalize(w.board.convert(direction: g.cards[i]!.root.orientation.act(up), to: g.root)) }
     func size(_ i: Int) -> Float { g.cards[i]!.root.scale.x * g.boardScale }
     check((0..<4).allSatisfy { at($0).y > mid.y + 0.06 && simd_distance(at($0), mid) < 0.2 } && simd_dot(at(3) - at(0), right) > 0.15 && abs(at(3).y - at(0).y) < 0.01,
           "in a level row above it, left to right")

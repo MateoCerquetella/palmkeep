@@ -209,7 +209,7 @@ extension GameController {
             }
         }
         guard let sling else { return }
-        let rest = board?.convert(position: Layout.slingRest, to: nil) ?? .zero
+        let rest = board?.convert(position: Layout.slingRest, to: root) ?? .zero
         let isNear = canShoot && activeSlot == nil && sling.grip == nil && sling.loaded != nil && (0..<2).contains { i in
             guard let pose = poses[i], !hands[i].pinch.isClosed, !isJammed(i) else { return false }
             return simd_distance(pose.pinchPoint, rest) < Tuning.slingReach
@@ -232,7 +232,7 @@ extension GameController {
         guard canShoot, activeSlot == nil, sling.loaded != nil, !hands[i].middle.loaded, hands[i].pinch.isClosed, let board else { return false }
         // A hand takes over from the look-and-pinch the same fingers just began.
         guard sling.grip == nil || sling.grip == .drag && sling.held < 0.25 else { return false }
-        let off = simd_distance(board.convert(position: Layout.slingRest, to: nil), pose.pinchPoint)
+        let off = simd_distance(board.convert(position: Layout.slingRest, to: root), pose.pinchPoint)
         guard simd_length(hands[i].reach.velocity()) < Tuning.slingSteady,
               justClosed ? off < Tuning.slingReach : off < Tuning.slingTouch && pose.pinchDistance < 0.02 else { return false }
         guard !isJammed(i) else {
@@ -256,7 +256,7 @@ extension GameController {
         guard let sling, let board else { return }
         if sling.grip == nil {
             guard canShoot, activeSlot == nil, isEntity(entity, inside: sling.pouch), sling.loaded != nil, !refusesPinch() else { return }
-            let rest = board.convert(position: Layout.slingRest, to: nil)
+            let rest = board.convert(position: Layout.slingRest, to: root)
             let poses = [tracking.leftHand, tracking.rightHand]
             let near = (0..<2).filter { i in !hands[i].middle.loaded && (poses[i].map { simd_distance($0.pinchPoint, rest) < Tuning.slingReach } ?? false) }
             if let i = near.min(by: { poses[$0]!.pinchDistance < poses[$1]!.pinchDistance }), let pose = poses[i] {

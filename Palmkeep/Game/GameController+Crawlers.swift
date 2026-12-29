@@ -297,7 +297,7 @@ extension GameController {
     /// The part of that hand nearest to it (world), and how far off that is. Nil out of ARKit's sight.
     private func nearest(of hand: Int, to c: Combatant) -> (at: SIMD3<Float>, off: Float)? {
         guard let pose = handPose(hand) else { return nil }
-        let p = c.entity.position(relativeTo: nil)
+        let p = c.entity.position(relativeTo: root)
         return pose.touchPoints.map { (at: $0, off: simd_distance($0, p)) }.min { $0.off < $1.off }
     }
 
@@ -355,8 +355,8 @@ extension GameController {
 
     private func leap(_ c: Combatant, _ crawler: Crawler, at i: Int) {
         guard let pose = handPose(i) else { return }
-        crawler.from = c.entity.position(relativeTo: nil)
-        crawler.stance = c.entity.orientation(relativeTo: nil)
+        crawler.from = c.entity.position(relativeTo: root)
+        crawler.stance = c.entity.orientation(relativeTo: root)
         // For the nearest part of the hand.
         var best = Float.infinity
         for finger in 0..<4 {
@@ -482,8 +482,8 @@ extension GameController {
                 at = lerp(crawler.from, foot.at, k) + SIMD3<Float>(0, sin(k * .pi) * (0.03 + 0.2 * simd_distance(crawler.from, crawler.aim)), 0)
                 stance = simd_slerp(crawler.stance, stance, k * k)
             }
-            c.position = board.convert(position: at, from: nil)
-            c.entity.setOrientation(stance, relativeTo: nil)
+            c.position = board.convert(position: at, from: root)
+            c.entity.setOrientation(stance, relativeTo: root)
             c.entity.scale = SIMD3<Float>(repeating: 1 + (grown - 1) * k)
         }
     }
@@ -503,7 +503,7 @@ extension GameController {
             guard let other = handPose(1 - i) else { continue }
             let swing = hands[1 - i].palm.velocity(over: 0.05) - moving
             for c in clinging(to: i) {
-                let p = c.entity.position(relativeTo: nil)
+                let p = c.entity.position(relativeTo: root)
                 if hands[1 - i].change == .closed, simd_distance(other.pinchPoint, p) < Tuning.crushReach {
                     letGo(c)
                     kill(c, by: nil)
@@ -531,7 +531,7 @@ extension GameController {
     func flickOff(hand i: Int, from thumb: SIMD3<Float>, to tip: SIMD3<Float>, velocity: SIMD3<Float>) -> Bool {
         let sweep = tip - thumb
         let near = clinging(to: i).map { c -> (c: Combatant, off: Float) in
-            let p = c.entity.position(relativeTo: nil)
+            let p = c.entity.position(relativeTo: root)
             let k = min(max(simd_dot(p - thumb, sweep) / max(simd_length_squared(sweep), 1e-6), 0), 1)
             return (c, simd_distance(p, thumb + sweep * k))
         }.min { $0.off < $1.off }
@@ -559,7 +559,7 @@ extension GameController {
 
     private func throwOff(_ c: Combatant, along way: SIMD3<Float>, power: Float) {
         letGo(c)
-        let dir = (board?.convert(direction: way, from: nil) ?? way).flat
+        let dir = (board?.convert(direction: way, from: root) ?? way).flat
         launch(c, along: simd_length(dir) > 1e-4 ? simd_normalize(dir) : SIMD3<Float>(0, 0, -1), power: power)
     }
 

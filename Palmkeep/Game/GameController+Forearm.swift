@@ -94,7 +94,7 @@ extension GameController {
     var seatEye: SIMD3<Float> {
         let s = max(boardScale, 0.01)
         let seat = SIMD3<Float>(0, 0.38 / s, Layout.halfDepth + 0.42 / s)
-        return board?.convert(position: seat, to: nil) ?? seat
+        return board?.convert(position: seat, to: root) ?? seat
     }
 
     /// Your eye and where you're looking (world): the head pose if ARKit has it, else from your
@@ -105,7 +105,7 @@ extension GameController {
             return (head.translation, -simd_normalize(z))
         }
         let eye = seatEye
-        let center = board?.convert(position: .zero, to: nil) ?? .zero
+        let center = board?.convert(position: .zero, to: root) ?? .zero
         return (eye, simd_normalize(center - eye))
     }
 
@@ -125,7 +125,7 @@ extension GameController {
             return
         }
         let (eye, look) = viewer()
-        let deckY = board.position(relativeTo: nil).y
+        let deckY = board.position(relativeTo: root).y
         // The arm that has the cards keeps them, wherever you look; and once up, it can sag a little.
         let arms = [(left: true, pose: tracking.leftHand), (left: false, pose: tracking.rightHand)]
         var up: (left: Bool, mid: SIMD3<Float>)?
@@ -187,7 +187,7 @@ extension GameController {
     /// The card at those fingertips (world), a little beyond its edges too.
     private func card(at p: SIMD3<Float>) -> Int? {
         cards.enumerated().compactMap { i, slot -> (slot: Int, off: Float)? in
-            guard let q = slot?.root.convert(position: p, from: nil),
+            guard let q = slot?.root.convert(position: p, from: root),
                   abs(q.x) < 0.042, abs(q.z) < 0.056, abs(q.y) < 0.04 else { return nil }
             return (i, simd_length(q))
         }.min { $0.off < $1.off }?.slot
@@ -196,7 +196,7 @@ extension GameController {
     /// Those fingers have that card, from now until they open.
     func take(_ i: Int, with hand: Int) {
         guard let slot = cards[i], let pose = handPose(hand) else { return }
-        let at = slot.root.position(relativeTo: nil)
+        let at = slot.root.position(relativeTo: root)
         dragCard(i, to: at)
         guard slot.carried != nil else { return }
         carryingHand = hand

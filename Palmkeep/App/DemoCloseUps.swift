@@ -61,7 +61,7 @@ extension Demo {
         await wait(0.8, game)
         guard let board = game.board else { return }
         func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Float) async {
-            lend(right: .pinching(closed: closed).at(board.convert(position: p, to: nil), \.pinchPoint, turn: board.orientation(relativeTo: nil)), to: game)
+            lend(right: .pinching(closed: closed).at(board.convert(position: p, to: game.root), \.pinchPoint, turn: board.orientation(relativeTo: game.root)), to: game)
             await wait(seconds, game)
         }
         let rest = Layout.slingRest, back = game.slingDraw(for: targets[0].position)
