@@ -70,11 +70,11 @@ enum Demo {
         game.placeInFront()
         guard let board = game.board else { return }
         // The simulator camera can't look down at a table: tip the board toward it.
-        // The simulator has a head pose, so the board landed 0.55 m below eye level and close:
-        // lift it and push it out so the camera, which looks level, sees all of it.
-        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.3, 0)
+        // The simulator has a head pose, so the board landed 0.55 m below eye level and close: lift it to eye level and push it
+        // out, so that at this size everything from the scoreboard to the tray fills the camera's 54 degrees and none is cut.
+        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.59, 0)
         board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-        game.posedForCamera = (board.position, board.orientation, SIMD3<Float>(repeating: 0.9))
+        game.posedForCamera = (board.position, board.orientation, SIMD3<Float>(repeating: 1.4))
         game.poseBoard()
     }
 
