@@ -88,10 +88,10 @@ final class World {
         game.update(dt: dt)
         frames += 1
         checkInvariants()
-        World.watch?.look(at: game.root, frame: frames)
+        World.watch?.look(at: game)
     }
 
-    /// Set, it looks at every frame of every world.
+    /// Looks at every frame of every world while it's set.
     static var watch: FlickerWatch?
 
     func idle(_ seconds: Float, right: HandPose? = nil) {
@@ -2434,28 +2434,12 @@ func main() {
             ("sniper", sniperChecks),
             ("pod", podChecks),
             ("lab", labChecks),
+            ("flicker", flickerChecks),
             ("warmUp", warmUpChecks),
             ("performance", performanceChecks),
             ("art", artChecks),
         ]
-        for checks in all where only.isEmpty || only.contains(checks.name) {
-            if env["FLICKER"] == "1" { World.watch = FlickerWatch() }
-            checks.run()
-            for (name, seen) in (World.watch?.found ?? [:]).sorted(by: { $0.key < $1.key }) { print("    FLICKER \(checks.name) \(name) x\(seen.times): \(seen.how)") }
-            World.watch = nil
-        }
-        if env["FLICKER"] == "1" {
-            for level in [2, 4, 5, 8, 9, 12] {
-                World.watch = FlickerWatch()
-                let r = play(level: level, style: .skilled)
-                print("  fight on \(level): \(r)")
-                for (name, seen) in World.watch!.found.sorted(by: { $0.key < $1.key }) { print("    FLICKER fight\(level) \(name) x\(seen.times): \(seen.how)") }
-            }
-            World.watch = FlickerWatch()
-            _ = play(level: 6, style: .skilled, siege: true)
-            for (name, seen) in World.watch!.found.sorted(by: { $0.key < $1.key }) { print("    FLICKER siege \(name) x\(seen.times): \(seen.how)") }
-            exit(0)
-        }
+        for checks in all where only.isEmpty || only.contains(checks.name) { checks.run() }
         if only.isEmpty {
             balanceReport(runs: runs)
             gauntletReport(runs: runs)

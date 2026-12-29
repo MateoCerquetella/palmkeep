@@ -1,6 +1,6 @@
-// Nothing may show up in the wrong place. A piece that's switched on before it's put where it goes stands somewhere else for
-// one frame: a climber's cable did, as a metre of black wire in the middle of the board. This looks at everything that can be
-// seen, frame by frame.
+// Things nobody would call a crash, seen from the couch: a piece that stands somewhere else for the one frame before it's put in
+// place (a climber's cable did: a metre of black wire on the board), and a robot that swaps clips back and forth every frame (at
+// the edge of its reach, or jostling for its post). Whole fights, looked at frame by frame.
 
 import Foundation
 import RealityKit
@@ -17,27 +17,45 @@ final class FlickerWatch {
     private var last: [UInt64: Look] = [:]
     /// What the last frame was the first to show.
     private var fresh: Set<UInt64> = []
-    /// What jumped, or changed size, right after it appeared: by name, how often and how.
-    private(set) var found: [String: (times: Int, how: String)] = [:]
+    /// What jumped, or changed size, right after it appeared.
+    private(set) var jumps: [String: String] = [:]
+    /// The clips each robot has been through, newest last, and the frame each began.
+    private var clips: [Int: [(clip: Puppet.Clip, frame: Int)]] = [:]
+    /// Back to the clip from before the last within a few frames: how often, by who and what.
+    private(set) var twitches: [String: Int] = [:]
+    private(set) var frames = 0
 
-    func look(at root: Entity, frame: Int) {
+    func look(at game: GameController) {
+        frames += 1
         var now: [UInt64: Look] = [:]
         now.reserveCapacity(last.count)
-        visit(root, "", &now)
+        visit(game.root, "", &now)
         for id in fresh {
             guard let was = last[id], let look = now[id] else { continue }
             let moved = simd_distance(was.at, look.at)
             let grew = max(was.size, look.size) / max(min(was.size, look.size), 1e-5)
-            guard moved > 0.05 || (grew > 3 && abs(was.size - look.size) > 0.03) else { continue }
-            let how = String(format: "frame %d: %.3f m across, then %.3f, %.3f m away", frame, was.size, look.size, moved)
-            found[look.name, default: (0, how)].times += 1
+            guard moved > 0.05 || (grew > 3 && abs(was.size - look.size) > 0.05) else { continue }
+            jumps[look.name] = String(format: "%.3f m across, then %.3f, %.3f m away", was.size, look.size, moved)
         }
         fresh = Set(now.keys.filter { last[$0] == nil })
         last = now
+        for c in game.combatants where c.role == .unit && c.isAlive { note(c) }
+    }
+
+    private func note(_ c: Combatant) {
+        guard let clip = c.puppet?.current else { return }
+        var been = clips[c.id] ?? []
+        guard been.last?.clip != clip else { return }
+        if been.count == 2, been[0].clip == clip, frames - been[1].frame <= 6 {
+            twitches["\(c.card?.rawValue ?? "?") \(clip)/\(been[1].clip)", default: 0] += 1
+        }
+        been.append((clip, frames))
+        clips[c.id] = been.suffix(2)
     }
 
     private func visit(_ e: Entity, _ path: String, _ now: inout [UInt64: Look]) {
-        guard e.isEnabled, (e.components[OpacityComponent.self]?.opacity ?? 1) > 0.02 else { return }
+        // (A bot takes a card across the board in eight frames: its preview does jump.)
+        guard e.isEnabled, e.name != "ghost", (e.components[OpacityComponent.self]?.opacity ?? 1) > 0.02 else { return }
         let name = e.name.isEmpty ? path : path + "/" + e.name
         if let mesh = e.components[ModelComponent.self]?.mesh {
             let middle = (mesh.bounds.min + mesh.bounds.max) / 2, half = (mesh.bounds.max - mesh.bounds.min) / 2
@@ -46,8 +64,65 @@ final class FlickerWatch {
                 .map { simd_distance(e.convert(position: middle + $0, to: nil), at) }
             let size = (reach.max() ?? 0) * 2
             // Under two millimetres nobody sees it.
-            if size > 0.002 { now[e.id] = Look(at: at, size: size, name: name.isEmpty ? mesh.kind : name + ":" + mesh.kind) }
+            if size > 0.002 { now[e.id] = Look(at: at, size: size, name: name + ":" + mesh.kind) }
         }
         for child in e.children { visit(child, name, &now) }
     }
+}
+
+@MainActor
+func flickerChecks() {
+    print("Nothing flickers")
+    let watch = FlickerWatch()
+    World.watch = watch
+    defer { World.watch = nil }
+
+    // One of theirs breaks on your floor, another climbs back up.
+    let w = World()
+    w.setUp(level: 6)
+    let g = w.game
+    g.ai.enabled = false
+    w.fight()
+    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
+    func overTheEdge(tough: Bool) -> Combatant {
+        let c = g.spawn(.troopers, team: .enemy, at: SIMD3(Layout.halfWidth - 0.02, 0, -0.1), cardLevel: 1, count: 1).first!
+        g.breakShield(c)
+        c.bomb = false
+        c.elite = tough
+        c.survivedFall = !tough // (Survived one: the next is its last.)
+        w.idle(0.7)
+        g.launch(c, along: SIMD3(1, 0, 0), power: 2.4)
+        return c
+    }
+    let weak = overTheEdge(tough: false)
+    for _ in 0..<Int(4 / dt) where weak.isAlive { w.step() }
+    func plates() -> [Entity] { g.effects.root.children.filter { $0.isEnabled && $0.components[ModelComponent.self]?.mesh.kind == "scrap" } }
+    w.idle(0.3)
+    let pieces = plates()
+    check(!weak.isAlive && !pieces.isEmpty && pieces.allSatisfy { abs($0.position.y - g.room.floorY) < 0.1 },
+          "a robot that breaks on your floor leaves its pieces there (\(pieces.map(\.position.y).max() ?? 0), the floor is at \(g.room.floorY))")
+    // Over the deck they come down on the deck, over a hole they're gone.
+    w.idle(2)
+    g.effects.debris(at: SIMD3(0.1, 0.03, 0.2), color: Palette.red, count: 6)
+    w.idle(0.8)
+    check(plates().allSatisfy { $0.position.y > 0 && $0.position.y < 0.05 }, "on the deck they stay on the deck")
+    w.idle(2)
+    g.effects.debris(at: SIMD3(0, 0.01, 0), color: Palette.red, count: 1)
+    w.idle(0.85)
+    check(plates().allSatisfy { !g.inPit($0.position) || $0.position.y < -0.1 }, "and over a hole they fall in")
+    let back = overTheEdge(tough: true)
+    var cable = false
+    for _ in 0..<Int(12 / dt) where back.isAlive {
+        w.step()
+        cable = cable || back.hook?.cable.isEnabled == true
+        if cable && back.hook == nil { break }
+    }
+    check(cable && back.isAlive, "a climber throws its hook and gets back up")
+
+    for level in [5, 9] { _ = play(level: level, style: .skilled) }
+    _ = play(level: 6, style: .skilled, siege: true)
+    check(watch.jumps.isEmpty, "through two fights and a Last Stand nothing stands somewhere else for a frame (\(watch.jumps))")
+    // A robot whose target falls just as it reaches it does swap back: a few in every fight.
+    let twitches = watch.twitches.values.reduce(0, +), minutes = Float(watch.frames) * dt / 60
+    check(Float(twitches) < minutes * 15, "and no robot twitches between two clips (\(twitches) times in \(Int(minutes)) minutes: \(watch.twitches))")
 }

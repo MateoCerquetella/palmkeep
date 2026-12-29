@@ -213,11 +213,22 @@ extension GameController {
         setState(c, .moving)
         let dest = objective(for: c)
         // Last Stand: your robots at their post stand and wait.
-        c.guarding = siege != nil && c.team == .player && simd_distance(c.position.flat, dest.flat) < 0.004
+        c.guarding = siege != nil && c.team == .player && atPost(c, dest)
         if c.guarding {
             face(c, toward: c.position - SIMD3<Float>(0, 0, 1), rate: 8 * dt)
         } else {
             walk(c, toward: dest, dt: dt)
+        }
+    }
+
+    /// On the guard line, or up against one of yours that's nearer to it. (Nudged a little, it stays put: walking back every
+    /// time would have the whole line shuffling.)
+    private func atPost(_ c: Combatant, _ post: SIMD3<Float>) -> Bool {
+        let off = simd_distance(c.flat, post.xz)
+        if off < (c.guarding ? 0.02 : 0.004) { return true }
+        return combatants.contains {
+            $0 !== c && $0.team == c.team && $0.guarding && $0.isAlive && $0.isFlying == c.isFlying
+                && abs($0.position.z - post.z) < off && c.distance(to: $0) < (c.guarding ? 0.012 : 0.002)
         }
     }
 
