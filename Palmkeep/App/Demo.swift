@@ -49,6 +49,7 @@ enum Demo {
         if stage == "arenas" { return await arenas(game) }
         if stage == "fight" { return await fight(game) }
         if stage == "blasts" { return await blasts(game) }
+        if stage == "tutorial" { return await lesson(game) }
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -63,10 +64,10 @@ enum Demo {
         pilot.cancel()
     }
 
-    /// Level 8 on a board the simulator's camera can see all of.
-    private static func placeForCamera(_ game: GameController) {
+    /// A mission on a board the simulator's camera can see all of.
+    private static func placeForCamera(_ game: GameController, level: Int = 8) {
         game.posedForCamera = nil
-        game.choose(level: 8)
+        game.choose(level: level)
         game.placeInFront()
         guard let board = game.board else { return }
         // The simulator camera can't look down at a table: tip the board toward it, and its panels back up straight.
@@ -352,6 +353,27 @@ enum Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
         await win(game)
         await shot("9-augments", game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    /// The first mission's lesson, step by step: drag a card, flick a robot, pull the slingshot back.
+    private static func lesson(_ game: GameController) async {
+        game.progress.tutorialDone = false
+        placeForCamera(game, level: 1)
+        try? await Task.sleep(for: .seconds(2))
+        await shot("tut-brief", game)
+        begin(game)
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.8))
+        await shot("tut-card", game)
+        game.debugDeploy(slot: 0, at: SIMD3<Float>(Layout.lanes[1], 0, 0.16))
+        try? await Task.sleep(for: .seconds(1.8))
+        await shot("tut-flick", game)
+        if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.tapFlick(robot) }
+        try? await Task.sleep(for: .seconds(1.6))
+        await shot("tut-sling", game)
+        game.tapSling()
+        try? await Task.sleep(for: .seconds(1.2))
+        await shot("tut-core", game)
         print("PALMKEEP_SHOT done")
     }
 

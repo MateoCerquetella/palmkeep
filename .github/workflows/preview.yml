@@ -1,13 +1,13 @@
-# Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the
-# whole showcase: the launcher's screens (menu), a fight, the explosions (blasts) or the arenas. "film" records the app's
-# first start instead: the opening film and the menu after it.
+# Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the whole showcase:
+# the launcher's screens (menu), a fight, the explosions (blasts), the arenas, or the first mission's lesson (tutorial).
+# "film" records the app's first start instead: the opening film and the menu after it.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, fight, blasts, arenas, showcase or film"
+        description: "menu, fight, blasts, arenas, tutorial, showcase or film"
         default: "menu"
   push:
     paths: [.github/workflows/preview.yml]
