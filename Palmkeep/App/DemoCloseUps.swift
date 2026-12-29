@@ -1,0 +1,228 @@
+#if DEBUG
+import Foundation
+import RealityKit
+import simd
+import UIKit
+
+/// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard. For the
+/// App Store page and the README.
+extension Demo {
+    static func closeUps(_ game: GameController) async {
+        game.ai.enabled = false
+        begin(game)
+        game.bareForCamera = true
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
+        await boss(game)
+        await bridge(game)
+        await slingshot(game)
+        await strike(game)
+        await saw(game)
+        await flick(game)
+        await hole(game)
+        await gate(game)
+        await lastBlow(game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    // MARK: - The scenes
+
+    /// The Overlord, its hammer up, in the middle of your robots.
+    private static func boss(_ game: GameController) async {
+        await stage(.core, game)
+        guard let boss = game.spawnBoss(at: SIMD3<Float>(0.09, 0, -0.07)) else { return }
+        let squad = send(.troopers, .player, at: SIMD3<Float>(0.13, 0, 0.055), game) + send(.crusher, .player, at: SIMD3<Float>(0.035, 0, 0.075), game)
+        for _ in 0..<100 where ([boss] + squad).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+        await wait(1.2, game)
+        game.windUp(boss)
+        await wait(Tuning.stompWindup * 0.7, game)
+        await still("c-boss", game, on: SIMD3<Float>(0.08, 0.045, -0.02), away: 0.44, down: 0.36, round: 0.5)
+    }
+
+    /// Two squads meet on a bridge over the city.
+    private static func bridge(_ game: GameController) async {
+        await stage(.heights, game)
+        let x = Layout.lanes[2]
+        _ = send(.crusher, .enemy, at: SIMD3<Float>(x, 0, -0.045), game) + send(.scrappers, .enemy, at: SIMD3<Float>(x - 0.05, 0, -0.085), game)
+        _ = send(.mech, .player, at: SIMD3<Float>(x - 0.02, 0, 0.07), game) + send(.troopers, .player, at: SIMD3<Float>(x - 0.085, 0, 0.06), game)
+        _ = send(.drones, .player, at: SIMD3<Float>(x + 0.03, 0, 0.05), game)
+        await wait(1.4, game)
+        for _ in 0..<60 where game.projectiles.count < 3 { await wait(0.04, game) }
+        await still("c-bridge", game, on: SIMD3<Float>(x - 0.04, 0.03, -0.01), away: 0.42, down: 0.38, round: -0.55,
+                    blasts: [(SIMD3<Float>(x - 0.06, 0.02, -0.085), 0.02, Palette.red, 0.07)])
+    }
+
+    /// The slingshot on your core drawn back, on a robot.
+    private static func slingshot(_ game: GameController) async {
+        await stage(.docks, game)
+        let targets = send(.crusher, .enemy, at: SIMD3<Float>(0.05, 0, 0), game) + send(.troopers, .enemy, at: SIMD3<Float>(-0.07, 0, -0.06), game)
+        for c in targets { c.stats.speed = 0 }
+        lean(game, on: SIMD3<Float>(0.01, 0.045, 0.14), away: 0.5, down: 0.42, round: 0.3)
+        game.buildSling()
+        await wait(0.8, game)
+        guard let board = game.board else { return }
+        func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Float) async {
+            lend(right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed), seen: false, to: game)
+            await wait(seconds, game)
+        }
+        let rest = Layout.slingRest, back = game.slingDraw(for: targets[0].position)
+        await hold(rest, closed: false, for: 0.3)
+        await hold(rest, closed: true, for: 0.3)
+        for k in 1...8 { await hold(lerp(rest, back, Float(k) / 8), closed: true, for: 0.06) }
+        await hold(back, closed: true, for: 0.4)
+        await still("c-slingshot", game, on: SIMD3<Float>(0.01, 0.045, 0.14), away: 0.5, down: 0.42, round: 0.3)
+        lend(to: game)
+    }
+
+    /// An orbital strike in the middle of a pack of theirs.
+    private static func strike(_ game: GameController) async {
+        await stage(.docks, game)
+        let at = SIMD3<Float>(-0.02, 0, -0.06)
+        let pack = send(.troopers, .enemy, at: at, game) + send(.scrappers, .enemy, at: at + SIMD3<Float>(0.06, 0, 0.03), game)
+        for c in pack { c.stats.speed = 0 }
+        await wait(1, game)
+        game.cast(.orbital, team: .player, at: at, cardLevel: 2)
+        await wait(0.8, game)
+        await still("c-orbital", game, on: at + SIMD3<Float>(0, 0.05, 0), away: 0.46, down: 0.3, round: -0.4)
+    }
+
+    /// A buzzsaw going through a squad.
+    private static func saw(_ game: GameController) async {
+        await stage(.docks, game)
+        let squad = send(.scrappers, .enemy, at: SIMD3<Float>(0.01, 0, 0.0), game) + send(.troopers, .enemy, at: SIMD3<Float>(-0.04, 0, -0.05), game)
+        for c in squad { c.stats.speed = 0 }
+        await wait(1, game)
+        game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(0, 0, 0.12), cardLevel: 3)
+        await wait(0.42, game)
+        await still("c-buzzsaw", game, on: SIMD3<Float>(0, 0.02, 0.02), away: 0.36, down: 0.36, round: 0.6)
+    }
+
+    /// A robot that's just been flicked, on its way off the board.
+    private static func flick(_ game: GameController) async {
+        await stage(.docks, game)
+        let squad = send(.troopers, .enemy, at: SIMD3<Float>(0.15, 0, 0.05), game)
+        for c in squad { c.stats.speed = 0 }
+        await wait(1, game)
+        guard let first = squad.max(by: { $0.position.x < $1.position.x }) else { return }
+        game.launch(first, along: simd_normalize(SIMD3<Float>(0.9, 0, -0.3)), power: 1.6)
+        await wait(0.2, game)
+        await still("c-flick", game, on: SIMD3<Float>(0.19, 0.045, 0.04), away: 0.36, down: 0.3, round: 0.5)
+    }
+
+    /// One of theirs on its way into the reactor.
+    private static func hole(_ game: GameController) async {
+        await stage(.core, game)
+        guard let robot = send(.troopers, .enemy, at: SIMD3<Float>(0.02, 0, -0.09), game, count: 1).first else { return }
+        robot.stats.speed = 0
+        await wait(0.8, game)
+        robot.position = SIMD3<Float>(0.004, 0, -0.012)
+        game.dropIntoPit(robot)
+        for _ in 0..<100 where robot.position.y > -0.02 && robot.state != .dead { await wait(0.01, game) }
+        await still("c-hole", game, on: SIMD3<Float>(0, -0.01, 0), away: 0.34, down: 0.85, round: 0.35)
+    }
+
+    /// Last Stand: a wave coming through the gate, and your line.
+    private static func gate(_ game: GameController) async {
+        clear(game)
+        game.startSiege()
+        try? await Task.sleep(for: .seconds(2))
+        begin(game)
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
+        game.siege?.wave = 5
+        game.siege?.cleared = 4
+        _ = send(.mech, .player, at: SIMD3<Float>(0.06, 0, -0.07), game) + send(.troopers, .player, at: SIMD3<Float>(-0.07, 0, -0.06), game)
+        for c in game.combatants where c.team == .player && c.role == .unit { c.stats.speed = 0 }
+        await wait(Siege.firstWave + 3.4, game)
+        for _ in 0..<60 where game.projectiles.count < 2 { await wait(0.04, game) }
+        await still("c-gate", game, on: SIMD3<Float>(0, 0.045, -0.2), away: 0.46, down: 0.26, round: 0.35)
+    }
+
+    /// Their core goes up. (That's the end of the fight, so it's the last picture.)
+    private static func lastBlow(_ game: GameController) async {
+        await stage(.docks, game)
+        guard let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) else { return }
+        _ = send(.crusher, .player, at: SIMD3<Float>(0.06, 0, -0.2), game) + send(.troopers, .player, at: SIMD3<Float>(-0.06, 0, -0.19), game)
+        await wait(1.4, game)
+        game.photoFreeze = true
+        game.damage(core, core.hp + 1, from: nil, team: .player)
+        pass(0.42, game)
+        await still("c-core", game, on: SIMD3<Float>(0, 0.05, -0.27), away: 0.5, down: 0.3, round: 0.45)
+    }
+
+    // MARK: - Setting them up
+
+    /// An arena with nobody on it.
+    private static func stage(_ arena: MapLayout, _ game: GameController) async {
+        if game.siege != nil {
+            game.siege = nil
+            game.prepareLevel(8)
+            try? await Task.sleep(for: .seconds(2))
+            begin(game)
+            try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
+        }
+        clear(game)
+        if game.mapLayout != arena {
+            game.mapLayout = arena
+            game.buildArena()
+        }
+        await wait(0.3, game)
+    }
+
+    private static func clear(_ game: GameController) {
+        for c in game.combatants where c.role == .unit || c.role == .building {
+            c.telegraph?.removeFromParent()
+            c.entity.removeFromParent()
+            game.setState(c, .dead)
+        }
+        game.combatants.removeAll { $0.state == .dead && !$0.isBaseBuilding }
+        game.effects.clear()
+        // Nothing turns up by itself, and the clock doesn't run out.
+        (game.nextSupply, game.nextEvent, game.nextBreach, game.nextNest, game.nextPod, game.nextCrawlers) = (9999, 9999, 9999, 9999, 9999, 9999)
+        game.battleTime = min(game.battleTime, 20)
+    }
+
+    /// Robots that can take it, with no shield or bomb in the way.
+    private static func send(_ card: CardKind, _ team: Team, at p: SIMD3<Float>, _ game: GameController, count: Int? = nil) -> [Combatant] {
+        let made = game.spawn(card, team: team, at: p, cardLevel: 1, toughness: 6, count: count)
+        for c in made {
+            game.breakShield(c)
+            c.bomb = false
+            c.bombLight?.removeFromParent()
+        }
+        return made
+    }
+
+    /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.
+    private static func lean(_ game: GameController, on p: SIMD3<Float>, away: Float, down: Float, round: Float) {
+        let (eye, look) = game.viewer()
+        let ahead = simd_normalize(look.flat), up = SIMD3<Float>(0, 1, 0)
+        let turn = simd_quatf(angle: down, axis: simd_cross(ahead, up)) * yawRotation(atan2(-ahead.x, -ahead.z) + round)
+        let scale: Float = 1.4
+        game.posedForCamera = (eye + ahead * away - turn.act(p * scale), turn, SIMD3<Float>(repeating: scale))
+        game.poseBoard()
+        game.layoutPanels()
+    }
+
+    /// The picture: the world stops, clips and all, with any blasts at the age they look best.
+    private static func still(_ name: String, _ game: GameController, on p: SIMD3<Float>, away: Float, down: Float, round: Float,
+                              blasts: [(at: SIMD3<Float>, size: Float, color: UIColor, age: Float)] = []) async {
+        game.photoFreeze = true
+        lean(game, on: p, away: away, down: down, round: round)
+        game.effects.eye = game.local(game.viewer().eye)
+        for blast in blasts {
+            game.effects.explosion(at: blast.at, size: blast.size, color: blast.color)
+            pass(blast.age, game)
+        }
+        for c in game.combatants { c.puppet?.setPaused(true) }
+        try? await Task.sleep(for: .seconds(0.6))
+        await shot(name, game)
+        for c in game.combatants { c.puppet?.setPaused(false) }
+    }
+
+    private static func pass(_ seconds: Float, _ game: GameController) {
+        for _ in 0..<Int(seconds * 90) {
+            game.effects.update(dt: 1.0 / 90)
+            game.depths?.tick(dt: 1.0 / 90, eye: game.effects.eye)
+        }
+    }
+}
+#endif

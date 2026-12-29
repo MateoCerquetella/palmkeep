@@ -1,6 +1,6 @@
 # Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the whole showcase:
-# the launcher's screens (menu), a fight, what your hands do in one (hands), the explosions (blasts), the arenas, or the
-# first mission's lesson (tutorial). "film" is the app's first start and its second: the opening film, slowed down because
+# the launcher's screens (menu), a fight, what your hands do in one (hands), the explosions (blasts), the arenas, fights from
+# close up (closeups), or the first mission's lesson (tutorial). "film" is the app's first start and its second: the opening film, slowed down because
 # the simulator can't record a video and needs seconds for a picture, and the menu after it.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, fight, hands, blasts, arenas, tutorial, showcase or film"
+        description: "menu, fight, hands, blasts, arenas, closeups, tutorial, showcase or film"
         default: "menu"
   push:
     paths: [.github/workflows/preview.yml]

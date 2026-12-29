@@ -8,7 +8,8 @@ import UIKit
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
-/// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml).
+/// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
+/// `-demo closeups` leans in over the table (DemoCloseUps.swift).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -51,6 +52,7 @@ enum Demo {
         if stage == "hands" { return await handsOnly(game) }
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
+        if stage == "closeups" { return await closeUps(game) }
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -96,7 +98,7 @@ enum Demo {
         game.layoutPanels()
     }
 
-    private static func begin(_ game: GameController) {
+    static func begin(_ game: GameController) {
         frame(game, .fight)
         game.startBattle()
         // Cards to play from the start, and lit.
@@ -104,7 +106,7 @@ enum Demo {
     }
 
     /// Waits on the fight's clock, not the wall's: CI's simulator draws so few frames that the game runs behind.
-    private static func wait(_ seconds: Float, _ game: GameController) async {
+    static func wait(_ seconds: Float, _ game: GameController) async {
         let until = game.battleTime + seconds
         for _ in 0..<3000 where game.battleTime < until && game.phase == .battle { try? await Task.sleep(for: .seconds(0.01)) }
     }
@@ -184,7 +186,7 @@ enum Demo {
 
     /// Lends the game a hand, or both (the simulator has none), and stands a dark gloved one in their
     /// place so the pictures have something to show. Nil takes them away again.
-    private static func lend(left: HandPose? = nil, right: HandPose? = nil, seen: Bool = true, to game: GameController) {
+    static func lend(left: HandPose? = nil, right: HandPose? = nil, seen: Bool = true, to game: GameController) {
         game.tracking.injectHands(left: left, right: right)
         stand?.removeFromParent()
         guard seen else { return }
