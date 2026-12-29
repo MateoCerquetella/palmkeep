@@ -121,7 +121,14 @@ extension GameController {
         if let art = Art.instance("TrophyStar", shadows: false) {
             let b = art.visualBounds(relativeTo: nil)
             art.scale = SIMD3<Float>(repeating: 0.052 / max(b.max.x - b.min.x, 0.001))
-            if !lit { paint(art, Models.metal(UIColor(red: 0.2, green: 0.21, blue: 0.25, alpha: 1), roughness: 0.5, metallic: 0.3)) }
+            let dark = Models.metal(UIColor(red: 0.2, green: 0.21, blue: 0.25, alpha: 1), roughness: 0.5, metallic: 0.3)
+            paint(art) { material in
+                guard lit, var gold = material as? PhysicallyBasedMaterial else { return lit ? material : dark }
+                // A little light of its own: bare metal mirrors a dark room as black slivers.
+                gold.emissiveColor = .init(color: gold.baseColor.tint)
+                gold.emissiveIntensity = 0.25
+                return gold
+            }
             star.addChild(art)
         } else {
             Models.add(star, Models.sphere(0.018), lit ? Models.glow(Palette.gold) : Models.metal(Palette.steel), at: .zero)
@@ -129,11 +136,11 @@ extension GameController {
         return star
     }
 
-    private static func paint(_ entity: Entity, _ material: any Material) {
+    private static func paint(_ entity: Entity, _ change: (any Material) -> any Material) {
         if var model = entity.components[ModelComponent.self] {
-            model.materials = model.materials.map { _ in material }
+            model.materials = model.materials.map(change)
             entity.components.set(model)
         }
-        for child in entity.children { paint(child, material) }
+        for child in entity.children { paint(child, change) }
     }
 }
