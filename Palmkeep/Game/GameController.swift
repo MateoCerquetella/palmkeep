@@ -574,6 +574,14 @@ final class GameController {
 
     /// Where the fixed panels float, in board space.
     func layoutPanels() {
+        #if DEBUG
+        if bareForCamera {
+            // Off and staying off: panels switched on and off again every frame choke the simulator's display.
+            for panel in mounted.values where panel.isEnabled { panel.isEnabled = false }
+            if let tray, tray.isEnabled { tray.isEnabled = false }
+            return
+        }
+        #endif
         let tilt = simd_quatf(angle: -0.5, axis: SIMD3<Float>(1, 0, 0))
         for (id, entity) in mounted where !id.hasPrefix("pop-") && !id.hasPrefix("face-") {
             switch id {
@@ -612,12 +620,6 @@ final class GameController {
                 break
             }
         }
-        #if DEBUG
-        if bareForCamera {
-            for id in ["scoreboard", "panel", "tray"] { mounted[id]?.isEnabled = false }
-            tray?.isEnabled = false
-        }
-        #endif
     }
 }
 
