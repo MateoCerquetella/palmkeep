@@ -47,6 +47,7 @@ enum Art {
                         print("Palmkeep: \(name).usdz unavailable, using the procedural model (\(error))")
                     }
                 }
+                await Sprites.load()
                 ready = true
             }
         }

@@ -530,17 +530,18 @@ enum Models {
 
     // MARK: - Markers and effects
 
-    /// A ring of radius 1 (scale it in x and z), with a faint fill.
-    static func ring(_ color: UIColor, fill: Float = 0.12) -> Entity {
+    /// A soft ring of light lying on the deck, radius 1 (scale it in x and z), with a glow of strength `fill` inside.
+    static func ring(_ color: UIColor, fill: Float = 0.3) -> Entity {
         let root = Entity()
-        add(root, ringMesh, glow(color, opacity: 0.95), at: SIMD3<Float>(0, 0.0008, 0))
-        if fill > 0 { add(root, cylinder(0.0006, 1), glow(color, opacity: fill), at: .zero) }
+        // The ring's crest is at nine tenths of its picture.
+        for (sprite, across, strength, y) in [(Sprite.glow, Float(2), fill, Float(0.0006)), (.ring, 2 / 0.9, 0.9, 0.0008)] {
+            guard let material = Sprites.material(sprite, tint: color, step: Sprites.step(strength)) else { continue }
+            add(root, Sprites.card(sprite, frame: 0), material, at: SIMD3<Float>(0, y, 0), scale: SIMD3<Float>(across, across, 1),
+                rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
+        }
         return root
     }
 
-    /// A flat ring in the XZ plane, radius 1 and 3% wide, seen from both sides: one mesh (it was
-    /// 32 boxes, and shockwaves make a lot of rings).
-    static let ringMesh: MeshResource = annulus(inner: 0.985, outer: 1.015, name: "ring")
     static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
     /// A flat ring, seen from both sides.
@@ -584,11 +585,12 @@ enum Models {
         return root
     }
 
-    /// A column of light, 1 m tall and 1 m in radius, standing on its origin: scale it.
-    static func beam(_ color: UIColor, opacity: Float = 0.5) -> Entity {
+    /// A shaft of light 1 m tall and 1 m wide, standing on its origin: scale it. Two crossed cards, so it's there from
+    /// every side.
+    static func beam(_ color: UIColor) -> Entity {
         let root = Entity()
-        add(root, cylinder(1, 1), glow(color, opacity: opacity), at: SIMD3<Float>(0, 0.5, 0))
-        add(root, cylinder(1, 0.35), glow(.white, opacity: min(1, opacity * 1.6)), at: SIMD3<Float>(0, 0.5, 0))
+        guard let light = Sprites.material(.beam, tint: color, step: Sprites.step(1)) else { return root }
+        for yaw in [Float(0), .pi / 2] { add(root, Sprites.card(.beam, frame: 0), light, at: .zero, rotation: yawRotation(yaw)) }
         return root
     }
 
@@ -636,11 +638,15 @@ final class TextureKeeper {
 
     /// Takes in what has loaded since the last time.
     func feed() {
-        guard Art.loadedCount != loaded else { return }
-        loaded = Art.loadedCount
+        let now = Art.loadedCount + Sprites.loadedCount
+        guard now != loaded else { return }
+        loaded = now
         for material in Art.texturedMaterials() {
             guard let picture = material.baseColor.texture?.resource, held.insert(ObjectIdentifier(picture)).inserted else { continue }
             Models.add(root, Models.box(1, 1, 1), material, at: .zero)
+        }
+        for sample in Sprites.samples(everyFrame: false) where held.insert(ObjectIdentifier(sample.mesh)).inserted {
+            Models.add(root, sample.mesh, sample.material, at: .zero)
         }
     }
 }

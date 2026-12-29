@@ -130,6 +130,7 @@ final class Rock {
         self.place = place
         time = 0
         from = position
+        entity.scale = .one
         entity.isEnabled = place != .gone
         if place != .air { heat = .cool }
     }
@@ -151,6 +152,9 @@ final class Sling {
     let rocks: [Rock]
 
     var grip: Grip?
+    /// Open fingers are round the loaded rock, which swells a little (0 to 1).
+    var isNear = false
+    var swell: Float = 0
     /// Seconds held, and seconds since its hand was last seen.
     var held: Float = 0
     var unseen: Float = 0
@@ -180,7 +184,7 @@ final class Sling {
         root.addChild(pouch)
         bands = (0..<2).map { _ in ModelEntity(mesh: Models.box(1, 1, 1), materials: [Models.glow(Palette.cyan)]) }
         dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0024), materials: [Models.glow(Palette.gold)]) }
-        ring = Models.ring(Palette.gold, fill: 0.16)
+        ring = Models.ring(Palette.gold, fill: 0.5)
         ring.name = "slingRing"
         reticle = Models.rockReticle()
         rocks = (0..<Tuning.rocks).map { i in
@@ -261,7 +265,19 @@ extension GameController {
                 take(sling, .hand(i), at: local(pose.pinchPoint))
             }
         }
-        guard let sling, case .hand(let i)? = sling.grip, poses[i] == nil else { return }
+        guard let sling else { return }
+        let rest = board?.convert(position: Layout.slingRest, to: nil) ?? .zero
+        let isNear = canShoot && activeSlot == nil && sling.grip == nil && sling.loaded != nil && (0..<2).contains { i in
+            guard let pose = poses[i], !hands[i].pinch.isClosed, !isJammed(i) else { return false }
+            return simd_distance(pose.pinchPoint, rest) < Tuning.slingReach
+        }
+        if isNear != sling.isNear {
+            sling.isNear = isNear
+            if sling.grip == nil { sling.loaded?.heat = isNear ? .warm : .cool }
+            if isNear { play(.click, at: Layout.slingRest) }
+        }
+        sling.swell += ((isNear ? 1 : 0) - sling.swell) * (1 - exp(-dt * 16))
+        guard case .hand(let i)? = sling.grip, poses[i] == nil else { return }
         sling.unseen += dt
         if sling.unseen > Tuning.slingLostHand { dropSling() }
     }
@@ -547,6 +563,7 @@ extension GameController {
         effects.shockwave(at: SIMD3<Float>(p.x, max(p.y, 0.002), p.z), radius: Tuning.rockBlastRadius, color: color)
         effects.debris(at: p, color: Palette.stone, count: 9, size: 0.0035)
         effects.puff(at: p, color: Palette.stone, count: 5, size: 0.004, speed: 0.07)
+        rattle(full ? 0.5 : 0.3)
         play(.rockHit, at: p)
         play(.explode, at: p)
         hitStop(full ? 0.1 : 0.06)
@@ -614,6 +631,7 @@ extension GameController {
         if let rock = sling.rocks.first(where: { $0.place == .pouch }) {
             let k = min(rock.time / Tuning.slingReload, 1)
             rock.position = lerp(rock.from, at, k * k * (3 - 2 * k)) + SIMD3<Float>(0, 0.02 * sin(k * .pi), 0)
+            rock.entity.scale = SIMD3<Float>(repeating: 1 + 0.18 * sling.swell)
             if sling.grip != nil { rock.entity.orientation = turn }
         }
         drawAim(sling)

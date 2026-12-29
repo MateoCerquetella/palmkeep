@@ -58,11 +58,8 @@ extension GameController {
             puppet.once(.attack, speed: (contact - Tuning.stompFall) / (Tuning.stompWindup - Tuning.stompFall), blend: 0.2)
         }
         boss.telegraph?.removeFromParent()
-        let ring = Entity()
+        let ring = Models.ring(Palette.red, fill: 0.9)
         ring.name = "stompTelegraph"
-        Models.add(ring, Models.cylinder(0.0006, 1), Models.glow(Palette.red, opacity: 0.35), at: SIMD3<Float>(0, 0.0015, 0))
-        Models.add(ring, Models.cylinder(0.0012, 1), Models.glow(Palette.red, opacity: 0.9), at: SIMD3<Float>(0, 0.0012, 0),
-                   scale: SIMD3<Float>(1.04, 1, 1.04))
         ring.scale = SIMD3<Float>(Tuning.stompRadius * 0.25, 1, Tuning.stompRadius * 0.25)
         boss.entity.addChild(ring)
         boss.telegraph = ring
@@ -78,7 +75,9 @@ extension GameController {
         boss.telegraph = nil
         let at = SIMD3<Float>(boss.position.x, 0.002, boss.position.z)
         effects.shockwave(at: at, radius: Tuning.stompRadius, color: Palette.red, life: 0.45)
-        effects.puff(at: at, color: Palette.smoke, count: 10, size: 0.006, speed: 0.1)
+        effects.puff(at: at, color: Palette.stone, count: 10, size: 0.006, speed: 0.1)
+        effects.scorch(at: at, radius: Tuning.stompRadius * 0.6)
+        rattle(0.7)
         play(.bigExplode, at: boss.position)
         let toughness = level.toughness
         for u in combatants where u.team != boss.team && u.role == .unit && u.isTargetable && !u.stats.flying {

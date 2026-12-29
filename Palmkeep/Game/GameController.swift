@@ -242,6 +242,10 @@ final class GameController {
     @ObservationIgnored var ai = EnemyAI()
     /// Slow motion after a big moment: remaining real seconds and the time scale.
     @ObservationIgnored var slowMo: (left: Float, scale: Float) = (0, 1)
+    /// How hard the board is shaking, 0 to 1 (`rattle`).
+    @ObservationIgnored var jolt: Float = 0
+    /// Seconds until hurt buildings puff again (`smoulder`).
+    @ObservationIgnored var nextPuff: Float = 0
     @ObservationIgnored var flickTimer: Float = 0
     @ObservationIgnored var stats = BattleStats()
     /// Ring-outs in a row (GameController+Drops), and the time left to add another.
@@ -392,6 +396,9 @@ final class GameController {
         }
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
+        // A shaken board is back in its place while this frame reads your hands against it.
+        if jolt > 0 { poseBoard() }
+        defer { shakeBoard(dt: realDT) }
         Profile.measure("sound") {
             sounds.update(dt: realDT)
             if phase != .battle || paused { sounds.preloadStep() }
@@ -425,7 +432,10 @@ final class GameController {
             slowMo.left -= realDT
             dt *= slowMo.scale
         }
-        Profile.measure("effects") { effects.update(dt: dt) }
+        Profile.measure("effects") {
+            effects.eye = local(viewer().eye)
+            effects.update(dt: dt)
+        }
         Profile.measure("depths") { depths?.tick(dt: dt) }
         if phase == .battle {
             tickBattle(dt: dt, realDT: realDT)

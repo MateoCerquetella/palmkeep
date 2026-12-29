@@ -68,7 +68,7 @@ final class Ghost {
         for robot in robots { Models.paint(robot, Models.glow(color, opacity: 0.42)) }
         guard kind.role == .spell else { return }
         ring?.removeFromParent()
-        let made = Models.ring(color, fill: valid ? 0.18 : 0.1)
+        let made = Models.ring(color, fill: valid ? 0.6 : 0.3)
         root.addChild(made)
         ring = made
     }

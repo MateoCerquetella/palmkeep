@@ -1,0 +1,68 @@
+// Fire, smoke and light (Effects, Sprites), and what the biggest blasts do to a fight.
+import Foundation
+import RealityKit
+
+@MainActor
+func blastChecks() {
+    print("Blasts")
+    check(Sprites.loadedCount == 10, "every picture for fire, smoke and light is in the app (\(Sprites.loadedCount) of 10)")
+    let w = quietFight(level: 1)
+    let g = w.game
+    let fx = g.effects
+
+    // One blast, from its flash to the last of its smoke.
+    fx.clear()
+    fx.explosion(at: SIMD3(0, 0.02, 0.1), size: 0.02)
+    let fire = fx.root.children.compactMap { $0 as? ModelEntity }.first { $0.isEnabled && $0.model?.mesh.kind.hasPrefix("fx-blast") == true }
+    check(fire != nil && fx.flare.isEnabled, "a blast has fire in it, and lights up what's round it")
+    var frames: [Int] = [], turned = true
+    for _ in 0..<Int(2 / dt) {
+        w.step()
+        guard let fire, let kind = fire.model?.mesh.kind, kind.hasPrefix("fx-blast"), let frame = Int(kind.dropFirst("fx-blast-".count)) else { break }
+        if frames.last != frame { frames.append(frame) }
+        if simd_dot(fire.orientation.act(SIMD3(0, 0, 1)), simd_normalize(fx.eye - fire.position)) < 0.999 { turned = false }
+    }
+    check(frames.count > 50 && zip(frames, frames.dropFirst()).allSatisfy(<), "its film plays once, in order (\(frames.count) frames)")
+    check(turned, "and faces you all the way")
+    check(!fx.flare.isEnabled, "its light goes out")
+
+    // A tower stands in the fire until that hides it.
+    if let tower = w.base(.enemy, .tower(lane: 0)) {
+        func wrecks() -> Int { w.board.children.filter { $0.name == "wreck" }.count }
+        g.damage(tower, tower.hp + 1, from: nil, team: .player)
+        w.step()
+        let standing = tower.entity.isEnabled && wrecks() == 0
+        w.idle(1.5)
+        check(standing && !tower.entity.isEnabled && wrecks() == 1, "a falling tower stands until the fire hides it, then it's a wreck")
+    }
+
+    // A knock, and a still hand beside a robot: the board moves, the hand mustn't count as flicking it.
+    let robot = g.spawn(.crusher, team: .enemy, at: SIMD3(0.05, 0, 0.1), cardLevel: 1).first!
+    robot.stats.speed = 0
+    w.idle(0.8)
+    let home = w.board.position
+    let hand = HandPose(flickAt: w.world(robot.position + SIMD3(0, 0.02, 0.03)), loaded: true)
+    let flicks = g.stats.flicks
+    var moved: Float = 0
+    for k in 0..<Int(1.5 / dt) {
+        if k % 12 == 0 && k < 90 { g.rattle(1) }
+        w.step(right: hand)
+        moved = max(moved, simd_distance(w.board.position, home))
+    }
+    check(moved > 0.0005 && moved < 0.005 && w.board.position == home,
+          String(format: "a knock shakes the board (%.1f mm) and leaves it exactly where it was", moved * 1000))
+    check(g.stats.flicks == flicks && robot.isAlive, "and a hand held still isn't read as a flick meanwhile")
+
+    // A boss goes with blasts all over it, then all at once.
+    if let boss = g.spawnBoss(at: SIMD3(0, 0, -0.1)) {
+        w.idle(0.7)
+        g.kill(boss, by: nil)
+        w.idle(0.5)
+        let there = boss.entity.parent != nil
+        w.idle(1.6)
+        check(there && boss.entity.parent == nil, "a dying boss goes down, and is gone in its last blast")
+    }
+    w.idle(8)
+    let shown = fx.root.children.filter { $0.isEnabled }.count
+    check(fx.count < 20 && shown == fx.count, "and it all clears away (\(fx.count) left)")
+}

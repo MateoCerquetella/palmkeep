@@ -585,7 +585,7 @@ func performanceChecks() {
           byName.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
     check(models < 450, "the busiest moment draws under 450 models (\(models)), short of the ~500 a full space can take")
     check(seeThrough < 140, "and under 140 see-through ones, which stack up on the GPU (\(seeThrough))")
-    let fx = g.effects.root.children
+    let fx = g.effects.root.children.filter { $0 !== g.effects.flare }
     let shown = fx.filter(\.isEnabled).count
     print("    effects: \(g.effects.count) live, \(fx.count) entities kept")
     check(shown == g.effects.count, "every visible effect is a live one (\(shown) shown, \(g.effects.count) live)")
@@ -2375,6 +2375,7 @@ func main() {
             ("armDeck", armDeckChecks),
             ("city", cityChecks),
             ("feel", feelChecks),
+            ("blast", blastChecks),
             ("soundLoad", soundLoadChecks),
             ("landing", landingChecks),
             ("tutorial", tutorialChecks),
@@ -2423,7 +2424,12 @@ func main() {
     exit(1)
 }
 
-MainActor.assumeIsolated { main() }
+// The pictures for the effects load the way the app loads them.
+Task { @MainActor in
+    await Sprites.load()
+    main()
+}
+RunLoop.main.run()
 
 @MainActor
 func difficultyChecks() {

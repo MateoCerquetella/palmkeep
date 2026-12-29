@@ -178,7 +178,8 @@ public struct SimpleMaterial: Material {
 public struct PhysicallyBasedMaterial: Material {
     public struct Opacity: ExpressibleByFloatLiteral {
         public var scale: Float
-        public init(scale: Float) { self.scale = scale }
+        public var texture: MaterialParameters.Texture?
+        public init(scale: Float = 1, texture: MaterialParameters.Texture? = nil) { self.scale = scale; self.texture = texture }
         public init(floatLiteral value: Float) { scale = value }
     }
     public enum Blending { case opaque; case transparent(opacity: Opacity) }
@@ -240,7 +241,24 @@ public struct UnlitMaterial: Material {
     public typealias BaseColor = PhysicallyBasedMaterial.BaseColor
     public var color: BaseColor
     public var blending: Blending = .opaque
+    public var writesDepth = true
+    public var faceCulling: MaterialParameterTypes.FaceCulling = .back
     public init(color: UIColor = .white) { self.color = BaseColor(tint: color) }
+    public init(applyPostProcessToneMap: Bool) { color = BaseColor() }
+    public init(program: Program) { color = BaseColor() }
+    public struct Program {
+        public struct Descriptor {
+            public var blendMode: MaterialParameterTypes.BlendMode?
+            public var applyPostProcessToneMap = true
+            public init() {}
+        }
+        public init(descriptor: Descriptor) async {}
+    }
+}
+
+public enum MaterialParameterTypes {
+    public enum BlendMode { case alpha, add }
+    public enum FaceCulling { case none, front, back }
 }
 
 public final class AudioFileResource {
@@ -638,6 +656,10 @@ open class PointLight: Entity {
 
 // MARK: - Events
 
+public struct PointLightComponent: Component {
+    public var intensity: Float
+    public init(color: UIColor = .white, intensity: Float = 26963.76, attenuationRadius: Float = 10) { self.intensity = intensity }
+}
 public struct DirectionalLightComponent: Component { public init(color: UIColor = .white, intensity: Float = 2145) {} }
 public final class EnvironmentResource { public init(equirectangular image: CGImage, withName name: String? = nil) async throws {} }
 public struct ImageBasedLightComponent: Component {

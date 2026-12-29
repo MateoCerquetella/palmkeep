@@ -51,6 +51,8 @@ extension GameController {
         let p = SIMD3<Float>(c.position.x, 0, c.position.z)
         effects.explosion(at: p + SIMD3<Float>(0, 0.012, 0), size: 0.05, color: Palette.red)
         effects.shockwave(at: p + SIMD3<Float>(0, 0.002, 0), radius: Tuning.bombRadius, color: Palette.red, life: 0.4)
+        effects.scorch(at: p, radius: Tuning.bombRadius * 0.7)
+        rattle(0.6)
         play(.bigExplode, at: p)
         let side = flicked ? c.team : c.team.opponent
         var robots = 0

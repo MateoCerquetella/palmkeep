@@ -300,7 +300,7 @@ extension GameController {
 
     private func touchRing() -> Entity {
         if let ring = touch.ring, ring.parent === root { return ring }
-        let ring = Models.ring(Palette.gold, fill: 0.3)
+        let ring = Models.ring(Palette.gold, fill: 0.7)
         ring.name = "touchRing"
         ring.isEnabled = false
         root.addChild(ring)
@@ -330,6 +330,17 @@ extension GameController {
         let rim = Slab.rim
         let span = SIMD2<Int>(Int((200 * (Layout.halfWidth + rim) * p.scale).rounded()), Int((200 * (Layout.halfDepth + rim) * p.scale).rounded()))
         if span != boardSpan { boardSpan = span }
+    }
+
+    /// Something heavy lands: the whole board takes a knock, `hard` from 0 to 1.
+    func rattle(_ hard: Float) { jolt = max(jolt, hard) }
+
+    /// A knock moves it by a couple of millimetres, and has died out in a quarter of a second.
+    func shakeBoard(dt: Float) {
+        guard jolt > 0, let board else { return }
+        jolt = max(0, jolt - dt / 0.28)
+        let by = 0.0024 * jolt * jolt * boardPose.scale, t = Float(clock.truncatingRemainder(dividingBy: 60)) * 2 * .pi
+        board.position += SIMD3<Float>(sin(t * 23), sin(t * 31 + 1), sin(t * 19 + 2)) * by
     }
 
     /// Rises off the table, or comes down onto it, over a moment.

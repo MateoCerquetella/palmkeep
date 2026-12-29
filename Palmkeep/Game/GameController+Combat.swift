@@ -550,7 +550,7 @@ extension GameController {
             play(c.stats.heavy ? .bigExplode : .explode, at: p)
             c.entity.removeFromParent()
             if whole, let puppet = c.puppet {
-                effects.explosion(at: c.aimPoint, size: 0.005 * c.stats.scale, color: c.team.color)
+                effects.explosion(at: c.aimPoint, size: (c.isBoss ? 0.02 : 0.012) * c.stats.scale, color: c.team.color)
                 puppet.once(.die, blend: 0.05)
                 c.entity.children.filter { $0.name == "teamRing" || $0.name == "modRing" }.forEach { $0.removeFromParent() }
                 // A flyer drops the little it hovers on top of the clip's own fall.
@@ -558,9 +558,15 @@ extension GameController {
                 c.visual.position = .zero
                 c.visual.scale = SIMD3<Float>(repeating: c.stats.scale)
                 c.visual.orientation = Combatant.upright
-                effects.corpse(c.entity, at: p + SIMD3<Float>(0, height, 0), falling: height, for: puppet.length(of: .die))
+                let spot = p + SIMD3<Float>(0, height, 0)
+                if c.isBoss {
+                    lastBlast(c, at: p)
+                    effects.corpse(c.entity, at: spot, falling: height, for: Self.bossEnd, blast: true)
+                } else {
+                    effects.corpse(c.entity, at: spot, falling: height, for: puppet.length(of: .die))
+                }
             } else {
-                effects.explosion(at: c.aimPoint, size: 0.008 * c.stats.scale, color: c.team.color)
+                effects.explosion(at: c.aimPoint, size: 0.017 * c.stats.scale, color: c.team.color)
             }
             if c.isBoss {
                 popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 2)
@@ -573,18 +579,81 @@ extension GameController {
             c.entity.removeFromParent()
             combatants.removeAll { $0 === c }
         case .tower, .core:
-            let big: Float = c.role == .core ? 0.045 : 0.03
-            effects.explosion(at: c.position + SIMD3<Float>(0, 0.04, 0), size: big, color: Palette.orange)
-            effects.explosion(at: c.position + SIMD3<Float>(0.015, 0.07, 0.01), size: big * 0.6, color: c.team.color)
-            effects.debris(at: c.position + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 14, size: 0.007)
-            for _ in 0..<5 { effects.smoke(at: c.position + SIMD3<Float>(Float.random(in: -0.02...0.02), 0.03, Float.random(in: -0.02...0.02))) }
-            play(.bigExplode, at: c.position)
-            c.visual.isEnabled = false
+            topple(c)
+            structureDestroyed(c)
+        }
+    }
+
+    /// A building goes up: blasts climb it, and once the fire hides it, a wreck is what's left.
+    private func topple(_ c: Combatant) {
+        let core = c.role == .core
+        let at = c.position, big: Float = core ? 0.042 : 0.03
+        effects.explosion(at: at + SIMD3<Float>(0, 0.035, 0), size: big, color: c.team.color)
+        effects.explosion(at: at + SIMD3<Float>(0.015, 0.075, 0.01), size: big * 0.6, color: c.team.color)
+        effects.debris(at: at + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 14, size: 0.007)
+        effects.scorch(at: at, radius: core ? 0.07 : 0.05)
+        rattle(core ? 1 : 0.8)
+        play(.bigExplode, at: at)
+        effects.later(0.16) { [weak self] in
             c.entity.isEnabled = false
             let wreck = Models.wreck(of: c.role)
-            wreck.position = c.position
-            board?.addChild(wreck)
-            structureDestroyed(c)
+            wreck.position = at
+            self?.board?.addChild(wreck)
+        }
+        guard core else { return }
+        // The core has one more in it, as the slow motion lets go.
+        effects.later(0.3) { [weak self] in
+            guard let self else { return }
+            effects.explosion(at: at + SIMD3<Float>(0, 0.05, 0), size: 0.06, color: c.team.color)
+            effects.shockwave(at: at, radius: 0.24, color: c.team.color, life: 0.6)
+            effects.debris(at: at + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 16, size: 0.008)
+            rattle(1)
+            play(.orbitalBoom, at: at)
+        }
+    }
+
+    /// How long a boss takes to go, in the effects' time: slow motion stretches the first moments.
+    private static let bossEnd: Float = 0.8
+
+    /// A boss goes with blasts all over it on its way down, then all at once.
+    private func lastBlast(_ c: Combatant, at p: SIMD3<Float>) {
+        let middle = c.aimPoint.y
+        for (wait, up) in [(Float(0.07), Float(1.5)), (0.17, 0.8), (0.42, 1.1)] {
+            effects.later(wait) { [weak self] in
+                guard let self else { return }
+                let at = p + SIMD3<Float>(Float.random(in: -0.02...0.02), middle * up, 0.02)
+                effects.explosion(at: at, size: 0.017, color: c.team.color)
+                play(.explode, at: at)
+            }
+        }
+        effects.later(Self.bossEnd) { [weak self] in
+            guard let self else { return }
+            effects.explosion(at: p + SIMD3<Float>(0, middle * 0.6, 0), size: 0.055, color: c.team.color)
+            effects.shockwave(at: p, radius: 0.16, color: c.team.color, life: 0.5)
+            effects.debris(at: p + SIMD3<Float>(0, middle, 0), color: c.team.color, count: 14, size: 0.007)
+            effects.scorch(at: p, radius: 0.06)
+            rattle(1)
+            play(.bigExplode, at: p)
+        }
+    }
+
+    /// Towers and cores smoke once they're half gone and burn when they're nearly done. A wreck smoulders for a while.
+    func smoulder(dt: Float) {
+        nextPuff -= dt
+        guard nextPuff <= 0 else { return }
+        nextPuff = 0.55
+        for c in combatants where c.role != .unit && c.role != .building {
+            let off = SIMD3<Float>(Float.random(in: -0.012...0.012), 0, Float.random(in: -0.012...0.012))
+            if c.isAlive {
+                let left = c.hp / c.maxHP
+                guard left < 0.5 else { continue }
+                let top = c.aimPoint + off
+                effects.smoke(at: top)
+                if left < 0.25 { effects.fire(at: top - SIMD3<Float>(0, 0.01, 0)) }
+            } else if c.stateTime < 15 {
+                c.stateTime += 0.55
+                effects.smoke(at: c.position + off + SIMD3<Float>(0, 0.015, 0))
+            }
         }
     }
 
@@ -632,6 +701,7 @@ extension GameController {
                 pendingSpells.append((card, team, p, Tuning.aftershockDelay, cardLevel, true))
             }
             effects.orbitalHit(at: p, radius: spell.radius)
+            rattle(0.7)
             play(.orbitalBoom, at: p)
             for other in combatants where other.team != team && other.isTargetable {
                 let d = simd_distance(SIMD2(p.x, p.z), other.flat) - other.stats.radius

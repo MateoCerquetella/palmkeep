@@ -8,7 +8,7 @@ import UIKit
 /// `-demo` enters, places the board and plays a battle on its own. `-demo showcase` stages App
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
-/// and the tray) and `-demo arenas` are short versions of it, for a quick look (preview.yml).
+/// and the tray), `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -48,6 +48,7 @@ enum Demo {
         if stage == "showcase" { return await showcase(game) }
         if stage == "arenas" { return await arenas(game) }
         if stage == "fight" { return await fight(game) }
+        if stage == "blasts" { return await blasts(game) }
         try? await Task.sleep(for: .seconds(6))
         game.startBattle()
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -334,6 +335,51 @@ enum Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
         await win(game)
         await shot("9-augments", game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    /// Every blast and burst, with the world stopped at just the right moment.
+    private static func blasts(_ game: GameController) async {
+        game.ai.enabled = false
+        game.startBattle()
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
+        func still(_ name: String, _ steps: [(after: Float, act: () -> Void)], then rest: Float) async {
+            game.effects.clear()
+            game.photoFreeze = true
+            game.effects.eye = game.local(game.viewer().eye)
+            for step in steps + [(rest, {})] {
+                for _ in 0..<Int(step.after * 90) { game.effects.update(dt: 1.0 / 90) }
+                step.act()
+            }
+            try? await Task.sleep(for: .seconds(0.4))
+            await shot(name, game)
+        }
+        let fx = game.effects
+        // One blast at five ages, the oldest on the left.
+        await still("fx-blast", (0..<5).map { k in
+            (after: k == 0 ? 0 : [0.3, 0.25, 0.2, 0.12][k - 1], act: { fx.explosion(at: SIMD3<Float>(Float(k) * 0.095 - 0.19, 0.02, 0.09), size: 0.022, color: Palette.red) })
+        }, then: 0.06)
+        await still("fx-powers", [
+            (0, { fx.orbitalWarning(at: SIMD3<Float>(0.13, 0, 0.12), radius: 0.06, delay: 0.75) }),
+            (0.5, { fx.empBurst(at: SIMD3<Float>(-0.12, 0, -0.12), radius: 0.07) }),
+            (0.05, { fx.orbitalHit(at: SIMD3<Float>(0.12, 0, -0.12), radius: 0.06) }),
+            (0.05, { fx.beamIn(at: SIMD3<Float>(-0.13, 0, 0.12), color: Palette.cyan) }),
+            (0.02, {
+                fx.muzzle(at: SIMD3<Float>(-0.03, 0.03, 0.1), color: Palette.cyan)
+                fx.impact(at: SIMD3<Float>(0.03, 0.03, 0.1), color: Palette.red)
+            }),
+        ], then: 0.03)
+        if let tower = game.combatants.first(where: { $0.team == .enemy && $0.isBaseBuilding && $0.role != .core }) {
+            await still("fx-tower", [(0, { game.damage(tower, tower.hp + 1, from: nil, team: .player) })], then: 0.14)
+            await still("fx-wreck", [(0, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) })], then: 0.5)
+        }
+        if let boss = game.spawnBoss(at: SIMD3<Float>(0, 0, 0.02)) {
+            try? await Task.sleep(for: .seconds(2))
+            await still("fx-boss", [(0, { game.kill(boss, by: nil) })], then: 0.95)
+        }
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
+            await still("fx-core", [(0, { game.damage(core, core.hp + 1, from: nil, team: .player) })], then: 0.42)
+        }
         print("PALMKEEP_SHOT done")
     }
 

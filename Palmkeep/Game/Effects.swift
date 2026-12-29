@@ -3,11 +3,32 @@ import RealityKit
 import UIKit
 import simd
 
-/// Short-lived particles, flashes, beams and debris. Everything lives under `root`, which sits on
-/// the board, so positions are board-local.
+/// Explosions, smoke, sparks, beams and scrap. Everything lives under `root`, which sits on the board, so positions are
+/// board-local. Fire, smoke and light are pictures (`Sprites`) on cards; sparks and scrap are small solid pieces.
 @MainActor
 final class Effects {
     let root: Entity
+    /// Your eyes, in the board's own space: what the cards turn to.
+    var eye = SIMD3<Float>(0, 0.55, 0.8)
+
+    /// How a card stands: turned to your eyes, on its foot and turning about it, or lying on the deck.
+    private enum Stance { case facing, upright, flat }
+
+    /// What a card shows.
+    private struct Picture {
+        let sprite: Sprite
+        let tint: UIColor
+        let stance: Stance
+        let roll: Float
+        let frames: ClosedRange<Int>
+        /// Frames a second, jumping about (electricity). At 0 they play through once.
+        let flicker: Float
+        /// How strong it is at first and at the end, 0 to 1.
+        let strength: SIMD2<Float>
+        /// What's on the card now.
+        var frame: Int
+        var step: Int
+    }
 
     private struct Live {
         let entity: Entity
@@ -17,38 +38,62 @@ final class Effects {
         let gravity: Float
         let scaleFrom: SIMD3<Float>
         let scaleTo: SIMD3<Float>
-        let fade: Bool
-        /// Fraction of the life spent fully opaque before fading out.
+        /// Goes see-through at the end. (Cards fade by themselves.)
+        var fade = false
+        /// The share of its life before it starts to fade, or to shrink.
         var hold: Float = 0
         var spin: Float = 0
         /// Bounces once on the table instead of falling through it.
         var floor = false
         /// The opacity last written, so it's only set again when it visibly changes.
-        var shown: Float = 1
+        var opacity: Float = 1
+        var picture: Picture?
     }
 
     private var live: [Live] = []
-    /// Spent particles, parked disabled under `root` and handed out again by mesh.
+    /// Spent pieces, parked disabled under `root` and handed out again by mesh, and spent cards.
     private var pool: [ObjectIdentifier: [ModelEntity]] = [:]
+    private var cards: [ModelEntity] = []
     private var pooled: Set<ObjectIdentifier> = []
     private var parked = 0
     /// Keeps the scene light when a lot happens at once.
     var budget = 130
 
+    /// What's to happen in a moment, in the effects' own time (slow motion slows it too).
+    private var waiting: [(left: Float, act: @MainActor () -> Void)] = []
+
+    /// The light a big blast throws on everything round it. One at a time: the last.
+    let flare = Entity()
+    private var flash: (left: Float, power: Float, color: UIColor) = (0, 0, .white)
+    private static let flashLength: Float = 0.28
+
     init() {
         root = Entity()
         root.name = "effects"
+        flare.name = "flare"
+        flare.isEnabled = false
+        root.addChild(flare)
     }
 
     var count: Int { live.count }
 
     func update(dt: Float) {
+        if !waiting.isEmpty {
+            for i in waiting.indices { waiting[i].left -= dt }
+            let due = waiting.filter { $0.left <= 0 }
+            waiting.removeAll { $0.left <= 0 }
+            due.forEach { $0.act() }
+        }
+        if flash.left > 0 {
+            flash.left -= dt
+            shine()
+        }
         var i = live.count - 1
         while i >= 0 {
             live[i].age += dt
             let item = live[i]
             if item.age >= item.life {
-                retire(item.entity)
+                retire(item)
                 live.remove(at: i)
             } else {
                 live[i].velocity.y -= item.gravity * dt
@@ -59,17 +104,23 @@ final class Effects {
                 }
                 item.entity.position = p
                 let k = item.age / item.life
-                // Opaque bits that don't fade hold their size, then shrink away.
-                let grow = !item.fade && item.hold > 0 ? max(0, (k - item.hold) / (1 - item.hold)) : k
-                item.entity.scale = lerp(item.scaleFrom, item.scaleTo, grow)
+                if item.picture != nil {
+                    // Everything here bursts: fast at first, then slower.
+                    item.entity.scale = lerp(item.scaleFrom, item.scaleTo, 1 - (1 - k) * (1 - k))
+                    play(i, k)
+                } else {
+                    // Solid bits hold their size, then shrink away.
+                    let grow = !item.fade && item.hold > 0 ? max(0, (k - item.hold) / (1 - item.hold)) : k
+                    item.entity.scale = lerp(item.scaleFrom, item.scaleTo, grow)
+                }
                 if item.spin != 0 {
                     item.entity.orientation = simd_quatf(angle: item.spin * item.age, axis: simd_normalize(SIMD3<Float>(1, 0.6, 0.3)))
                 }
                 if item.fade {
                     let opacity = max(0, k <= item.hold ? 1 : 1 - (k - item.hold) / (1 - item.hold))
-                    if abs(opacity - item.shown) > 0.04 || (opacity == 0 && item.shown != 0) {
+                    if abs(opacity - item.opacity) > 0.04 || (opacity == 0 && item.opacity != 0) {
                         item.entity.components.set(OpacityComponent(opacity: opacity))
-                        live[i].shown = opacity
+                        live[i].opacity = opacity
                     }
                 }
             }
@@ -77,35 +128,80 @@ final class Effects {
         }
     }
 
-    func clear() {
-        live.forEach { retire($0.entity) }
-        live.removeAll()
-    }
-
-    /// Fills the pool before a fight, parked and hidden: the first big explosion used to make a
-    /// few dozen entities in one frame (an 18 ms frame in the simulator).
-    func stock(_ wanted: [(mesh: MeshResource, count: Int)]) {
-        let material = Models.glow(.white)
-        for (mesh, count) in wanted {
-            let have = pool[ObjectIdentifier(mesh)]?.count ?? 0
-            for _ in 0..<max(0, count - have) where parked < budget {
-                let made = ModelEntity(mesh: mesh, materials: [material])
-                pooled.insert(ObjectIdentifier(made))
-                made.isEnabled = false
-                root.addChild(made)
-                pool[ObjectIdentifier(mesh), default: []].append(made)
-                parked += 1
-            }
+    /// Turns a card to you and puts on it what it shows at `k` (0 to 1) of its life.
+    private func play(_ i: Int, _ k: Float) {
+        guard let picture = live[i].picture, let card = live[i].entity as? ModelEntity else { return }
+        if picture.stance != .flat { card.orientation = turn(picture.stance, at: card.position, roll: picture.roll) }
+        let count = picture.frames.count
+        // 7 shares no factor with a sheet's 16 or 64: the frames jump about without repeating at once.
+        let at = picture.flicker > 0 ? (Int(live[i].age * picture.flicker) * 7) % count : min(Int(k * Float(count)), count - 1)
+        let frame = picture.frames.lowerBound + at
+        if frame != picture.frame {
+            card.model?.mesh = Sprites.card(picture.sprite, frame: frame)
+            live[i].picture?.frame = frame
+        }
+        let step = Sprites.step(live[i].hold >= k ? picture.strength.x
+                                : picture.strength.x + (picture.strength.y - picture.strength.x) * (k - live[i].hold) / (1 - live[i].hold))
+        if step != picture.step, let material = Sprites.material(picture.sprite, tint: picture.tint, step: step) {
+            card.model?.materials = [material]
+            live[i].picture?.step = step
         }
     }
 
-    /// A glowing bit from the pool, or a new one. Making entities is what effects cost most.
-    func particle(_ mesh: MeshResource, _ material: any RealityKit.Material) -> ModelEntity {
-        if let reused = pool[ObjectIdentifier(mesh)]?.popLast() {
+    private func turn(_ stance: Stance, at p: SIMD3<Float>, roll: Float) -> simd_quatf {
+        let up = SIMD3<Float>(0, 1, 0)
+        let to = eye - p
+        switch stance {
+        case .flat: return simd_quatf(angle: roll, axis: up) * simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
+        case .upright: return facing(to)
+        case .facing:
+            guard simd_length(to.flat) > 1e-4 else { return turn(.flat, at: p, roll: roll) }
+            let z = simd_normalize(to)
+            let x = simd_normalize(simd_cross(up, z))
+            return basisRotation(x: x, y: simd_cross(z, x), z: z) * simd_quatf(angle: roll, axis: SIMD3<Float>(0, 0, 1))
+        }
+    }
+
+    func clear() {
+        live.forEach(retire)
+        live.removeAll()
+        waiting.removeAll()
+        flash.left = 0
+        shine()
+    }
+
+    /// Does something `wait` seconds from now.
+    func later(_ wait: Float, _ act: @escaping @MainActor () -> Void) {
+        waiting.append((wait, act))
+    }
+
+    // MARK: - Pieces and cards
+
+    /// Fills the pool before a fight, parked and hidden: the first big explosion used to make a
+    /// few dozen entities in one frame (an 18 ms frame in the simulator).
+    func stock(cards wantedCards: Int, _ wanted: [(mesh: MeshResource, count: Int)]) {
+        let material = Models.glow(.white)
+        @MainActor func made(_ mesh: MeshResource) -> ModelEntity {
+            let piece = ModelEntity(mesh: mesh, materials: [material])
+            pooled.insert(ObjectIdentifier(piece))
+            piece.isEnabled = false
+            root.addChild(piece)
+            parked += 1
+            return piece
+        }
+        for (mesh, count) in wanted {
+            let have = pool[ObjectIdentifier(mesh)]?.count ?? 0
+            for _ in 0..<max(0, count - have) where parked < budget { pool[ObjectIdentifier(mesh), default: []].append(made(mesh)) }
+        }
+        for _ in 0..<max(0, wantedCards - cards.count) where parked < budget { cards.append(made(Sprites.card(.glow, frame: 0))) }
+    }
+
+    /// One from the pool, or a new one. Making entities is what effects cost most.
+    private func particle(_ mesh: MeshResource, _ material: any RealityKit.Material, card: Bool = false) -> ModelEntity {
+        if let reused = card ? cards.popLast() : pool[ObjectIdentifier(mesh)]?.popLast() {
             parked -= 1
-            reused.model?.materials = [material]
+            reused.model = ModelComponent(mesh: mesh, materials: [material])
             reused.orientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
-            reused.components.remove(OpacityComponent.self)
             reused.isEnabled = true
             return reused
         }
@@ -114,44 +210,79 @@ final class Effects {
         return made
     }
 
-    private func retire(_ entity: Entity) {
-        guard pooled.contains(ObjectIdentifier(entity)), let model = entity as? ModelEntity, let mesh = model.model?.mesh,
-              entity.parent === root, parked < budget else {
-            pooled.remove(ObjectIdentifier(entity))
-            entity.removeFromParent()
+    private func retire(_ item: Live) {
+        guard pooled.contains(ObjectIdentifier(item.entity)), let model = item.entity as? ModelEntity, let mesh = model.model?.mesh,
+              model.parent === root, parked < budget else {
+            pooled.remove(ObjectIdentifier(item.entity))
+            item.entity.removeFromParent()
             return
         }
         parked += 1
-        entity.isEnabled = false
-        pool[ObjectIdentifier(mesh), default: []].append(model)
+        model.isEnabled = false
+        if item.picture != nil { cards.append(model) } else { pool[ObjectIdentifier(mesh), default: []].append(model) }
     }
 
-    @discardableResult
-    func spawn(_ entity: Entity, at position: SIMD3<Float>, life: Float,
-               velocity: SIMD3<Float> = .zero, gravity: Float = 0,
-               scaleFrom: SIMD3<Float> = .one, scaleTo: SIMD3<Float> = .one, fade: Bool = true, hold: Float = 0,
-               spin: Float = 0, floor: Bool = false) -> Entity {
-        guard live.count < budget else {
-            retire(entity)
-            return entity
-        }
-        entity.position = position
-        entity.scale = scaleFrom
-        if entity.parent !== root { root.addChild(entity) }
-        live.append(Live(entity: entity, life: life, velocity: velocity, gravity: gravity,
-                         scaleFrom: scaleFrom, scaleTo: scaleTo, fade: fade, hold: hold, spin: spin, floor: floor))
-        return entity
+    private func add(_ item: Live, at position: SIMD3<Float>) {
+        guard live.count < budget else { return retire(item) }
+        item.entity.position = position
+        item.entity.scale = item.scaleFrom
+        if item.entity.parent !== root { root.addChild(item.entity) }
+        live.append(item)
+    }
+
+    /// Puts a picture up, `from` metres wide and high growing to `to`. `nearer` moves it that far toward you, in front of
+    /// whatever else is at `p`.
+    private func show(_ sprite: Sprite, _ tint: UIColor = .white, at p: SIMD3<Float>, _ stance: Stance = .facing,
+                      from: SIMD2<Float>, to: SIMD2<Float>, life: Float, strength: SIMD2<Float> = SIMD2(1, 0), hold: Float = 0,
+                      frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
+                      velocity: SIMD3<Float> = .zero, gravity: Float = 0) {
+        let step = Sprites.step(strength.x)
+        guard live.count < budget, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
+        let sheet = 0...(sprite.frames - 1), one = Int.random(in: sheet)
+        // A sheet that isn't a film shows any one of its pictures.
+        let frames = frames ?? (sprite.plays || flicker > 0 ? sheet : one...one)
+        let card = particle(Sprites.card(sprite, frame: frames.lowerBound), material, card: true)
+        let position = nearer == 0 ? p : p + simd_normalize(eye - p) * nearer
+        card.orientation = turn(stance, at: position, roll: roll)
+        add(Live(entity: card, life: life, velocity: velocity, gravity: gravity,
+                 scaleFrom: SIMD3<Float>(from.x, from.y, 1), scaleTo: SIMD3<Float>(to.x, to.y, 1), hold: hold,
+                 picture: Picture(sprite: sprite, tint: tint, stance: stance, roll: roll, frames: frames, flicker: flicker,
+                                  strength: strength, frame: frames.lowerBound, step: step)),
+            at: position)
+    }
+
+    /// The same, square.
+    private func show(_ sprite: Sprite, _ tint: UIColor = .white, at p: SIMD3<Float>, _ stance: Stance = .facing,
+                      from: Float, to: Float, life: Float, strength: SIMD2<Float> = SIMD2(1, 0), hold: Float = 0,
+                      frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
+                      velocity: SIMD3<Float> = .zero, gravity: Float = 0) {
+        show(sprite, tint, at: p, stance, from: SIMD2(repeating: from), to: SIMD2(repeating: to), life: life, strength: strength, hold: hold,
+             frames: frames, flicker: flicker, roll: roll, nearer: nearer, velocity: velocity, gravity: gravity)
+    }
+
+    /// Lights up what's round `p` for a moment, like a blast `size` metres in radius.
+    private func light(at p: SIMD3<Float>, size: Float, _ color: UIColor) {
+        flare.position = p + SIMD3<Float>(0, size, 0)
+        flash = (Self.flashLength, 600 * min(size / 0.03, 2), color)
+        shine()
+    }
+
+    private func shine() {
+        flare.isEnabled = flash.left > 0
+        guard flare.isEnabled else { return }
+        let k = flash.left / Self.flashLength
+        flare.components.set(PointLightComponent(color: flash.color, intensity: flash.power * k * k, attenuationRadius: 0.4))
     }
 
     // MARK: - Library
 
     /// A robot that's down: its death plays out where it stood (`length` seconds), it lies there a moment, then fades.
-    /// `height` is what it has to fall for that.
-    func corpse(_ body: Entity, at position: SIMD3<Float>, falling height: Float, for length: Float) {
+    /// `height` is what it has to fall for that. With `blast` it goes when the clip is over, behind the blast you put there.
+    func corpse(_ body: Entity, at position: SIMD3<Float>, falling height: Float, for length: Float, blast: Bool = false) {
         body.components.remove(CollisionComponent.self)
-        let life = length + 1
-        spawn(body, at: position, life: life, gravity: 2 * height / (0.55 * 0.55),
-              fade: true, hold: (length + 0.45) / life, floor: height > 0)
+        let life = length + (blast ? 0.08 : 1)
+        add(Live(entity: body, life: life, velocity: .zero, gravity: 2 * height / (0.55 * 0.55), scaleFrom: .one, scaleTo: .one,
+                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0), at: position)
     }
 
     /// Glowing bits that burst out and fall.
@@ -161,17 +292,17 @@ final class Effects {
             let bit = particle(Models.box(1, 1, 3), Models.glow(color))
             let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
             bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
-            spawn(bit, at: p, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
-                  scaleFrom: SIMD3<Float>(repeating: size), scaleTo: SIMD3<Float>(repeating: size * 0.05), fade: false)
+            add(Live(entity: bit, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
+                     scaleFrom: SIMD3<Float>(repeating: size), scaleTo: SIMD3<Float>(repeating: size * 0.05)), at: p)
         }
     }
 
+    /// Smoke or dust drifting off: a big soft card for every three of `count`, `size` the radius of a small puff.
     func puff(at p: SIMD3<Float>, color: UIColor, count: Int = 6, size: Float = 0.004, speed: Float = 0.08, life: Float = 0.6) {
-        for _ in 0..<count where live.count < budget {
-            let bit = particle(Models.sphere(1), Models.glow(color, opacity: 0.55))
-            let v = SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.3...1), Float.random(in: -1...1)) * speed
-            spawn(bit, at: p, life: life * Float.random(in: 0.7...1.2), velocity: v, gravity: -0.02,
-                  scaleFrom: SIMD3<Float>(repeating: size * 0.6), scaleTo: SIMD3<Float>(repeating: size * 2.2))
+        for _ in 0..<(count + 2) / 3 {
+            let v = SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.3...1), Float.random(in: -1...1)) * speed * 0.6
+            show(.smoke, color, at: p, from: size * 5, to: size * 9, life: life * Float.random(in: 0.9...1.5), strength: SIMD2(0.75, 0.75),
+                 velocity: v, gravity: -0.02)
         }
     }
 
@@ -184,111 +315,117 @@ final class Effects {
             let s = size * [0.7, 1, 1.3][i % 3]
             let chunk = particle(Models.box(1, 0.6, 1.2), i % 3 == 0 ? panel : metal)
             let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
-            spawn(chunk, at: p, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
-                  scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), fade: false, hold: 0.6,
-                  spin: Float.random(in: 8...18), floor: true)
+            add(Live(entity: chunk, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
+                     scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), hold: 0.6,
+                     spin: Float.random(in: 8...18), floor: true), at: p)
         }
     }
 
-    /// A ball of fire with a flash, smoke and sparks. `size` is the fireball's radius.
+    /// Fire that rolls up and turns to smoke, with a flash, sparks, dust along the deck and its light on what's round it.
+    /// `size` is the fireball's radius. Fire looks like fire: `color`, whose it was, is in the glow and the sparks.
     func explosion(at p: SIMD3<Float>, size: Float, color: UIColor = Palette.orange) {
-        let flash = particle(Models.sphere(1), Models.glow(.white, opacity: 0.9))
-        spawn(flash, at: p, life: 0.12, scaleFrom: SIMD3<Float>(repeating: size * 0.4), scaleTo: SIMD3<Float>(repeating: size * 1.1))
-        let fire = particle(Models.sphere(1), Models.glow(color, opacity: 0.8))
-        spawn(fire, at: p, life: 0.38, velocity: SIMD3<Float>(0, size * 0.8, 0),
-              scaleFrom: SIMD3<Float>(repeating: size * 0.5), scaleTo: SIMD3<Float>(repeating: size * 1.5))
-        let core = particle(Models.sphere(1), Models.glow(Palette.gold, opacity: 0.9))
-        spawn(core, at: p, life: 0.25, scaleFrom: SIMD3<Float>(repeating: size * 0.3), scaleTo: SIMD3<Float>(repeating: size * 0.9))
-        puff(at: p, color: Palette.smoke, count: 3, size: size * 0.4, speed: size * 2.2, life: 1.1)
-        sparks(at: p, color: Palette.gold, count: 6, speed: size * 9)
-        shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: size * 2.4, color: color)
+        let side = size * 3.8
+        // The fire starts a little below the middle of its frames.
+        show(.blast, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
+             strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3))
+        show(.glow, color, at: p, from: size * 4, to: size * 6.5, life: 0.3, nearer: size)
+        show(.flash, at: p, from: size * 2, to: size * 3.4, life: 0.09, strength: SIMD2(1, 0.5), nearer: size * 1.2)
+        sparks(at: p, color: Palette.gold, count: 4, speed: size * 9)
+        sparks(at: p, color: color, count: 3, speed: size * 7)
+        if abs(p.y) < size * 2, Layout.inBounds(p, margin: 0.02) {
+            shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: size * 2.4, color: Palette.stone)
+        }
+        if size >= 0.012 { light(at: p, size: size, Palette.orange) }
     }
 
-    /// A flat ring that races outward along the table.
+    /// Dust racing outward along the deck, lit in `color`.
     func shockwave(at p: SIMD3<Float>, radius: Float, color: UIColor, life: Float = 0.35) {
-        let ring = Models.ring(color, fill: 0.15)
-        spawn(ring, at: p + SIMD3<Float>(0, 0.001, 0), life: life,
-              scaleFrom: SIMD3<Float>(radius * 0.1, 1, radius * 0.1), scaleTo: SIMD3<Float>(radius, 1, radius))
+        // The ring's crest is at nine tenths of its picture.
+        let side = radius * 2 / 0.9
+        show(.ring, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: side * 0.15, to: side, life: life * 1.4,
+             strength: SIMD2(0.85, 0), hold: 0.2)
     }
 
     func muzzle(at p: SIMD3<Float>, color: UIColor) {
-        let flash = particle(Models.sphere(1), Models.glow(color))
-        spawn(flash, at: p, life: 0.07, scaleFrom: SIMD3<Float>(repeating: 0.004), scaleTo: SIMD3<Float>(repeating: 0.0008), fade: false)
+        show(.flash, color, at: p, from: 0.013, to: 0.019, life: 0.07, strength: SIMD2(1, 0.6))
     }
 
     /// Small impact: sparks in the shooter's colour.
     func impact(at p: SIMD3<Float>, color: UIColor) {
+        show(.flash, color, at: p, from: 0.01, to: 0.017, life: 0.08, strength: SIMD2(1, 0.4), nearer: 0.006)
         sparks(at: p, color: color, count: 3, speed: 0.1, size: 0.0012)
-        let flash = particle(Models.sphere(1), Models.glow(.white))
-        spawn(flash, at: p, life: 0.06, scaleFrom: SIMD3<Float>(repeating: 0.0035), scaleTo: SIMD3<Float>(repeating: 0.0006), fade: false)
     }
 
+    /// A jet of fire: small blasts, one after the other, thrown from `a` to `b`.
     func flame(from a: SIMD3<Float>, to b: SIMD3<Float>) {
         for k in 0..<4 {
-            let t = Float(k) / 4
-            let bit = particle(Models.sphere(0.004), Models.glow(k % 2 == 0 ? Palette.orange : Palette.gold, opacity: 0.75))
-            let start = lerp(a, b, t * 0.5)
-            spawn(bit, at: start, life: 0.3, velocity: (b - start) / 0.3 + SIMD3<Float>(0, 0.02, 0),
-                  scaleFrom: SIMD3<Float>(repeating: 0.5), scaleTo: SIMD3<Float>(repeating: 2.2))
+            let start = lerp(a, b, Float(k) / 8)
+            show(.blast, at: start, from: 0.01, to: 0.036, life: 0.32, strength: SIMD2(1, 1), frames: 4...30,
+                 velocity: (b - start) / 0.32 + SIMD3<Float>(0, 0.02, 0))
         }
     }
 
     /// The teleport-in column for a deploy.
     func beamIn(at p: SIMD3<Float>, color: UIColor, radius: Float = 0.014, height: Float = 0.12) {
-        let column = Models.beam(color, opacity: 0.45)
-        spawn(column, at: p, life: 0.45, scaleFrom: SIMD3<Float>(radius, height, radius), scaleTo: SIMD3<Float>(radius * 0.1, height * 1.2, radius * 0.1))
+        show(.beam, color, at: p, .upright, from: SIMD2(radius * 3, height), to: SIMD2(radius * 0.5, height * 1.4), life: 0.45, hold: 0.3)
+        show(.glow, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: radius * 5, to: radius * 3, life: 0.4)
         shockwave(at: p, radius: radius * 2.2, color: color, life: 0.4)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)
     }
 
-    /// The orbital strike: a warning ring, then (call `orbitalHit`) the beam.
+    /// The orbital strike's warning: a thin beam finds the spot and heats it up. Then (call `orbitalHit`) the real one.
     func orbitalWarning(at p: SIMD3<Float>, radius: Float, delay: Float) {
-        let ring = Models.ring(Palette.orange, fill: 0.18)
-        spawn(ring, at: p, life: delay, scaleFrom: SIMD3<Float>(radius * 1.3, 1, radius * 1.3), scaleTo: SIMD3<Float>(radius, 1, radius),
-              fade: false)
-        let pin = Models.beam(Palette.orange, opacity: 0.25)
-        spawn(pin, at: p, life: delay, scaleFrom: SIMD3<Float>(0.002, 0.6, 0.002), scaleTo: SIMD3<Float>(0.006, 0.6, 0.006), fade: false)
+        let deck = p + SIMD3<Float>(0, 0.002, 0)
+        show(.glow, Palette.orange, at: deck, .flat, from: radius * 1.4, to: radius * 2.4, life: delay, strength: SIMD2(0.25, 1))
+        show(.ring, Palette.orange, at: deck, .flat, from: radius * 3, to: radius * 2 / 0.9, life: delay, strength: SIMD2(0.3, 0.9))
+        show(.beam, Palette.orange, at: p, .upright, from: SIMD2(0.006, 0.6), to: SIMD2(0.016, 0.6), life: delay, strength: SIMD2(0.4, 1))
     }
 
     func orbitalHit(at p: SIMD3<Float>, radius: Float) {
-        // A narrow, hot beam that pinches out fast, a ground flash and a ring racing outward.
-        let column = Models.beam(Palette.gold, opacity: 0.55)
-        spawn(column, at: p, life: 0.35, scaleFrom: SIMD3<Float>(radius * 0.45, 0.45, radius * 0.45),
-              scaleTo: SIMD3<Float>(radius * 0.02, 0.45, radius * 0.02), hold: 0.12)
+        // Wide and white-hot for an instant, then it pinches out.
+        show(.beam, Palette.gold, at: p, .upright, from: SIMD2(radius * 2, 0.7), to: SIMD2(radius * 0.15, 0.7), life: 0.4, hold: 0.35)
+        show(.glow, Palette.gold, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius * 3, to: radius * 4, life: 0.45)
         shockwave(at: p, radius: radius * 1.4, color: Palette.orange, life: 0.45)
         explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45)
         scorch(at: p, radius: radius * 0.8)
     }
 
+    /// Electricity jumping about over `radius`, in the air and along the deck.
     func empBurst(at p: SIMD3<Float>, radius: Float) {
-        let dome = particle(Models.sphere(1), Models.glow(Palette.cyan, opacity: 0.35))
-        spawn(dome, at: p, life: 0.45, scaleFrom: SIMD3<Float>(repeating: radius * 0.2), scaleTo: SIMD3<Float>(radius, radius * 0.6, radius))
+        let middle = p + SIMD3<Float>(0, radius * 0.35, 0)
+        show(.glow, Palette.cyan, at: middle, from: radius * 1.2, to: radius * 2.8, life: 0.3)
+        show(.arcs, Palette.cyan, at: middle, from: radius, to: radius * 1.9, life: 0.5, hold: 0.3, flicker: 24, nearer: radius * 0.2)
+        show(.arcs, Palette.cyan, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius, to: radius * 2.2, life: 0.6, hold: 0.4, flicker: 20)
         shockwave(at: p, radius: radius * 1.1, color: Palette.cyan, life: 0.5)
-        sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: .white, count: 10, speed: 0.25, size: 0.0012)
+        sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: .white, count: 8, speed: 0.25, size: 0.0012)
+        light(at: p, size: 0.03, Palette.cyan)
     }
 
-    /// Stunned: a few sparks orbiting the head.
+    /// Stunned: a spark jumps across it.
     func stunSparks(at p: SIMD3<Float>) {
-        sparks(at: p, color: Palette.cyan, count: 2, speed: 0.04, size: 0.001)
+        show(.arcs, Palette.cyan, at: p, from: 0.02, to: 0.026, life: 0.16, flicker: 24, nearer: 0.012)
+        sparks(at: p, color: Palette.cyan, count: 1, speed: 0.04, size: 0.001)
     }
 
-    /// A dark burn mark that fades over a few seconds.
+    /// A burn mark that fades over a few seconds.
     func scorch(at p: SIMD3<Float>, radius: Float) {
-        let mark = particle(Models.cylinder(0.0004, 1), Models.glow(.black, opacity: 0.55))
-        spawn(mark, at: SIMD3<Float>(p.x, 0.0011, p.z), life: 5, scaleFrom: SIMD3<Float>(radius, 1, radius),
-              scaleTo: SIMD3<Float>(radius * 1.1, 1, radius * 1.1), hold: 0.6)
+        show(.scorch, UIColor(white: 0.03, alpha: 1), at: SIMD3<Float>(p.x, 0.0015, p.z), .flat, from: radius * 2, to: radius * 2.2, life: 6,
+             strength: SIMD2(0.9, 0), hold: 0.6)
     }
 
     func smoke(at p: SIMD3<Float>) {
-        let wisp = particle(Models.sphere(0.006), Models.glow(Palette.smoke, opacity: 0.45))
         let drift = SIMD3<Float>(Float.random(in: -0.006...0.006), Float.random(in: 0.02...0.035), Float.random(in: -0.006...0.006))
-        spawn(wisp, at: p, life: 2.2, velocity: drift, scaleFrom: SIMD3<Float>(repeating: 0.6), scaleTo: SIMD3<Float>(repeating: 2.6))
+        show(.smoke, Palette.smoke, at: p, from: 0.022, to: 0.05, life: 2.2, strength: SIMD2(0.75, 0.75), velocity: drift)
+    }
+
+    /// A lick of fire on something that's burning.
+    func fire(at p: SIMD3<Float>) {
+        show(.blast, at: p, from: 0.018, to: 0.03, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, 0.025, 0))
     }
 
     /// A streak left behind a flicked robot.
     func trail(at p: SIMD3<Float>, color: UIColor) {
-        let bit = particle(Models.sphere(0.003), Models.glow(color))
-        spawn(bit, at: p, life: 0.3, scaleFrom: SIMD3<Float>(repeating: 0.8), scaleTo: SIMD3<Float>(repeating: 0.05), fade: false)
+        show(.glow, color, at: p, from: 0.016, to: 0.004, life: 0.3)
     }
 
     /// A shot's trail while it flies.
@@ -297,17 +434,16 @@ final class Effects {
         guard length > 1e-4 else { return }
         let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(color))
         line.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
-        spawn(line, at: (a + b) / 2, life: 0.08, scaleFrom: SIMD3<Float>(0.7, 0.7, length), scaleTo: SIMD3<Float>(0.1, 0.1, length), fade: false)
+        add(Live(entity: line, life: 0.08, velocity: .zero, gravity: 0, scaleFrom: SIMD3<Float>(0.7, 0.7, length),
+                 scaleTo: SIMD3<Float>(0.1, 0.1, length)), at: (a + b) / 2)
     }
 
-    /// Energy orbs flowing from a point toward another (reward feedback).
+    /// Energy flowing from a point toward another (reward feedback).
     func orbs(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, count: Int = 5) {
         for k in 0..<count {
-            let orb = particle(Models.sphere(0.003), Models.glow(color))
             let life: Float = 0.55 + Float(k) * 0.05
             let jitter = SIMD3<Float>(Float.random(in: -0.02...0.02), Float.random(in: 0.02...0.05), Float.random(in: -0.02...0.02))
-            spawn(orb, at: a + jitter, life: life, velocity: (b - a - jitter) / life, scaleFrom: .one, scaleTo: SIMD3<Float>(repeating: 0.1),
-                  fade: false, hold: 0.7)
+            show(.glow, color, at: a + jitter, from: 0.018, to: 0.01, life: life, hold: 0.7, velocity: (b - a - jitter) / life)
         }
     }
 }

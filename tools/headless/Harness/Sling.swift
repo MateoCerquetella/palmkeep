@@ -109,6 +109,7 @@ func slingChecks() {
     // Taking it.
     for _ in 0..<20 { w.step(right: HandPose(holding: w.world(rest), gap: 0.05)) }
     check(w.sling.grip == nil, "an open hand round the rock doesn't take it")
+    check(w.sling.rocks[0].entity.scale.x > 1.1 && w.sling.rocks[0].heat == .warm, "but it swells and warms up, so you know you're on it")
     w.takeRock()
     check(w.sling.grip == .hand(1) && w.sling.aim == nil, "closing thumb and index finger on it does")
     /// So many metres of your room back from the pouch's rest.

@@ -75,9 +75,9 @@ extension GameController {
             Models.add(pod, Models.cylinder(0.05 * size / 1.6, 0.016 * size / 1.6), Models.metal(Palette.steel), at: SIMD3<Float>(0, 0.025, 0))
         }
         // A trail of fire behind it, and its glowing nose.
-        let flame = Models.beam(Palette.orange, opacity: 0.4)
+        let flame = Models.beam(Palette.orange)
         flame.name = "podFlame"
-        flame.scale = SIMD3<Float>(0.012 * size, 0.12, 0.012 * size)
+        flame.scale = SIMD3<Float>(0.03 * size, 0.14, 0.03 * size)
         flame.position = SIMD3<Float>(0, 0.05 * size / 1.6, 0)
         pod.addChild(flame)
         pod.position = SIMD3<Float>(spot.x, room.ceilingY, spot.z)
@@ -85,14 +85,14 @@ extension GameController {
         board.addChild(pod)
 
         // The hatch in your ceiling.
-        let hatch = Models.ring(Palette.red, fill: 0.5)
+        let hatch = Models.ring(Palette.red, fill: 0.9)
         hatch.name = "podHatch"
         hatch.position = SIMD3<Float>(spot.x, room.ceilingY - 0.01 / s, spot.z)
         hatch.scale = SIMD3<Float>(repeating: 0.001)
         board.addChild(hatch)
 
         // The target on the board.
-        let marker = Models.ring(Palette.red, fill: 0.18)
+        let marker = Models.ring(Palette.red, fill: 0.5)
         marker.name = "podMarker"
         marker.position = SIMD3<Float>(spot.x, 0.001, spot.z)
         marker.scale = SIMD3<Float>(repeating: 0.001)
@@ -145,6 +145,7 @@ extension GameController {
         effects.shockwave(at: SIMD3<Float>(at.x, 0.002, at.z), radius: r, color: Palette.red, life: 0.45)
         effects.puff(at: at, color: Palette.smoke, count: 10, size: 0.006, speed: 0.1)
         effects.scorch(at: at, radius: r * 0.7)
+        rattle(pod.boss ? 1 : 0.6)
         play(.bigExplode, at: at)
         // Everything of yours under it is hurt, knocked back and stunned.
         for u in combatants where u.team == .player && u.role == .unit && u.isTargetable && !u.inRoom && !u.isFlying {

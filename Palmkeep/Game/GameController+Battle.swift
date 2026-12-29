@@ -121,17 +121,12 @@ extension GameController {
             }
             Models.add(rack, Models.sphere(0.0028), Models.glow(Palette.gold), at: .zero)
             // Every mesh the effects use, so the first explosion or spell builds nothing.
-            let fxMeshes: [MeshResource] = [Models.sphere(1), Models.box(1, 1, 3), Models.box(1, 0.6, 1.2), Models.sphere(0.004),
-                                            Models.sphere(0.006), Models.sphere(0.003), Models.cylinder(0.0004, 1),
-                                            Models.box(0.0008, 0.0008, 1), Models.cylinder(0.0006, 1), Models.ringMesh]
-            for mesh in fxMeshes {
-                Models.add(rack, mesh, Models.glow(Palette.orange, opacity: 0.5), at: .zero)
+            for mesh in [Models.box(1, 1, 3), Models.box(1, 0.6, 1.2), Models.box(0.0008, 0.0008, 1)] {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
-            rack.addChild(Models.beam(Palette.gold, opacity: 0.5))
-            // And the particles themselves, ready in the pool: sparks, puffs and flashes most.
-            effects.stock([(Models.sphere(1), 40), (Models.box(1, 1, 3), 36), (Models.box(1, 0.6, 1.2), 16),
-                           (Models.sphere(0.003), 12), (Models.sphere(0.004), 8), (Models.sphere(0.006), 6)])
+            for sample in Sprites.samples(everyFrame: true) { Models.add(rack, sample.mesh, sample.material, at: .zero) }
+            // And the pieces themselves, ready in the pool: cards, sparks and scrap.
+            effects.stock(cards: 50, [(Models.box(1, 1, 3), 40), (Models.box(1, 0.6, 1.2), 20)])
             for team in [Team.player, .enemy] {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))
@@ -383,6 +378,7 @@ extension GameController {
             updateSaws(dt: dt)
             moveSling(dt: dt)
         }
+        smoulder(dt: dt)
     }
 
     private func tickBoss() {
