@@ -344,6 +344,8 @@ enum Demo {
         game.startBattle()
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
         func still(_ name: String, _ steps: [(after: Float, act: () -> Void)], then rest: Float) async {
+            // What the last picture set off comes to its end first: a tower's wreck, say.
+            for _ in 0..<90 { game.effects.update(dt: 1.0 / 90) }
             game.effects.clear()
             game.photoFreeze = true
             game.effects.eye = game.local(game.viewer().eye)
@@ -387,8 +389,9 @@ enum Demo {
             await still("fx-tower", [(0, { game.damage(tower, tower.hp + 1, from: nil, team: .player) })], then: 0.14)
             await still("fx-wreck", [(0, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) })], then: 0.5)
         }
-        if let boss = game.spawnBoss(at: SIMD3<Float>(0, 0, 0.02)) {
-            try? await Task.sleep(for: .seconds(2))
+        if let boss = game.spawnBoss(at: SIMD3<Float>(0, 0, -0.12)) {
+            // On its feet, not still on its way down.
+            for _ in 0..<40 where boss.state == .spawning { try? await Task.sleep(for: .seconds(0.25)) }
             await still("fx-boss", [(0, { game.kill(boss, by: nil) })], then: 0.95)
         }
         if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
