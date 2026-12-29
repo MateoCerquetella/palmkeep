@@ -1875,6 +1875,20 @@ func cityChecks() {
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
     let after = city.traffic[0].ring.orientation.act(SIMD3<Float>(0, 0, -1))
     check(simd_distance(before, after) > 0.05 && after.x > before.x, "and they move the way they face: the nearest to your right")
+    // What moves in the picture itself: nothing that isn't there, and never all of it at once.
+    check(City.lampSpots.allSatisfy { abs($0.x) <= 180 && $0.y > 5 && $0.y < 40 } && city.lamps.count == 3 && city.embers.count == 3,
+          "the lamps on the masts are three sets (\(city.lamps.count)), and their tyrant glows")
+    var most = 0, flashed: Set<Int> = [], breath: ClosedRange<Float> = 1...1
+    for _ in 0..<300 {
+        city.update(dt: 1.0 / 60)
+        let lit = city.lamps.indices.filter { city.lamps[$0].step > 0 }
+        most = max(most, lit.count)
+        flashed.formUnion(lit)
+        let size = city.embers[0].glow.scale.x / city.embers[0].across
+        breath = min(breath.lowerBound, size)...max(breath.upperBound, size)
+    }
+    check(flashed.count == 3 && most == 1, "the sets flash in turn (\(most) at a time)")
+    check(breath.lowerBound < 0.85 && breath.upperBound > 1.15, "his core breathes (\(breath))")
     // The roof.
     let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(roof.count == 6 && roof.allSatisfy { $0.position.z > 0.3 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")

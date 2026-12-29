@@ -350,14 +350,14 @@ def light(walls, out, wide=2048):
     big = np.maximum(np.maximum(np.abs(x), np.abs(y)), np.maximum(z / UP, -z / DOWN))
     pic = np.full((high, wide, 3), (0.115, 0.030, 0.125), np.float32)        # the haze over the streets
     for name, on, a, b in (("front", y == big, x / big, z / big), ("right", x == big, -y / big, z / big), ("back", y == -big, -x / big, z / big),
-                           ("left", x == -big, y / big, z / big), ("up", z / UP == big, x / big * UP, None)):
+                           ("left", x == -big, y / big, z / big), ("up", z / UP == big, x / big, None)):
         path = os.path.join(walls, f"city-{name}.jpg")
         if not os.path.exists(path):
             print(f"no {name} wall")
             continue
         img = read(path)
         h, w, _ = img.shape
-        u, v = (a + 1) / 2, ((UP - b) / (UP + DOWN) if b is not None else 1 - (y / big * UP + 1) / 2)
+        u, v = (a + 1) / 2, ((UP - b) / (UP + DOWN) if b is not None else (y / big + 1) / 2)      # overhead, the wall ahead is at the foot
         # From many pixels to few: the mean of what's in each, near enough.
         k = max(1, round(w / (wide / 4)))
         img = img[:h // k * k, :w // k * k].reshape(h // k, k, w // k, k, 3).mean((1, 3))
@@ -365,6 +365,37 @@ def light(walls, out, wide=2048):
         pic[on] = img[np.clip((v[on] * h).astype(int), 0, h - 1), np.clip((u[on] * w).astype(int), 0, w - 1)]
     rc.save(os.path.join(out, "city-light.jpg"), pic, 90)
     return pic
+
+
+# MARK: The lamps that flash
+
+def lamps(walls):
+    """Where the red lamps on the masts are in the finished walls, for City.swift, which has them flash: degrees to the right of
+    straight ahead, degrees up, and how far across. A lamp: a small red spot with nothing lit over it."""
+    found = []
+    for name, turn in (("front", 0), ("right", 90), ("back", 180), ("left", -90)):
+        img = read(os.path.join(walls, f"city-{name}.jpg"))
+        h, w, _ = img.shape
+        red = img[..., 0] - np.maximum(img[..., 1], img[..., 2])
+        todo = set(zip(*(k.tolist() for k in np.nonzero(red > 0.24))))
+        while todo:
+            spot = [todo.pop()]
+            for y, x in spot:
+                for q in [(y + j, x + i) for j in (-1, 0, 1) for i in (-1, 0, 1)]:
+                    if q in todo:
+                        todo.remove(q)
+                        spot.append(q)
+            at = np.array(spot)
+            (y0, x0), (y1, x1) = at.min(0), at.max(0)
+            tall, wide = y1 - y0 + 1, x1 - x0 + 1
+            m = max(tall, wide)
+            over = img[max(0, y0 - 6 * m):max(1, y0 - m), max(0, x0 - m):x1 + m + 1]
+            if len(spot) < 3 or m > w * 0.0042 or m > 2.2 * min(tall, wide) or (over.size and over.max() > 0.42):
+                continue
+            y, x = at.mean(0) + 0.5
+            u, v = x / w * 2 - 1, UP - y / h * (UP + DOWN)
+            found.append((turn + math.degrees(math.atan(u)), math.degrees(math.atan2(v, math.hypot(1, u))), m / w * 90))
+    return sorted((round((az + 180) % 360 - 180, 1), round(el, 1), round(size, 2)) for az, el, size in found if el > 5)
 
 
 # MARK: A look at it
