@@ -28,8 +28,14 @@ jobs:
       - name: Build for device
         run: |
           set -o pipefail
-          xcodebuild -project Palmkeep.xcodeproj -scheme Palmkeep -destination 'generic/platform=visionOS' -configuration Release \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          if [ "$(uname -m)" = arm64 ]; then
+            what=(-scheme Palmkeep -destination 'generic/platform=visionOS' -derivedDataPath build)
+          else
+            # An Intel Mac has the visionOS SDK but no visionOS "destination": build the target itself.
+            what=(-target Palmkeep -sdk xros "SYMROOT=$PWD/build/Build/Products" "OBJROOT=$PWD/build/obj")
+          fi
+          xcodebuild -project Palmkeep.xcodeproj "${what[@]}" -configuration Release CODE_SIGNING_ALLOWED=NO build 2>&1 \
+            | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" device.log
           mkdir Payload && cp -R build/Build/Products/Release-xros/Palmkeep.app Payload/
           zip -qry Palmkeep-unsigned.ipa Payload && ls -la Palmkeep-unsigned.ipa
