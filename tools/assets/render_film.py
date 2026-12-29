@@ -4,11 +4,15 @@ so many of them, the charge, something is above them, the flick, and the stage t
     SHOT=4 FROM=97 TO=110 blender -b --factory-startup -noaudio --python tools/assets/render_film.py -- <folder> [block|look|final]
 
 Writes a numbered JPEG for every frame: final to <folder>/out/shot4, the others to <folder>/look/<quality>. STEP=6 takes every sixth.
+Final frames bring <folder>/out/beats.json along: BEATS, the frames the soundtrack hangs on (tools/make_intro_sound.py).
 The robots act in their own rigs (rig_kit.py), on sets, in light and through a lens borrowed from render_cards.py and render_key.py.
+Shot 7 isn't rendered: it moves the menu's finished picture (Palmkeep/Resources/Pictures), and its last frame is that picture.
 
 Units are theirs: a robot stands 1 tall, the camera looks along +Y, robots face it (-Y). Time is in frames of the film, everywhere.
 """
+import bmesh
 import bpy
+import json
 import math
 import os
 import random
@@ -18,6 +22,7 @@ import time
 
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
@@ -25,13 +30,18 @@ sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 import render_cards as rc  # noqa: E402
 import render_key as rk  # noqa: E402
 from model_kit import Nodes, Shape  # noqa: E402
-from render_cards import CYAN, FIRE, ICE, K, RED, Actor, Lens, ball, gaze, glint, hot, lamp, link, material, nudge, wardrobe  # noqa: E402
-from render_key import MAGENTA, SODIUM, VIOLET  # noqa: E402
+from render_cards import ICE, K, RED, Actor, Lens, ball, gaze, glint, hot, lamp, link, material, nudge, wardrobe  # noqa: E402
+from render_key import SODIUM  # noqa: E402
 from rig_kit import Pose, hump, jolt, smooth, track, turned, wave  # noqa: E402
 
 SIZE = (1600, 1000)
+# the frame each thing happens on, for tools/make_intro_sound.py
+BEATS = {"flicker": 8, "dies": 10, "wakes": 18, "boots": [38, 43, 47, 52], "rows": [71, 72, 74, 76, 78, 80, 82, 84], "overlord": 90,
+         "charge": 97, "muzzle": [99, 103, 105], "freeze": 111, "thaw": 118, "folds": 121, "hush": 133, "shadow": 138, "heads": [141, 144, 146, 149],
+         "gun": 154, "flick": 167, "smack": 177, "slide": 184, "black": 190, "stage": 191, "title": 198}
 REEL = {1: (1, 36), 2: (37, 67), 3: (68, 96), 4: (97, 132), 5: (133, 161), 6: (162, 190), 7: (191, 216)}
 QUALITY = {"block": (480, 8), "look": (800, 16), "final": (1600, 24)}      # how wide, how many samples
+FEWER = {2: 18}             # the wet docks take twice as long as any other shot
 GAIT = {"Trooper": 0.0347, "Gunner": 0.0299, "Hazmat": 0.0289, "Mech": 0.0203, "Gunbot": 0.0360, "Scrapper": 0.0718}    # ArtClips.swift: m/s
 
 
@@ -131,13 +141,42 @@ class Puppet(Actor):
     def where(self, f):
         p = Pose(self.pose.bones)
         place = self.act(p, f)
-        return [place @ p.world(title) for title in self.objects]
+        return [self.stands(p, place, title) for title in self.objects]
+
+    def stands(self, p, place, title):
+        return place @ p.world(title)
 
     def now(self, f, bone, point=None):
         """Where a point of a bone (rest space, mm; its joint if none) is at that moment."""
         p = Pose(self.pose.bones)
         place = self.act(p, f)
         return place @ (p.world(bone) @ Vector(p.bones.pivot[bone] if point is None else point))
+
+
+class Bot(Puppet):
+    """A Gunbot whose eye can act: ring and pupil apart, each on the glass, and squashed along with the head they hang from."""
+
+    def __init__(self, cuts, look):
+        super().__init__("Gunbot", lambda p, f: Matrix(), cuts=cuts, look=look)
+        ring = self.objects["Eye"]
+        self.objects["Pupil"] = link("Gunbot.Pupil", ring.data.copy())
+        for o, dot in ((ring, False), (self.objects["Pupil"], True)):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            spots = [(f, f.calc_center_median()) for f in bm.faces]
+            bmesh.ops.delete(bm, geom=[f for f, c in spots if (c.x ** 2 + (c.z - 38.2) ** 2 < 1.4 ** 2) != dot], context="FACES")
+            bm.to_mesh(o.data)
+            bm.free()
+        for title in self.HUNG:
+            self.objects[title].parent = self.objects["Head"]
+        MOVERS[-1] = (list(self.objects.values()), self.where)
+
+    HUNG = ("Eye", "Pupil", "LidT", "LidB")
+
+    def stands(self, p, place, title):
+        if title == "Pupil":
+            return getattr(p, "pupil", None) or p.local("Eye")
+        return p.local(title) if title in self.HUNG else place @ p.world(title)
 
 
 def slerped(a, b, k):
@@ -155,20 +194,24 @@ def bend(p, bone, pitch=0.0, roll=0.0, yaw=0.0, grow=(1, 1, 1), move=(0, 0, 0)):
     p.fixed[bone] = p.local(bone) @ at @ Matrix.Translation(move) @ turned(pitch, roll, yaw) @ Matrix.Diagonal((*grow, 1)) @ at.inverted()
 
 
+def peep(p, wide=1.0, look=(0.0, 0.0), lids=(24.0, -34.0), pupil=1.0):
+    """A Bot's eye, set outright: how big its ring and its pupil are (they stay on the glass), where it looks (yaw, pitch), where
+    its lids stand (degrees above and below the middle)."""
+    at = Matrix.Translation(p.bones.pivot["Eye"])
+
+    def spread(k, r):
+        return at @ turned(look[1], 0, look[0]) @ Matrix.Diagonal((k, math.sqrt((4.5 ** 2 - (r * k) ** 2) / (4.5 ** 2 - r ** 2)), k, 1)) @ at.inverted()
+    p.fixed["Eye"], p.pupil = spread(wide, 2.6), spread(pupil, 0.6)
+    for lid, rest, now in (("LidT", 28, lids[0]), ("LidB", -38, lids[1])):
+        p.fixed[lid] = at @ turned(rest - now, 0, 0) @ at.inverted()
+
+
 def mixed(p, q, k, *bones):
     """On a solved pose: k of the way to another, bone by bone (all of them if none are named)."""
     for b in bones or p.bones.order:
         at = Matrix.Translation(p.bones.pivot[b])
         (la, ra, sa), (lb, rb, sb) = ((at.inverted() @ m.local(b) @ at).decompose() for m in (p, q))
         p.fixed[b] = at @ Matrix.LocRotScale(la.lerp(lb, k), slerped(ra, rb, k), sa.lerp(sb, k)) @ at.inverted()
-
-
-def plant(p, side, at, pitch=0.0, yaw=0.0, knee=(0.1, -1.0, 0.0)):
-    """On a solved pose: a foot goes to a place in the model's space, whatever the body has done."""
-    p.reach(f"Thigh{side}", f"Shin{side}", f"Foot{side}", tuple(at), bend=knee)
-    p.level(f"Foot{side}", pitch=pitch, yaw=yaw)
-    p.solve()
-    p.goals.clear()
 
 
 def put_bone(p, bone, m):
@@ -221,11 +264,12 @@ class Camera(Lens):
         self.object = bpy.context.scene.camera
         moves([self.object], lambda f: [self.matrix(f)])
         d = self.data.dof
-        d.use_dof, d.aperture_fstop, d.aperture_blades = True, stop, 0
+        d.use_dof, d.aperture_blades = True, 0
 
         @each
         def focus(f):
             m = self.matrix(f)
+            d.aperture_fstop = stop(f) if callable(stop) else stop
             d.focus_distance = max(0.03, (Vector(sharp(f)) - m.translation).dot(m.to_3x3() @ Vector((0, 0, -1))))
 
     def matrix(self, f):
@@ -303,6 +347,108 @@ def streaks(name, look, what):
     return holder
 
 
+def water():
+    """Clear water, for drops."""
+    return material("Water drop", lambda s: s.add("BsdfPrincipled", {"Base Color": (1, 1, 1, 1), "Roughness": 0.0, "IOR": 1.33, "Transmission Weight": 1.0}))
+
+
+def drops_of(items):
+    """Drops as (corners, faces): [(middle, along (a vector), radius, up from the ground or None)]. Longer along, flatter on a ground."""
+    if not DROP:
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+        bm.verts.index_update()
+        DROP.extend((np.array([v.co for v in bm.verts]), np.array([[v.index for v in f.verts] for f in bm.faces])))
+        bm.free()
+    ball_, tris = DROP
+    verts, faces = [], []
+    for at, along, r, up in items:
+        way = Vector(along)
+        long = way.length
+        x = way.normalized() if long > 1e-9 else Vector((0, 0, 1)).orthogonal() if up is None else Vector(up).orthogonal().normalized()
+        z = Vector(up).normalized() if up is not None else x.orthogonal().normalized()
+        y = z.cross(x).normalized()
+        z = x.cross(y)
+        axes = np.array([x * (r + long), y * r, z * r * (1.0 if up is None else 0.5)])
+        faces.append(tris + len(verts) * len(ball_))
+        verts.append(ball_ @ axes + np.array(at))
+    return (np.vstack(verts).tolist(), np.vstack(faces).tolist()) if verts else ([], [])
+
+
+DROP = []
+
+
+def dripping(name, what, on=None):
+    """Drops made anew for each picture: what(f) gives drops_of()'s items. on: the object they sit on, in its own space."""
+    holder, look = link(name, bpy.data.meshes.new(name)), water()
+    holder.parent = on
+    holder.visible_shadow = False
+
+    @each
+    def draw(f):
+        old, me = holder.data, bpy.data.meshes.new(name)
+        verts, faces = drops_of(what(f))
+        me.from_pydata(verts, [], faces)
+        me.polygons.foreach_set("use_smooth", [True] * len(faces))
+        me.materials.append(look)
+        holder.data = me
+        bpy.data.meshes.remove(old)
+    return holder
+
+
+def rained_over(o, n, runners, seed, low, high, size=(0.05, 0.17)):
+    """Rain on a head (an object in its own millimetres): beads that sit where they fell between low and high, and drops that run
+    down it in fits and starts."""
+    rng = random.Random(seed)
+    corners, polys = [v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]
+    skin = BVHTree.FromPolygons(corners, polys)
+    middle = (Vector(low) + Vector(high)) / 2
+    reach = (Vector(high) - Vector(low)).length
+
+    def fall_on():
+        """Somewhere on its outside, and which way is out there."""
+        while True:
+            way = Vector((rng.gauss(0, 1), rng.gauss(-0.7, 1), rng.gauss(0.3, 1))).normalized()
+            at, out, _, _ = skin.ray_cast(middle + way * reach, -way)
+            if at is not None and all(a <= c <= b for a, c, b in zip(low, at, high)):
+                return at, out if out.dot(way) > 0 else -out
+    beads = []
+    for _ in range(n):
+        at, out = fall_on()
+        downhill = Vector((0, 0, -1)) - out * -out.z
+        beads.append((at + out * 0.01, downhill * rng.uniform(0.0, 0.10), rng.uniform(*size) * rng.choice((0.6, 0.8, 1.0, 1.0, 1.5)), out))
+    runs = []
+    while len(runs) < runners:
+        at, out = fall_on()
+        if at.z < middle.z:
+            continue
+        way = [(at, out)]
+        while len(way) < 140:
+            down = Vector((0, 0, -1)) - out * -out.z
+            if down.length < 0.05:
+                break
+            at, out, _, _ = skin.find_nearest(at + down.normalized() * 0.1 + out * 0.02)
+            out = out if out.dot(way[-1][1]) > 0 else -out
+            way.append((at, out))
+        if len(way) > 60:
+            go = rng.uniform(2, 20)
+            runs.append((way, rng.uniform(0.24, 0.35), [(0, 0.0), (go, 0.03), (go + 5, 0.32, "in"), (go + 8, 0.38), (go + 13, 0.40), (go + 20, 0.98, "in")]))
+
+    def what(f):
+        out = list(beads)
+        for way, r, keys in runs:
+            k = track(f, *keys) * (len(way) - 1)
+            i = int(k)
+            at, up = way[i]
+            ahead = way[min(i + 2, len(way) - 1)][0] - way[max(i - 2, 0)][0]
+            out.append((at + up * 0.02, ahead.normalized() * r * 0.7, r, up))
+            for back in range(3, min(i, 60), 3):              # what it leaves on its way
+                at, up = way[i - back]
+                out.append((at, (way[i - back][0] - way[max(0, i - back - 2)][0]) * 0.7, r * (0.50 - 0.35 * back / 60) * (1 if (back // 3) % 4 else 0.55), up))
+        return out
+    return dripping("Beads", what, o)
+
+
 class Sprays:
     """Sparks or drops in flight. add(when, where, speed (a frame), how long it lives, heat); items(f, clock) draws them."""
 
@@ -316,7 +462,7 @@ class Sprays:
         _, at, v, *_ = bit
         return at + v * ((1 - math.exp(-self.drag * age)) / self.drag) - Vector((0, 0, 0.5 * self.fall * age * age))
 
-    def items(self, now, shutter=0.5):
+    def items(self, now, shutter=0.5, wet=False):
         out = []
         for bit in self.bits:
             when, _, _, life, heat, size = bit
@@ -329,6 +475,9 @@ class Sprays:
             if (b - a).length < self.shortest * size:
                 a = b - ((b - a).normalized() if (b - a).length > 1e-9 else Vector((0, 0, 1))) * self.shortest * size
             fade = 1 - (age / life) ** 1.6
+            if wet:
+                out.append((b, (b - a) * 0.5, self.width * size * min(1.0, 4 * fade), None))
+                continue
             out.append(([a, a.lerp(b, 0.5), b], self.width * size * (0.4 + 0.6 * fade), max(0.05, heat * fade)))
         return out
 
@@ -364,9 +513,10 @@ def wakes():
         paint(track(f, (18, 0.0), (26, 0.8)))
     dimmer(lamp((1.0, 0.85, 0.50), (0, 0, 0), 0.10, 1, SODIUM, tall=1.2), lambda f: 70 * track(f, (6, 0.01), (18, 0.05), (33, 1.0)))
     dimmer(lamp((-1.2, 0.65, 0.30), (0, 0, 0), 0.10, 1, (0.08, 0.60, 0.90), tall=1.2), lambda f: 46 * track(f, (2, 0.0), (9, 0.10), (18, 0.22), (32, 1.0)))
-    rain_down((-0.6, -0.55, -0.4), (0.6, 0.9, 0.5), 130, 0.55, 0.0016, strength=0.55, colour=(0.75, 0.75, 0.80))
+    rain_down((-0.6, -0.12, -0.4), (0.6, 0.9, 0.5), 90, 0.55, 0.0011, strength=0.34, colour=(0.55, 0.78, 0.95))
+    rained_over(hero.objects["Head"], 380, 12, 8, (-9.5, -11.0, 35.0), (9.5, 6.0, 53.0), size=(0.08, 0.27))
     Camera(lambda f: (between((-0.44, -1.10, -0.13), (-0.33, -0.86, -0.09), track(f, (0, 0.0), (37, 1.0, "linear"))), (0.012, -0.05, 0.0), -3.0),
-           82, lambda f: hero.now(f, "Eyes"), 0.9)
+           100, lambda f: hero.now(f, "Eyes"), 1.5)
 
 
 def rain_down(low, high, n, speed, width, strength=0.35, colour=(0.60, 0.80, 1.0), slant=(0.05, 0.0), seed=4):
@@ -398,15 +548,15 @@ def toward(across, up):
     return 0.5 + across * f / 1.6, 0.52 + up * f
 
 
-def splash(at, when, seed, n=90, high=0.075, wide=0.040, look=None):
+def splash(at, when, seed, n=230, high=0.105, wide=0.050):
     """A boot in a puddle: a crown of drops, thrown forward and out."""
-    rng, spray = random.Random(seed), Sprays(fall=0.0095, drag=0.03, width=0.0075, shortest=0.012, floor=0.004)
+    rng, spray = random.Random(seed), Sprays(fall=0.0105, drag=0.03, width=0.0085, shortest=0.010, floor=0.004)
     for _ in range(n):
         a, k = rng.uniform(0, 2 * math.pi), rng.random() ** 1.4
         out = Vector((math.cos(a), 0.75 * math.sin(a), 0))
         spray.add(when + rng.uniform(-0.2, 1.4), Vector(at) + out * rng.uniform(0.08, 0.16), out * wide * rng.uniform(0.4, 1.3) + Vector((0, 0, high * (0.35 + 0.75 * k))),
                   rng.uniform(9, 20), rng.uniform(0.35, 1.0), rng.uniform(0.5, 1.7) * (1.2 - 0.5 * k))
-    return streaks("Splash", look or hot(((0.30, 0.10, 0.02), (1.0, 0.45, 0.13), (1.0, 0.82, 0.55)), 5.0, "Drops"), spray.items)
+    return dripping("Splash", lambda f: spray.items(f, wet=True))
 
 
 def step_out():
@@ -433,7 +583,7 @@ def step_out():
     metal = wardrobe(wet=0.3)
     metal[3] = rc.emitter("Flood", (1.0, 0.52, 0.17), 30.0)
     gantry, tower = rk.mesh_of(rk.crane(), metal, cuts=1, name="Crane"), rk.mesh_of(rk.mast(), metal, cuts=1, name="Mast")
-    rk.put(gantry, (-4.5, 34, 0), yaw=178)
+    rk.put(gantry, (3.5, 40, 0), yaw=178)
     for x, y, yaw in ((3.1, 17.0, -10), (-1.6, 31.0, 5), (9.5, 26.0, -18)):
         rk.put(tower, (x, y, 0), yaw=yaw)
     rk.skyline([(1, -16, 60, 13, 20, -1), (3, -7, 66, 12, 40, -1), (2, 6, 70, 13, 0, -1), (5, 15, 64, 11, 10, -1), (4, 26, 70, 13, 0, -1)], dim=0.3, neon=1.2)
@@ -463,13 +613,13 @@ def step_out():
     lead = walker("Trooper", puddle, 52, 74, 1.55, cuts=3)
     walker("Gunner", (-1.25, 2.66, 0), 49, 72, 1.6)
     walker("Hazmat", (-1.95, 3.60, 0), 56, 70, 1.6)
-    walker("Mech", (-0.62, 5.30, 0), 47, 66, 1.6, size=1.35)
+    walker("Mech", (-1.55, 5.00, 0), 47, 68, 1.6, size=1.75)
     splash(puddle, 52, seed=3)
 
     lamp((2.2, 13.0, 3.6), (-0.5, 1.8, 0.4), 1.6, 5200, SODIUM, floor=False)
     lamp((2.2, 12.0, 3.4), (-0.5, 1.2, 0.0), 2.0, 2600, SODIUM).visible_glossy = False
-    lamp((-3.0, 6.0, 4.0), (-0.3, 2.0, 0.5), 1.4, 240, (0.14, 0.62, 0.80), floor=False)
-    lamp((-0.4, -2.0, 2.2), (-0.2, 2.2, 0.5), 2.0, 26, (0.25, 0.55, 0.80), floor=False)
+    lamp((-3.0, 6.0, 4.0), (-0.3, 2.0, 0.5), 1.4, 190, (0.14, 0.62, 0.80), floor=False)
+    lamp((-0.4, -2.0, 2.2), (-0.2, 2.2, 0.5), 2.0, 16, (0.25, 0.55, 0.80), floor=False)
     rain_down((-3.0, 0.5, 0.0), (3.0, 7.0, 3.2), 90, 0.75, 0.0022, strength=0.8, colour=(1.0, 0.70, 0.42))
 
 
@@ -479,7 +629,7 @@ def so_many():
     """68-96. Across the water: five, a dozen, forty. And then what they belong to."""
     glow = toward(0.0, 0.30)
     rk.set_sky(stops=((0.0, (0.0012, 0.0008, 0.0014)), (0.50, (0.0060, 0.0020, 0.0032)), (0.80, (0.0040, 0.0014, 0.0030)), (1.4, (0.0010, 0.0008, 0.0018))),
-               glows=((*glow, 0.36, 0.46, (0.085, 0.0075, 0.0085), 0.45), (0.5, 0.55, 0.9, 0.12, (0.030, 0.0035, 0.0050), 0.5)), density=0.030, start=9.0, fill=(0.20, 0.10, 0.16), light=0.02, seed=7.0)
+               glows=((*glow, 0.36, 0.46, (0.085, 0.0075, 0.0085), 0.45), (0.5, 0.55, 0.9, 0.12, (0.030, 0.0035, 0.0050), 0.5)), density=0.004, start=9.0, fill=(0.20, 0.10, 0.16), light=0.02, seed=7.0)
     s = Shape(3)
     s.box(1500, 800, 17, "dark", bevel=1.2)
     for i in range(-24, 25):
@@ -506,14 +656,18 @@ def so_many():
     foes = wardrobe(side=RED, dim=0.30, glow=1.4)
     one_by_one(foes[1])
     one_by_one(foes[2])
+    air = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == "BACKGROUND" and n.inputs["Strength"].default_value == 1.0)
+
+    @each
+    def dawn(f):
+        air.inputs["Strength"].default_value = track(f, (68, 0.05), (79, 0.10), (91, 1.0))
     rng = random.Random(5)
     top = 0.34
     names = ("Scrapper", "Gunbot", "Trooper", "Hazmat")
 
     def lit(thing, start):
         """Its eyes: on with a jump, then steady."""
-        mine = [o for t, o in thing.objects.items()]
-        each(lambda f: shine(mine, track(f, (start - 0.5, 0.0), (start + 0.5, 1.9, "linear"), (start + 3.5, 1.0))))
+        each(lambda f: shine(thing.objects.values(), track(f, (start - 0.5, 0.0), (start + 0.5, 1.9, "linear"), (start + 3.5, 1.0))))
     for i, x in enumerate((0.0, -1.15, 1.2, -2.35, 2.3)):
         thing = still(("Scrapper", "Gunbot", "Trooper", "Scrapper", "Gunbot")[i], (x, 7.55 + 0.12 * (i % 2), top), yaw=-6 * x, size=1.15 if i in (0, 3) else 1.0, clip="idle", t=0.13 * i, cuts=2, look=foes)
         lit(thing, 71 + 0.7 * i)
@@ -534,14 +688,18 @@ def so_many():
         nudge(p, "Chest", pitch=20 * k, roll=-3 * k)
         bend(p, "Head", pitch=26 * bow(f - 1.0) - 6, yaw=-8 + 8 * (1 - k))
         bend(p, "Jaw", pitch=track(f, (91, 0), (95, 13, "out")))
-        return stood((0.0, 13.2, top), yaw=0, size=4.3)
+        return stood((0.0, 14.4, top), yaw=0, size=6.3)
     boss = Puppet("Overlord", act, cuts=3, look=foes)
     head = [boss.objects[t] for t in ("Head", "Jaw") if t in boss.objects]
     each(lambda f: (shine([o for t, o in boss.objects.items() if t not in ("Head", "Jaw")], track(f, (83, 0.0), (90, 0.35))),
                     shine(head, track(f, (89.5, 0.0), (90.5, 2.4, "linear"), (95, 1.3)))))
-    dimmer(lamp((0.0, 24, 7.0), (0, 10, 2.2), 7.0, 1, (1.0, 0.07, 0.05), floor=False), lambda f: 5200 * track(f, (74, 0.0), (90, 1.0)))
-    dimmer(lamp((-9, 17, 6.0), (0, 11, 1.8), 2.0, 1, (0.45, 0.10, 0.60), floor=False), lambda f: 900 * track(f, (70, 0.0), (86, 1.0)))
-    Camera(lambda f: ((0.0, 0.0, 0.62), Vector((0.0, 0.0, 0.62)) + Vector((0, 10, 10 * math.tan(math.radians(track(f, (72, 0.6), (94, 12.0)))))), 0.0), 50,
+    dimmer(lamp((0.0, 24, 7.0), (0, 10, 2.2), 7.0, 1, (1.0, 0.07, 0.05), floor=False), lambda f: 6400 * track(f, (79, 0.0), (91, 1.0)))
+    side = dimmer(lamp((-9, 17, 6.0), (0, 11, 1.8), 2.0, 1, (0.45, 0.10, 0.60)), lambda f: 900 * track(f, (79, 0.0), (90, 1.0)))
+    dry = bpy.data.collections.new("Not the water")
+    dry.objects.link(bpy.data.objects["Water"])
+    dry.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    side.light_linking.receiver_collection = dry
+    Camera(lambda f: ((0.0, 0.0, 0.62), Vector((0.0, 0.0, 0.62)) + Vector((0, 10, 10 * math.tan(math.radians(track(f, (72, 0.6), (94, 12.5)))))), 0.0), 50,
            lambda f: (0, track(f, (80, 7.6), (90, 12.6)), 1), 2.0)
 
 
@@ -583,8 +741,8 @@ def moon(at, r, veil=0.35):
         z = s.add("SeparateXYZ", {0: here}, out=2)
         seas = s.span(s.noise(here, 1.5, 5), 0.42, 0.64)
         face = s.mix(1.0, s.mix(seas, (1.0, 0.50, 0.21), (0.60, 0.22, 0.10)), s.mix(s.span(z, -1.0, 0.6), (0.85, 0.42, 0.50), (1.0, 1.0, 1.0)), "MULTIPLY")
-        cloud = s.noise(here, 2.2, 6, stretch=(0.55, 1.0, 3.2))
-        f = s.span(s.math("ADD", z, s.math("MULTIPLY", s.math("SUBTRACT", cloud, 0.5), 2.4)), 0.45, -1.15, 0.04, veil + 0.55)
+        cloud = s.noise(here, 1.5, 6, stretch=(0.7, 1.0, 1.7))
+        f = s.span(s.math("ADD", z, s.math("MULTIPLY", s.math("SUBTRACT", cloud, 0.5), 1.5)), 0.20, -1.15, 0.03, veil + 0.60)
         return s.add("MixShader", {0: f, 1: s.add("Emission", {"Color": face, "Strength": 1.9}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
     return ball(at, r, material("Moon", look), n=96)
 
@@ -606,7 +764,7 @@ def charge():
     ahead = toward(-0.04, 0.46)
     rk.set_sky(stops=((0.0, (0.010, 0.006, 0.034)), (0.40, (0.050, 0.016, 0.120)), (0.55, (0.055, 0.030, 0.165)), (0.95, (0.022, 0.018, 0.110)), (1.7, (0.004, 0.006, 0.036))),
                glows=((*ahead, 0.44, 0.62, (0.62, 0.17, 0.12), 0.35), (0.6, 0.50, 0.8, 0.14, (0.34, 0.050, 0.32), 0.5)), density=0.0120, start=9.0, fill=(0.24, 0.20, 0.55), light=0.16, seed=23.0)
-    moon((-13, 330, 152), 80)
+    moon((-13, 330, 152), 92)
     towers = [(3, -46, 66, 44, 10), (1, -33, 84, 46, 30), (5, -25, 62, 27, 0), (2, -17, 90, 44, 20), (4, -10, 110, 41, 30), (1, -3.5, 96, 33, 20), (3, 4, 120, 40, 40), (5, 9, 100, 28, 0), (2, 16, 130, 44, 10),
               (4, 24, 120, 36, 0), (1, 33, 96, 38, 0), (3, 40, 80, 40, 10), (2, 47, 70, 46, 30), (5, 30, 56, 22, 0), (4, -38, 48, 24, 0)]
     rk.skyline([(which, x, y, tall, yaw, -17 - 0.05 * y) for which, x, y, tall, yaw in towers], dim=0.30, neon=1.35)
@@ -641,11 +799,11 @@ def charge():
 
     def hang(p):
         hero.play(p, "fly", 0.10)
-        nudge(p, "Chest", pitch=-10, yaw=-16)
-        nudge(p, "Jaw", pitch=28)
-        nudge(p, "ArmR", pitch=-58, roll=34, yaw=6)
-        nudge(p, "ForearmR", pitch=-30, yaw=10)
-        nudge(p, "ArmL", pitch=-70, roll=-40, yaw=-10)
+        nudge(p, "Chest", pitch=-1)
+        nudge(p, "Jaw", pitch=26)
+        nudge(p, "ArmR", pitch=-42, roll=20, yaw=6)
+        nudge(p, "ForearmR", pitch=-22, yaw=14)
+        nudge(p, "ArmL", pitch=-74, roll=-46, yaw=-10)
         nudge(p, "ForearmL", pitch=-18, roll=-20)
         nudge(p, "ThighL", pitch=-34, roll=-10)
         nudge(p, "ShinL", pitch=70)
@@ -669,9 +827,9 @@ def charge():
     tall = 24 * K * size
 
     def path(x):
-        y = track(x, (jump - 11.2, edge + 1.62), (jump - 1.2, edge + 0.12, "linear"), (jump, edge + 0.02), (jump + 5.8, 1.74, "linear"), (jump + 11.0, -0.60, "in"))
-        z = track(x, (jump - 3.2, tall), (jump - 1.4, tall - 0.13), (jump, tall + 0.05, "in"), (jump + 5.8, 1.04, "out"), (jump + 11.0, 0.66, "in"))
-        return Vector((track(x, (jump - 6, -0.14), (jump + 9, 0.12)), y, deck + z))
+        y = track(x, (jump - 11.2, edge + 1.62), (jump - 1.2, edge + 0.12, "linear"), (jump, edge + 0.02), (jump + 5.8, 1.93, "linear"), (jump + 11.0, -0.90, "in"))
+        z = track(x, (jump - 3.2, tall), (jump - 1.4, tall - 0.13), (jump, tall + 0.05, "in"), (jump + 5.8, 0.95, "out"), (jump + 11.0, 0.68, "in"))
+        return Vector((track(x, (jump - 6, -0.14), (jump + 5.8, 0.05), (jump + 11, 0.07)), y, deck + z))
 
     def leaps(p, f):
         x = clock(f)
@@ -687,7 +845,7 @@ def charge():
         else:
             leap.into(p, x)
         bend(p, "Blade", pitch=x * 97)
-        lean = track(x, (jump - 1.4, 0), (jump + 1.0, 10, "out"), (jump + 6, -4), (jump + 11, 22, "in"))
+        lean = track(x, (jump - 1.4, 0), (jump + 1.0, 6, "out"), (jump + 6, 27), (jump + 11, 40, "in"))
         roll = track(x, (jump - 1, 0), (jump + 6, -13), (jump + 11, -24))
         turn = track(x, (jump - 4, 3), (jump + 6, -9), (jump + 11, 16))
         return stood(path(x), yaw=turn, pitch=lean, roll=roll, size=size, pivot=middle)
@@ -730,11 +888,11 @@ def charge():
             return b, (b - a).normalized()
         shots_from(muzzle, shoots, seed=int(10 * y), size=0.26)
         return me
-    runner("Gunbot", 0.24, edge + 2.75, 1.3, 0.3, 4, shoots=(99, 110.6, 122, 128))
-    runner("Trooper", -0.24, edge + 3.55, 1.4, 0.7, -4, shoots=(103, 119, 126))
-    runner("Gunbot", 0.12, edge + 4.60, 1.4, 0.1, 0, shoots=(105, 121))
-    runner("Scrapper", -0.22, edge + 5.30, 0.8, 0.5, 0, size=1.15)
-    runner("Hazmat", 0.22, edge + 6.10, 1.4, 0.2, 0)
+    runner("Gunbot", 0.25, edge + 2.05, 1.3, 0.3, 4, shoots=(99, 110.6, 122, 128))
+    runner("Trooper", 0.02, edge + 2.95, 1.4, 0.7, -4, shoots=(103, 119, 126))
+    runner("Gunbot", -0.27, edge + 3.75, 1.4, 0.1, 0, shoots=(105, 121))
+    runner("Scrapper", 0.24, edge + 4.60, 0.8, 0.5, 0, size=1.15)
+    runner("Hazmat", -0.16, edge + 5.40, 1.4, 0.2, 0)
 
     def folds(p, f):
         now = clock(f)
@@ -745,7 +903,7 @@ def charge():
             victim.play(p, "die", min(1.0, (now - hit) * 1.45 / 26.4 + 0.01))
             nudge(p, "Chest", pitch=-26 * jolt(now - hit, 0, 0.35, 0.05), yaw=20 * jolt(now - hit, 0, 0.3, 0.05))
         back = track(now, (hit, 0.0), (hit + 5, 0.34, "out"))
-        return stood((-0.17, edge + 0.85 + speed * (hit - min(now, hit)) + back, deck), yaw=-3, size=1.0)
+        return stood((-0.18, edge + 0.42 + speed * (hit - min(now, hit)) + back, deck), yaw=-3, size=1.0)
     victim = Puppet("Gunbot", folds, cuts=3, look=foes)
     chest = victim.now(121, "Chest", (0, -4, 24))
     burst, rng = Sprays(fall=0.006, drag=0.10, width=0.006, shortest=0.012), random.Random(9)
@@ -757,6 +915,9 @@ def charge():
     ours = hot(ICE, 26.0, "Shot")
     runs = [(119, Vector((0.55, -0.6, 0.55)), chest, 0.0), (117, Vector((-0.7, -0.6, 0.35)), Vector((0.1, 8, 0.9)), 0), (123, Vector((0.7, -0.6, 0.3)), Vector((0.3, 9, 0.7)), 0), (126, Vector((-0.6, -0.5, 0.6)), Vector((-0.2, 9, 0.5)), 0)]
 
+    def eye(f):
+        return between((0.75, -0.45, 0.14), (-0.45, 1.25, 0.42), track(f, (94, 0.0), (134, 1.0)))
+
     def tracers(f):
         out = []
         for f0, a, b, _ in runs:
@@ -764,7 +925,9 @@ def charge():
             if 0 <= k < 1:
                 way = (b - a).normalized()
                 at = a + (b - a) * k
-                out.append(([at, at + way * 0.32, at + way * 0.64], 0.011, 1.0))
+                if at.y - eye(f).y < 1.3:       # any closer and it's a searchlight
+                    continue
+                out.append(([at, at + way * 0.32, at + way * 0.64], 0.0014 + 0.0022 * max(0.0, at.y), 1.0))
         return out
     streaks("Shots", ours, tracers)
 
@@ -772,9 +935,9 @@ def charge():
         rk.mist(far, tall_, thick, seed, low)
     lamp((3.2, 22, 9.0), (0, 2.6, 0.8), 2.4, 6200, (1.0, 0.50, 0.25), floor=False)
     lamp((-3.4, 6.0, 4.6), (0, 2.4, 0.8), 1.6, 420, (0.40, 0.34, 1.0), floor=False)
-    lamp((-1.8, -1.6, 2.6), (0, 2.2, 0.8), 1.4, 70, (0.78, 0.76, 1.0), floor=False)
+    lamp((-1.8, -1.6, 2.6), (0, 2.2, 0.8), 1.4, 120, (0.78, 0.76, 1.0), floor=False)
     lamp((0.8, 0.9, -2.4), (0, 2.2, 0.8), 1.6, 90, (0.95, 0.14, 0.75), floor=False)
-    Camera(lambda f: (between((0.36, -0.10, 0.20), (0.02, 0.45, 0.29), track(f, (94, 0.0), (134, 1.0))), between((0.10, 3.0, 0.90), (0.0, 3.4, 0.92), track(f, (94, 0.0), (134, 1.0))), 2.0),
+    Camera(lambda f: (eye(f), between((0.05, 3.0, 1.08), (0.0, 3.5, 0.74), track(f, (94, 0.0), (134, 1.0))), 2.0),
            30, lambda f: between(hero.now(f, "Chest"), (0, edge + 1.2, 0.5), track(f, (118, 0), (121, 1))), 1.4)
 
 
@@ -795,7 +958,6 @@ FLICKED = {"index": (4, -3, -4), "middle": (-5, -3, 0), "ring": (-16, 1, 2), "pi
 
 def rod(name, r, r2, long):
     """A round-ended bar along +Y."""
-    import bmesh
     bm = bmesh.new()
     rings, n = [], 20
     for k in range(9):
@@ -864,99 +1026,137 @@ def fingers(a, b, k):
 
 
 SUN = Vector((-0.42, 0.52, 1.0)).normalized()         # where the moon stands in shots 5 and 6
-ROW = ((-2.15, 0.22, 8), (-1.08, -0.12, -6), (0.02, 0.0, 2), (1.10, 0.20, -9), (2.18, -0.16, 5))     # where they stop: x, y, which way they face
+ROW = ((-1.75, 0.50, 8), (-0.92, 0.28, -6), (0.12, -0.16, 2), (0.98, 0.36, -9), (1.82, 0.44, 5))     # where they stop: x, y, which way they face
+SNAP = 166                  # the finger lets go
+YOU = Vector((0.12, -3.1, 2.7))                       # where they see you
+
+
+def hand_way(f):
+    """The wrist's shadow, and which way the hand points: in from the left over the row, a stop, back toward you to take aim, the flick."""
+    x = track(f, (134, -7.0), (147, -2.15, "out"), (151, -2.05), (157, -2.75), (161, -2.62), (SNAP - 0.5, -2.72), (SNAP + 1.0, -2.45, "out"), (SNAP + 9, -2.62))
+    y = track(f, (134, 0.55), (147, 0.05, "out"), (151, -0.05), (157, -1.10), (161, -1.05))
+    tense = 0.016 * math.sin(4.0 * f) * track(f, (157, 0), (160, 1), (SNAP - 0.4, 1), (SNAP, 0))
+    return x + tense, y, track(f, (134, 6), (147, -2, "out"), (151, -3), (157, 3))
+
+
+def hand_pose(f):
+    if f < SNAP - 1.5:
+        return fingers(OPEN, COCKED, track(f, (150.5, 0), (157.5, 1)))
+    return fingers(COCKED, FLICKED, track(f, (SNAP - 1.2, 0.0), (SNAP - 0.5, -0.05), (SNAP + 0.8, 1.10, "in"), (SNAP + 4, 0.96), (SNAP + 7, 1.0)))
 
 
 def pad():
-    """The landing deck at the Heights by moonlight, where the charge comes to a stop."""
+    """A landing deck at the Heights, pale under the moon, where the charge comes to a stop. The city is a long way down."""
     import own_arena
-    rk.set_sky(stops=((0.0, (0.008, 0.006, 0.030)), (0.40, (0.045, 0.016, 0.115)), (0.55, (0.050, 0.030, 0.165)), (1.0, (0.012, 0.014, 0.090))),
-               glows=((0.4, 0.62, 0.5, 0.4, (0.50, 0.16, 0.12), 0.4),), density=0.010, start=9.0, fill=(0.26, 0.20, 0.60), light=0.42, seed=23.0)
+    import own_depths
+    rk.set_sky(stops=((-0.5, (0.003, 0.003, 0.014)), (0.0, (0.008, 0.005, 0.030)), (0.40, (0.030, 0.011, 0.086)), (0.55, (0.040, 0.023, 0.130)), (0.95, (0.016, 0.014, 0.088)), (1.7, (0.004, 0.006, 0.036))),
+               glows=((0.42, 0.62, 0.5, 0.36, (0.30, 0.075, 0.115), 0.4), (0.55, 0.10, 0.9, 0.22, (0.070, 0.011, 0.085), 0.5)), density=0.012, start=6.0, fill=(0.20, 0.20, 0.62), light=0.36, seed=23.0)
     s = own_arena.Deck(11)
-    with s.at(0, -204, -3):
-        s.box(760, 352, 1, "pit", bevel=0)
-    own_arena.landing(s)
-    dry = rk.rained_on(((-2.6, -1.9, 1.1, 0.40, 0.9), (2.7, -1.5, 1.0, 0.36, 0.9), (0.6, 2.6, 1.6, 0.6, 1.0), (-3.2, 2.4, 1.2, 0.6, 0.9)), 1.1)
-    deck = rk.mesh_of(s, [dry] * 8, 1, "Deck")
-    for yaw in (0, 180):
-        rk.put(deck, (0, 196 * K, 0), yaw)
+    far, side = 104.0, 78.0
+    with s.at(0, far - 190, -3):
+        s.box(940, 380, 1, "pit", bevel=0)
+    for j in range(5):
+        for i in range(-6, 7):
+            x, y = side * (i + 0.5 * (j % 2)), far - side * (j + 0.5)
+            plate = [(x - side / 2, y - side / 2), (x + side / 2, y - side / 2), (x + side / 2, y + side / 2), (x - side / 2, y + side / 2)]
+            s.slab(plate, "satin" if (i + 2 * j) % 5 else "deck", gap=1.1, edge=0.6, angle=90 * ((i + j) % 2))
+            s.screws(plate, inset=5.5, r=1.3)
+    dry = rk.rained_on(((-3.4, 1.3, 1.5, 0.5, 1.0), (3.6, 1.5, 1.6, 0.45, 1.0), (3.4, -2.4, 1.2, 0.5, 0.9)), 1.15)
+    rk.put(rk.mesh_of(s, [dry] * 8, 1, "Deck"), (0, 0, 0))
+    s = Shape(4)
+    own_depths.gap_lip(s)
+    lip = rk.mesh_of(s, wardrobe(wet=0.3, glow=0.9), 2, "Lip")
+    for k in range(-5, 5):
+        rk.put(lip, ((100 * k + 50) * K, far * K, 0))
+    rng = random.Random(12)
+    up = [(3, -46, 66, 44, 10), (1, -33, 84, 46, 30), (5, -25, 62, 27, 0), (2, -17, 90, 44, 20), (4, -10, 110, 41, 30), (3, 4, 120, 40, 40), (5, 9, 100, 28, 0), (4, 24, 120, 36, 0), (1, 33, 96, 38, 0), (3, 40, 80, 40, 10)]
+    down = [(rng.randint(1, 5), x + rng.uniform(-2, 2), y + rng.uniform(-3, 3), 30, rng.uniform(0, 90), -30 - top + rng.uniform(-2, 2))
+            for y, top, xs in ((17, 7.5, (-13, -4, 6, 15)), (27, 9, (-21, -10, 0, 11, 22)), (42, 11, (-33, -20, -7, 6, 19, 32))) for x in xs]
+    rk.skyline([(which, x, y, tall, yaw, -17 - 0.05 * y) for which, x, y, tall, yaw in up] + down, dim=0.30, neon=1.35)
+    for far_, tall, thick, seed, low in ((11.0, 9.0, 0.22, 3.0, -13.0), (22.0, 14.0, 0.30, 6.0, -20.0), (35.0, 20.0, 0.38, 9.0, -28.0), (58.0, 30.0, 0.45, 13.0, -36.0)):
+        rk.mist(far_, tall, thick, seed, low)
     data = bpy.data.lights.new("Moon", "SUN")
-    data.energy, data.color, data.angle = 7.5, (1.0, 0.60, 0.36), math.radians(2.4)
+    data.energy, data.color, data.angle = 6.8, (0.70, 0.82, 1.0), math.radians(1.7)
     o = bpy.data.objects.new("Moon", data)
     bpy.context.scene.collection.objects.link(o)
     o.rotation_euler = (-SUN).to_track_quat("-Z", "Y").to_euler()
-    lamp((3.6, -3.4, 3.4), (0, 0, 0.4), 2.4, 90, (0.45, 0.42, 1.0))
-    lamp((-3.6, 3.6, 1.4), (0, 0, 0.5), 1.0, 90, (0.95, 0.16, 0.70), floor=False)
+    lamp((3.6, -3.4, 3.4), (0, 0, 0.4), 2.4, 80, (0.45, 0.42, 1.0))
+    lamp((-3.6, 3.6, 1.4), (0, 0, 0.5), 1.0, 120, (0.95, 0.16, 0.70), floor=False)
 
 
-def stare(p, me, place, at, k, wide):
-    """A Gunbot looks up at something: k of the way there, its lids wide open."""
+def stare(p, place, at, k, wide, lids, look=(0.0, 0.0)):
+    """A Gunbot looks up at something: k of the way there, its eye that big, its lids that far apart."""
     nudge(p, "Neck", pitch=-10 * k)
     nudge(p, "Chest", pitch=-9 * k)
     gaze(p, "Head", place.inverted() @ Vector(at), max(0.0, k))
-    bend(p, "LidT", pitch=-27 * wide)
-    bend(p, "LidB", pitch=21 * wide)
+    peep(p, wide, look, lids, 1.0 - 0.45 * max(0.0, wide - 1.0) / 0.3)
+
+
+def edged(i, f):
+    """The others edge away from the one the finger has picked: (how far, how far they lean)."""
+    way = {0: -0.45, 1: -1.0, 3: 1.0, 4: 0.45}.get(i, 0.0)
+    a = track(f, (155.5 + 0.4 * (i % 2), 0), (157.5, 0.5, "out"), (158.4, 0.5), (160.4, 1.0, "out"))
+    hop = hump(f, 155.5, 157.5) + hump(f, 158.4, 160.4)
+    return Vector((0.25 * way * a, 0, 0.035 * hop * abs(way))), 9 * way * a
 
 
 def above():
     """133-161. They stop. It gets dark, and one after the other they look up."""
     pad()
-    foes = wardrobe(side=RED, wet=0.1, dim=1.0, glow=1.2)
-    first = {0: 142.0, 1: 144.5, 2: 147.0, 3: 149.0, 4: 151.0}       # when each looks up
-    poses = (("walk", 0.12), ("attack", 0.55), ("walk", 0.62), ("attack", 0.62), ("walk", 0.30))
-    drops, lands = 152.0, 156.5
-    you = Vector((0.0, -2.6, 4.6))
+    foes = wardrobe(side=RED, wet=0.1, dim=1.0, glow=1.25)
+    first = (139.5, 142.0, 144.0, 146.5, 148.5)       # when each looks up
+    steps = (0.12, 0.62, 0.30, 0.80, 0.45)            # where in its stride each comes to a stop
+    drops, lands = 149.5, 154.0
+    row = []
 
     def bot(i):
         x, y, yaw = ROW[i]
-        clip, t = poses[i]
         start = first[i]
 
         def act(p, f):
-            stop = track(f, (133, 0.055), (136.5, 0.0, "out"))          # the last of the running goes out of them
-            me.play(p, clip, t - stop if clip == "walk" else t)
-            place = stood((x, y + 0.55 * stop, 0), yaw=yaw)
+            left = track(f, (133, 0.34), (137, 0.0, "out"))         # what's left of the running
+            me.play(p, "walk", steps[i] - left)
+            nudge(p, "Chest", pitch=track(f, (133, 5), (137, 15, "out"), (140, -4), (143, 0)))
+            move, lean = edged(i, f)
+            place = stood(Vector((x, y + left * gait(me), 0)) + move, yaw=yaw, roll=0.35 * lean)
+            nudge(p, "Chest", roll=lean)
             k = track(f, (start, 0), (start + 1.2, -0.12), (start + 5.0, 1.0, "back"), (170, 1.04))
-            wide = track(f, (start + 1.5, 0), (start + 4.5, 1.15, "out"), (start + 7, 0.95))
-            stare(p, me, place, you + Vector((0.25 * x, 0, 0)), k, wide)
-            bend(p, "Eye", grow=(1 - 0.16 * wide,) * 3)
-            bend(p, "Whip", pitch=9 * jolt(f, start + 4, 0.16, 0.14) * (f > start + 4))
+            at = YOU
+            if i == 2:                                              # it sees its neighbour go
+                at = between(YOU, (-1.6, -0.9, 0.55), track(f, (156.5, 0), (159, 1, "out")))
+            big = track(f, (start + 1, 1.0), (start + 2.6, 0.72, "out"), (start + 7, 1.12))
+            gape = track(f, (start + 1.2, 0), (start + 4.2, 1.1, "out"), (start + 7, 1.0))
+            stare(p, place, at, k, big, (19 + 41 * gape, -30 - 32 * gape))
+            bend(p, "Whip", pitch=12 * jolt(f, 137, 0.2, 0.14) + 9 * jolt(f, start + 4, 0.16, 0.14))
             sag = track(f, (start + 3, 0), (start + 9, 1))
             if i != 3:
                 nudge(p, "ArmR", pitch=16 * sag)
-            elif f > drops:                                             # its gun goes: down, a bounce, and still
+            elif f > drops:                                         # its gun goes: down, a bounce, and still
                 loose = f - drops
                 fall = track(f, (drops, 0.0), (lands, 1.0, "in"))
-                hop = 1.7 * hump(f, lands, lands + 3.6) + 0.5 * hump(f, lands + 3.6, lands + 5.4)
-                at = Vector((-8.6 - 0.35 * loose, -6.0 - 0.5 * min(loose, 7), 21.0 * (1 - fall) + 2.6 + hop))
+                hop = 1.9 * hump(f, lands, lands + 3.6) + 0.6 * hump(f, lands + 3.6, lands + 5.4)
+                gun = Vector((-8.6 - 0.35 * min(loose, 10), -6.0 - 0.6 * min(loose, 7), 21.0 * (1 - fall) + 2.6 + hop))
                 tip = track(f, (drops, 10), (lands, 64, "in"), (lands + 3.6, 96), (lands + 6, 90))
-                put_bone(p, "ForearmR", Matrix.Translation(at) @ turned(track(f, (drops, 6), (lands, 34), (lands + 3.6, -6), (lands + 6, 0)), tip, track(f, (drops, 14), (lands + 6, 42, "out")))
+                put_bone(p, "ForearmR", Matrix.Translation(gun) @ turned(track(f, (drops, 6), (lands, 34), (lands + 3.6, -6), (lands + 6, 0)), tip, track(f, (drops, 14), (lands + 6, 42, "out")))
                          @ Matrix.Translation((8.0, 6.0, -19.0)))
                 nudge(p, "ArmR", pitch=-14 * jolt(f, drops, 0.25, 0.12), roll=10 * jolt(f, drops, 0.2, 0.12))
             return place
-        me = Puppet("Gunbot", act, cuts=3, look=foes)
+        me = Bot(3, foes)
+        me.act = act
         return me
-    row = [bot(i) for i in range(len(ROW))]
-    hand = Hand(reach_over, lambda f: fingers(OPEN, COCKED, track(f, (155, 0), (160.5, 1))), SUN)
-    print("TIP", [tuple(round(c, 2) for c in hand.tip(f)[:2]) for f in (150, 156, 161)])
-    Camera(lambda f: (between((0.62, -4.0, 0.92), (0.16, -3.55, 3.05), track(f, (134, 0), (160, 1))), between((0.0, 0.0, 0.50), (0.0, 0.10, 0.34), track(f, (134, 0), (160, 1))), 0.0),
-           34, lambda f: row[2].now(f, "Head"), 2.8)
-
-
-def reach_over(f):
-    """The wrist's shadow: in from the left over the row, a stop, and back a little to take aim."""
-    x = track(f, (133, -9.6), (152, -3.45, "out"), (156, -3.30), (161, -3.05))
-    y = track(f, (133, 0.55), (152, 0.10), (161, -0.55))
-    return x, y, track(f, (133, 4), (152, -3), (161, -2))
+    for i in range(len(ROW)):
+        row.append(bot(i))
+    Hand(hand_way, hand_pose, SUN, size=1.45)
+    Camera(lambda f: (between((0.95, -2.75, 0.62), (0.10, -3.40, 3.00), track(f, (133, 0), (157, 1))), between((-0.10, 0.30, 0.55), (0.0, -0.26, 0.18), track(f, (133, 0), (157, 1))), 0.0),
+           45, lambda f: row[2].now(f, "Head"), 0.8)
 
 
 def flick():
     """162-190. And that is that for one of them."""
     pad()
-    foes = wardrobe(side=RED, wet=0.1, dim=1.0, glow=1.2)
-    snap, smack = 165, 178
-    you = Vector((0.0, -2.6, 4.6))
-    eye, aim = Vector((0.10, -2.75, 2.35)), Vector((0.02, 0.10, 0.36))
+    foes = wardrobe(side=RED, wet=0.1, dim=1.0, glow=1.25)
+    hit, off, smack = SNAP + 0.6, SNAP + 1.6, SNAP + 11       # the finger meets it, it leaves the ground, it meets you
+    eye, aim = Vector((0.16, -2.75, 1.92)), Vector((0.02, -0.10, 0.44))
 
     def shake(f):
         k = max(0.0, 1 - (f - smack) / 3.0) if f >= smack - 0.01 else 0.0
@@ -965,30 +1165,52 @@ def flick():
     def path(f):
         a, b = shake(f)
         way = (aim - eye).normalized()
-        return eye - way * (0.05 * a), aim + Vector((0.09 * b, 0, 0.12 * a)), 2.2 * b
-    lens = Camera(path, 36, lambda f: star.now(f, "Head") if f < smack else glass @ Vector((0, 3, 0)), 2.6, at=162)
+        return eye - way * (0.04 * a), aim + Vector((0.09 * b, 0, 0.12 * a)), 2.2 * b
+    lens = Camera(path, 40, lambda f: star.now(f, "Head") if f < smack else glass @ Vector((0, 0.3, 0)), lambda f: 0.9 if f < smack - 1 else 2.4, at=162)
     # The pane it ends up on, in the robot's own axes and millimetres: x to the right, z up, y away from us.
-    pane = 0.345
-    glass = lens.matrix(162) @ Matrix.Translation((0.012, 0.012, -pane)) @ Matrix.Rotation(math.radians(-90), 4, "X") @ Matrix.Scale(K, 4)
+    pane = 0.25
+    glass = lens.matrix(162) @ Matrix.Translation((0.004, 0.006, -pane)) @ Matrix.Rotation(math.radians(-90), 4, "X") @ Matrix.Scale(K, 4)
     x0, y0, yaw0 = ROW[2]
-    start = stood((x0, y0, 0), yaw=yaw0, pivot=(0, 0, 0))
-    neck, face = Vector((0, -0.4, 35.1)), Vector((0, -9.9, 38.2))
+    start = stood((x0, y0, 0), yaw=yaw0)
+    neck, face = Vector((0, -0.4, 35.1)), Vector((0, -9.5, 38.2))
     first = glass.inverted() @ start          # where it stands, seen from the pane
+
+    def waiting(p, f):
+        """It looks back at you. It knows."""
+        star.play(p, "walk", 0.30)
+        shiver = track(f, (162, 0.4), (SNAP, 1.0))
+        at = between((-1.6, -0.9, 0.55), eye, track(f, (161, 0), (164.2, 1, "out")))
+        stare(p, start, at, 1.04, track(f, (162, 0.90), (165.5, 1.28, "back")), (60, -64))
+        nudge(p, "ArmR", pitch=16)
+        nudge(p, "Hips", roll=1.6 * shiver * math.sin(3.1 * f))
+        nudge(p, "Head", yaw=2.0 * shiver * math.sin(3.4 * f))
+
+    def struck(p, f):
+        """Folded round a finger that nobody sees."""
+        waiting(p, hit)
+        k = track(f, (hit, 0), (off, 1, "out"))
+        nudge(p, "Hips", pitch=-16 * k, roll=20 * k)
+        nudge(p, "Chest", pitch=30 * k, roll=26 * k)
+        nudge(p, "Head", pitch=20 * k, roll=22 * k)
+        nudge(p, "ArmL", pitch=-40 * k, roll=-30 * k)
+        nudge(p, "ArmR", pitch=-34 * k, roll=40 * k)
 
     def flying(p, f):
         """Off its feet: everything it has goes everywhere."""
-        x = f - snap
+        x = f - off
         star.play(p, "fly", x / 9.0)
         nudge(p, "ArmL", pitch=34 * wave(x, 0.17, 0.1), roll=-22 * wave(x, 0.21))
         nudge(p, "ArmR", pitch=30 * wave(x, 0.19, 0.4), roll=24 * wave(x, 0.16, 0.2))
         nudge(p, "ThighL", pitch=26 * wave(x, 0.18, 0.3), roll=-14)
         nudge(p, "ThighR", pitch=-26 * wave(x, 0.18, 0.2), roll=14)
-        bend(p, "LidT", pitch=-20)
-        bend(p, "LidB", pitch=16)
+        brace = track(f, (smack - 3.5, 0), (smack - 0.5, 1))       # hands out: this is going to hurt
+        nudge(p, "ArmL", pitch=-60 * brace, roll=-26 * brace)
+        nudge(p, "ArmR", pitch=-60 * brace, roll=26 * brace)
+        peep(p, 1.26, lids=(60, -64), pupil=0.62)
 
     def splat(p, f):
         """Flat on the pane: mitt here, gun there, legs still on their way."""
-        star.play(p, "fly", (smack - snap) / 9.0)
+        star.play(p, "fly", (smack - off) / 9.0)
         late = track(f, (smack, 0), (smack + 3, 1, "out"))
         nudge(p, "ThighL", pitch=-30 + 40 * late, roll=-30)
         nudge(p, "ThighR", pitch=-20 + 34 * late, roll=34)
@@ -997,92 +1219,224 @@ def flick():
 
     def slide(f):
         """How far it has slid down the pane, mm: it sticks, it gives, it sticks, it goes."""
-        return track(f, (183.5, 0.0), (185, 1.6), (186.2, 2.0), (187.4, 5.2), (188.2, 5.8), (191, 15.0, "in"))
+        return track(f, (smack + 6.5, 0.0), (smack + 8, 1.1), (smack + 9, 1.3), (smack + 10.4, 3.4), (smack + 11, 3.7), (smack + 14, 8.0, "in"))
 
     def act(p, f):
-        if f < snap:
-            star.play(p, "walk", 0.62)
-            shiver = 0.6 + 0.4 * (f - 162) / 3
-            stare(p, star, start, you, 1.04, 0.95 + 0.1 * shiver)
-            bend(p, "Eye", grow=(0.80,) * 3)
-            nudge(p, "Hips", roll=1.6 * shiver * math.sin(3.1 * f))
-            nudge(p, "Head", yaw=2.2 * shiver * math.sin(3.4 * f))
+        if f <= hit:
+            waiting(p, f)
             return start
-        go = (f - snap) / (smack - snap)
+        go = (f - off) / (smack - off)
+        if f < off:
+            struck(p, f)
+            return start @ Matrix.Translation(Vector((3.2, -2.6, 0.8)) * track(f, (hit, 0), (off, 1, "out")))
         if f < smack:
             flying(p, f)
             q = Pose(p.bones)
-            star.play(q, "walk", 0.62)
-            mixed(p, q, track(f, (snap, 1.0), (snap + 1.4, 0.0, "out")))
-            k = track(f, (snap, 0.0), (snap + 0.7, 0.035, "in"), (smack, 1.0, "linear"))
-            here, turn, _ = first.decompose()
+            struck(q, off)
+            mixed(p, q, track(f, (off, 1.0), (off + 1.4, 0.0, "out")))
+            _, turn, _ = first.decompose()
             end = Matrix.Rotation(math.radians(62), 4, "X").to_quaternion()
-            spin = Matrix.Rotation(-2 * math.pi * k, 4, Vector((1.0, 0.18, 0.30)).normalized())
+            spin = Matrix.Rotation(-2 * math.pi * track(go, (0.0, 0.0), (0.86, 1.0, "linear"), (1.0, 1.0)), 4, Vector((1.0, 0.18, 0.30)).normalized())
             middle = Vector((0, 0.6, 22.0))
-            last = Matrix.Translation(-(end.to_matrix() @ (neck - middle))) @ Vector((0, 9.5, -3.0))
-            at = (first @ middle).lerp(last, k) + Vector((-26 * math.sin(math.pi * k), 0, 16 * math.sin(math.pi * k)))
-            place = glass @ Matrix.Translation(at) @ (spin @ slerped(turn, end, smooth(k)).to_matrix().to_4x4()) @ Matrix.Translation(-middle)
-            gaze(p, "Head", place.inverted() @ eye, track(f, (smack - 5, 0.0), (smack - 0.5, 1.0)))
+            gone = Vector((3.2, -2.6, 0.8))
+            a, z = first @ (middle + gone), Matrix.Translation(-(end.to_matrix() @ (neck - middle))) @ Vector((-1.5, 9.5, -3.0))
+            near = pane / K
+            deep = 0.5 * (a.y + (z.y - a.y) * go) + 0.5 * ((a.y + near) * ((z.y + near) / (a.y + near)) ** go - near)
+            at = a.lerp(z, go) + Vector((11 * math.sin(math.pi * go), 0, 9 * math.sin(math.pi * go)))
+            at.y = deep
+            place = glass @ Matrix.Translation(at) @ (spin @ slerped(turn, end, smooth(go)).to_matrix().to_4x4()) @ Matrix.Translation(-middle)
+            gaze(p, "Head", place.inverted() @ eye, track(f, (smack - 5, 0.0), (smack - 1.5, 1.0)))
             return place
         splat(p, f)
         flat = track(f, (smack, 0.60), (smack + 1, 0.42, "out"), (smack + 3, 0.80), (smack + 5, 0.66), (smack + 7, 0.70))
-        wide = 1 + 0.42 * (1 - flat)
-        roll = 7 + track(f, (184, 0), (190, 9))
-        head = Matrix.Translation((0, 0, -slide(f))) @ turned(0, roll, 0) @ Matrix.Diagonal((wide, flat, wide * 0.96, 1)) @ Matrix.Translation(-face)
+        wide = 1 + 0.36 * (1 - flat)
+        roll = 7 + track(f, (smack + 7, 0), (smack + 13, 9))
+        head = Matrix.Translation((-1.5, 0, -slide(f))) @ turned(0, roll, 0) @ Matrix.Diagonal((wide, flat, wide * 0.96, 1)) @ Matrix.Translation(-face)
         swing = track(f, (smack, 62), (smack + 2.4, 4, "in"), (smack + 4, 15, "out"), (smack + 6, 6), (190, 4))
         joint = p.spot("Head")
         body = Matrix.Translation(head @ neck) @ turned(swing, roll * 0.5, 0) @ Matrix.Translation(-joint)
-        p.reach("ArmL", "ForearmL", "HandL", tuple(body.inverted() @ Vector((13.2, 2.2, 0.5 - 0.7 * slide(f)))), bend=(1, 0.6, -0.4))
+        palm = Vector((7.7, 1.4, -2.6 - 0.75 * slide(f - 0.6)))
+        p.reach("ArmL", "ForearmL", "HandL", tuple(body.inverted() @ palm), bend=(1, 0.6, -0.4))
         p.solve()
         p.goals.clear()
-        nudge(p, "ArmR", pitch=-30, roll=30 * (1 - 0.4 * go))
-        # The lids: shut on the blow, then as wide as they go.
-        shut = track(f, (smack - 1, 0), (smack, 1, "linear"), (smack + 1, 1), (smack + 2.2, 0, "out"))
-        open_ = track(f, (smack + 1, 0), (smack + 2.6, 1.25, "out"), (smack + 4, 1.0), (185, 1.0), (190, 0.72))
+        put_bone(p, "HandL", body.inverted() @ Matrix.Translation(palm) @ turned(0, 12, 0) @ Matrix(((0, 1, 0, 0), (0, 0, -1, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))
+                 @ Matrix.Translation(-Vector(p.bones.pivot["HandL"])))
+        nudge(p, "ArmR", pitch=-30, roll=24)
         put_bone(p, "Head", body.inverted() @ head)
-        for lid, a, b in (("LidT", 26, -34), ("LidB", -24, 26)):
-            bend(p, lid, pitch=a * shut + b * open_)
-        look = track(f, (smack + 3.2, 0), (smack + 3.9, -15, "out"), (smack + 4.9, -15), (smack + 5.6, 13, "out"), (186, 13), (188, 0))
-        bend(p, "Eye", yaw=look, pitch=track(f, (185, 0), (188, 13)), grow=(track(f, (smack + 1, 0.8), (smack + 2.6, 1.16, "back"), (smack + 4, 0.86), (190, 0.9)),) * 3)
+        # The eye: shut on the blow, then as round as it goes; one look aside, one back at you, and down it goes.
+        shut = track(f, (smack - 0.5, 0), (smack, 1, "linear"), (smack + 1.6, 1), (smack + 2.5, 0, "out"), (smack + 5.0, 0), (smack + 5.7, 1), (smack + 6.3, 1), (smack + 7.0, 0))
+        big = track(f, (smack + 1.3, 1.0), (smack + 2.7, 1.30, "back"), (smack + 4, 1.20), (190, 1.08))
+        dot = track(f, (smack + 1.3, 1.0), (smack + 2.7, 0.62, "out"), (smack + 7, 0.72), (190, 1.1))
+        aside = track(f, (smack + 3.4, 0), (smack + 4.1, -14, "out"), (smack + 5.2, -14), (smack + 6.0, 0, "out"))
+        droop = track(f, (smack + 8, 0), (smack + 12, 1))
+        top, low = 64 - 40 * droop, -66 + 8 * droop
+        peep(p, big, (aside, track(f, (smack + 8, 0), (smack + 11, 12))), (top + (2 - top) * shut, low + (-2 - low) * shut), dot)
         return glass @ body
-    star = Puppet("Gunbot", lambda p, f: start, cuts=4, look=foes)
-    star.act = act
+    star = Bot(4, foes)
+    # Its boots stay where they were.
+    p = Pose(star.pose.bones)
+    waiting(p, hit)
+    stood_there = {side: p.world(f"Foot{side}").copy() for side in "LR"}
+
+    def acts(p, f):
+        place = act(p, f)
+        if f > hit:
+            for side, sway in (("L", 1.0), ("R", -0.8)):
+                ankle = Matrix.Translation(stood_there[side] @ Vector(p.bones.pivot[f"Foot{side}"]) - Vector((0, 0, 5.0)))
+                rock = 26 * sway * jolt(f, hit, 0.16, 0.11)
+                put_bone(p, f"Foot{side}", place.inverted() @ start @ ankle @ turned(0.5 * rock, rock, 0) @ ankle.inverted() @ stood_there[side])
+        return place
+    star.act = acts
 
     # The others watch it go.
     def bot(i):
         x, y, yaw = ROW[i]
-        clip, t = {0: ("walk", 0.12), 1: ("attack", 0.55), 3: ("walk", 0.40), 4: ("walk", 0.30)}[i]
 
         def watch(p, f):
-            me.play(p, clip, t)
-            place = stood((x, y, 0), yaw=yaw)
-            k = track(f, (snap + 1 + 0.4 * i, 0), (snap + 5 + 0.4 * i, 1, "back"))
-            stare(p, me, place, between(you, (0.1, -2.2, 2.6), k), 1.0, 0.95 + 0.2 * k)
-            bend(p, "Eye", grow=(0.84,) * 3)
+            me.play(p, "walk", (0.12, 0.62, 0.30, 0.80, 0.45)[i])
+            move, lean = edged(i, 162)
+            place = stood(Vector((x, y, 0)) + move, yaw=yaw, roll=0.35 * lean)
+            nudge(p, "Chest", roll=lean)
+            follow = track(f, (hit + 0.5, 0), (hit + 2.5, 1, "out"), (smack - 2, 1), (smack + 3, 0))
+            stare(p, place, between(eye, star.now(f - 1.0, "Chest"), follow), 1.0, 1.12 + 0.1 * follow, (60, -62))
+            duck = track(f, (hit, 0), (hit + 1.5, 1, "out"), (smack, 1), (smack + 5, 0))
+            nudge(p, "Chest", pitch=8 * duck)
+            if i != 3:
+                nudge(p, "ArmR", pitch=16)
+            else:
+                gun = Vector((-12.1, -10.2, 2.6))
+                put_bone(p, "ForearmR", Matrix.Translation(gun) @ turned(0, 90, 42) @ Matrix.Translation((8.0, 6.0, -19.0)))
             return place
-        me = Puppet("Gunbot", watch, cuts=2, look=foes)
+        me = Bot(2, foes)
+        me.act = watch
         return me
     for i in (0, 1, 3, 4):
         bot(i)
-
-    def point(f):
-        return fingers(COCKED, FLICKED, track(f, (snap - 1.0, 0.0), (snap - 0.4, -0.05), (snap + 0.9, 1.12, "in"), (snap + 4, 0.96), (snap + 7, 1.0)))
-
-    def where(f):
-        x, y, turn = reach_over(161)
-        tense = 0.02 * math.sin(4.0 * f) * (f < snap)
-        return x + tense + track(f, (snap - 1, 0.0), (snap + 1.5, 0.30, "out"), (snap + 14, 0.05)), y, turn + track(f, (snap - 1, 0), (snap + 2, -4, "out"), (snap + 14, 1))
-    hand = Hand(where, point, SUN)
-    print("TIP", [(f, tuple(round(c, 2) for c in hand.tip(f)[:2])) for f in (162, 164, 165, 166, 167, 170)])
+    Hand(hand_way, hand_pose, SUN, size=1.45)
 
     # What it leaves behind.
-    rng, dust = random.Random(4), Sprays(fall=0.004, drag=0.14, width=0.008, shortest=0.016, floor=0.01)
+    rng, dust = random.Random(4), Sprays(fall=0.004, drag=0.14, width=0.007, shortest=0.014, floor=0.01)
     for _ in range(80):
         a = rng.uniform(0, 2 * math.pi)
         out = Vector((math.cos(a), math.sin(a), 0))
-        dust.add(snap, Vector((x0, y0, 0.06)) + out * 0.1, out * rng.uniform(0.03, 0.12) + Vector((0, 0, rng.uniform(0.005, 0.07))), rng.uniform(4, 12), rng.uniform(0.4, 1.0), rng.uniform(0.6, 1.4))
+        dust.add(hit, Vector((x0, y0, 0.06)) + out * 0.1, out * rng.uniform(0.03, 0.12) + Vector((0.03, -0.03, rng.uniform(0.005, 0.07))), rng.uniform(4, 12), rng.uniform(0.4, 1.0), rng.uniform(0.6, 1.4))
     streaks("Kick", hot(), dust.items)
+
+    # The glass has had enough, too. (The crack belongs to the lens: it stays when the robot slides away.)
+    rng, lines, hub = random.Random(21), [], Vector((3.3, -0.25, 3.3))
+    rays = [(2 * math.pi * (i + rng.uniform(-0.38, 0.38)) / 11, rng.choice((1.4, 3.0, 5.0, 9.0)) * rng.uniform(0.75, 1.25)) for i in range(11)]
+
+    def way_out(a, r):
+        return hub + Vector((math.cos(a), 0, math.sin(a))) * r
+
+    def split(start, a, long):
+        """A hairline that wanders a little, and forks."""
+        n, at, path = max(3, int(long / 1.1)), start, [start]
+        for _ in range(n):
+            a += rng.uniform(-0.13, 0.13)
+            at = at + Vector((math.cos(a), 0, math.sin(a))) * long / n
+            path.append(at)
+        lines.append((path, 0.008 + 0.0014 * long, 1.0))
+        if long > 2.6:
+            split(path[n * 2 // 3], a + rng.choice((-1, 1)) * rng.uniform(0.35, 0.6), long * 0.34)
+    for a, long in rays:
+        split(hub, a, long)
+    for (a, la), (b, lb) in zip(rays, rays[1:]):
+        if rng.random() < 0.45:
+            r = rng.uniform(0.35, 0.6) * min(la, lb)
+            lines.append(([way_out(a, r), way_out((a + b) / 2, r * 0.99), way_out(b, r * rng.uniform(0.7, 1.35))], 0.008, 0.8))
+    for _ in range(9):
+        a = rng.uniform(0, 2 * math.pi)
+        lines.append(([way_out(a, 0.05), way_out(a, 0.2), way_out(a + 0.3, rng.uniform(0.3, 0.55))], 0.016, 1.0))
+    flaw = rc.ribbons("Crack", [([glass @ p for p in points], w * K, heat) for points, w, heat in lines], hot(((0.30, 0.42, 0.55), (0.55, 0.72, 0.90), (0.85, 0.95, 1.0)), 2.6, "Crack"))
+    home = lens.matrix(162).inverted()
+    moves([flaw], lambda f: [lens.matrix(f) @ home])
+    cue(lambda f: f >= smack + 0.5, flaw)
     return lambda f: track(f, (186, 1.0), (190, 0.0))
+
+
+# MARK: 7. The stage
+
+def picture(name):
+    """One of the app's finished pictures as light, height x width x 4, from the top."""
+    image = bpy.data.images.load(os.path.join(HERE, "..", "..", "Palmkeep", "Resources", "Pictures", name), check_existing=False)
+    w, h = image.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    bpy.data.images.remove(image)
+    px = px.reshape(h, w, 4)[::-1].copy()
+    v = px[..., :3]
+    px[..., :3] = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    return px
+
+
+def sampled(px, x, y):
+    """A picture where these columns and rows cross, in its own pixels. Past its edges it is mirrored."""
+    for axis, at in ((0, y), (1, x)):
+        n = px.shape[axis]
+        low = np.floor(at).astype(int)
+        k = (at - low).astype(np.float32).reshape((-1, 1, 1) if axis == 0 else (1, -1, 1))
+        a, b = ((n - 1) - np.abs((n - 1) - np.abs(i)) for i in (low, low + 1))
+        px = np.take(px, a, axis) * (1 - k) + np.take(px, b, axis) * k
+    return px
+
+
+def through(px, width, height, zoom, middle=(0.66, 0.50)):
+    """A picture as a lens `zoom` times as close shows it."""
+    h, w = px.shape[:2]
+    out = 0
+    for d in (0.25, 0.75):
+        for e in (0.25, 0.75):
+            x, y = ((m + ((np.arange(n) + s) / n - m) / zoom) * size - 0.5 for m, n, s, size in ((middle[0], width, d, w), (middle[1], height, e, h)))
+            out = out + sampled(px, x, y)
+    return out / 4
+
+
+def stage(width, height):
+    """191-216. Out of the black, the menu's own first picture: its lamps come on, embers rise, haze clears, the last step forward.
+    From 212 on it is that picture and nothing else. Gives a function of the frame."""
+    back, front = picture("key-docks.jpg")[..., :3], picture("key-docks-front.png")
+    front[..., :3] *= front[..., 3:]
+    rng = random.Random(6)
+    seeds = np.random.default_rng(3)
+    fog = sum(k * sampled(seeds.random((n, 2 * n, 1), dtype=np.float32), np.linspace(0, 2 * n - 1, 480), np.linspace(0, n - 1, 240)) for n, k in ((5, 0.5), (11, 0.3), (23, 0.2)))
+    small = back[: back.shape[0] // 32 * 32, : back.shape[1] // 32 * 32].reshape(back.shape[0] // 32, 32, back.shape[1] // 32, 32, 3).mean((1, 3))
+    for _ in range(6):                 # light, spread through the haze
+        small = (small + np.roll(small, 1, 0) + np.roll(small, -1, 0) + np.roll(small, 1, 1) + np.roll(small, -1, 1)) / 5
+    embers = [(rng.uniform(0.28, 1.02), rng.uniform(0.25, 1.15), rng.uniform(0.0025, 0.0095), rng.uniform(0, 6.3), rng.choice((0.0007, 0.0009, 0.0012, 0.0022)), rng.uniform(0.4, 1.0)) for _ in range(64)]
+    u, v = (np.arange(width) + 0.5) / width, (np.arange(height) + 0.5) / height
+
+    def shows(f):
+        zoom = track(f, (190.4, 0.945), (210, 1.0, "out"))
+        img = through(back, width, height, zoom)
+        on = track(f, (190.4, 0.0), (199, 1.0, "linear"))                    # the lamps come on first, the dark corners last
+        lamp_ = np.clip(img.max(axis=2, keepdims=True) * 2.2, 0, 1) ** 0.35
+        img = img * smooth_(np.clip((on * 1.9 - (1 - lamp_)) / 0.9, 0, 1))
+        veil = track(f, (192, 0.0), (197, 1.0), (209, 0.0))
+        if veil > 0:
+            glow = sampled(small, u * small.shape[1] - 0.5, v * small.shape[0] - 0.5)
+            cloud = sampled(fog, u * 300 + 6.0 * (f - 191), v * 180 + 1.5 * (f - 191))
+            img = img + glow * np.clip((cloud - 0.36) * 3.2, 0, 1) * 0.75 * veil
+        live = track(f, (191, 0.3), (196, 1.0), (203, 1.0), (211, 0.0))
+        if live > 0:
+            for x, y, up, turn, size, heat in embers:
+                for part in range(4):                                         # while the shutter is open
+                    t = f - 191 + part / 8
+                    a, b = x + 0.006 * math.sin(turn + 0.35 * t), y - up * t
+                    i, j = np.abs(u - a) < 4 * size, np.abs(v - b) * height / width < 4 * size
+                    if i.any() and j.any():
+                        spot = np.exp(-(((u[i] - a) ** 2)[None, :] + (((v[j] - b) * height / width) ** 2)[:, None]) / (2 * size * size))
+                        img[np.ix_(j, i)] += spot[..., None] * np.array((1.0, 0.30, 0.055), dtype=np.float32) * heat * live * 0.55 * (0.0009 / size)
+        near = track(f, (203, 1.0), (209, 0.0)) * on
+        if near > 0:                                                          # what stands closest slides out past us
+            edge = through(front, width, height, track(f, (190.4, 1.0), (210, 1.5, "out")))
+            img = img * (1 - edge[..., 3:] * near) + edge[..., :3] * near
+        return img
+    return shows
+
+
+def smooth_(k):
+    return k * k * (3 - 2 * k)
 
 
 # MARK: Developing
@@ -1117,6 +1471,14 @@ SHOTS = {1: wakes, 2: step_out, 3: so_many, 4: charge, 5: above, 6: flick}
 
 def shoot(folder, shot, first, last, step, quality):
     start = time.time()
+    if shot == 7:
+        shows = stage(QUALITY[quality][0], QUALITY[quality][0] * SIZE[1] // SIZE[0])
+        for f in range(first, last + 1, step):
+            img = np.clip(shows(f), 0, 1)
+            rc.save(os.path.join(folder, "out" if quality == "final" else "look", "shot7" if quality == "final" else quality, f"{f:04d}.jpg"),
+                    np.where(img <= 0.0031308, img * 12.92, 1.055 * img ** (1 / 2.4) - 0.055), quality=95)
+            print(f"FRAME {f}: {time.time() - start:.0f} s, {time.time() - start:.0f} s with developing")
+        return
     rk.fresh(SIZE)
     MOVERS.clear()
     LIVE.clear()
@@ -1126,6 +1488,7 @@ def shoot(folder, shot, first, last, step, quality):
     key_all(*REEL[shot])
     print(f"BUILT shot {shot}, {len(bpy.data.objects)} things, {time.time() - start:.0f} s")
     width, samples = QUALITY[quality]
+    samples = min(samples, FEWER.get(shot, samples))
     place = os.path.join(folder, "out", f"shot{shot}") if quality == "final" else os.path.join(folder, "look", quality)
     for f in range(first, last + 1, step):
         start = time.time()
@@ -1144,6 +1507,9 @@ def main():
     for shot in (int(n) for n in os.environ.get("SHOT", "1").split(",")):
         a, b = REEL[shot]
         shoot(folder, shot, int(os.environ.get("FROM", a)), int(os.environ.get("TO", b)), int(os.environ.get("STEP", 1)), quality)
+    if quality == "final":
+        with open(os.path.join(folder, "out", "beats.json"), "w") as f:
+            json.dump(BEATS, f, indent=1)
     print("FILM_DONE")
 
 

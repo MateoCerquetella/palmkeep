@@ -30,7 +30,7 @@ BEATS = {
     "boots": [38, 43, 47, 52],
     "rows": [71, 72, 74, 76, 78, 80, 82, 84], "overlord": 90,
     "charge": 97, "muzzle": [99, 103, 105], "freeze": 111, "thaw": 118, "folds": 121,
-    "hush": 133, "shadow": 138, "heads": [141, 143, 146, 149], "gun": 154,
+    "hush": 133, "shadow": 138, "heads": [141, 144, 146, 149], "gun": 154,
     "flick": 167, "smack": 177, "slide": 184, "black": 190,
     "stage": 191, "title": 198,
 }
