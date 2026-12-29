@@ -195,7 +195,8 @@ extension GameController {
         }
         if let t = c.target {
             let d = c.distance(to: t)
-            if d <= c.stats.range {
+            // Right at the edge of its reach it would walk and swing in turns, a frame of each.
+            if d <= c.stats.range + (c.state == .attacking ? Tuning.holdOn : 0) {
                 face(c, toward: t.position)
                 setState(c, .attacking)
                 if c.cooldown <= 0 {
@@ -232,7 +233,7 @@ extension GameController {
             let score = d + (other.isStructure && !c.stats.buildingsOnly ? 0.02 : 0)
             if score < bestD { bestD = score; best = other }
         }
-        if let keep, c.distance(to: keep) <= c.stats.range * 1.05 {
+        if let keep, c.distance(to: keep) <= c.stats.range + Tuning.holdOn {
             c.target = keep
             return
         }

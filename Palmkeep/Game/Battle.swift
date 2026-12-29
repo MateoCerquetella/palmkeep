@@ -150,6 +150,8 @@ enum Tuning {
     static let gravity: Float = 2.4
     /// A blow worth this much of a robot's health finishes it in pieces; a smaller one leaves a body.
     static let blownShare: Float = 0.6
+    /// A robot in a fight takes this much more distance (metres) before it walks after its target again.
+    static let holdOn: Float = 0.006
 
     static let boardScaleRange: ClosedRange<Float> = 0.5...2.2
 
