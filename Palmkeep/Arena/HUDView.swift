@@ -404,13 +404,9 @@ struct TrayCard: View {
     var body: some View {
         if let card = slot == nil ? game.nextCard : game.hand[slot!] {
             let short = slot == nil ? 0 : Double(max(0, card.cost - game.energyWhole)) / Double(card.cost)
-            CardFace(card: card, level: game.progress.level(of: card), picked: slot != nil && game.activeSlot == slot, type: 1.3, short: short,
-                     width: Self.width, height: Self.height)
-                .overlay(alignment: .topTrailing) {
-                    if slot == nil {
-                        Text("NEXT").font(Look.font(24, .bold)).foregroundStyle(.white).padding(.top, 10).padding(.trailing, 12)
-                    }
-                }
+            // The next one is a smaller card: its picture, a bigger price and the word.
+            CardFace(card: card, level: game.progress.level(of: card), picked: slot != nil && game.activeSlot == slot, type: slot == nil ? 1.8 : 1.3,
+                     short: short, caption: slot == nil ? "NEXT" : nil, width: Self.width, height: Self.height)
                 .animation(.easeOut(duration: 0.3), value: short)
                 .allowsHitTesting(false)
         }

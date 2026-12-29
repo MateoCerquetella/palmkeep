@@ -104,6 +104,8 @@ struct CardFace: View {
     var type: CGFloat = 1
     /// The share of its cost you haven't got yet: that much of it is in the shade.
     var short: Double = 0
+    /// A word in place of its name and level.
+    var caption: String?
     let width: CGFloat
     let height: CGFloat
 
@@ -124,12 +126,18 @@ struct CardFace: View {
             .frame(width: width, height: height)
             .saturation(level == 0 ? 0 : short > 0 ? 0.45 : 1)
             .opacity(level > 0 ? 1 : 0.4)
-            Menu.ink.opacity(0.64).frame(width: width, height: height * short)
+            VStack(spacing: 0) {
+                Menu.ink.opacity(0.5).frame(height: height * short)
+                LinearGradient(colors: [Menu.ink.opacity(0.5), Menu.ink.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: short > 0 ? 30 : 0)
+            }
+            .frame(width: width)
             LinearGradient(stops: [.init(color: Menu.ink.opacity(0), location: 0.52), .init(color: Menu.ink.opacity(0.86), location: 0.8),
                                    .init(color: Menu.ink.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: (small ? 4 : 6) * type) {
-                Text(card.title()).font(Look.font((small ? 14 : 18) * type, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
-                if level > 0 {
+                Text(caption ?? card.title()).font(Look.font((small ? 14 : 18) * type, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
+                if caption != nil {
+                    EmptyView()
+                } else if level > 0 {
                     LevelPips(card: card, level: level, width: (small ? 9 : 15) * type)
                 } else {
                     Image(systemName: "lock.fill").font(.system(size: small ? 11 : 14, weight: .bold)).foregroundStyle(Menu.soft)
@@ -156,7 +164,7 @@ struct CardFace: View {
         }
         .frame(width: width, height: height)
         .clipShape(Cut(corner: corner))
-        .overlay { if picked { Cut(corner: corner).stroke(Color.white, lineWidth: 3) } }
+        .overlay { Cut(corner: corner).stroke(Color.white.opacity(picked ? 1 : 0.18), lineWidth: picked ? 3 : 1) }
         .contentShape(Cut(corner: corner))
     }
 }
