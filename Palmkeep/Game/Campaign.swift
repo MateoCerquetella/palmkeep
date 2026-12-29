@@ -33,10 +33,6 @@ struct Level: Identifiable {
     /// every level, from 1 on the first to 1.6 on the last, so flicks get harder as evenly as the
     /// rest of the fight does.
     var grip: Float { 1 + 0.055 * Float(id - 1) }
-    /// The grip in a word, for the brief.
-    static func gripName(_ grip: Float) -> String {
-        grip < 1.12 ? "Loose" : grip < 1.3 ? "Firm" : grip < 1.48 ? "Strong" : "Iron"
-    }
     var districtName: String { Campaign.districts[district] }
     var challenge: Challenge { Campaign.challenge(for: id) }
 }

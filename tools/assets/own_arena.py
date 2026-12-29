@@ -8,7 +8,7 @@ middle, the enemy's end at the top.
     ONLY=heights,rim SIZE=1024 blender -b --factory-startup --python tools/assets/own_arena.py -- <folder>
 
 writes <folder>/tex/deck_*.jpg and <folder>/out/BoardRim.usdz. With LOOK=<folder> it also lays each of those floors out as a
-whole board on a table, robots and all, and takes its picture from the player's chair (SCENES, below).
+whole board on a table, robots and all, and takes its picture from the player's chair (FIGHT and VIEWS, below).
 
 Millimetres and Blender's axes: x to the right, y away from you (the enemy's end is +y), z up from the top of the deck.
 """
@@ -218,9 +218,9 @@ def landing(s):
             s.slab(petal, "satin", holes=[field], angle=45 * k)
             s.slab(field, "grip", top=-0.12, gap=0.7, edge=0.4, kind=0, pitch=3.1, angle=45 * k + 90)
         else:
-            s.slab(petal, "pale", angle=45 * k, groove=4.6)
+            s.slab(petal, "pale", angle=45 * k, groove=6.5)
             for side in (-1, 1):
-                s.screw(*spot(k, r2 - 9.5, side * 28.5), 1.3, turn=11 * k)
+                s.screw(*spot(k, r2 - 11.5, side * 25.5), 1.3, turn=11 * k)
     s.slab(eight(r1), "inlay", top=-0.05, gap=0.9, edge=0.3, holes=[eight(r2 + 0.45)])
     s.slab(eight(r3), "inlay", top=-0.05, gap=0.9, edge=0.3, holes=[eight(r3 - 2.6)])
     s.slab(eight(r3 - 3.0), "anodised", holes=[eight(13.0)] + [s.pane(*spot(k, 22.5), 11, 4.2, 45 * k + 90, 1.0) for k in range(8)], angle=0)
@@ -247,7 +247,7 @@ def landing(s):
     near, far, top, bottom = middle - e, middle + e, middle - r0, middle + r0
     hole = s.fins(0, -(55.4 + top) / 2, 62, 8)
     s.slab([(-e, -55.4), (e, -55.4), (e, -top), (-e, -top)], "satin", holes=[hole], angle=0)
-    s.slab([(-e, -bottom), (e, -bottom), (e, -380), (-e, -380)], "satin", angle=0, groove=5.2)
+    s.slab([(-e, -bottom), (e, -bottom), (e, -380), (-e, -380)], "satin", angle=0, groove=8.0)
     for m in (1, -1):
         def plate(points, paint, holes=(), angle=0.0, **what):
             s.slab([(m * x, -v) for x, v in points], paint, holes=holes, angle=m * angle, **what)
@@ -257,7 +257,7 @@ def landing(s):
         hole = s.fins(m * 97, -99, 60, 11, m * -45)
         plate([(e, 55.4), (cut, 55.4), (r0, near), (e, top)], "satin", [hole], -45)
         hole = s.cover(m * 111, -307, 56, 26, m * 45)
-        plate([(e, bottom), (r0, far), (380 - far + r0, 380), (e, 380)], "satin", [hole], angle=45, groove=5.2)
+        plate([(e, bottom), (r0, far), (380 - far + r0, 380), (e, 380)], "satin", [hole], angle=45, groove=8.0)
         s.screws([(m * x, -v) for x, v in ((e, bottom), (r0, far), (360 - far + r0, 360), (e, 360))], 8.5)
         wing = 186.0
         hole = s.pane(m * 175, -middle, 118, 7.0, 90)
@@ -265,13 +265,13 @@ def landing(s):
         for v in (near + 8, far - 8):
             s.screw(m * (r0 + 7.5), -v, 1.4, turn=v)
         hole = s.cover(m * 252, -99, 48, 26, 90 + 90 * m)
-        plate([(wing, near + r0 - wing), (cut, 55.4), (290, 55.4), (290, 178), (wing, 178)], "satin", [hole], angle=0, groove=5.2)
+        plate([(wing, near + r0 - wing), (cut, 55.4), (290, 55.4), (290, 178), (wing, 178)], "satin", [hole], angle=0, groove=8.0)
         field = [(202, 194), (274, 194), (274, 304), (256, 322), (220, 322), (202, 304)]
         plate([(wing, 178), (290, 178), (290, 380), (380 - far + r0, 380), (wing, far - r0 + wing)], "satin", [[(m * x, -v) for x, v in field]], 90)
         plate(field, "grip", top=-0.12, gap=0.7, edge=0.4, kind=1, pitch=4.6, angle=45)
         hole = s.fins(m * 325, -152, 96, 14, 90)
         plate([(290, 55.4), (380, 55.4), (380, 250), (290, 250)], "satin", [hole], 90)
-        plate([(290, 250), (380, 250), (380, 380), (290, 380)], "pale", angle=0, groove=5.2)
+        plate([(290, 250), (380, 250), (380, 380), (290, 380)], "pale", angle=0, groove=8.0)
         for x, v in ((298, 64), (298, 241), (298, 259), (282, 64), (282, 170), (194, 170), (194, 186), (282, 186)):
             s.screw(m * x, -v, 1.4, turn=x + v)
 
@@ -286,9 +286,9 @@ def docks():
     # What's let into which plate: (row, plate): [(what, x and y from the plate's middle, turn)].
     pair = [(socket, -48, 0, 0), (socket, 48, 0, 0)]
     fittings = {(0, 1): [(treadplate, 0, 0, 0)], (0, 3): [(grate, 0, 18, 0)], (0, 0): pair,
-                (1, 1): pair, (1, 3): [(hatch, 0, 0, 0)], (1, 5): pair,
+                (1, 1): pair, (1, 3): [(hatch, 0, 0, 0)],
                 (2, 0): pair, (2, 1): [(grate, 4, 0, 90)], (2, 3): pair,
-                (3, 0): pair, (3, 2): pair, (3, 3): [(treadplate, 0, 0, 0)], (3, 4): pair,
+                (3, 2): pair, (3, 3): [(treadplate, 0, 0, 0)], (3, 4): pair,
                 (4, 1): [(hatch, 0, 0, 180)], (4, 3): pair, (4, 4): [(grate, 0, -16, 0)],
                 (5, 1): pair, (5, 3): [(grate, 0, -8, 0)], (5, 4): [(treadplate, 0, 0, 0)]}
     for j, xs in enumerate(rows):
@@ -350,12 +350,12 @@ def hatch(s, x, y, turn):
     """A way down: a cover with a rim, two hinges, two catches and a handle let into it."""
     hole = cornered(x, y, 78, 62, 9, turn)
     s.slab(cornered(x, y, 90, 74, 11, turn), "worn", top=0.18, thick=0.7, gap=0, edge=0.3, holes=[hole])
-    grip = cornered(x, y - 17 * math.cos(math.radians(turn)), 19, 7.5, 3, turn)
+    grip = cornered(x, y - 13 * math.cos(math.radians(turn)), 19, 7.5, 3, turn)
     panel = cornered(x, y, 58, 42, 6, turn)
     s.slab(hole, "patch", top=0.36, thick=1.2, gap=1.5, edge=0.5, holes=[panel], angle=turn)
     s.slab(panel, "patch", top=0.05, thick=1.0, gap=0.0, edge=0.25, holes=[grip], angle=turn)
     with s.at(x, y, 0, yaw=turn):
-        with s.at(0, -17, -1.0):
+        with s.at(0, -13, -1.0):
             s.box(20, 2.0, 0.85, "worn", bevel=0.5)
         for u in (-22, 22):
             with s.at(u, 33, 0.1):
@@ -385,15 +385,20 @@ def core():
         return ccw(out)
 
     def spot(r, a, side=0.0):
-        c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
-        return r * c - side * d, r * d + side * c
+        """A place on a ring: side mm along it from the angle a."""
+        a = math.radians(a) + side / r
+        return r * math.cos(a), r * math.sin(a)
 
     def big_bolt(r, a, size=3.3, top=0.0, side=0.0):
-        with s.at(*spot(r, a, side), top):
-            s.prism(18, size * 1.75, 0.02, "pit", bevel=0)
-            s.prism(18, size * 1.5, 0.08, "rail", bevel=0.08)
-            with s.at(z=0.08):
-                s.prism(6, size, 0.20, "bolt", bevel=0.2, turn=a * 7 % 60)
+        """A bolt sunk into a plate, washer and all. Gives the bore, for the plate round it."""
+        x, y = spot(r, a, side)
+        with s.at(x, y, top - 1.3):
+            s.prism(20, size * 1.62, 0.42, "rail", bevel=0.15)
+            with s.at(z=0.42):
+                s.prism(6, size * 1.12, 0.82, "bolt", bevel=0.32, turn=a * 7 % 60)
+                with s.at(z=0.82):
+                    s.prism(16, size * 0.55, 0.04, "rail", bevel=0)
+        return ring_of(x, y, size * 1.9, 24)
     duct = 9.0  # half a duct's width, frame and all
     for k in range(6):
         way, a = 30 + 60 * k, 30 + 60 * k
@@ -403,20 +408,18 @@ def core():
                 d0, d1 = duct if i == 0 else 0, duct if i == len(cuts) - 2 else 0
                 loop, mid = sector(r0, r1, a0, a1, d0, d1), (a0 + a1) / 2
                 if ring == 0:  # the innermost: thick blocks
-                    s.slab(loop, "armour", top=0.30, gap=1.6, edge=1.1, angle=mid + 90, groove=4.0)
-                    for side in (-1, 1):
-                        big_bolt(84, mid, 3.0, 0.30, side * 9.5 + (3.4 if d0 else -3.4))
+                    bores = [big_bolt(84, mid, 3.0, 0.30, side * 8.4 + (4.5 if d0 else -4.5)) for side in (-1, 1)]
+                    s.slab(loop, "armour", top=0.30, thick=2.2, gap=1.6, edge=1.1, angle=mid + 90, holes=bores)
                 elif ring == 1:  # wedges with a raised plate
                     inner = sector(r0 + 9, r1 - 20, a0, a1, duct + 10, duct + 10)
                     slot = sector(r1 - 13.5, r1 - 7, a0 + 12, a1 - 12)
                     s.slab(loop, "scorched", gap=1.6, edge=0.9, holes=[inner, slot], angle=mid + 90)
-                    s.slab(inner, "armour", top=0.30, gap=1.6, edge=1.0, angle=mid + 90, groove=5.0)
+                    bores = [big_bolt(r, mid, 2.5, 0.30, side * (r * math.radians(30) - duct - 20)) for r in (r0 + 18, r1 - 29) for side in (-1, 1)]
+                    s.slab(inner, "armour", top=0.30, thick=2.2, gap=1.6, edge=1.0, angle=mid + 90, holes=bores)
                     n = 22
                     for j in range(n):  # blades in the slot
                         with s.at(*spot(r1 - 10.25, a0 + 12 + 36 * (j + 0.5) / n), -1.8, yaw=a0 + 12 + 36 * (j + 0.5) / n):
                             s.box(7.4, 1.7, 1.5, "fin", bevel=0.3)
-                    for r, side in ((r0 + 17, 1), (r0 + 17, -1), (r1 - 28, 1), (r1 - 28, -1)):
-                        big_bolt(r, mid, 2.5, 0.30, side * (r * math.sin(math.radians(30)) - duct - 20.5))
                 elif ring == 2:
                     if (k + i) % 3 == 0:  # cooling ribs
                         field = sector(r0 + 13, r1 - 13, a0, a1, d0 + 13, d1 + 13)
@@ -425,21 +428,21 @@ def core():
                     elif (k + i) % 3 == 1:
                         s.slab(loop, "scorched", gap=1.6, edge=0.8, angle=mid + 90, groove=6.0)
                     else:
-                        hole = s.cover(*spot(218, mid), 62, 30, mid + 90, "scorched", 5)
+                        hole = s.cover(*spot(218, mid), 62, 30, mid + 90, "armour", 5)
                         s.slab(loop, "scorched", gap=1.6, edge=0.8, angle=mid + 90, holes=[hole])
                     for r in (r0 + 7.5, r1 - 7.5):
                         for side in (-1, 1):
-                            s.screw(*spot(r, mid, side * (r * math.sin(math.radians(15)) - (12 if (side < 0 and d0) or (side > 0 and d1) else 7) - (3 if d0 or d1 else 0))), 1.7, turn=r)
+                            s.screw(*spot(r, mid, side * (r * math.radians(15) - (12 if (side < 0 and d0) or (side > 0 and d1) else 7) - (3 if d0 or d1 else 0))), 1.7, turn=r)
                 else:
                     holes = []
                     if ring == 3 and i != 1:  # louvres, lying along the ring
                         for r in (r0 + 34, r0 + 42, r0 + 50):
                             holes.append(sector(r, r + 3.6, mid - 5.2, mid + 5.2))
-                    s.slab(loop, "scorched" if ring == 3 else "ribbed", gap=1.6, edge=0.8, angle=mid + 90, holes=holes, kind=9, groove=0 if ring == 3 else 7.0)
                     if ring == 3 and i == 1:
-                        for side in (-1, 1):
-                            big_bolt(r0 + 11, mid, 2.3, 0, side * 41)
-                            big_bolt(r1 - 11, mid, 2.3, 0, side * 50)
+                        holes = [big_bolt(r, mid, 2.3, 0, side * v) for r, v in ((r0 + 12, 36), (r1 - 12, 47)) for side in (-1, 1)]
+                    # Bronze where it's bolted down, burnt steel beside it, and the other way about in the board's corners.
+                    paint = ("armour" if i == 1 else "scorched") if ring == 3 else ("scorched" if i == 1 else "ribbed")
+                    s.slab(loop, paint, gap=1.6, edge=0.8, angle=mid + 90, holes=holes, kind=9, groove=7.0 if ring == 4 or i == 1 else 0)
         # The duct: rails, grates and covers by turns, and what runs under them.
         with s.at(yaw=way), s.being(way=way):
             for v in (-6.9, 6.9):
@@ -489,7 +492,7 @@ def measure(name, deck, size, folder):
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
-        e.smooth = not e.is_manifold or math.degrees(e.calc_face_angle(0)) < 50
+        e.smooth = not e.is_manifold or math.degrees(e.calc_face_angle(0)) < 40  # a chamfer stays crisp, its plate flat
     bmesh.ops.scale(bm, verts=bm.verts[:], vec=(MM, MM, MM))
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -580,7 +583,7 @@ def eased(section, paints, bevel):
 
 
 class Metal(Shape):
-    def sweep(self, section, path, paint, bevel=0.3, segments=1, square=True):
+    def sweep(self, section, path, paint, bevel=0.3, segments=1, square=True, ends="black"):
         """A cross-section [(outward, up)] drawn along path, which gives the corners of the way for a distance outward. Its
         convex edges get a bevel. square: the two ends stay as cut, to meet the next piece."""
         paints = [paint] * len(section) if isinstance(paint, str) else paint
@@ -598,16 +601,25 @@ class Metal(Shape):
                 f = t.faces.new((vs[i][j], vs[k][j], vs[k][j + 1], vs[i][j + 1]))
                 f[paint_l], f[wear_l] = code(paints[i]), worn[i]
         for j in (0, m - 1):
-            t.faces.new([vs[i][j] for i in range(n)])[paint_l] = code("black" if square else paints[0])
+            t.faces.new([vs[i][j] for i in range(n)])[paint_l] = code(ends if square else paints[0])
         bmesh.ops.recalc_face_normals(t, faces=t.faces[:])
         t.normal_update()
         if bevel > 0 and not square:
-            edges = [e for e in t.edges if e.is_manifold and e.is_convex and math.degrees(e.calc_face_angle(0)) > 20]
+            edges = [e for e in t.edges if e.is_manifold and e.is_convex and math.degrees(e.calc_face_angle(0)) > 20
+                     and (m > 2 or not all(v.co.y > -0.4 and v.co.z < 0.1 for v in e.verts))]  # (on a straight piece those face the board's side)
             made = bmesh.ops.bevel(t, geom=edges, offset=bevel, offset_type="OFFSET", segments=segments, profile=0.7,
                                    affect="EDGES", clamp_overlap=True, material=-1, loop_slide=True)
             for f in made["faces"]:
                 f[wear_l] = 1
         self.take(t, paint_l, wear_l, 1.0, True)
+
+    def lamp(self, length, wide=1.3, paint="light", bed=((-1.6, 0), (1.3, 0), (2.6, 0.5), (1.3, 1), (-1.6, 1))):
+        """A lamp let into the metal, lying on the current plane: the glass and its black bed. bed: its corners, how far past the
+        glass's ends (mm, minus: the left one) and how far across (0 to 1)."""
+        deep = wide + 1.4
+        self.extrude([(x + math.copysign(length / 2, x), (y - 0.5) * deep) for x, y in bed], 0.06, "black", bevel=0)
+        with self.at(z=0.05):
+            self.box(length, wide, 0.16, paint, bevel=0)
 
     def cap_screw(self, r=2.2, h=0.7, n=16):
         """A socket screw in its counterbore, standing on the current plane."""
@@ -619,15 +631,16 @@ class Metal(Shape):
 
 # The rim's cross-section: (outward from the play area's edge, up from the deck), and the paint from there to the next.
 SECTION = [((0.0, -12.0), "black"), ((13.4, -12.0), "gun"), ((16.0, -9.6), "gun"), ((16.0, -7.5), "black"), ((14.9, -7.0), "black"),
-           ((14.9, -5.8), "black"), ((16.0, -5.3), "gun"), ((16.0, -1.7), "gun"), ((11.3, 3.0), "gun"), ((9.0, 3.0), "black"), ((8.7, 2.55), "black"),
-           ((8.2, 2.55), "black"), ((7.9, 3.0), "gun"), ((4.9, 3.0), "gun"), ((4.4, 2.5), "black"), ((4.4, 1.2), "black"), ((2.1, 1.2), "black"),
-           ((2.1, 2.1), "gun"), ((1.1, 2.1), "gun"), ((0.0, 1.0), "black")]
-LAMP = [(2.6, 1.1), (3.9, 1.1), (3.9, 1.7), (3.55, 2.05), (2.95, 2.05), (2.6, 1.7)]
+           ((14.9, -5.8), "black"), ((16.0, -5.3), "gun"), ((16.0, -1.7), "gun"), ((11.45, 2.85), "gun"), ((8.9, 2.85), "black"), ((8.65, 2.45), "black"),
+           ((8.35, 2.45), "black"), ((8.1, 2.85), "gun"), ((5.0, 2.85), "gun"), ((4.7, 2.5), "black"), ((4.7, 1.4), "black"), ((4.1, 1.4), "black"),
+           ((4.1, 2.0), "gun"), ((1.1, 2.0), "gun"), ((0.0, 0.9), "black")]
+# No light in it. Lit all along, in dashes, or even with a few lamps on it, it draws the board's outline in neon from where the
+# player sits: the lamps are on the corners and the latches, with plain metal between those.
 CUT = 0.75  # how much of its distance outward the corner loses, each way: the corner's own 45 degrees
 
 
-def straight(half):
-    return lambda o: [(half, -o), (-half, -o)]
+def straight(half, at=0.0):
+    return lambda o: [(at + half, -o), (at - half, -o)]
 
 
 def round_corner(reach, slant=0.0, start=0.0):
@@ -643,7 +656,6 @@ def rim():
     outline, paints = [p for p, _ in SECTION], [c for _, c in SECTION]
     with s.child("RimBar", (0, 0, 0)):
         s.sweep(outline, straight(50), paints)
-        s.sweep(LAMP, straight(50), "light", bevel=0)
     with s.child("RimCorner", (0, 160, 0)), s.at(y=160):
         rim_corner(s, outline, paints)
     with s.child("RimBlock", (0, 260, 0)), s.at(y=260):
@@ -689,40 +701,38 @@ def on_chamfer(s, along=0.0, up=0.0):
 def rim_corner(s, outline, paints):
     """The corner people look at: the bar turning through 45 degrees, clasped by a heavy machined cap."""
     s.sweep(outline, round_corner(44), paints)
-    s.sweep(LAMP, round_corner(44), "light", bevel=0)
     # A dark collar, and the cap over it.
     s.sweep([(6.4, -10.3), (14.2, -10.3), (16.5, -8.3), (16.5, -1.5), (11.5, 3.5), (6.4, 3.5), (5.6, 2.9), (5.6, 0.6)],
             round_corner(33.4, 0.7, 5.6), "dark", bevel=0.45, square=False)
-    s.sweep([(6.0, -10.7), (14.6, -10.7), (17.0, -8.6), (17.0, -1.3), (11.7, 4.0), (6.0, 4.0), (5.3, 3.3), (5.3, 0.6)],
+    s.sweep([(6.0, -10.7), (14.4, -10.7), (16.8, -8.6), (16.8, -1.1), (11.7, 4.0), (6.0, 4.0), (5.3, 3.3), (5.3, 0.6)],
             round_corner(29, 0.7, 5.3), "titan", bevel=0.65, segments=2, square=False)
     with s.at(5.55, -5.55, 4.0):
         s.cap_screw(2.1, 0.5)
     q = math.sqrt(0.5)
-    # A light on the corner's own chamfer: it runs from (17.0, -1.3) to (11.7, 4.0) in the section.
+    # A light on the corner's own chamfer: it runs from (16.8, -1.1) to (11.7, 4.0) in the section.
     out = 1 - CUT / 2
-    up = Vector((-5.3 * out, 5.3 * out, 5.3)).normalized()
-    with s.at(14.35 * out, -14.35 * out, 1.35), s.frame((q, q, 0), up, Vector((q, q, 0)).cross(up)):
+    up = Vector((-5.1 * out, 5.1 * out, 5.1)).normalized()
+    with s.at(14.25 * out, -14.25 * out, 1.45), s.frame((q, q, 0), up, Vector((q, q, 0)).cross(up)):
         s.extrude([(-6.1, -1.0), (-5.0, -1.9), (5.0, -1.9), (6.1, -1.0), (5.2, 1.9), (-5.2, 1.9)], 0.12, "black", bevel=0)
         with s.at(z=0.1):
             s.box(8.6, 1.4, 0.26, "light", bevel=0)
     for flip in (False, True):
         # One arm; the other is the same, folded over the diagonal.
         with s.frame(*(((0, -1, 0), (-1, 0, 0), (0, 0, 1)) if flip else ((1, 0, 0), (0, 1, 0), (0, 0, 1)))):
-            with s.at(-9.4, -8.6, 4.0):  # the side's colour, let into the top
-                s.extrude([(-9.0, -1.35), (7.4, -1.35), (8.8, 0.05), (7.4, 1.45), (-9.0, 1.45)], 0.09, "black", bevel=0)
-                with s.at(-0.4, 0.05, 0.07):
-                    s.box(14.4, 1.3, 0.2, "accent", bevel=0)
+            with s.at(-12.2, -8.6, 4.0):  # a lamp in the top of the cap
+                s.lamp(6.4)
             with s.at(-22.2, -8.6, 4.0):
                 s.cap_screw(1.25, 0.3, 10)
-            place, plane = on_chamfer(s, -6.6)  # a slot milled into the chamfer
-            with place, plane:
-                s.box(11.5, 1.5, 0.05, "black", bevel=0)
+            for up in (-1.0, 1.0):  # two lines milled along the chamfer
+                place, plane = on_chamfer(s, -7.4, up)
+                with place, plane:
+                    s.box(13.0, 0.4, 0.05, "black", bevel=0)
             place, plane = on_chamfer(s, -34.4)  # louvres in the bar beside it
             with place, plane, s.at(z=-0.68):
                 for i in range(3):
                     with s.at(-3.2 * i):
                         s.box(1.5, 4.4, 0.1, "black", bevel=0)
-            with s.at(-10, -17.0, -5.1), s.frame(*FRONT):  # a socket in the outer wall
+            with s.at(-10, -16.8, -5.1), s.frame(*FRONT):  # a socket in the outer wall
                 s.box(9.0, 3.1, 0.07, "black", bevel=0)
                 with s.at(z=0.05):
                     s.box(7.0, 0.8, 0.12, "steel", bevel=0)
@@ -757,32 +767,37 @@ def rim_mid(s):
         with s.at(side * 14.7):
             s.sweep(SHELL, straight(7.3), "gun", bevel=0.7, square=False)
             with s.at(0, -6.3, 4.0):
-                s.cap_screw(2.2, 0.45, 12)
+                s.prism(12, 3.0, 0.06, "black", bevel=0)
+                s.prism(6, 2.2, 0.5, "steel", bevel=0.25)
     r = 6.35
     with s.at(0, 0.3, -2.4), s.frame(*FRONT):
-        s.lathe([(r - 0.5, 0), (r, 0.5), (r, 4.9), (5.5, 5.0), (5.5, 5.6), (r, 5.7), (r, 11.4), (5.5, 11.5), (5.5, 12.1), (r, 12.2), (r, 16.4), (r - 0.6, 17.0)], 16,
+        s.lathe([(r - 0.5, 0), (r, 0.5), (r, 4.9), (5.5, 5.0), (5.5, 5.6), (r, 5.7), (r, 11.4), (5.5, 11.5), (5.5, 12.1), (r, 12.2), (r, 16.4), (r - 0.6, 16.9)], 12,
                 ["titan", "titan", "black", "black", "black", "titan", "black", "black", "black", "titan", "titan"], bevel=0)
-        with s.at(z=17.0):
+        with s.at(z=16.9):
             s.prism(12, 4.2, 0.05, "black", bevel=0)
             s.prism(6, 3.3, 0.3, "steel", bevel=0.15)
 
 
 def mid_seam(s):
-    """The front line: a channel across the board with a light in its floor."""
+    """The front line: a channel across the board with a steel strip in it, and five lamps in that, high enough to be seen over
+    the channel's near lip from a chair."""
     s.sweep([(-6.0, -5.0), (6.0, -5.0), (6.0, 0.0), (5.0, 0.0), (3.5, -1.5), (3.2, -4.4), (-3.2, -4.4), (-3.5, -1.5), (-5.0, 0.0), (-6.0, 0.0)],
             straight(50), ["black", "black", "gun", "gun", "black", "black", "black", "gun", "gun", "black"], bevel=0.25)
-    s.sweep([(-1.0, -4.5), (1.0, -4.5), (1.0, -3.9), (0.5, -3.4), (-0.5, -3.4), (-1.0, -3.9)], straight(50), "gold", bevel=0)
+    s.sweep([(-2.7, -4.5), (2.7, -4.5), (2.1, -1.9), (-2.1, -1.9)], straight(50), "gun", bevel=0)
+    for i in range(5):
+        with s.at((i - 2) * 20, 0, -1.9):  # (gold: rim() makes it magenta)
+            s.lamp(2.2, 1.5, "gold", ((-0.35, 0), (0.35, 0), (0.35, 1), (-0.35, 1)))
 
 
 # MARK: The whole board, from the chair
 
 CYAN, RED = (0.20, 0.90, 1.00), (1.00, 0.24, 0.32)                  # Palette.cyan and .red
 COOL, WARM = (0.80, 0.93, 1.00), (1.00, 0.80, 0.80)                 # Slab.playerTint and .enemyTint
-MODELS = os.path.normpath(os.path.join(HERE, "..", "..", "Palmkeep", "Resources", "Models"))
+MODELS, TEXTURES = (os.path.normpath(os.path.join(HERE, "..", "..", "Palmkeep", "Resources", n)) for n in ("Models", "Textures"))
 
 # Who stands where: (robot or building, side, x and z on a board 480 wide as the game counts them, turn, clip, moment).
 FIGHT = [("Trooper", 1, -62, 118, 8, "attack", 0.1), ("Trooper", 1, -18, 96, -6, "idle", 0.2), ("Trooper", 1, 36, 128, 0, "walk", 0.3),
-         ("Gunbot", -1, 52, -84, 8, "attack", 0.15), ("Gunbot", -1, 96, -112, -4, "idle", 0.0), ("Scrapper", -1, -38, -58, -12, "walk", 0.2),
+         ("Gunbot", -1, 52, -84, 8, "attack", 0.15), ("Gunbot", -1, 96, -112, -4, "idle", 0.0), ("Scrapper", -1, -56, -70, -12, "walk", 0.2),
          ("Scrapper", -1, -92, -96, 6, "taunt", 0.5), ("Drone", -1, 10, -128, 4, "fly", 0.2),
          ("Core", 1, 0, 300, 0, None, 0), ("GunTower", 1, -150, 235, 0, None, 0), ("GunTower", 1, 150, 235, 0, None, 0),
          ("EnemyCore", -1, 0, -300, 0, None, 0), ("EnemyTower", -1, -150, -235, 0, None, 0), ("EnemyTower", -1, 150, -235, 0, None, 0)]
@@ -825,8 +840,32 @@ def in_colours(o, side):
         slot.material = mine
 
 
+def around(x0, x1, y0, y1, hole=None):
+    """A rectangle, as the rectangles left round a hole in its middle (half its width, half its depth)."""
+    a, b = hole or (0, 0)
+    parts = [(x0, x1, y0, -b), (x0, x1, b, y1), (x0, -a, -b, b), (a, x1, -b, b)] if hole else [(x0, x1, y0, y1)]
+    return [p for p in parts if p[1] - p[0] > 0.01 and p[3] - p[2] > 0.01]
+
+
+def as_painted(o):
+    """Shown as its picture is and seen by the eye alone: the light is painted in (Art.unlit)."""
+    for slot in o.material_slots:
+        m = slot.material.copy()
+        colour, tree = principled(m).inputs["Base Color"], m.node_tree
+        lamp = tree.nodes.new("ShaderNodeEmission")
+        if colour.is_linked:
+            tree.links.new(colour.links[0].from_socket, lamp.inputs[0])
+        else:
+            lamp.inputs[0].default_value = colour.default_value
+        tree.links.new(lamp.outputs[0], next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
+        slot.link = "OBJECT"
+        slot.material = m
+    o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = False
+
+
 class Board:
-    """A board on a table, laid out as the game does it (Models.slab), for a picture."""
+    """A board on a table, laid out as the game does it (Models.slab), for a picture. tex: where new floors are; those that
+    aren't there are the game's own."""
 
     def __init__(self, tex, skin, width=480):
         self.tex, self.skin, self.width = tex, skin, width
@@ -845,15 +884,19 @@ class Board:
             in_colours(o, side)
         return o
 
-    def sheet(self, name, x0, x1, y0, y1, z, material, uv):
+    def sheet(self, name, points, z, material, uv=None):
+        """A flat piece with these corners, counter-clockwise. uv: where each lies on its picture (else as a floor's does)."""
         me = bpy.data.meshes.new(name)
-        me.from_pydata([(x * MM, y * MM, z * MM) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [], [(0, 1, 2, 3)])
-        for loop, spot in zip(me.uv_layers.new(name="UVMap").data, uv):
+        me.from_pydata([(x * MM, y * MM, z * MM) for x, y in points], [], [tuple(range(len(points)))])
+        for loop, spot in zip(me.uv_layers.new(name="UVMap").data, uv or [(x / arena_paint.SPAN + 0.5, y / arena_paint.SPAN + 0.5) for x, y in points]):
             loop.uv = spot
         me.materials.append(material)
         o = bpy.data.objects.new(name, me)
         self.home.objects.link(o)
         return o
+
+    def painted(self, skin, part):
+        return next((p for p in (os.path.join(f, f"deck_{skin}_{part}.jpg") for f in (self.tex, TEXTURES)) if os.path.exists(p)), None)
 
     def deck_material(self, skin, tint):
         """Slab.deck."""
@@ -862,14 +905,14 @@ class Board:
         s, b = Nodes(m.node_tree), principled(m)
 
         def picture(part, colour):
-            image = bpy.data.images.load(os.path.join(self.tex, f"deck_{skin}_{part}.jpg"), check_existing=True)
+            image = bpy.data.images.load(self.painted(skin, part), check_existing=True)
             image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
             return s.add("TexImage", image=image, extension="REPEAT")
         m.node_tree.links.new(s.mix(1.0, picture("albedo", True), linear(tint), "MULTIPLY"), b.inputs["Base Color"])
         m.node_tree.links.new(picture("rough", False), b.inputs["Roughness"])
         m.node_tree.links.new(s.add("NormalMap", {"Color": picture("normal", False)}), b.inputs["Normal"])
         b.inputs["Metallic"].default_value = 0.15
-        if os.path.exists(os.path.join(self.tex, f"deck_{skin}_glow.jpg")):
+        if self.painted(skin, "glow"):
             m.node_tree.links.new(picture("glow", True), b.inputs["Emission Color"])
             b.inputs["Emission Strength"].default_value = 1
         return m
@@ -878,27 +921,29 @@ class Board:
         """The slab, its deck and its rim."""
         w, d = self.width, 720.0
         half = {"heights": 28.0}.get(self.skin, 6.0)
+        self.hole = self.depths()
         for sign, tint in ((1, COOL), (-1, WARM)):
-            y0, y1 = sorted((-sign * half, -sign * d / 2))
-            uv = [(x / arena_paint.SPAN + 0.5, y / arena_paint.SPAN + 0.5) for x, y in ((-w / 2, y0), (w / 2, y0), (w / 2, y1), (-w / 2, y1))]
-            self.sheet("Deck", -w / 2, w / 2, y0, y1, 0, self.deck_material(self.skin, tint), uv)
+            points = [(-w / 2, -half), (-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, -half)]
+            if self.skin == "core" and self.hole:  # round the shaft
+                a = math.degrees(math.asin(half / 45))
+                points += [(45 * math.cos(t), 45 * math.sin(t)) for t in (math.radians(-a - (180 - 2 * a) * i / 48) for i in range(49))]
+            self.sheet("Deck", [(sign * x, sign * y) for x, y in points], 0, self.deck_material(self.skin, tint))
         if self.skin == "docks":
             m = self.deck_material("edge", (1, 1, 1))
             for sx in (-1, 1):
-                uv = [(0, 0), (6, 0), (6, 1), (0, 1)]
-                o = self.sheet("Edge", -d / 2, d / 2, -6, 6, 0, m, uv)
+                o = self.sheet("Edge", [(-d / 2, -6), (d / 2, -6), (d / 2, 6), (-d / 2, 6)], 0, m, [(0, 0), (6, 0), (6, 1), (0, 1)])
                 o.matrix_world = Matrix.Translation((sx * (w / 2 - 6) * MM, 0, 0.0003)) @ Matrix.Rotation(sx * math.pi / 2, 4, "Z")
         body = flat_material("Body", (0.006, 0.007, 0.009), roughness=0.42, metallic=0.1)
-        for y0, y1 in ((-d / 2, -half), (half, d / 2)) if self.skin == "heights" else ((-d / 2, d / 2),):
+        for x0, x1, y0, y1 in around(-w / 2, w / 2, -d / 2, d / 2, (w / 2, half) if self.skin == "heights" else self.hole):
             me = bpy.data.meshes.new("Body")
             bm = bmesh.new()
-            bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation((0, (y0 + y1) / 2 * MM, -0.009)) @ Matrix.Diagonal((w * MM, (y1 - y0) * MM, 0.006, 1)))
+            bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(((x0 + x1) / 2 * MM, (y0 + y1) / 2 * MM, -0.009)) @ Matrix.Diagonal(((x1 - x0) * MM, (y1 - y0) * MM, 0.006, 1)))
             bm.to_mesh(me)
             bm.free()
             me.materials.append(body)
             self.home.objects.link(bpy.data.objects.new("Body", me))
-        if self.skin == "heights":  # the gap: night, until there's a city in it
-            self.sheet("Night", -w / 2, w / 2, -half, half, -11.5, flat_material("Night", (0.02, 0.006, 0.035), glow=1.0, roughness=0.9), [(0, 0)] * 4)
+        if self.skin == "heights" and not self.hole:  # the gap: night, until there's a city in it
+            self.sheet("Night", [(-w / 2, -half), (w / 2, -half), (w / 2, half), (-w / 2, half)], -11.5, flat_material("Night", (0.02, 0.006, 0.035), glow=1.0, roughness=0.9))
 
         rim = {o.name: o for o in bpy.data.collections["BoardRim"].objects}
         for o in rim.values():
@@ -922,6 +967,50 @@ class Board:
         if self.skin != "heights":
             piece("MidSeam", 0, 0, 0, 0, w)
 
+    def depths(self):
+        """What lies under the gap or down the shaft (own_depths.py), as Depths.swift lays it out, once it's in the game's
+        files. Gives the hole it needs in the table: half its width and depth."""
+        w = self.width
+        at, turn, wide = Matrix.Translation, Matrix.Rotation(math.pi, 4, "Z"), Matrix.Diagonal((w / 100, 1, 1, 1))
+        if self.skin == "heights":
+            file, hole = "ArenaHeights", (w / 2, 28.0)
+            plan = [("Bridge", at((sx * 0.3125 * w * MM, 0, 0)), False) for sx in (-1, 1)]
+            plan += [("GapLip", at((0, -0.028, 0)) @ wide, False), ("GapLip", at((0, 0.028, 0)) @ turn @ wide, False), ("GapWall", at((0, 0.028, 0)) @ wide, True)]
+        elif self.skin == "core":
+            file, hole = "ArenaCore", (46.0, 46.0)
+            plan = [("ShaftCollar", at((0, 0, 0)), False), ("ReactorHall", at((0, 0, 0)), True), ("ReactorCore", at((0, 0, -0.060)), True)]
+        else:
+            return None
+        if not os.path.exists(os.path.join(MODELS, file + ".usdz")):
+            return None
+        if self.skin == "heights" and os.path.exists(os.path.join(MODELS, "CityBelow.usdz")):
+            for o, m in self.bring("CityBelow"):
+                as_painted(self.put(o, m))
+        for piece, where, painted in plan:
+            for o, m in self.bring(file, piece):
+                o = self.put(o, where @ m)
+                if painted:
+                    as_painted(o)
+        return hole
+
+    def bring(self, name, piece=None):
+        """A model from the game's files, or one piece of it from its own origin: [(object, where)]."""
+        if name not in self.made:
+            before = set(bpy.data.objects)
+            bpy.ops.wm.usd_import(filepath=os.path.join(MODELS, name + ".usdz"))
+            bpy.context.view_layer.update()
+            self.made[name] = [o for o in bpy.data.objects if o not in before]
+            for o in self.made[name]:
+                o.hide_render = True
+        out = []
+        for o in self.made[name]:
+            up = o
+            while piece and up and up.name.split(".")[0] not in (piece, piece + "Mesh"):
+                up = up.parent
+            if o.type == "MESH" and (up or not piece):
+                out.append((o, (Matrix.Translation(-up.matrix_world.translation) if piece else Matrix.Identity(4)) @ o.matrix_world))
+        return out
+
     # Who's on it
 
     def cast(self, name, clip, moment):
@@ -944,13 +1033,7 @@ class Board:
             for o in home.objects:
                 o.hide_render = True
         else:
-            before = set(bpy.data.objects)
-            bpy.ops.wm.usd_import(filepath=os.path.join(MODELS, name + ".usdz"))
-            bpy.context.view_layer.update()
-            new = [o for o in bpy.data.objects if o not in before]
-            self.made[key] = [(o, o.matrix_world.copy()) for o in new if o.type == "MESH"]
-            for o in new:
-                o.hide_render = True
+            self.made[key] = self.bring(name)
         return self.made[key]
 
     @staticmethod
@@ -1017,6 +1100,8 @@ class Board:
         plank = s.math("FLOOR", s.math("DIVIDE", s.math("ADD", y, 7.03), 0.145))
         own = s.add("TexWhiteNoise", {"W": plank}, out="Value", noise_dimensions="1D")
         there = s.add("CombineXYZ", {0: s.math("ADD", x, s.math("MULTIPLY", own, 9.0)), 1: y, 2: s.math("MULTIPLY", own, 3.0)})
+        sway = s.math("MULTIPLY", s.math("SUBTRACT", s.noise(there, 3.2, 2), 0.5), 0.09)  # wood grain wanders
+        there = s.add("CombineXYZ", {0: s.math("ADD", x, s.math("MULTIPLY", own, 9.0)), 1: s.math("ADD", y, sway), 2: s.math("MULTIPLY", own, 3.0)})
         figure = s.noise(there, 7.5, 5, stretch=(0.55, 5.5, 1.0))
         fibre, pore = s.noise(there, 150, 3, stretch=(0.10, 5.0, 1.0)), s.noise(there, 420, 2, stretch=(0.05, 2.6, 1.0))
         wood = s.mix(s.span(figure, 0.34, 0.66), light, dark)
@@ -1026,7 +1111,9 @@ class Board:
         joint = s.math("PINGPONG", s.math("ADD", y, 7.03), 0.0725)
         m.node_tree.links.new(s.mix(s.span(joint, 0.0010, 0.0003), wood, tuple(c * 0.3 for c in dark)), b.inputs["Base Color"])
         m.node_tree.links.new(s.math("ADD", s.math("MULTIPLY", fibre, 0.14), shine - 0.07), b.inputs["Roughness"])
-        self.sheet("Table", -2600, 2600, -1100, 2600, -12.4, m, [(0, 0)] * 4)
+        b.inputs["Specular IOR Level"].default_value = 0.28
+        for x0, x1, y0, y1 in around(-2600, 2600, -1100, 2600, self.hole):
+            self.sheet("Table", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -12.4, m)
 
     def picture(self, path, view, size=(1000, 680), samples=80):
         scene, (eye, aim, lens) = self.scene, VIEWS[view]
@@ -1085,6 +1172,8 @@ def main():
     tex, out = os.path.join(folder, "tex"), os.path.join(folder, "out")
     os.makedirs(out, exist_ok=True)
     floors = [n for n in FLOORS if not only or n in only]
+    if not only or "edge" in only:
+        arena_paint.edge(tex)
     with tempfile.TemporaryDirectory() as work:
         for name in floors:
             keep = os.environ.get("KEEP", work)  # KEEP=<folder>: what was measured, to try paint on
@@ -1094,8 +1183,8 @@ def main():
     if not only or "rim" in only or look:
         rim()
         export("BoardRim", out)
-    if look:
-        pictures(floors, tex, look)
+    if look:  # SHOW=docks,heights: others than the floors just made
+        pictures([n for n in os.environ.get("SHOW", ",".join(floors)).split(",") if n in FLOORS], tex, look)
     print("OWN_ARENA_DONE")
 
 

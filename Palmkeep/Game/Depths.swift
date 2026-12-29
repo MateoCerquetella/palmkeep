@@ -122,7 +122,8 @@ final class Depths {
                        scale: SIMD3<Float>(r, 1, r))
         }
         if let hall = art.flatMap({ Models.piece("ReactorHall", of: $0) }) {
-            Art.unlit(hall)
+            // In the dark round the heart, which is what you're meant to see.
+            Art.unlit(hall, tint: UIColor(red: 0.34, green: 0.25, blue: 0.23, alpha: 1))
             world.addChild(hall)
         } else {
             // A dark well, seen from inside.

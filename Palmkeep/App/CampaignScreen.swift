@@ -41,7 +41,8 @@ struct CampaignScreen: View {
     }
 
     private func backdrop(_ district: Int) -> some View {
-        MenuBackdrop(name: ["key-docks", "key-heights", "key-core"][district]) {
+        let name = ["key-docks", "key-heights", "key-core"][district]
+        return MenuBackdrop(name: name) {
             ZStack {
                 // Dark where the words are, and under the missions.
                 LinearGradient(stops: [.init(color: Menu.ink.opacity(0.94), location: 0), .init(color: Menu.ink.opacity(0.8), location: 0.28),
@@ -51,6 +52,17 @@ struct CampaignScreen: View {
                                        .init(color: Menu.ink.opacity(0), location: 0.6), .init(color: Menu.ink.opacity(0.78), location: 0.8),
                                        .init(color: Menu.ink.opacity(0.95), location: 1)],
                                startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .overlay {
+            // What stands closest to you in the picture floats in front of the window, for real.
+            if let near = Pictures.image(name + "-front") {
+                Image(uiImage: near).resizable().scaledToFill()
+                    .frame(width: Menu.width, height: Menu.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
+                    .offset(z: 46)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .id(district)

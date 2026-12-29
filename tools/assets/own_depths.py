@@ -35,9 +35,10 @@ own_city.add_paints({
 # molten the light of its cooler patches.
 HOT = {
     "heart": ((8.0, 6.2, 3.4), (2.6, 0.80, 0.10)),
-    "melt": ((4.6, 1.9, 0.34), (1.5, 0.30, 0.03)),
-    "ember": ((1.7, 0.42, 0.05), (0.75, 0.10, 0.012)),
-    "lamp": ((3.0, 1.75, 0.60),),
+    "melt": ((3.4, 1.10, 0.16), (1.1, 0.20, 0.02)),
+    "ember": ((1.5, 0.36, 0.04), (0.60, 0.08, 0.01)),
+    "coal": ((0.36, 0.060, 0.008), (0.09, 0.010, 0.002)),
+    "lamp": ((1.9, 0.86, 0.18),),
 }
 own_city.add_paints({k: ((0, 0, 0), 0.0) for k in HOT}, {})
 
@@ -144,18 +145,20 @@ def develop(light, title, quality=88):
     return image
 
 
-def graded(name, layers, where, gains, near=None, dust=None, dusk=(1, 1, 1)):
-    """The finished picture. layers: each lamp's light, and last what glows by itself; where: the place every pixel is
-    at (metres). gains: how bright each lamp makes the tenth of the surfaces it lights best. near: (lamp's height in mm,
-    power), and the first lamp fades even faster with the distance. dust: (colour, how thick above and below, their
-    heights in mm). dusk: a tint for what's dark."""
+def graded(name, layers, where, edge, gains, reach=(), rim=0.0, dust=None, dusk=(1, 1, 1)):
+    """The finished picture. layers: each lamp's light, and last what glows by itself with the light it throws; where:
+    the place every pixel is at (metres); edge: how much it is an edge (0-1). gains: how bright each lamp makes the
+    tenth of the surfaces it lights best. reach: per lamp (height in mm, power) or None: it fades even faster with the
+    distance from that point of the axis. rim: how much brighter an edge is. dust: (colour, how thick above and below,
+    their heights in mm). dusk: a tint for what's dark."""
     there = np.any(where != 0, axis=2)
     light = layers[-1] * gains[-1]
     for i, (layer, gain) in enumerate(zip(layers, gains[:-1])):
-        if near and i == 0:
-            far = np.sqrt(where[:, :, 0] ** 2 + where[:, :, 1] ** 2 + (where[:, :, 2] - near[0] * MM) ** 2)
-            layer = layer * (np.clip(0.1 / np.maximum(far, 0.01), 0, 4) ** near[1])[:, :, None]
+        if i < len(reach) and reach[i]:
+            far = np.sqrt(where[:, :, 0] ** 2 + where[:, :, 1] ** 2 + (where[:, :, 2] - reach[i][0] * MM) ** 2)
+            layer = layer * (np.clip(0.05 / np.maximum(far, 0.01), 0, 1) ** reach[i][1])[:, :, None]
         light = light + layer * gain / max(float(np.percentile(layer[there].mean(1), 90)), 1e-9)
+    light = light * (1 + rim * edge[:, :, None])
     if dust:
         tint, thin, thick, top, bottom = dust
         k = np.clip((top * MM - where[:, :, 2]) / ((top - bottom) * MM), 0, 1)[:, :, None]
@@ -289,13 +292,15 @@ def world(name, shape, texture=2048, ao=9.0, samples=256, turns=1, stretch=1.0, 
     me.materials[0] = places(film)
     where = shoot("EMIT", 1)
     where = np.where(where > 0, where - 0.5, 0)
+    me.materials[0] = edges(film)
+    edge = shoot("EMIT", 16)[:, :, 0]
 
     for o in hidden:
         o.hide_render = False
     scene.world, scene.camera = world_before, eye_before
     scene.render.bake.view_from = "ABOVE_SURFACE"
     bpy.data.worlds.remove(sky)
-    body = printed(name, develop(graded(name, layers, where, **mood), f"{name}_body"))
+    body = printed(name, develop(graded(name, layers, where, edge, **mood), f"{name}_body"))
     for extra in ("paint", "shade", "wear", "node", "curved", "paint_rgb", "paint_wear", "glow_hot", "glow_cool"):
         me.attributes.remove(me.attributes[extra])
     me.materials.clear()
@@ -359,6 +364,20 @@ def places(film):
     return aimed(m, film)
 
 
+def edges(film):
+    """Every pixel says how sharp an outer edge it's on: where a rounding of a millimetre would turn the surface."""
+    m = bpy.data.materials.new("edges")
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    s = model_kit.Nodes(t)
+    out = t.nodes.new("ShaderNodeOutputMaterial")
+    turn = s.add("VectorMath", {0: s.add("Bevel", {"Radius": 1.1 * MM}, samples=8), 1: s.add("NewGeometry", out="Normal")}, out="Value", operation="DOT_PRODUCT")
+    open_ = s.span(s.add("AmbientOcclusion", {"Distance": 2.0 * MM}, out="AO", samples=8), 0.45, 0.80)
+    t.links.new(s.add("Emission", {"Color": s.math("MULTIPLY", s.span(turn, 0.985, 0.80), open_)}), out.inputs[0])
+    return aimed(m, film)
+
+
 def together(name, pieces):
     """Finished pieces as the children of one model: {collection: where the origins of what's in it are (mm)}."""
     home = bpy.data.collections.new(name)
@@ -383,9 +402,9 @@ def together(name, pieces):
 HOLE, HALL, FLOOR = 45.0, 170.0, -210.0        # the shaft's radius, the hall's, and how deep it goes
 WALL = HALL * math.cos(math.radians(15))       # it has twelve sides: from the axis to the middle of one
 HEART = -60.0                                  # where the reactor hangs
-HALL_MOOD = dict(gains=(0.9, 0.16, 1.0), near=(HEART + 13, 1.0), dust=((0.085, 0.014, 0.004), 0.0, 0.32, -60, FLOOR), dusk=(1.0, 0.62, 0.55))
-WALL_MOOD = dict(gains=(0.30, 0.34, 0.9), dusk=(0.80, 0.72, 1.0))
-CORE_MOOD = dict(gains=(0.35, 0.12, 0.12, 0.12, 1.0), dusk=(1.0, 0.8, 0.8))
+HALL_MOOD = dict(gains=(0.30, 0.10, 0.012, 0.9), reach=((FLOOR + 15, 1.5), (HEART + 13, 2.5)), rim=2.5, dust=((0.060, 0.010, 0.003), 0.0, 0.25, -110, FLOOR), dusk=(1.0, 0.55, 0.45))
+WALL_MOOD = dict(gains=(0.07, 0.05, 0.6), rim=0.6, dusk=(0.8, 0.7, 1.0))
+CORE_MOOD = dict(gains=(0.03, 0.02, 0.02, 0.02, 1.0), rim=1.2, dusk=(1.0, 0.8, 0.8))
 
 
 def arc(s, n, r0, r1, paint, z=0.0, start=45.0, sweep=90.0, shade=1):
@@ -420,13 +439,13 @@ def reactor_hall():
     rng = random.Random(23)
 
     # The cut through the deck: a lip, a groove with lamps between its blocks, and a steel ring that the heat has got at.
-    liner(s, [(45.0, 0), (45.0, -2.4), (47.8, -3.0), (47.8, -7.0), (45.0, -7.6), (45.0, -10.4), (46.4, -11.0), (47.6, -14)], ["ash", "iron", "soot", "iron", "iron", "soot", "iron"], 12)
+    liner(s, [(45.0, 0), (45.0, -2.4), (47.8, -3.0), (47.8, -7.0), (45.0, -7.6), (45.0, -10.4), (46.4, -11.0), (47.6, -14)], ["iron", "soot", "soot", "iron", "iron", "soot", "iron"], 12)
     for i in range(6):
         with s.at(yaw=15 * i - 37.5), s.at(0, 47.9, -5.0), s.frame(*FRONT):
-            s.box(4.4, 4.4, 2.5, "ash", bevel=0)
+            s.box(4.4, 4.4, 2.5, "iron", bevel=0)
         if i < 3:
             with s.at(yaw=30 * i - 30), s.at(0, 47.3, -5.0), s.frame(*FRONT):
-                panes(s, [(-2.7, -0.8, 2.7, 0.8)], "lamp", 0)
+                panes(s, [(-2.1, -0.55, 2.1, 0.55)], "lamp", 0)
     arc(s, 6, 47.6, 172, "soot", -13.9)  # the roof: nobody sees it, but it keeps the light in
     arc(s, 6, 172, 47.6, "soot", -14.0)
 
@@ -448,7 +467,7 @@ def reactor_hall():
                 with s.at(0, 66):
                     s.box(20, 9, 6.5, "bronze", top=0.86, bevel=0)
                 with s.at(0, 71.5, 4.0):
-                    s.box(6.4, 3.4, 3.4, "lamp", bevel=0)
+                    s.box(4.2, 2.0, 2.6, "lamp", bevel=0)
 
     # An arm: a beam from the rib, its ram, the cable that feeds it, and the electrode, ribbed like an insulator.
     with s.at(yaw=-45), s.at(0, HALL, FLOOR), s.frame((0, -1, 0), (0, 0, 1), (-1, 0, 0)):
@@ -476,7 +495,7 @@ def reactor_hall():
                 s.box(1.5, 1.5, 12, "iron", bevel=0)
         for _ in s.around(6, start=52.5, sweep=90):
             with s.at(133.7, 0, 0.5):
-                s.box(1.0, 5.4, 1.7, "lamp", bevel=0)
+                s.box(1.0, 3.6, 1.1, "lamp", bevel=0)
         worker(s)
 
     # The floor: a pool of what the reactor burns, a wall round it, plates, and channels out to the machines.
@@ -487,9 +506,10 @@ def reactor_hall():
         for k in range(3):
             for r0, r1, z, paint, trim in ((61, 93, 3.0, "soot", 0), (65.5, 88.5, 4.6, "iron", 3.4), (109, 145, 3.4, "iron", 0.4), (114, 140, 5.4, "scorched", 3.2)):
                 s.ring(2, r0, r1, z, paint, top0=r0 + 1.2, top1=r1 - 1.2, start=46.2 + 30 * k + trim, sweep=27.6 - 2 * trim, bevel=0)
-        arc(s, 12, 96.5, 106, "ember", 0.4)
+        arc(s, 12, 96.5, 106, "melt", 0.4)
         spokes(s, 18, 94, 108, 5.4, "soot", 2.4)
-        s.ring(6, 148, 168, 9, "iron", top0=151, start=45, sweep=90, bevel=0)
+        arc(s, 9, 152, 170, "melt", 3.0)  # a gutter of it along the foot of the walls: what stands there stands before fire
+        s.ring(9, 147.5, 152, 7.5, "iron", top0=148.5, start=45, sweep=90, bevel=0)
         for k in range(3):
             for off, r, paint in ((-4.6, 2.8, "rubber"), (1.2, 3.6, "bronze")):
                 a = [math.radians(60 + 30 * k + off * g + rng.uniform(-0.8, 0.8)) for g in (1.6, 1.0, 0.8, 0.6)]
@@ -503,13 +523,13 @@ def turbine(s, rng):
         s.extrude(square(80, 17), 6, "iron", bevel=1.6, foot=True)
         with s.at(z=5.6):
             s.ring(20, 26, 35, 12, "ash", top0=28.5, top1=32, bevel=0)
-            s.prism(20, 26.6, 0.8, "ember", bevel=0)
+            s.prism(20, 26.6, 0.8, "coal", bevel=0)
             blades = []
             for i in range(13):  # swept back, each one's leading edge proud of the one before it
                 at = lambda r, k: (r * math.cos(2 * math.pi * i / 13 + 0.0011 * (r - 7) ** 2 + 0.30 * k), r * math.sin(2 * math.pi * i / 13 + 0.0011 * (r - 7) ** 2 + 0.30 * k), 3.0 + 6.0 * k)
                 blades += [[at(r0, 0), at(r1, 0), at(r1, 1), at(r0, 1)] for r0, r1 in ((7, 17), (17, 26.2))]
-            add_faces(s, blades, "iron", 1)
-            s.prism(10, 9.5, 11, "ash", top=0.45, bevel=0)
+            add_faces(s, blades, "soot", 1)
+            s.prism(10, 9.0, 10, "iron", top=0.6, bevel=0)
         for i in range(4):
             a = math.radians(45 + 90 * i)
             s.bolt(39.6 * math.cos(a), 39.6 * math.sin(a), 5.6, r=3.0, h=2.4, paint="ash")
@@ -652,7 +672,7 @@ def arena_core(draft=False):
     shape, look = reactor_hall()
     if draft:
         look["texture"] = 1024
-    world("ReactorHall", shape, samples=64 if draft else 256, holes=ring, lamps=[("ball", (0, 0, HEART + 13), 14, fire), ("sky", (0, 0, -1), 44, sky)], **HALL_MOOD, **look)
+    world("ReactorHall", shape, samples=64 if draft else 256, holes=ring, lamps=[("ball", (0, 0, FLOOR + 24), 26, fire), ("ball", (0, 0, HEART + 13), 14, fire), ("sky", (0, 0, -1), 44, sky)], **HALL_MOOD, **look)
     shape, look = reactor_core()
     world("ReactorCore", shape, samples=96 if draft else 512, eye=(0, -566, 626), lamps=[("sky", (0, 0, 60), 44, sky)] + [("ball", (120 * math.cos(a), 120 * math.sin(a), -90), 30, fire) for a in (0.5, 2.6, 4.7)],
           **CORE_MOOD, **look)

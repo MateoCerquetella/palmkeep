@@ -29,14 +29,14 @@ PAINTS = {
     "deck": ((0.078, 0.094, 0.108), 0.50, 0.9, "blasted"),    # paint on heavy plate
     "patch": ((0.070, 0.080, 0.089), 0.50, 0.9, "blasted"),
     "treadplate": ((0.128, 0.132, 0.138), 0.40, 0.9, "blasted"),
-    "worn": ((0.112, 0.112, 0.116), 0.40, 1.0, "blasted"),    # steel with hardly any paint left
-    "bead": ((0.090, 0.092, 0.096), 0.42, 0.6, None),
+    "worn": ((0.094, 0.096, 0.101), 0.40, 0.8, "blasted"),    # steel with hardly any paint left
+    "bead": ((0.080, 0.094, 0.106), 0.46, 0.45, None),        # weld, painted over
     # The Core
-    "armour": ((0.122, 0.118, 0.116), 0.36, 0.9, "blasted"),
-    "scorched": ((0.090, 0.087, 0.086), 0.44, 0.8, "blasted"),
-    "ribbed": ((0.080, 0.077, 0.077), 0.44, 0.8, "blasted"),
-    "rail": ((0.135, 0.132, 0.130), 0.32, 0.9, "blasted"),
-    "bolt": ((0.160, 0.156, 0.152), 0.30, 0.5, "turned"),
+    "armour": ((0.232, 0.121, 0.080), 0.27, 0.9, "ringed"),   # bronze (redder than it looks: your side's light is blue)
+    "scorched": ((0.084, 0.073, 0.080), 0.33, 0.9, "ringed"),  # steel burnt blue-black
+    "ribbed": ((0.064, 0.056, 0.061), 0.40, 0.9, "ringed"),
+    "rail": ((0.176, 0.146, 0.140), 0.27, 0.9, "blasted"),
+    "bolt": ((0.214, 0.182, 0.170), 0.25, 0.6, "turned"),
     "cable": ((0.030, 0.029, 0.030), 0.55, 0.0, None),
     "ember": ((0.060, 0.034, 0.016), 0.45, 0.0, None),        # the cable that glows
 }
@@ -95,18 +95,22 @@ def clouds(u, v, seed, wrap=256):
     return low * (1 - fv) + (table[jv, iu] * (1 - fu) + table[jv, ju] * fu) * fv
 
 
-def write(path, a):
-    """A picture out of values 0-1, as it stands: no colour space, no chroma lost."""
+def write(path, a, quality=(94,), most=1500):
+    """A picture out of values 0-1, as it stands: no colour space, no chroma lost. quality: the first of these that gives
+    a file under so many KB (a JPEG's ripples round fine lines show as bumps in a normal map)."""
     import OpenImageIO as oiio
     a = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
     a = a[..., None] if a.ndim == 2 else a
-    spec = oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], "uint8")
-    spec.attribute("Compression", "jpeg:94")
-    spec.attribute("jpeg:subsampling", "4:4:4")
-    f = oiio.ImageOutput.create(path)
-    if not (f and f.open(path, spec) and f.write_image(np.ascontiguousarray(a)) and f.close()):
-        raise RuntimeError(f"can't write {path}: {oiio.geterror()}")
-    print(f"WROTE {os.path.basename(path)}  {a.shape[1]} x {a.shape[0]}  {os.path.getsize(path) // 1024} KB")
+    for q in quality:
+        spec = oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], "uint8")
+        spec.attribute("Compression", f"jpeg:{q}")
+        spec.attribute("jpeg:subsampling", "4:4:4")
+        f = oiio.ImageOutput.create(path)
+        if not (f and f.open(path, spec) and f.write_image(np.ascontiguousarray(a)) and f.close()):
+            raise RuntimeError(f"can't write {path}: {oiio.geterror()}")
+        if os.path.getsize(path) < most * 1024:
+            break
+    print(f"WROTE {os.path.basename(path)}  {a.shape[1]} x {a.shape[0]}  {os.path.getsize(path) // 1024} KB (quality {q})")
 
 
 def srgb(v):
@@ -223,7 +227,7 @@ class Skin:
         self.rgb = np.array([p[0] for p in look], np.float32)[g.paint]
         self.rough = np.array([p[1] for p in look], np.float32)[g.paint]
         self.chip = np.array([p[2] for p in look], np.float32)[g.paint]
-        self.grain = {k: np.isin(g.paint, [i for i, p in enumerate(look) if p[3] == k]) for k in ("brushed", "blasted", "polished", "turned")}
+        self.grain = {k: np.isin(g.paint, [i for i, p in enumerate(look) if p[3] == k]) for k in ("brushed", "blasted", "polished", "turned", "ringed")}
         up = np.sqrt(np.clip(1 - g.nx ** 2 - g.ny ** 2, 0.06, 1))
         self.p, self.q = g.nx / up, g.ny / up
         self.glow = None
@@ -266,19 +270,16 @@ class Skin:
         grit, more = g.noise(0.8, 2, 24) - 0.5, g.noise(0.8, 2, 25) - 0.5
         on = self.grain["blasted"].astype(np.float32)
         self.shade(1 + on * 0.18 * grit)
-        self.lean(on * 0.07 * grit, on * 0.07 * more)
+        self.lean(on * 0.05 * grit, on * 0.05 * more)
 
     def grooves(self):
         """A fine line milled along a plate's outline, as far in as the plate says (groove, mm)."""
         g = self.g
         deep = g.of("groove")
         d = np.where(deep > 0, g.rim - deep, 99)
-        wall = (np.abs(d) < 0.62) & (np.abs(d) > 0.18)
-        steep = 0.62 * np.sign(d) * wall
+        steep = 0.46 * np.sign(d) * span(np.abs(d), 0.10, 0.35) * span(np.abs(d), 0.95, 0.70)
         self.lean(g.ex * steep, g.ey * steep)
-        self.shade(1 - 0.62 * (1 - span(np.abs(d), 0.25, 0.75)))
-        lip = np.exp(-((np.abs(d) - 0.95) / 0.28) ** 2)
-        self.shade(1 + 0.28 * lip)
+        self.shade(1 - 0.55 * (1 - span(np.abs(d), 0.20, 0.90)))
 
     def tread(self):
         """Raised patterns underfoot, in the fields made for them (a part says which, how far apart and which way)."""
@@ -344,6 +345,12 @@ class Skin:
         dirt = np.clip((1 - g.tight) * 1.1, 0, 1) * (0.55 + 0.45 * span(g.noise(20, 4, 33), 0.35, 0.65)) * grime
         self.mix(np.clip(dirt, 0, 0.9) * 0.75, (0.020, 0.019, 0.019), 0.72)
 
+    def step(self, m, high):
+        """An edge where m begins: it lies high mm above what's round it (below, if less than 0)."""
+        g = self.g
+        h = blur(m, 0.12 / g.mm) * high
+        self.lean(-np.gradient(h, axis=1) / g.mm, np.gradient(h, axis=0) / g.mm)
+
     def shelter(self):
         """Contact shading: what the sky can't reach is darker, never black."""
         g = self.g
@@ -367,7 +374,7 @@ class Skin:
               f"{np.quantile(light, 0.01):.3f}, 1% lighter than {np.quantile(light, 0.99):.3f}, brightest {light.max():.3f}; "
               f"roughness {rough.mean():.2f} ({np.quantile(rough, 0.02):.2f} to {np.quantile(rough, 0.98):.2f})")
         write(os.path.join(out, f"deck_{name}_albedo.jpg"), srgb(rgb))
-        write(os.path.join(out, f"deck_{name}_normal.jpg"), n * 0.5 + 0.5)
+        write(os.path.join(out, f"deck_{name}_normal.jpg"), n * 0.5 + 0.5, (98, 97, 96, 95, 94, 92, 90))
         write(os.path.join(out, f"deck_{name}_rough.jpg"), shrink(rough, 2))
         if self.glow is not None:
             write(os.path.join(out, f"deck_{name}_glow.jpg"), srgb(shrink(self.glow, 4)))
@@ -413,8 +420,9 @@ def docks(g):
     gone = flake + 0.13 * near + 0.15 * busy - 0.045
     s.mix(coat * span(gone, 0.715, 0.735) * 0.75, (0.066, 0.045, 0.036), 0.62)
     bare = coat * span(gone + 0.05 * (g.noise(3.2, 2, 60) - 0.5), 0.745, 0.765)
-    s.mix(bare, (0.142, 0.140, 0.138), 0.36)
-    s.worn(0.85, 1.0)
+    s.mix(bare, (0.136, 0.134, 0.133), 0.36)
+    s.step(bare, -0.075)
+    s.worn(0.8, 1.0)
     marks = g.lines(520, 57, (4, 46), (0.12, 0.30), 0.0012)
     s.mix(marks * (0.20 + 0.35 * busy) * s.chip, BARE, 0.34)
     # Rust: round the bolts, here and there along the welds.
@@ -440,38 +448,140 @@ def docks(g):
 
 
 def core(g):
-    """The floor over a reactor: steel that has been hot, blue and bronze near the shaft, soot blown outward from it."""
+    """The floor over a reactor: old bronze and burnt steel that has been hot for years, blue near the shaft, soot blown outward."""
     s = Skin(g)
     s.metal(tilt=0.011, roll=0.028, tone=0.08)
     s.grooves()
     s.tread()
     r, way = np.hypot(g.x, g.y), np.degrees(np.arctan2(g.y, g.x))
-    s.worn(0.85, 1.0)
+    # Turned on a very big lathe: the grain runs round the shaft.
+    ring = s.grain["ringed"].astype(np.float32)
+    lines = 0.6 * clouds(r / 0.75, way / 7 + 64, 69, 1024) + 0.4 * clouds(r / 2.6, way / 13 + 64, 70, 512) - 0.5
+    s.shade(1 + ring * 0.34 * lines)
+    s.rough += ring * (0.13 * lines + 0.14 * (g.noise(85, 4, 71) - 0.5))
+    s.worn(1.0, 1.0)
     steel = (s.chip > 0).astype(np.float32)
-    # Heat: what steel turns as it gets hot, straw, bronze, violet, blue, the hottest inside.
-    heat = 1 - span(r + 46 * (g.noise(70, 4, 61) - 0.5) + 9 * g.each(62), 60, 185)
-    for at, wide, colour in ((0.22, 0.20, (0.150, 0.112, 0.062)), (0.50, 0.17, (0.128, 0.074, 0.052)), (0.72, 0.13, (0.086, 0.064, 0.092)), (0.96, 0.17, (0.056, 0.076, 0.118))):
-        s.mix(steel * np.exp(-((heat - at) / wide) ** 2) * 0.62, colour, None)
-    s.rough -= steel * 0.06 * heat
+    # Age: bronze goes brown but where it's rubbed, burnt steel rusts from its edges in. Along the plates' borders, never in
+    # blots across them: those look like camouflage.
+    bronze, burnt = s.is_("armour").astype(np.float32), s.is_("scorched", "ribbed").astype(np.float32)
+    near = np.exp(-g.rim / 6.0)
+    old = 0.34 * span(g.noise(75, 4, 72), 0.30, 0.75) + 0.75 * near * span(g.noise(14, 4, 73), 0.28, 0.66)
+    s.mix(np.clip(0.66 * bronze * old, 0, 1), (0.074, 0.043, 0.034), 0.44)
+    rust = near ** 0.8 * span(g.noise(5.5, 4, 74, keep=0.62), 0.42, 0.66) * span(g.noise(60, 2, 75), 0.34, 0.60)
+    s.mix(0.62 * burnt * rust, (0.150, 0.056, 0.028), 0.56)
+    # Heat: what steel turns as it gets hot, straw, bronze, violet, blue, the hottest inside. The ducts carry some of it out.
+    heat = 1 - span(r + 54 * (g.noise(70, 4, 61) - 0.5) + 9 * g.each(62), 58, 262)
+    duct = r * np.abs(np.sin(np.radians(way % 60 - 30)))  # mm to the nearest one's middle (they lie at 30, 90, 150 ...)
+    heat = np.maximum(heat, 0.46 * span(duct + 40 * (g.noise(48, 5, 76) - 0.5) + 14 * span(r, 180, 400), 36, 8) * (1 - 0.72 * span(r, 170, 400)))
+    for at, wide, colour in ((0.20, 0.17, (0.290, 0.143, 0.068)), (0.46, 0.18, (0.262, 0.096, 0.054)), (0.72, 0.11, (0.156, 0.083, 0.126)), (0.96, 0.19, (0.076, 0.116, 0.212))):
+        s.mix(steel * np.exp(-((heat - at) / wide) ** 2) * 0.74, colour, None)
+    s.shade(1 + ring * 0.30 * lines * heat)
+    s.rough -= steel * 0.07 * heat
     # Soot, in long tongues away from the shaft.
     polar = clouds(way / 5.5 + 64, r / 95, 63) * 0.5 + clouds(way / 2.1 + 171, r / 48 + 7, 64) * 0.3 + clouds(way / 0.9 + 400, r / 26 + 3, 65, 512) * 0.2
-    soot = span(polar + 0.30 * (1 - span(r, 60, 250)) - 0.10, 0.36, 0.80) * (1 - span(r, 90, 330))
-    s.mix(0.62 * soot, (0.017, 0.016, 0.016), 0.66)
+    soot = span(polar + 0.20 * (1 - span(r, 60, 250)) - 0.10, 0.44, 0.78) * (1 - span(r, 110, 350))
+    s.mix(0.62 * soot, (0.018, 0.016, 0.016), 0.52)
     stain = span(g.noise(64, 4, 66), 0.50, 0.72)
-    s.shade(1 - 0.22 * stain * steel)
-    s.mix(g.lines(240, 67, (5, 40), (0.10, 0.26), 0.0015) * 0.32 * s.chip, BARE, 0.32)
+    s.shade(1 - 0.20 * stain * steel)
+    s.rough += 0.06 * stain * steel
+    s.mix(g.lines(420, 67, (5, 44), (0.10, 0.26), 0.0015) * 0.36 * s.chip, BARE, 0.32)
     s.shelter()
-    # The light under the grates: the hot cable, and what it throws on the duct round it. Fainter further out.
+    # The light under the grates: a hot cable down in the duct and what it throws on the walls. Strongest by the shaft; a
+    # third of the way out it's only a warmth, and it never makes a line.
     ember = s.is_("ember").astype(np.float32)
-    near = blur(ember, 1.6 / g.mm)
-    deep = span(g.z, -0.15, -0.9)
-    fade = 0.35 + 0.65 * (1 - span(r, 70, 330))
-    beat = 0.75 + 0.5 * (g.noise(24, 2, 68) - 0.5)
-    s.glow = ((0.34 * ember + 0.24 * near * deep + 0.07 * blur(ember, 3.2 / g.mm)) * fade * beat)[..., None] * np.array((1.0, 0.40, 0.085), np.float32)
+    deep = span(g.z, -0.35, -1.1)
+    glow = 0.42 * ember + 0.34 * blur(ember, 1.8 / g.mm) * deep + 0.07 * blur(ember, 3.4 / g.mm)
+    fade = 0.05 + 0.95 * (1 - span(r, 64, 225)) ** 1.6
+    s.glow = (glow * fade * (0.6 + 0.8 * g.noise(19, 2, 68)))[..., None] * np.array((1.0, 0.36, 0.070), np.float32)
+    # Next to the shaft the blocks themselves are hot enough to show it, some more than others, never as a ring.
+    dull = span(r, 92, 58) ** 2 * span(g.noise(24, 3, 78) + 0.10 * g.each(79), 0.42, 0.74) * steel * (1 - 0.7 * soot)
+    s.glow += 0.15 * dull[..., None] * np.array((1.0, 0.17, 0.026), np.float32)
     return s
 
 
 FLOORS = {"heights": heights, "docks": docks, "core": core}
+
+
+# MARK: The docks' painted edge
+
+def edge(out, length=120.0, width=12.0, pixels=1280):
+    """The strip along the docks' open sides: black and yellow stripes, chipped, scraped and driven over. It repeats along
+    its length. The picture's bottom is the outer edge; at its top the paint ends and the deck's own begins."""
+    k = 2
+    n, h = pixels * k, round(pixels * width / length) * k
+    mm = length / n
+    u, v = np.meshgrid((np.arange(n, dtype=np.float32) + 0.5) * mm, width - (np.arange(h, dtype=np.float32) + 0.5) * mm)
+
+    def noise(cell, octaves, seed, stretch=1.0, keep=0.55):
+        """Skin's clouds, but meeting themselves after one length."""
+        out, weight, total = 0.0, 1.0, 0.0
+        for o in range(octaves):
+            nu, nv = max(2, round(length / (cell * stretch))) * 2 ** o, max(1, round(width / cell * 2 ** o))
+            table = np.random.default_rng(seed * 100 + o).random((nv + 2, nu), np.float32)
+            a, b = u / length * nu, v / width * nv
+            i, j = np.floor(a).astype(np.int32), np.floor(b).astype(np.int32)
+            f, g = a - i, b - j
+            f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g)
+            i, i1 = i % nu, (i + 1) % nu
+            out = out + weight * ((table[j, i] * (1 - f) + table[j, i1] * f) * (1 - g) + (table[j + 1, i] * (1 - f) + table[j + 1, i1] * f) * g)
+            total, weight = total + weight, weight * keep
+        return out / total
+
+    def scratches(count, seed, long, wide, slant):
+        rng, on = np.random.default_rng(seed), np.zeros_like(u)
+        for _ in range(count):
+            x, y, a = rng.uniform(0, length), rng.uniform(0, width), rng.normal(0, slant)
+            l, w, hard = rng.uniform(*long) / 2, rng.uniform(*wide), rng.uniform(0.4, 1)
+            du, dv = (u - x + length / 2) % length - length / 2, v - y
+            t, s = du * math.cos(a) + dv * math.sin(a), dv * math.cos(a) - du * math.sin(a)
+            np.maximum(on, np.clip(1.2 - np.abs(s) / w, 0, 1) * np.clip((l - np.abs(t)) / (l * 0.3), 0, 1) * hard, out=on)
+        return on
+
+    def lay(m, colour, shine):
+        nonlocal rgb, rough
+        rgb = rgb + (np.asarray(colour, np.float32) - rgb) * m[..., None]
+        rough = rough + (shine - rough) * m
+    # The deck's own paint, then the stripes on it.
+    deck, shine = PAINTS["deck"][0], PAINTS["deck"][1]
+    rgb, rough = np.broadcast_to(np.array(deck, np.float32), (*u.shape, 3)).copy(), np.full_like(u, shine)
+    rgb *= (1 + 0.16 * (noise(0.8, 2, 1) - 0.5))[..., None]
+    wobble = 0.35 * (noise(5, 3, 2) - 0.5)
+    painted = span(v + wobble, 11.05, 10.93)
+    stripe = np.abs(((u + v + 0.5 * wobble) / 24 % 1) - 0.5) * 24  # 0 in a yellow stripe's middle, 12 in a black one's
+    yellow = span(stripe, 6.06, 5.94)
+    lay(painted, (0.021, 0.021, 0.023), 0.46)
+    fade = 0.80 + 0.40 * noise(14, 4, 3)
+    rgb += (np.array((0.45, 0.26, 0.022), np.float32) * fade[..., None] - rgb) * (painted * yellow)[..., None]
+    # Tyres and boots: dark along it, most where things turn.
+    drive = span(noise(2.6, 3, 4, stretch=9), 0.50, 0.76) * span(noise(20, 2, 5), 0.28, 0.60)
+    lay(0.62 * drive * painted, (0.026, 0.025, 0.025), 0.58)
+    # Chips: the outer edge and the paint's own border first; primer round them, then steel.
+    border = np.exp(-v / 1.3) + 0.75 * np.exp(-np.abs(v - 11) / 0.7) + 0.25 * np.exp(-np.abs(stripe - 6) / 0.5)
+    gone = noise(1.9, 4, 6, keep=0.62) + 0.17 * border + 0.05 * noise(17, 2, 7)
+    lay(painted * span(gone, 0.695, 0.715) * 0.85, (0.070, 0.048, 0.036), 0.60)
+    bare = span(gone + 0.05 * (noise(0.7, 2, 8) - 0.5), 0.725, 0.745)
+    lay(bare, (0.165, 0.162, 0.160), 0.34)
+    cuts = scratches(150, 9, (3, 26), (0.05, 0.13), 0.10) + 0.8 * scratches(60, 10, (2, 9), (0.05, 0.11), 1.2)
+    lay(np.clip(cuts, 0, 1) * 0.55, (0.175, 0.172, 0.168), 0.36)
+    rust = bare * span(noise(3.4, 3, 11), 0.52, 0.70) * 0.55
+    lay(rust, (0.095, 0.042, 0.020), 0.72)
+    # Dirt lies against the rim, and the rim keeps the light off it.
+    dirt = np.exp(-v / 1.5) * (0.5 + 0.5 * span(noise(5, 3, 12), 0.35, 0.65)) + 0.35 * span(noise(9, 4, 13), 0.54, 0.76)
+    lay(np.clip(dirt, 0, 1) * 0.66, (0.022, 0.020, 0.019), 0.74)
+    rgb *= (1 - 0.45 * np.exp(-v / 1.1))[..., None]
+    # The paint is a layer with an edge of its own.
+    high = blur(np.pad(0.055 * painted * (1 - bare) - 0.04 * np.clip(cuts, 0, 1), ((0, 0), (n // 8, n // 8)), mode="wrap"), 1.4)[:, n // 8: -(n // 8)]
+    p, q = -(np.roll(high, -1, 1) - np.roll(high, 1, 1)) / (2 * mm), np.gradient(high, axis=0) / mm
+    p, q = p + 0.05 * (noise(0.7, 2, 14) - 0.5), q + 0.05 * (noise(0.7, 2, 15) - 0.5)
+    up = 1 / np.sqrt(1 + p * p + q * q)
+    normal = np.stack([shrink(a, k) for a in (p * up, q * up, up)], -1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    os.makedirs(out, exist_ok=True)
+    rgb = shrink(rgb, k)
+    print(f"LIGHT edge: albedo {float((rgb @ np.array((0.2126, 0.7152, 0.0722), np.float32)).mean()):.3f} on average")
+    write(os.path.join(out, "deck_edge_albedo.jpg"), srgb(rgb))
+    write(os.path.join(out, "deck_edge_normal.jpg"), normal * 0.5 + 0.5)
+    write(os.path.join(out, "deck_edge_rough.jpg"), np.clip(shrink(rough, k), 0.03, 0.9))
 
 
 def paint(name, measured, out, size):
@@ -482,4 +592,7 @@ def paint(name, measured, out, size):
 if __name__ == "__main__":
     folder, out, names = sys.argv[1:4]
     for name in names.split(","):
-        paint(name, folder, out, int(sys.argv[4]) if len(sys.argv) > 4 else 2048)
+        if name == "edge":
+            edge(out)
+        else:
+            paint(name, folder, out, int(sys.argv[4]) if len(sys.argv) > 4 else 2048)

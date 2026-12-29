@@ -134,18 +134,18 @@ enum Art {
     }
 
     /// Shows a model's paint as it is, with no light on it: the scenery under the board has its light painted in, and
-    /// your room's doesn't reach it.
-    static func unlit(_ entity: Entity) {
+    /// your room's doesn't reach it. `tint` darkens it.
+    static func unlit(_ entity: Entity, tint: UIColor? = nil) {
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
                 guard let pbr = material as? PhysicallyBasedMaterial else { return material }
                 var flat = UnlitMaterial()
-                flat.color = .init(tint: pbr.baseColor.tint, texture: pbr.baseColor.texture)
+                flat.color = .init(tint: tint ?? pbr.baseColor.tint, texture: pbr.baseColor.texture)
                 return flat
             }
             entity.components.set(model)
         }
-        for child in entity.children { unlit(child) }
+        for child in entity.children { unlit(child, tint: tint) }
     }
 
     /// The textured material of every loaded model that has one (no model file carries two).

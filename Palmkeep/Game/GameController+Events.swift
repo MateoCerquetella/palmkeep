@@ -92,7 +92,7 @@ extension GameController {
         if event.kind == .traffic { tickTraffic(time: event.time) }
         let length = eventLength(event.kind)
         let left = Int((length - event.time).rounded(.up))
-        let line = "\(event.kind.label) · \(left)s"
+        let line = "\(event.kind.label) \(left)s"
         if line != eventLine { eventLine = line }
         if event.time >= length { endEvent() }
     }
@@ -105,7 +105,7 @@ extension GameController {
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {
         case .emp:
-            popup(kind.title, at: at, style: .banner, tone: .cyan, detail: "ALL TURRETS OFFLINE · PUSH!", life: 2)
+            popup(kind.title, at: at, style: .banner, tone: .cyan, detail: "All turrets offline. Push!", life: 2)
             effects.shockwave(at: SIMD3<Float>(0, 0.003, 0), radius: Layout.halfDepth, color: Palette.cyan, life: 0.6)
             for c in combatants where c.isAlive && c.isStructure && c.role != .core {
                 c.stun = max(c.stun, Tuning.empLength)
@@ -115,7 +115,7 @@ extension GameController {
             play(.zap)
             play(.alarm)
         case .zeroG:
-            popup(kind.title, at: at, style: .banner, tone: .magenta, detail: "FREE FLICKS · \(Int(Tuning.zeroGLength))s", life: 2)
+            popup(kind.title, at: at, style: .banner, tone: .magenta, detail: "Free flicks for \(Int(Tuning.zeroGLength)) s", life: 2)
             effects.shockwave(at: SIMD3<Float>(0, 0.003, 0), radius: Layout.halfDepth, color: Palette.magenta, life: 0.6)
             play(.whoosh)
             play(.star)

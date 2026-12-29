@@ -108,7 +108,7 @@ final class Combatant {
     var toughFall = false
     /// Already climbed back once: the next fall finishes it.
     var survivedFall = false
-    /// Dropped through a data pit: there's no floor down there.
+    /// Dropped down the arena's hole: there's no floor down there.
     var pitDrop = false
     /// Climbing back: the foot of the table edge it's heading for.
     var climbTo: SIMD3<Float>?

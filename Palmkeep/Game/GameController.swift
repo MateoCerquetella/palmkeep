@@ -262,7 +262,7 @@ final class GameController {
     /// Skyway flybys overhead (scenery), and the seconds to the next.
     @ObservationIgnored var flybys: [Flyby] = []
     @ObservationIgnored var nextFlyby: Float = 3
-    /// The running event on the scoreboard ("Hover traffic · 4s"), nil when there's none.
+    /// The running event on the scoreboard ("Hover traffic 4s"), nil when there's none.
     var eventLine: String?
     /// The card whose mod an upgrade just switched on (the deck screen celebrates it).
     var modUnlocked: CardKind?

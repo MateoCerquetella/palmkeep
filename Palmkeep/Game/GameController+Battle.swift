@@ -288,7 +288,7 @@ extension GameController {
                 popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
                 play(.horn, at: .zero)
                 if let twist = gauntlet?.twist {
-                    popup("Protocol · " + twist.title.prefix(1) + twist.title.dropFirst().lowercased(), at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
+                    popup("Protocol: " + twist.title.prefix(1) + twist.title.dropFirst().lowercased(), at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
                           tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
                     play(twist.helps ? .whoosh : .alarm, at: .zero)
                 }

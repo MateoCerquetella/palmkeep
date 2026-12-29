@@ -259,7 +259,7 @@ extension GameController {
             var detail = "+\(Int(reward)) energy"
             if step >= 3 && flickCharges < maxFlickCharges {
                 flickCharges += 1
-                detail += " · +1 flick"
+                detail += ", +1 flick"
             }
             popup(GameController.comboName(step), at: edge, style: .callout, tone: step >= 3 ? .magenta : .gold, detail: detail)
             if step >= 3 {

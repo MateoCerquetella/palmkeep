@@ -69,7 +69,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .runner, .legend: return "Clear \(n) Gauntlet rounds in one run."
         case .fullMarks: return "Three stars on every campaign level."
         case .parry: return "Flick a boss mid-stomp \(n) times."
-        case .pitfall: return "Flick \(n) robots into a data pit."
+        case .pitfall: return "Flick \(n) robots down a hole."
         case .firstStone: return "Take out a robot with a rock."
         case .rockfall: return "Take out \(n) robots with rocks."
         case .handsOff: return "Get \(n) crawlers off your hands."

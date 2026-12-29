@@ -47,7 +47,7 @@ extension GameController {
         victim.hackGlow = glow
         stats.hacks += 1
         popup("HACKED", at: victim.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta,
-              detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") · \(Int(victim.hackTime))s")
+              detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
     func tickHack(_ c: Combatant, dt: Float) {

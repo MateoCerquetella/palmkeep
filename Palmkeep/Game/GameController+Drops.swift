@@ -115,7 +115,7 @@ extension GameController {
         supply?.ring = ring
         effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
-              detail: "+\(Int(Tuning.supplyEnergy)) energy · pinch it before their robots get there", life: 3)
+              detail: "+\(Int(Tuning.supplyEnergy)) energy. Pinch it before their robots get there", life: 3)
         play(.whoosh, at: spot)
     }
 
