@@ -102,9 +102,32 @@ def border(size, soft=0.05):
     return edge[None, :] * edge[:, None]
 
 
-def sheet(name, frames, across):
+# Fire by how hot it is: an ember, deep red, orange, yellow, nearly white.
+HEAT = [(0.0, 0x2A0701), (0.1, 0x5C1002), (0.3, 0xC93204), (0.53, 0xFF7A0E), (0.77, 0xFFC23C), (1.0, 0xFFF3C4)]
+
+
+def gauss(x, sigma):
+    r = int(3 * sigma + 0.5)
+    k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sigma ** 2))
+    for axis in (0, 1):
+        x = np.apply_along_axis(lambda line: np.convolve(np.pad(line, r, mode="edge"), k / k.sum(), "valid"), axis, x)
+    return x
+
+
+def ignite(color):
+    """Rendered fire clips to one flat orange. The green in it still has the billows: draws them out and colours them by
+    heat. Smoke, which is grey, stays as it is."""
+    red, green, blue = np.moveaxis(color, -1, 0)
+    fire = gauss(np.clip((red - blue - 0.14) / 0.26, 0, 1), 0.8)
+    heat = gauss(np.clip((green + 3.2 * (green - gauss(green, 9)) - 0.3) / 0.56, 0, 1), 0.6)
+    at, colors = zip(*HEAT)
+    hot = np.stack([np.interp(heat, at, [(c >> shift & 255) / 255 for c in colors]) for shift in (16, 8, 0)], -1)
+    return color + (hot - color) * fire[..., None]
+
+
+def sheet(name, frames, across, grade=lambda color: color):
     """Frames (colour, opacity) into one picture each, and a look at them on dark steel."""
-    colors = [fill(c, a) for c, a in frames]
+    colors = [grade(fill(c, a)) for c, a in frames]
     rows = lambda cells: np.concatenate([np.concatenate(cells[k:k + across], 1) for k in range(0, len(cells), across)], 0)
     color, alpha = rows(colors), rows([a for _, a in frames])
     save(f"fx_{name}_color.jpg", color)
@@ -464,7 +487,7 @@ def blast():
     stage(4.3, 1.35, math.radians(30), (4.4, (1, 0.94, 0.86), (-0.6, -0.7, 1)), (1.4, (0.55, 0.78, 1), (0.7, 0.8, 0.45)), (0.16, 0.17, 0.2),
           "None", "Standard")
     numbers = range(2, 66, 4 if DRAFT else 1)
-    sheet("blast", finish(film("blast", numbers), 0.3), 4 if DRAFT else 8)
+    sheet("blast", finish(film("blast", numbers), 0.3), 4 if DRAFT else 8, ignite)
 
 
 def smoke():
