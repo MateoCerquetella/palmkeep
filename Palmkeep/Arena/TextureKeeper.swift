@@ -48,6 +48,14 @@ final class TextureKeeper {
         }
     }
 
+    /// Into the top left corner of the simulator's picture (54 degrees high): a close-up leaves the board's edge out.
+    func stay(inSightOf viewer: (eye: SIMD3<Float>, look: SIMD3<Float>)) {
+        let ahead = simd_normalize(viewer.look.flat), up = SIMD3<Float>(0, 1, 0)
+        root.setPosition(viewer.eye + (ahead - simd_cross(ahead, up) * 0.84 + up * 0.47) * 0.25, relativeTo: nil)
+        root.setOrientation(yawRotation(atan2(-ahead.x, -ahead.z)), relativeTo: nil)
+        root.setScale(SIMD3<Float>(repeating: 5e-5), relativeTo: nil)
+    }
+
     private static func textured(_ entity: Entity) -> [PhysicallyBasedMaterial] {
         (entity.components[ModelComponent.self]?.materials ?? []).compactMap { $0 as? PhysicallyBasedMaterial }
             .filter { $0.baseColor.texture != nil } + entity.children.flatMap(textured)

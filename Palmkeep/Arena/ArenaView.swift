@@ -29,6 +29,9 @@ struct ArenaView: View {
                 MainActor.assumeIsolated {
                     #if targetEnvironment(simulator)
                     keeper.update(board: game.board)
+                    #if DEBUG
+                    if game.bareForCamera { keeper.stay(inSightOf: game.viewer()) }
+                    #endif
                     #endif
                     // The board is made of the models: not before they're all here.
                     guard Art.ready else { return }

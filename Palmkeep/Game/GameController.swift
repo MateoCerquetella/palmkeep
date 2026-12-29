@@ -322,7 +322,7 @@ final class GameController {
     #if DEBUG
     /// The simulator's camera can't look down at a table: the demo stands the board up in front of it, and there it stays.
     @ObservationIgnored var posedForCamera: (SIMD3<Float>, simd_quatf, SIMD3<Float>)?
-    /// And from close up without your cards or the scoreboard.
+    /// And from close up, with nothing but the board and what's on it.
     @ObservationIgnored var bareForCamera = false
     #endif
     /// Which way the scoreboard and the big panel face, on the board: straight up. The demo, which tips the board, turns them back.
@@ -614,7 +614,7 @@ final class GameController {
         }
         #if DEBUG
         if bareForCamera {
-            for id in ["scoreboard", "tray"] { mounted[id]?.isEnabled = false }
+            for id in ["scoreboard", "panel", "tray"] { mounted[id]?.isEnabled = false }
             tray?.isEnabled = false
         }
         #endif
