@@ -87,6 +87,38 @@ private func crossings(level: Int, detour: Float) {
     }
 }
 
+/// Your own turret, as near the way across as it may stand, never shuts it: the big ones still get over.
+@MainActor
+private func turretInTheWay(level: Int, spots: [SIMD3<Float>]) {
+    var stuck: [String] = []
+    var tried = 0
+    for card in [CardKind.crusher, .mech, .titan] {
+        for want in spots {
+            let w = quietFight(level: level)
+            let g = w.game
+            // The nearest place to it that the game lets you build on.
+            var best: SIMD3<Float>?
+            for i in -30...30 {
+                for k in 0...40 {
+                    let p = SIMD3<Float>(want.x + Float(i) * 0.004, 0, 0.04 + Float(k) * 0.004)
+                    if g.canDeploy(.turret, at: p, team: .player), best.map({ simd_distance($0, want) > simd_distance(p, want) }) ?? true { best = p }
+                }
+            }
+            guard let spot = best else { continue }
+            _ = g.spawn(.turret, team: .player, at: spot, cardLevel: 1)
+            for x: Float in [-0.02, 0, 0.02] {
+                let c = g.spawn(card, team: .player, at: SIMD3(want.x + x, 0, min(spot.z + 0.07, 0.24)), cardLevel: 1, count: 1).first!
+                tried += 1
+                for _ in 0..<Int((0.3 / c.stats.speed) * 1.6 / dt) where c.position.z > -0.055 { w.step() }
+                if c.position.z > -0.055 { stuck.append("\(card.rawValue) at \(c.position.xz), turret at \(spot.xz)") }
+                g.kill(c, by: nil)
+                w.idle(0.1)
+            }
+        }
+    }
+    check(stuck.isEmpty, "level \(level): your own turret can't shut the way for the big ones (\(tried) tries; stuck: \(stuck))")
+}
+
 /// One of theirs, held still, with nothing on it that changes what a flick does.
 @MainActor
 private func dummy(_ card: CardKind, at p: SIMD3<Float>, in w: World) -> Combatant {
@@ -116,6 +148,22 @@ private func goesDown(_ c: Combatant, in w: World) -> Bool {
 func gapChecks() {
     print("Chrome Heights")
     crossings(level: 5, detour: 0.16)
+    turretInTheWay(level: 5, spots: [SIMD3(Layout.lanes[0], 0, 0.05), SIMD3(Layout.lanes[0] - 0.03, 0, 0.05), SIMD3(Layout.lanes[2], 0, 0.09), SIMD3(Layout.lanes[2] - 0.04, 0, 0.07)])
+    // The hole comes and goes with the width it was built for.
+    let brief = World()
+    brief.setUp(level: 5)
+    let corner = brief.board.findEntity(named: "handle-corner-1")!.position(relativeTo: nil)
+    brief.game.dragHandle(named: "handle-corner-1", to: corner)
+    brief.game.dragHandle(named: "handle-corner-1", to: corner - SIMD3(0.05, 0, 0))
+    let hidden = brief.game.depths?.root.isEnabled == false
+    brief.game.dragHandle(named: "handle-corner-1", to: corner)
+    brief.game.endHandleDrag()
+    check(hidden && brief.game.depths?.root.isEnabled == true, "a corner pulled in and back out leaves the gap where it was")
+    brief.game.dragHandle(named: "handle-corner-1", to: corner)
+    brief.game.dragHandle(named: "handle-corner-1", to: corner - SIMD3(0.05, 0, 0))
+    brief.fight()
+    check(brief.game.phase == .battle && brief.game.depths?.root.isEnabled == true && brief.game.builtHalfWidth == Layout.halfWidth,
+          "and FIGHT with a corner still in your fingers builds it at its new width")
     var w = quietFight(level: 5)
     var g = w.game
     let bridge = Layout.lanes[0]
@@ -202,6 +250,7 @@ func gapChecks() {
 func shaftChecks() {
     print("The Core")
     crossings(level: 9, detour: 0.08)
+    turretInTheWay(level: 9, spots: [SIMD3(0, 0, 0.06), SIMD3(0.07, 0, 0.05), SIMD3(-0.1, 0, 0.04)])
     var w = quietFight(level: 9)
     var g = w.game
     let r = Tuning.shaftRadius

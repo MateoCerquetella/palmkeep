@@ -13,6 +13,8 @@ enum Prefs {
     static let boardSlab = "boardSlab"
     static let boardLook = "boardLook"
     static let boardSize = "boardSize"
+    static let boardSized = "boardSized"
+    static let boardWidth = "boardWidth"
     static let boardFloats = "boardFloats"
     static let flickSensitivity = "flickSensitivity"
     static let difficulty = "difficulty"

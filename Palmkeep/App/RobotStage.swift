@@ -29,9 +29,10 @@ struct RobotStage: View {
             await Art.preload()
             content.add(stage.root)
             stage.show(self)
-            stage.updates = content.subscribe(to: SceneEvents.Update.self) { event in
+            // Held weakly: the stage holds the subscription, and both go with the view.
+            stage.updates = content.subscribe(to: SceneEvents.Update.self) { [weak stage] event in
                 let dt = Float(event.deltaTime)
-                MainActor.assumeIsolated { stage.tick(dt) }
+                MainActor.assumeIsolated { stage?.tick(dt) }
             }
             // Making the light takes a while (it's filtered for every roughness): the robot doesn't wait for it.
             Task { await stage.light() }

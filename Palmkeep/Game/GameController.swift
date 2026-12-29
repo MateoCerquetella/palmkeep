@@ -160,9 +160,17 @@ final class GameController {
     }
     /// Whether the slab is out (the deck sits its thickness above the table).
     var boardSlabOn: Bool { boardLook == .board }
-    /// The board's size, set with the corner handles or the menu; kept for next time.
+    /// The board's size: what its table made it, or what you made it.
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
+    }
+    /// You gave the board its size yourself: the next one comes at `boardSize`, and `boardWidth` wide (`Layout.halfWidth`; 0 is
+    /// whatever the table gives it), not as big as the table.
+    @ObservationIgnored var boardSized = Prefs.bool(Prefs.boardSized, default: false) {
+        didSet { UserDefaults.standard.set(boardSized, forKey: Prefs.boardSized) }
+    }
+    @ObservationIgnored var boardWidth: Float = Prefs.float(Prefs.boardWidth, default: 0) {
+        didSet { UserDefaults.standard.set(boardWidth, forKey: Prefs.boardWidth) }
     }
     /// How far your room dims while you fight.
     var roomLight = RoomLight(rawValue: UserDefaults.standard.string(forKey: Prefs.roomLight) ?? "") ?? .soft {

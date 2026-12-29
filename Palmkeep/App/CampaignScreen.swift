@@ -36,7 +36,8 @@ struct CampaignScreen: View {
     private func fight(_ level: Level) {
         UISounds.play(.horn, volume: 0.5)
         game.choose(level: level.id)
-        appModel.mission = nil
+        // The page stays on it while the board comes up.
+        appModel.mission = level.id
         play()
     }
 
@@ -143,7 +144,7 @@ private struct MissionText: View {
             .id(level.id)
             .transition(.asymmetric(insertion: .offset(x: 26).combined(with: .opacity), removal: .opacity))
             controls.padding(.top, 28)
-            if session != .open || game.phase != .placing {
+            if !SetUpControls.wanted(session, game) {
                 prizes.padding(.top, 26).id(level.id).transition(.opacity)
             }
         }
@@ -179,13 +180,31 @@ private struct MissionText: View {
     }
 
     @ViewBuilder private var controls: some View {
-        if session == .inTransition {
-            HStack(spacing: 16) {
-                ProgressView()
-                Text("Setting up your table").font(Look.font(20, .semibold)).foregroundStyle(.white)
+        if SetUpControls.wanted(session, game) {
+            SetUpControls(game: game, session: session, leave: leave)
+        } else {
+            HStack(spacing: 14) {
+                Button("FIGHT", action: play).buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true)).frame(width: 270)
+                Segments(label: "Difficulty", options: Difficulty.allCases, title: \.title,
+                         selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
+                if session == .open { Button("Leave", action: leave).buttonStyle(MenuButtonStyle(height: 76)) }
             }
-            .frame(height: 76)
-        } else if session == .open && game.phase == .placing {
+        }
+    }
+}
+
+/// What's going on between FIGHT and the board landing on your table, and the ways out of waiting for it.
+struct SetUpControls: View {
+    let game: GameController
+    let session: AppModel.ImmersiveState
+    var leave: () -> Void
+
+    static func wanted(_ session: AppModel.ImmersiveState, _ game: GameController) -> Bool {
+        session == .inTransition || session == .open && game.phase == .placing
+    }
+
+    var body: some View {
+        if session == .open {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
                     Button("PUT IT IN FRONT OF ME") { game.placeInFront() }
@@ -196,12 +215,11 @@ private struct MissionText: View {
                     .font(Look.font(16)).foregroundStyle(Menu.soft)
             }
         } else {
-            HStack(spacing: 14) {
-                Button("FIGHT", action: play).buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true)).frame(width: 270)
-                Segments(label: "Difficulty", options: Difficulty.allCases, title: \.title,
-                         selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
-                if session == .open { Button("Leave", action: leave).buttonStyle(MenuButtonStyle(height: 76)) }
+            HStack(spacing: 16) {
+                ProgressView()
+                Text("Setting up your table").font(Look.font(20, .semibold)).foregroundStyle(.white)
             }
+            .frame(height: 76)
         }
     }
 }
@@ -228,15 +246,15 @@ private struct MissionRail: View {
         HStack(spacing: 28) {
             ForEach(Campaign.districts.indices, id: \.self) { district in
                 let levels = Campaign.levels.filter { $0.district == district }
-                let gate = Campaign.districtGate[district]
+                let short = game.progress.starsShort(of: district)
                 VStack(spacing: 18) {
                     HStack {
                         Text(Campaign.districts[district]).font(Look.font(16, .semibold)).foregroundStyle(Color.white.opacity(0.85))
                         Spacer()
                         HStack(spacing: 5) {
-                            Text(game.progress.totalStars < gate ? "\(gate)" : "\(levels.reduce(0) { $0 + (game.progress.stars[$1.id] ?? 0) }) / \(levels.count * 3)")
+                            Text(short > 0 ? "\(short) more" : "\(levels.reduce(0) { $0 + (game.progress.stars[$1.id] ?? 0) }) / \(levels.count * 3)")
                             Image(systemName: "star.fill").font(.system(size: 12))
-                            if game.progress.totalStars < gate { Text("to open") }
+                            if short > 0 { Text("to open") }
                         }
                         .font(Look.font(16)).foregroundStyle(Menu.soft)
                     }

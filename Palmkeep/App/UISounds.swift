@@ -12,11 +12,11 @@ enum UISounds {
     private static var song: AVAudioPlayer?
     #endif
 
-    /// The menu's music, faded in and out. Whatever you were already listening to keeps playing under it.
+    /// The menu's music, one of its two songs each time, faded in and out. Whatever you were already listening to keeps playing under it.
     static func music(_ on: Bool) {
         #if canImport(AVFoundation)
         if on {
-            if song == nil, let url = Bundle.main.url(forResource: "music_menu", withExtension: "m4a") {
+            if song == nil, let url = Bundle.main.url(forResource: Bool.random() ? "music_menu" : "music_menu2", withExtension: "m4a") {
                 try? AVAudioSession.sharedInstance().setCategory(.ambient)
                 song = try? AVAudioPlayer(contentsOf: url)
                 song?.numberOfLoops = -1
@@ -24,12 +24,14 @@ enum UISounds {
             }
             song?.play()
             song?.setVolume(0.3, fadeDuration: 2)
-        } else if let song, song.isPlaying {
-            song.setVolume(0, fadeDuration: 0.8)
+        } else if let playing = song, playing.isPlaying {
+            playing.setVolume(0, fadeDuration: 0.8)
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(0.9))
                 // Unless it was asked for again meanwhile.
-                if song.volume < 0.01 { song.pause() }
+                guard playing.volume < 0.01, song === playing else { return }
+                playing.stop()
+                song = nil
             }
         }
         #endif

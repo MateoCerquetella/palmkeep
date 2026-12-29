@@ -46,7 +46,7 @@ final class AppModel {
     var introDone = false
     /// The launcher's screen. Leaving a fight brings you back to `.campaign`.
     var launcherTab: LauncherTab = .campaign
-    /// The mission you're looking at on the campaign screen; nil is the next one to win.
+    /// The mission you're looking at on the campaign screen, or in; nil is the next one to win.
     var mission: Int?
     let tracking: TrackingService
     let game: GameController
@@ -60,6 +60,8 @@ final class AppModel {
     }
 
     func teardown() {
+        // Back from a fight the menu goes on to your next mission. Never got to one: it stays where you were.
+        if game.phase != .placing { mission = nil }
         game.resetToPlacement()
         tracking.stop()
     }

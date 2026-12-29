@@ -346,7 +346,7 @@ func crawlerChecks() {
     let held = g.clinging(to: 1).count
     let shaker = g.stats.crawlers
     g.finish(won: true)
-    check(held == 2 && !g.isJammed(1) && jam.on.allSatisfy { !$0.isAlive }, "the fight's end frees your hands")
+    check(held == 2 && !g.isJammed(1) && !g.handJammed && jam.on.allSatisfy { !$0.isAlive }, "the fight's end frees your hands, and the tray says so")
     w.keep(right: jam.hand, for: 3)
     check(g.phase == .results && g.progress.counters["crawlers"] == shaker, "and your count is kept (\(shaker))")
 

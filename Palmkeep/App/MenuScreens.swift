@@ -184,7 +184,10 @@ struct SettingsScreen: View {
         .frame(width: Menu.width, height: Menu.height)
         .animation(Menu.change, value: page)
         .alert("Start over?", isPresented: $resetting) {
-            Button("Erase everything", role: .destructive) { game.resetProgress() }
+            Button("Erase everything", role: .destructive) {
+                game.resetProgress()
+                appModel.mission = nil
+            }
             Button("Keep playing", role: .cancel) {}
         } message: {
             Text("Your stars, scrap, card levels and feats go. This can't be undone.")

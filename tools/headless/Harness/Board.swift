@@ -194,6 +194,23 @@ func tableFitChecks() {
     check(abs(g.boardScale - end.scale) < 0.001 && abs(Layout.halfWidth - end.halfWidth) < 0.001 && abs(g.boardYaw) < 1e-4
           && simd_distance(g.board!.position.flat, table.center.flat) < 0.001, "\"Fit to table\" puts it back edge to edge")
 
+    // Sized by hand, that's how the next one comes, at your end of the table: until you ask for a fit.
+    w.pull("handle-corner-1", by: SIMD3(-0.12, 0, -0.4))
+    let own = (scale: g.boardScale, width: Layout.halfWidth)
+    g.resetToPlacement()
+    g.placeOnTable(table)
+    let edge = g.board!.position.z + (Layout.halfDepth + Slab.rim) * g.boardScale
+    check(own.scale < end.scale - 0.1 && abs(g.boardScale - own.scale) < 1e-4 && abs(Layout.halfWidth - own.width) < 1e-4,
+          "the size you gave it is the next board's (\(own.scale) x \(own.width), now \(g.boardScale) x \(Layout.halfWidth))")
+    check(abs(edge - (table.center.z + table.depth / 2 - 0.015)) < 0.001, "at your end of the table (\(edge))")
+    w.pull("handle-surface", by: SIMD3(0, 0, -0.2))
+    g.fitToTable()
+    check(abs(g.boardScale - end.scale) < 0.001 && !g.boardSized, "and \"Fit\" goes back to edge to edge")
+    w.pull("handle-surface", by: SIMD3(0.03, 0, 0))
+    g.resetToPlacement()
+    g.placeOnTable(table)
+    check(abs(g.boardScale - end.scale) < 0.001, "just moving it doesn't give it a size of its own")
+
     // The board can go: the slab hides, an outline stands in, and the deck drops onto the table.
     let onTable = g.board!.position.y
     g.boardLook = .lanes

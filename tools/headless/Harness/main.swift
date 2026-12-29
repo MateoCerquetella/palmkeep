@@ -110,6 +110,9 @@ final class World {
         p.tutorialDone = tutorialDone
         game.progress = p
         game.levelID = level
+        // Somebody who never touched the board's size.
+        game.boardSized = false
+        game.boardWidth = 0
         game.placeInFront()
         game.levelID = level
         game.prepareLevel(level)
@@ -402,11 +405,37 @@ func tutorialChecks() {
     check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to shoot at, and the AI still waiting")
     if let robot = w.enemies.first { g.shootRock(at: robot) }
     w.step()
-    check(g.tutorialStep == nil && g.ai.enabled, "one shot and the battle is on")
+    check(g.tutorialStep == nil && g.ai.enabled && g.popups.contains { $0.text == "DESTROY THEIR CORE" }, "one shot and the battle is on, with what it's about on screen")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
     w.idle(3)
     check(g.progress.tutorialDone, "the tutorial is done for good")
     check(g.result?.unlocked == .drones && g.progress.unlocked.contains(.drones), "beating level 1 unlocks Drones")
+}
+
+@MainActor
+func leavingChecks() {
+    print("Leaving right after a win")
+    for (way, leave) in [("the menu", { $0.resetToPlacement() }), ("a restart", { $0.retry() })] as [(String, @MainActor (GameController) -> Void)] {
+        let w = quietFight(level: 2)
+        let g = w.game
+        let scrap = g.progress.scrap
+        if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
+        w.step()
+        let early = g.phase == .battle && g.result == nil
+        leave(g)
+        check(early && g.progress.stars[2] == 3 && g.progress.scrap > scrap && g.pendingResult == nil, "a win counts if you leave for \(way) before the results are up")
+        let once = g.progress.scrap
+        w.step()
+        check(g.progress.scrap == once && g.result == nil, "and only once")
+    }
+    let w = quietFight(level: 2)
+    let g = w.game
+    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.2), cardLevel: 1), theirs = g.spawn(.troopers, team: .enemy, at: SIMD3(-0.1, 0, -0.2), cardLevel: 1)
+    w.idle(0.7)
+    if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
+    w.idle(4)
+    check(g.phase == .results && mine.contains { $0.isAlive && $0.puppet?.current == .cheer } && !theirs.contains { $0.puppet?.current == .cheer },
+          "your robots cheer behind the results; theirs don't")
 }
 
 @MainActor
@@ -449,6 +478,12 @@ func progressChecks() {
     check(p.isOpen(Campaign.level(2)), "beating a level opens the next")
     p.stars = [1: 3, 2: 3, 3: 1]
     check(!p.isOpen(Campaign.level(5)), "the next district needs stars and the boss")
+    p.stars = [1: 1, 2: 1, 3: 1, 4: 1]
+    check(p.nextLevel == 4 && p.isOpen(Campaign.level(p.nextLevel)) && p.starsShort(of: 1) == Campaign.districtGate[1] - 4,
+          "with too few stars for the next district the menu offers the last open mission, not a shut one (\(p.nextLevel), \(p.starsShort(of: 1)) short)")
+    p.stars = Dictionary(uniqueKeysWithValues: Campaign.levels.map { ($0.id, 3) })
+    check(p.nextLevel == Campaign.levels.count && p.starsShort(of: 2) == 0, "and with everything won, the last")
+    p.stars = [1: 3, 2: 3, 3: 1]
     p.stars[4] = 1
     check(p.isOpen(Campaign.level(5)), "with \(Campaign.districtGate[1]) stars it opens")
     check(p.activeDeck.count == 5, "the starter deck has five cards")
@@ -2346,6 +2381,7 @@ func main() {
             ("placement", placementChecks),
             ("handle", handleChecks),
             ("tableFit", tableFitChecks),
+            ("leaving", leavingChecks),
             ("float", floatChecks),
             ("popup", popupChecks),
             ("battle", battleChecks),

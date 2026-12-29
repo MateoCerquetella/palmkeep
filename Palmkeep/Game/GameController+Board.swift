@@ -207,7 +207,7 @@ extension GameController {
             placeOnTable(table.surface)
             return
         }
-        Layout.halfWidth = Layout.defaultHalfWidth
+        Layout.halfWidth = ownWidth ?? Layout.defaultHalfWidth
         fittedTable = nil
         var point = GameController.fallbackBoardPoint
         if let head = tracking.devicePose() {
@@ -229,13 +229,19 @@ extension GameController {
         return abs(toHead.x) + abs(toHead.z) > 0.01 ? atan2(toHead.x, toHead.z) : 0
     }
 
-    /// The table becomes the board, edge to edge, with your side nearest you.
+    /// The table becomes the board, edge to edge, with your side nearest you. Once you've sized the board yourself it comes
+    /// at that size instead, at your end of the table ("Fit" goes back to edge to edge).
     func placeOnTable(_ table: TableSurface) {
-        let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: Tuning.boardScaleRange)
-        Layout.halfWidth = fit.halfWidth
+        let fit = Layout.fit(table, viewer: tracking.devicePose()?.translation, scaleRange: boardSized ? boardSize...boardSize : Tuning.boardScaleRange)
+        Layout.halfWidth = ownWidth ?? fit.halfWidth
         boardSize = fit.scale
         fittedTable = table
         placeBoard(at: fit.center + SIMD3<Float>(0, Tuning.tableLift, 0), yaw: fit.yaw)
+    }
+
+    /// How wide you made it, if you pulled on a corner.
+    private var ownWidth: Float? {
+        boardSized && boardWidth > 0 ? min(max(boardWidth, Layout.widthRange.lowerBound), Layout.widthRange.upperBound) : nil
     }
 
     /// The table the board could be fitted to: the one under it, else the one in front of you.
@@ -245,6 +251,8 @@ extension GameController {
     func fitToTable() {
         guard phase == .ready, let table = tableToFit else { return }
         boardFloats = false
+        boardSized = false
+        boardWidth = 0
         placeOnTable(table)
         boardMoved = true
     }
@@ -287,7 +295,7 @@ extension GameController {
             placeOnTable(found)
             return
         }
-        Layout.halfWidth = Layout.defaultHalfWidth
+        Layout.halfWidth = ownWidth ?? Layout.defaultHalfWidth
         fittedTable = nil
         let yaw = yawToward(head: tip)
         // Your edge sits at the fingertip; the rest of the board runs away from you.
@@ -409,6 +417,7 @@ extension GameController {
 
     /// Back to picking a table ("Move the board" with a fresh spot).
     func resetToPlacement() {
+        bankResult()
         placingTime = 0
         tableWatch = TableWatch()
         clearBattlefield()
@@ -536,8 +545,8 @@ extension GameController {
         for part in board.children {
             switch part.name {
             case "slab", "bareEdge": part.scale.x = k
-            // What the arena cuts into the deck comes back with the new board.
-            case "depths", "gate": part.isEnabled = false
+            // What the arena cuts into the deck can't stretch: it comes back at the width it was built for, or with the new board.
+            case "depths", "gate": part.isEnabled = !isStretched
             default: break
             }
         }
@@ -580,13 +589,31 @@ extension GameController {
         settleBoard()
     }
 
+    /// Wider or narrower than the board in the scene was built.
+    private var isStretched: Bool { abs(Layout.halfWidth - builtHalfWidth) > 5e-4 }
+
     /// You've let go of it: the size is kept, and a new width gets its own board.
     private func settleBoard() {
+        // (Moving it with both hands changes its size by a hair.)
+        if isStretched || abs(boardPose.scale / boardSize - 1) > 0.03 { keepSize() }
         boardSize = boardPose.scale
         layoutHandles()
-        guard abs(Layout.halfWidth - builtHalfWidth) > 5e-4, phase == .ready else { return }
+        guard isStretched, phase == .ready else { return }
         buildBoard()
         prepareLevel(levelID)
+    }
+
+    /// The size you gave it is the one the next board comes at.
+    private func keepSize() {
+        boardSized = true
+        boardWidth = Layout.halfWidth
+    }
+
+    /// Whatever your hands were doing to the board is done.
+    func letGoOfBoard() {
+        endHandleDrag()
+        endTwoHandGrab()
+        endPinchZoom()
     }
 
     // MARK: - Both hands
@@ -680,7 +707,9 @@ extension GameController {
     /// The size buttons and the slider: bigger or smaller round its middle.
     func setBoardSize(_ size: Float) {
         boardSize = min(max(size, Tuning.boardScaleRange.lowerBound), Tuning.boardScaleRange.upperBound)
+        boardSized = true
         guard board != nil else { return }
+        keepSize()
         boardMoved = true
         boardPose.scale = boardSize
         poseBoard()

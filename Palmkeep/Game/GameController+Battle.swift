@@ -8,6 +8,7 @@ extension GameController {
 
     /// Puts both bases on the board and waits on the brief (phase `.ready`).
     func prepareLevel(_ id: Int) {
+        bankResult()
         // A lost Gauntlet run can't be replayed from the round it ended on.
         if let run = gauntlet, run.over { gauntlet = run.restarted }
         clearBattlefield()
@@ -209,6 +210,7 @@ extension GameController {
     /// The Fight button.
     func startBattle() {
         guard phase == .ready, board != nil else { return }
+        letGoOfBoard()
         warmRack?.removeFromParent()
         warmRack = nil
         phase = .battle
@@ -600,9 +602,10 @@ extension GameController {
         pendingResult = outcome
     }
 
-    private func showResults() {
-        endTimer = nil
-        guard var outcome = pendingResult else { return }
+    /// Puts what the fight was worth in your save. Just before the results come up, or when you leave without waiting for them.
+    @discardableResult
+    func bankResult() -> BattleResult? {
+        guard var outcome = pendingResult else { return nil }
         pendingResult = nil
         // The lab saves nothing.
         if !lab {
@@ -636,14 +639,19 @@ extension GameController {
             progress = p
             if GameController.persistsProgress { p.save() }
         }
+        return outcome
+    }
+
+    private func showResults() {
+        endTimer = nil
+        guard let outcome = bankResult() else { return }
         result = outcome
         phase = .results
         settleBoard()
         for c in combatants where c.role == .unit && c.isAlive {
             c.state = .stunned
             c.stun = 1000
-            let cheer = c.team == .player ? outcome.won : !outcome.won
-            if cheer { c.puppet?.loop(.cheer, cutIn: true) } else { c.puppet?.loop(.idle, cutIn: true) }
+            c.cheers = c.team == .player ? outcome.won : !outcome.won
         }
         for slot in cards { slot?.root.isEnabled = false }
         nextCardEntity?.isEnabled = false

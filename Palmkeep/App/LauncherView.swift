@@ -59,9 +59,19 @@ struct LauncherView: View {
                 }
             }
             .transition(.opacity)
+            // The campaign page has these in its own place.
+            if appModel.launcherTab != .campaign, SetUpControls.wanted(appModel.immersiveState, game) {
+                SetUpControls(game: game, session: appModel.immersiveState, leave: leave)
+                    .padding(32)
+                    .menuPanel(corner: 24, fill: Menu.ink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { RoundedRectangle(cornerRadius: 44, style: .continuous).fill(Menu.ink.opacity(0.78)) }
+                    .transition(.opacity)
+            }
             MenuBar(game: game, tab: Binding(get: { appModel.launcherTab }, set: { appModel.launcherTab = $0 }))
         }
         .animation(.easeInOut(duration: 0.22), value: appModel.launcherTab)
+        .animation(.easeInOut(duration: 0.22), value: appModel.immersiveState)
     }
 
     /// The film and the arena have their own.

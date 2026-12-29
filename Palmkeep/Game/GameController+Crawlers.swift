@@ -570,6 +570,7 @@ extension GameController {
             kill(c, by: nil)
         }
         pinchRefused = false
+        handJammed = false
     }
 
     // MARK: - What a jammed hand can't do

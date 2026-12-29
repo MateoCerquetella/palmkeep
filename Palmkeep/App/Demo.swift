@@ -382,13 +382,13 @@ enum Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.8))
         await shot("tut-card", game)
         game.debugDeploy(slot: 0, at: SIMD3<Float>(Layout.lanes[1], 0, 0.16))
-        try? await Task.sleep(for: .seconds(1.8))
+        await wait(1.8, game)
         await shot("tut-flick", game)
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.tapFlick(robot) }
-        try? await Task.sleep(for: .seconds(1.6))
+        await wait(1.6, game)
         await shot("tut-sling", game)
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.shootRock(at: robot) }
-        try? await Task.sleep(for: .seconds(1.2))
+        await wait(1.2, game)
         await shot("tut-core", game)
         print("PALMKEEP_SHOT done")
     }

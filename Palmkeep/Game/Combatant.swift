@@ -90,6 +90,8 @@ final class Combatant {
     var bomb = false
     /// A Gauntlet elite: tougher, gold, and worth a lot off the table.
     var elite = false
+    /// The fight's over and its side won.
+    var cheers = false
     var bombLight: Entity?
     /// Hacked (GameController+Hack): the side it really belongs to, and seconds left.
     var hackedFrom: Team?
@@ -287,7 +289,7 @@ final class Combatant {
         puppet.tick(dt: dt)
         switch state {
         case .spawning, .stunned:
-            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : .idle)
+            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : cheers ? .cheer : .idle)
         case .climbing:
             switch hook?.phase {
             case .aim?, .flight?: puppet.loop(.attack, speed: 1.3)

@@ -9,6 +9,8 @@ extension Tuning {
     static let bridgeHalf: Float = 0.03
     /// The Core: its shaft's radius.
     static let shaftRadius: Float = 0.045
+    /// From a hole's edge to the middle of a turret with room for the biggest robot between them.
+    static let passage: Float = 0.066
     /// It drops straight down this far, clear of the deck's edge, before the wind or the reactor has it.
     static let sinkDepth: Float = 0.03
     /// How far down the reactor takes it, and how far it falls to the streets.
@@ -36,8 +38,13 @@ extension GameController {
         return (Tuning.shaftRadius * Tuning.shaftRadius - (x - shaft.x) * (x - shaft.x)).squareRoot()
     }
 
-    /// Nothing gets built on a bridge: it would shut it.
-    func onBridge(_ p: SIMD3<Float>) -> Bool { mapLayout == .heights && abs(p.z) < Tuning.gapHalf + 0.03 }
+    /// Nothing gets built where it would shut the way across: on a bridge or at its foot, or so near the shaft that a titan
+    /// can't walk between the two.
+    func shutsTheWay(_ p: SIMD3<Float>) -> Bool {
+        if let shaft = mapLayout.shaft { return simd_distance(p.xz, shaft.xz) < Tuning.shaftRadius + Tuning.passage }
+        guard mapLayout == .heights else { return false }
+        return abs(p.z) < Tuning.gapHalf + 0.03 || abs(p.z) < Tuning.gapHalf + Tuning.passage + 0.01 && bridges.contains { abs(p.x - $0) < 0.045 }
+    }
 
     /// Somewhere a flicked robot can land: on the board and not over a hole.
     func onSolidGround(_ p: SIMD3<Float>) -> Bool { Layout.inBounds(p) && !inPit(p) }

@@ -219,8 +219,11 @@ struct Progress: Codable, Equatable {
     /// The most rounds cleared on `day`'s Daily Run.
     func dailyBest(on day: String) -> Int { dailyDay == day ? dailyBest : 0 }
 
-    /// The first level you haven't beaten, or the last one.
+    /// The first level you haven't beaten. With the next district still shut, or everything won: the last one that's open.
     var nextLevel: Int {
-        Campaign.levels.first { (stars[$0.id] ?? 0) == 0 && isOpen($0) }?.id ?? Campaign.levels.last!.id
+        (Campaign.levels.first { (stars[$0.id] ?? 0) == 0 && isOpen($0) } ?? Campaign.levels.last { isOpen($0) })?.id ?? 1
     }
+
+    /// How many more stars it takes to open a district.
+    func starsShort(of district: Int) -> Int { max(0, Campaign.districtGate[district] - totalStars) }
 }

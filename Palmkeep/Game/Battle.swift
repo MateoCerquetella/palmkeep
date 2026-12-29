@@ -81,7 +81,9 @@ enum Layout {
         let rim = Slab.rim
         let scale = min(max((along - margin) / (2 * (halfDepth + rim)), scaleRange.lowerBound), scaleRange.upperBound)
         let width = min(max((across - margin) / scale / 2 - rim, widthRange.lowerBound), widthRange.upperBound)
-        return TableFit(center: table.center, yaw: atan2(axis.x, axis.z), scale: scale, halfWidth: width)
+        // Smaller than the table: at your end of it, within reach.
+        let spare = max((along - margin) / 2 - (halfDepth + rim) * scale, 0)
+        return TableFit(center: table.center + axis * spare, yaw: atan2(axis.x, axis.z), scale: scale, halfWidth: width)
     }
     /// Your half ends a little short of the middle line.
     static let deployFront: Float = 0.04

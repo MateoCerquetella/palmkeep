@@ -237,7 +237,7 @@ extension GameController {
                 c.pitDrop = true
                 c.toughFall = false
                 c.velocity = SIMD3<Float>(0, min(c.velocity.y, -0.2), 0)
-                stats.pitDrops += 1
+                if c.team == .enemy { stats.pitDrops += 1 }
             }
             setState(c, .falling)
             c.healthBar?.holder.isEnabled = false

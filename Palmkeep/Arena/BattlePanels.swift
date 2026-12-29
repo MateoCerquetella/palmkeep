@@ -299,8 +299,10 @@ struct ResultsView: View {
                     .buttonStyle(MenuButtonStyle(kind: .main, size: 24, height: 76, wide: true))
             }
             if trophy { Button("Replay") { game.retry() }.buttonStyle(MenuButtonStyle(size: 20, height: 76)) }
-            Button("Leave") { quit() }.buttonStyle(MenuButtonStyle(size: 20, height: 76, wide: next == nil))
-                .accessibilityHint("Closes the battle and opens the campaign")
+            if shut == nil {
+                Button("Leave") { quit() }.buttonStyle(MenuButtonStyle(size: 20, height: 76, wide: next == nil))
+                    .accessibilityHint("Closes the battle and opens the campaign")
+            }
         }
     }
 
@@ -313,9 +315,17 @@ struct ResultsView: View {
             return (title: daily ? "TRY AGAIN" : "NEW RUN", act: { game.startGauntlet(daily: daily) })
         }
         guard result.won, !game.lab else { return (title: "TRY AGAIN", act: { game.retry() }) }
+        if shut != nil { return (title: "PICK A MISSION", act: quit) }
         if game.levelID < Campaign.levels.count { return (title: "NEXT MISSION", act: { game.playNext() }) }
         guard game.progress.gauntletOpen else { return nil }
         return (title: "GAUNTLET", act: { game.startGauntlet() })
+    }
+
+    /// You've won the last mission that's open, and the next district wants more stars than you have.
+    private var shut: (district: String, stars: Int)? {
+        guard result.won, !game.lab, result.siegeWaves == nil, result.gauntletRound == nil, game.levelID < Campaign.levels.count else { return nil }
+        let district = Campaign.level(game.levelID + 1).district, short = game.progress.starsShort(of: district)
+        return short > 0 ? (Campaign.districts[district], short) : nil
     }
 
     struct Reward {
@@ -335,6 +345,9 @@ struct ResultsView: View {
         }
         if result.scrap > 0 { all.append(Reward(symbol: "hexagon.fill", title: "Scrap", value: "+\(result.scrap)", tint: Menu.scrap)) }
         if result.gauntletOpened { all.append(Reward(symbol: "infinity", title: "The Gauntlet is open", value: "New")) }
+        if let shut {
+            all.append(Reward(symbol: "lock.fill", title: "\(shut.district) opens with \(shut.stars == 1 ? "1 more star" : "\(shut.stars) more stars")", tint: Look.cyan))
+        }
         for feat in result.feats.prefix(2) { all.append(Reward(symbol: feat.symbol, title: feat.title.sentenceCased, value: "+\(feat.reward)")) }
         if result.feats.count > 2 {
             let rest = result.feats.dropFirst(2)

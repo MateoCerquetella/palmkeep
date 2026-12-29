@@ -149,6 +149,7 @@ struct ArenaView: View {
         guard appModel.immersiveState == .open else { return }
         appModel.immersiveState = .inTransition
         appModel.launcherTab = .campaign
+        appModel.mission = nil
         showLauncher()
         Task {
             await dismissImmersiveSpace()

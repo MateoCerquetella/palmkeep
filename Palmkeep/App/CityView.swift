@@ -1,14 +1,13 @@
 import SwiftUI
 import RealityKit
 
-/// Neon City (City.swift) as an immersive space, with the menu music and, on device, rain.
+/// Neon City (City.swift) as an immersive space, with rain on device. The launcher plays the music.
 /// Through your walls, it looks for them and keeps a window in each.
 struct CityView: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
         let city = appModel.city
-        let game = appModel.game
         let roomWalls = appModel.roomWalls
         let throughWalls = appModel.cityThroughWalls
         RealityView { content in
@@ -30,16 +29,6 @@ struct CityView: View {
                 city.world.addChild(rain)
             }
             #endif
-            if game.musicOn, city.root.findEntity(named: "cityMusic") == nil,
-               let track = try? AudioFileResource.load(named: "music_menu2.m4a",
-                                                       configuration: .init(loadingStrategy: .stream, shouldLoop: true)) {
-                let speaker = Entity()
-                speaker.name = "cityMusic"
-                speaker.components.set(AmbientAudioComponent())
-                city.root.addChild(speaker)
-                let controller = speaker.playAudio(track)
-                controller.gain = -18
-            }
             city.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
@@ -51,10 +40,6 @@ struct CityView: View {
         .task {
             if throughWalls { await roomWalls.start() }
         }
-        .onDisappear {
-            roomWalls.stop()
-            // The music stops with the space; the next visit starts it again.
-            city.root.findEntity(named: "cityMusic")?.removeFromParent()
-        }
+        .onDisappear { roomWalls.stop() }
     }
 }
