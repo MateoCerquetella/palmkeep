@@ -2002,6 +2002,21 @@ func artChecks() {
     }
     let missing = Art.names.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Models/\($0).usdz") }
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
+    // The pictures the menu, the cards, the boards and the effects are made of. Without one the app draws something plain.
+    var pictures = ["Film/intro.mp4"]
+    for card in CardKind.allCases {
+        pictures.append("Pictures/card-\(card.rawValue).jpg")
+        let face = card.artName(for: .enemy)
+        if !face.isEmpty { pictures.append("Pictures/portrait-\(face).png") }
+    }
+    for name in ["poster-gauntlet", "poster-daily", "poster-siege", "poster-lab", "key-docks", "key-heights", "key-core"] { pictures.append("Pictures/\(name).jpg") }
+    for deck in ["docks", "heights", "core", "edge"] {
+        for map in ["albedo", "normal", "rough"] { pictures.append("Textures/deck_\(deck)_\(map).jpg") }
+    }
+    for name in ["glow", "beam", "flash", "arcs", "blast_color", "smoke_color"] { pictures.append("Textures/fx_\(name).jpg") }
+    for name in ["blast_alpha", "smoke_alpha", "ring", "scorch"] { pictures.append("Textures/fx_\(name).png") }
+    let gone = pictures.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/\($0)") }
+    check(gone.isEmpty, "and every picture (missing: \(gone.sorted()))")
     // One asked for by a name that isn't loaded would quietly be its plain stand-in.
     var unknown: Set<String> = []
     for folder in ["Game", "App", "Arena"] {
