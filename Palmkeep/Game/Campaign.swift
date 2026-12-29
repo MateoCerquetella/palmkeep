@@ -85,7 +85,7 @@ enum Campaign {
         case 4: return .strikes(1)
         case 5: return .fast(135)
         case 6: return .flawless
-        case 7: return .ringOuts(6)
+        case 7: return .ringOuts(4)
         case 8: return .strikes(2)
         case 9: return .thrifty(14)
         case 10: return .fast(120)
@@ -115,23 +115,23 @@ enum Campaign {
               ai: AIProfile(style: .rusher, income: 0.95, reaction: 1.4, pushAt: 5), toughness: 1.06,
               unlocks: .mech, brief: "Rushers. Hold the line early."),
         Level(id: 6, name: "Mirror Towers", district: 1, enemyDeck: [.turret, .troopers, .orbital, .crusher],
-              ai: AIProfile(style: .turtler, income: 1.0, reaction: 1.4, pushAt: 8), toughness: 1.07,
+              ai: AIProfile(style: .turtler, income: 0.95, reaction: 1.4, pushAt: 8), toughness: 1.0,
               unlocks: .gunship, brief: "Turrets everywhere. Bring a tank, or fly over them."),
         Level(id: 7, name: "Drone Nest", district: 1, enemyDeck: [.drones, .scrappers, .gunship, .emp],
-              ai: AIProfile(style: .swarmer, income: 1.25, reaction: 1.2, pushAt: 6), toughness: 1.45,
+              ai: AIProfile(style: .swarmer, income: 1.35, reaction: 1.1, pushAt: 6), toughness: 1.55,
               brief: "The sky is full. Bring ranged."),
         Level(id: 8, name: "The Architect", district: 1, enemyDeck: [.crusher, .troopers, .orbital, .turret, .drones],
-              ai: AIProfile(style: .balanced, income: 1.02, reaction: 1.2, pushAt: 7), toughness: 1.08,
+              ai: AIProfile(style: .balanced, income: 1.1, reaction: 1.1, pushAt: 7), toughness: 1.12,
               bossAt: 50, unlocks: .titan, brief: "It builds faster than you can break."),
 
         Level(id: 9, name: "Server Farm", district: 2, enemyDeck: [.scrappers, .troopers, .drones, .emp, .orbital],
               ai: AIProfile(style: .balanced, income: 1.26, reaction: 1, pushAt: 7), toughness: 1.42,
               unlocks: .hack, brief: "Every trick they have."),
         Level(id: 10, name: "Firewall", district: 2, enemyDeck: [.turret, .crusher, .troopers, .orbital, .emp],
-              ai: AIProfile(style: .turtler, income: 1.34, reaction: 0.9, pushAt: 9), toughness: 1.55,
+              ai: AIProfile(style: .turtler, income: 1.3, reaction: 0.9, pushAt: 9), toughness: 1.46,
               brief: "Break the wall before it breaks you."),
         Level(id: 11, name: "Overclock", district: 2, enemyDeck: [.scrappers, .drones, .crusher, .emp, .gunship, .buzzsaw],
-              ai: AIProfile(style: .rusher, income: 1.3, reaction: 0.85, pushAt: 5), toughness: 1.38,
+              ai: AIProfile(style: .rusher, income: 1.42, reaction: 0.85, pushAt: 5), toughness: 1.5,
               brief: "Everything, faster. Mind their buzzsaw."),
         Level(id: 12, name: "The Overlord", district: 2,
               enemyDeck: [.scrappers, .troopers, .drones, .gunship, .crusher, .orbital, .emp, .turret],

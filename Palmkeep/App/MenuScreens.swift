@@ -16,10 +16,10 @@ struct ModesScreen: View {
                        best: "Best: \(rounds(progress.gauntletBest))", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel, main: true) { game.startGauntlet(); play() }
                 Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
                        best: "Today: \(rounds(progress.dailyBest(on: Gauntlet.today())))", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
-                Poster(picture: "poster-siege", title: "LAST STAND", text: "A portal opens and \(Siege.waves) waves come through. Hold your core.",
+                Poster(picture: "poster-siege", title: "LAST STAND", text: "\(Siege.waves) waves come through one gate. Hold your core.",
                        best: held ? "All \(Siege.waves) waves held" : "Best: \(waves(progress.siegeBest))", lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
-                Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practise on it. Nothing counts.",
-                       best: " ", lock: nil, action: "OPEN") { game.startLab(); play() }
+                Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practise on it.",
+                       best: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
             }
             .padding(.horizontal, Menu.margin)
             .padding(.top, Menu.top)
@@ -99,7 +99,8 @@ struct FeatsScreen: View {
                     }
                     .padding(.bottom, 40)
                 }
-                .clipShape(Rectangle())
+                // The list goes on under the window's edge.
+                .mask { LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
             }
             .padding(.horizontal, Menu.margin)
             .padding(.top, Menu.top)
@@ -163,20 +164,25 @@ private struct FeatRow: View {
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var appModel
     let game: GameController
-    @State private var learning = false
+    private enum Page { case howToPlay, credits }
+    @State private var page: Page?
     @State private var resetting = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             QuietBackdrop()
             Group {
-                if learning { HowToPlay { learning = false } } else { options }
+                switch page {
+                case .howToPlay: TipPage(title: "HOW TO PLAY", tips: Tip.howToPlay) { page = nil }
+                case .credits: TipPage(title: "CREDITS", note: Tip.version, tips: Tip.credits) { page = nil }
+                case nil: options
+                }
             }
             .padding(.horizontal, Menu.margin)
             .padding(.top, 104)
         }
         .frame(width: Menu.width, height: Menu.height)
-        .animation(Menu.change, value: learning)
+        .animation(Menu.change, value: page)
         .alert("Start over?", isPresented: $resetting) {
             Button("Erase everything", role: .destructive) { game.resetProgress() }
             Button("Keep playing", role: .cancel) {}
@@ -196,9 +202,10 @@ struct SettingsScreen: View {
                     SettingsRow("Sound effects") { Switch("Sound effects", Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 })) }
                     SettingsRow("Music", last: true) { Switch("Music", Binding(get: { game.musicOn }, set: { game.musicOn = $0 })) }
                 }
-                SettingsGroup("Hands", note: "Cards on your arm: raise a forearm like you're checking a watch, and they come to it.") {
-                    SettingsRow("Flick and slingshot strength") {
-                        Slider(value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }), in: 0.5...1.5).frame(width: 220)
+                SettingsGroup("Hands", note: "Cards on your arm: raise a forearm, like checking a watch.") {
+                    SettingsRow("Flick and slingshot") {
+                        Dial(label: "Flick and slingshot strength", range: 0.5...1.5,
+                             value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }))
                     }
                     SettingsRow("Cards on your arm") { Switch("Cards on your arm", Binding(get: { game.cardsOnArm }, set: { game.cardsOnArm = $0 })) }
                     SettingsRow("Glowing gloves", last: true) { Switch("Glowing gloves", Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 })) }
@@ -215,21 +222,17 @@ struct SettingsScreen: View {
                                  selection: Binding(get: { game.boardLook }, set: { game.boardLook = $0 }), height: 54)
                     }
                     SettingsRow("Board size") {
-                        HStack(spacing: 14) {
-                            Slider(value: Binding(get: { Double(game.boardSize) }, set: { game.setBoardSize(Float($0)) }),
-                                   in: Double(Tuning.boardScaleRange.lowerBound)...Double(Tuning.boardScaleRange.upperBound)).frame(width: 200)
-                            Text("\(Int((game.boardSize * 100).rounded()))%").font(Look.font(17, .semibold)).foregroundStyle(Menu.soft).frame(width: 54, alignment: .trailing)
-                        }
+                        Dial(label: "Board size", range: Double(Tuning.boardScaleRange.lowerBound)...Double(Tuning.boardScaleRange.upperBound),
+                             value: Binding(get: { Double(game.boardSize) }, set: { game.setBoardSize(Float($0)) }))
                     }
-                    SettingsRow("Neon City round the menu") { Switch("Neon City round the menu", Binding(get: { appModel.cityOn }, set: { appModel.cityOn = $0 })) }
-                    SettingsRow("Only through your walls", last: true) {
-                        Switch("Neon City only through your walls", Binding(get: { appModel.cityThroughWalls }, set: { appModel.cityThroughWalls = $0 }))
+                    SettingsRow("City behind the menu", last: true) {
+                        Segments(label: "City behind the menu", options: CityLook.allCases, title: \.title,
+                                 selection: Binding(get: { appModel.cityLook }, set: { appModel.cityLook = $0 }), height: 54)
                     }
-                    .disabled(!appModel.cityOn)
-                    .opacity(appModel.cityOn ? 1 : 0.45)
                 }
                 HStack(spacing: 14) {
-                    Button("How to play") { learning = true }.buttonStyle(MenuButtonStyle(wide: true))
+                    Button("How to play") { page = .howToPlay }.buttonStyle(MenuButtonStyle(wide: true))
+                    Button("Credits") { page = .credits }.buttonStyle(MenuButtonStyle(wide: true))
                     Button("Start over") { resetting = true }.buttonStyle(MenuButtonStyle(kind: .danger, wide: true))
                 }
             }
@@ -294,16 +297,12 @@ private struct Switch: View {
     }
 }
 
-/// Everything your hands can do, in nine lines.
-private struct HowToPlay: View {
-    var back: () -> Void
+private struct Tip: Identifiable {
+    let symbol: String, title: String, text: String
+    var id: String { title }
 
-    private struct Tip: Identifiable {
-        let symbol: String, title: String, text: String
-        var id: String { title }
-    }
-
-    private let tips = [
+    /// Everything your hands can do.
+    static let howToPlay = [
         Tip(symbol: "hand.draw.fill", title: "Play a card", text: "Pinch one off the tray and drop it on your half of the board."),
         Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy."),
         Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three rocks a fight. Pinch the rock with thumb and index finger, pull back, let go."),
@@ -315,10 +314,29 @@ private struct HowToPlay: View {
         Tip(symbol: "star.fill", title: "Win", text: "Every turret you take is a star. Their core is all three."),
     ]
 
+    static let credits = [
+        Tip(symbol: "cube.fill", title: "Robots, arenas, pictures", text: "Palmkeep's own, built in Blender."),
+        Tip(symbol: "speaker.wave.2.fill", title: "Sound effects", text: "Palmkeep's own, synthesised from nothing."),
+        Tip(symbol: "textformat", title: "Typefaces", text: "Chakra Petch by Cadson Demak and Orbitron by Matt McInerney, both under the SIL Open Font License."),
+        Tip(symbol: "music.note", title: "Menu music", text: "Electric City and Corrupt Data Stream by Tsorthan Grove."),
+        Tip(symbol: "music.note", title: "Battle music", text: "Electric City by Tsorthan Grove, Neon Hyperdrive by Adiutorium, Open Warfare by Ruskerdax, Net Infiltration by vitalezzz."),
+        Tip(symbol: "music.note", title: "Overtime music", text: "Cyber Runner by Luis Zuno (ansimuz) and The Rush by tebruno99."),
+    ]
+    static var version: String { "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")" }
+}
+
+/// A screen of short notes, three across.
+private struct TipPage: View {
+    let title: String
+    var note = ""
+    let tips: [Tip]
+    var back: () -> Void
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text("HOW TO PLAY").font(Look.logo(32)).foregroundStyle(.white)
+            HStack(spacing: 20) {
+                Text(title).font(Look.logo(32)).foregroundStyle(.white)
+                Text(note).font(Look.font(17)).foregroundStyle(Menu.soft)
                 Spacer()
                 Button("Back", action: back).buttonStyle(MenuButtonStyle())
             }

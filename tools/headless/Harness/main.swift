@@ -1200,8 +1200,8 @@ func gauntletChecks() {
     let elite = g.spawn(.troopers, team: .enemy, at: SIMD3(0.18, 0, 0.0), cardLevel: 1, count: 1).first!
     if plain.elite { plain.elite = false; plain.maxHP /= Tuning.eliteHealth }
     g.addElite(elite)
-    check(elite.elite && abs(elite.maxHP - plain.maxHP * Tuning.eliteHealth) < 1 && elite.entity.findEntity(named: "elite") != nil,
-          "an elite has \(Tuning.eliteHealth)× health and a gold mark")
+    check(elite.elite && abs(elite.maxHP - plain.maxHP * Tuning.eliteHealth) < 1 && elite.underglow?.name == "elite",
+          "an elite has \(Tuning.eliteHealth)× health and stands in gold light")
     w.idle(0.7)
     elite.stats.speed = 0
     g.breakShield(elite)
@@ -2657,10 +2657,10 @@ func modChecks() {
     var g = w.game
     let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
-    check(plain.count == 3 && !plain[0].modded && plain[0].entity.findEntity(named: "modRing") == nil,
+    check(plain.count == 3 && !plain[0].modded && plain[0].underglow?.name == "side",
           "below level 3 a card has no mod")
-    check(squad.count == 4 && squad.allSatisfy { $0.modded && $0.entity.findEntity(named: "modRing") != nil },
-          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots stand on a gold ring")
+    check(squad.count == 4 && squad.allSatisfy { $0.modded && $0.underglow?.name == "mod" },
+          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots stand in gold light")
     for c in plain + squad { c.stats.speed = 0 }
 
     // Battering Ram: the crusher's first blow on a building does triple damage.

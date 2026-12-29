@@ -29,6 +29,14 @@ final class AppModel {
     var cityThroughWalls = Prefs.bool(Prefs.cityThroughWalls, default: false) {
         didSet { UserDefaults.standard.set(cityThroughWalls, forKey: Prefs.cityThroughWalls) }
     }
+    /// Both of those, as one choice.
+    var cityLook: CityLook {
+        get { !cityOn ? .off : cityThroughWalls ? .walls : .around }
+        set {
+            if newValue != .off { cityThroughWalls = newValue == .walls }
+            cityOn = newValue != .off
+        }
+    }
     let city = City()
     /// Your walls, while the city shows through them.
     let roomWalls = RoomWalls()
@@ -56,5 +64,18 @@ final class AppModel {
     func teardown() {
         game.resetToPlacement()
         tracking.stop()
+    }
+}
+
+/// Where Neon City shows while you're in the menu: nowhere, through your own walls, or all round you.
+enum CityLook: CaseIterable, Identifiable {
+    case off, walls, around
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .walls: return "In your walls"
+        case .around: return "All round"
+        }
     }
 }

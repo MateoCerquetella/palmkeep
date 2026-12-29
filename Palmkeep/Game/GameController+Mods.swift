@@ -93,17 +93,3 @@ extension GameController {
         }
     }
 }
-
-extension Models {
-    /// The gold band a modded robot stands on in place of its team ring (and a modded turret on).
-    static func modRing(radius: Float) -> Entity {
-        let ring = Entity()
-        ring.name = "modRing"
-        add(ring, modRingMesh, glow(Palette.gold), at: .zero, scale: SIMD3<Float>(radius, 1, radius))
-        ring.position.y = 0.0009
-        return ring
-    }
-
-    /// Bolder than a team ring.
-    static let modRingMesh: MeshResource = annulus(inner: 0.7, outer: 1.0, segments: 32, name: "modRing")
-}

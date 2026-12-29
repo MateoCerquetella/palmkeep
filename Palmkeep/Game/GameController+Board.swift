@@ -241,7 +241,7 @@ extension GameController {
     /// The table the board could be fitted to: the one under it, else the one in front of you.
     var tableToFit: TableSurface? { table(under: boardPose.position, reach: 0.7) ?? tableInFront()?.surface }
 
-    /// "Fit to table", on the brief.
+    /// "Fit", on the brief.
     func fitToTable() {
         guard phase == .ready, let table = tableToFit else { return }
         boardFloats = false

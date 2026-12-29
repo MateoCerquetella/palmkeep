@@ -134,9 +134,6 @@ extension GameController {
             if progress.activeDeck.contains(.buzzsaw) || level.enemyDeck.contains(.buzzsaw) {
                 rack.addChild(Models.buzzsaw(.player, radius: Tuning.sawBlade, halfWidth: CardKind.buzzsaw.spell.radius).root)
             }
-            if progress.activeDeck.contains(where: { progress.level(of: $0) >= CardKind.modLevel }) {
-                rack.addChild(Models.modRing(radius: 0.02))
-            }
         }
         board?.addChild(rack)
         warmRack = rack

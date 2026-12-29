@@ -260,9 +260,6 @@ extension GameController {
         c.maxHP *= Tuning.eliteHealth
         c.hp = c.maxHP
         c.stats.damage *= Tuning.eliteDamage
-        let mark = Models.pool(Palette.gold, radius: c.stats.radius * 2 + 0.008)
-        mark.name = "elite"
-        c.entity.addChild(mark)
         dress(c)
     }
 

@@ -348,16 +348,6 @@ enum Models {
         return (root, visual, puppet)
     }
 
-    /// A team ring under the unit: tells the sides apart from any angle.
-    static func teamRing(_ team: Team, radius: Float) -> Entity {
-        let ring = Entity()
-        ring.name = "teamRing"
-        // One opaque band in a dimmed team colour: see-through discs under every robot add up.
-        add(ring, teamRingMesh, glow(team.color.dimmed(0.6)), at: .zero, scale: SIMD3<Float>(radius, 1, radius))
-        ring.position.y = 0.0008
-        return ring
-    }
-
     /// A side turret: that side's tower with a gunner standing on top who turns to aim.
     static func tower(_ team: Team) -> (root: Entity, head: Entity, puppet: Puppet?) {
         let root = Entity()
@@ -542,10 +532,10 @@ enum Models {
         return root
     }
 
-    /// A pool of light on the deck under something special, `radius` wide.
-    static func pool(_ color: UIColor, radius: Float) -> Entity {
+    /// A pool of light on the deck, `radius` wide.
+    static func pool(_ color: UIColor, radius: Float, strength: Float = 0.9) -> Entity {
         let root = Entity()
-        if let light = Sprites.material(.glow, tint: color, step: Sprites.step(0.9)) {
+        if let light = Sprites.material(.glow, tint: color, step: Sprites.step(strength)) {
             add(root, Sprites.card(.glow, frame: 0), light, at: SIMD3<Float>(0, 0.0007, 0), scale: SIMD3<Float>(radius * 2, radius * 2, 1),
                 rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
         }
@@ -561,8 +551,6 @@ enum Models {
         root.components.set(BillboardComponent())
         return root
     }
-
-    static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
     /// A flat ring, seen from both sides.
     static func annulus(inner: Float, outer: Float, segments: Int = 48, name: String) -> MeshResource {
@@ -611,6 +599,14 @@ enum Models {
         let root = Entity()
         guard let light = Sprites.material(.beam, tint: color, step: Sprites.step(1)) else { return root }
         for yaw in [Float(0), .pi / 2] { add(root, Sprites.card(.beam, frame: 0), light, at: .zero, rotation: yawRotation(yaw)) }
+        return root
+    }
+
+    /// The light a car leaves behind it, `length` long, for one that flies along +z from the origin.
+    static func wake(_ color: UIColor, length: Float) -> Entity {
+        let root = beam(color)
+        root.scale = SIMD3<Float>(0.012, length, 0.012)
+        root.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
         return root
     }
 

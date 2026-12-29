@@ -223,11 +223,13 @@ def swirl(s):
 
 def siege(v):
     """Ours is the only light left."""
-    rc.set_air(stops=((0.0, (0.0016, 0.0009, 0.003)), (0.44, (0.030, 0.0022, 0.0040)), (0.62, (0.014, 0.0012, 0.0042)), (1.0, (0.0016, 0.0008, 0.0042))),
-               glows=((0.50, 0.62, 0.34, 0.20, (0.22, 0.0090, 0.0080), 0.6),), density=0.034, start=10.0, seed=3.0, fill=(0.14, 0.10, 0.26), light=0.08)
+    rc.set_air(stops=((0.0, (0.0016, 0.0009, 0.003)), (0.44, (0.030, 0.0022, 0.0040)), (0.62, (0.012, 0.0010, 0.0040)), (1.0, (0.0012, 0.0006, 0.0034))),
+               glows=((0.50, 0.62, 0.34, 0.20, (0.18, 0.0074, 0.0066), 0.6),), density=0.034, start=10.0, seed=3.0, fill=(0.14, 0.10, 0.26), light=0.08)
     size, gate = 4.2, Vector((0, 13.0, -1.5))
     hub, r = gate + Vector((0, 11.0 * K * size, 58.0 * K * size)), 55.9 * K * size
-    iron = Actor("GateFrame", gate, size=size, cuts=2, look=wardrobe(side=RED, size=size, dim=0.55, glow=0.55))
+    dress = wardrobe(side=RED, size=size, dim=0.50, glow=0.55)
+    dress[1] = rc.glowing("Accent", rc.grown(RED, 0.16), RED, 0.0)
+    iron = Actor("GateFrame", gate, size=size, cuts=2, look=dress)
     me = iron.objects["root"].data
     for f in me.polygons:                  # its lip stays dark: only its eyes are lit
         if f.material_index == 2 and math.hypot(f.center.x, f.center.z - 58.0) < 62:
@@ -258,7 +260,7 @@ def siege(v):
         spots.append(("Drone", x, y, z, yaw, 1.0, "fly", rng.random()))
     crowd(spots, wardrobe(side=RED, dim=0.30, glow=1.0))
     rc.deck(wet=0.85, seed=31, x=(-9, 9), y=(-9, 13))
-    haze(0.0035, colour=(1.0, 0.70, 0.70), forward=0.55, low=(-9, -8, -0.4), high=(9, 15, 10))
+    haze(0.0014, colour=(1.0, 0.70, 0.70), forward=0.55, low=(-9, -8, -0.4), high=(9, 15, 10))
     lamp(hub - Vector((0, 0.8, 0)), hub - Vector((0, 10, 2.6)), r * 1.7, 5200, (1.0, 0.13, 0.07), haze=True)
     glint(core.spot("CoreSpin", (0, 0, 45)), 420, (0.10, 0.68, 1.0), 0.16)
     glint((0.0, -1.35, 0.30), 9, (0.10, 0.62, 1.0), 0.25)
@@ -272,8 +274,8 @@ def siege(v):
 
 def lab(v):
     """Hold on, this may tickle."""
-    rc.set_air(stops=((0.0, (0.003, 0.003, 0.006)), (0.42, (0.008, 0.010, 0.020)), (0.72, (0.012, 0.014, 0.028)), (1.0, (0.004, 0.005, 0.012))),
-               glows=((0.84, 0.90, 0.42, 0.30, (0.115, 0.060, 0.020), 0.5), (0.24, 0.60, 0.34, 0.20, (0.006, 0.030, 0.070), 0.5)), density=0.055, start=4.6, seed=8.0, fill=(0.10, 0.12, 0.22), light=0.10)
+    rc.set_air(stops=((0.0, (0.003, 0.003, 0.006)), (0.42, (0.005, 0.009, 0.018)), (0.72, (0.007, 0.013, 0.027)), (1.0, (0.003, 0.004, 0.011))),
+               glows=((0.86, 0.88, 0.36, 0.26, (0.070, 0.032, 0.009), 0.5), (0.24, 0.60, 0.34, 0.20, (0.005, 0.030, 0.066), 0.5)), density=0.075, start=4.6, seed=8.0, fill=(0.10, 0.12, 0.22), light=0.10)
 
     def clinging(b, p):
         b.loose(p, arms=False)
@@ -345,13 +347,13 @@ def lab(v):
         s.lathe([(0.0, 0.2), (0.55, 0), (1.0, 3.6), (1.9, 4.2), (1.9, 9.6), (2.5, 10.0), (2.5, l), (0, l)], 16, ["copper", "copper", "copper", "dark", "dark", "hazard", "dark"], bevel=0)
     s.tube([wrist + Vector((-4, 0, 5)), wrist.lerp(elbow, 0.5) + Vector((2, 0, 9)), elbow + Vector((2, -1, 9)), elbow + Vector((-9, 0, 3)), base.lerp(elbow, 0.4) + Vector((-8, 0, 4))], 1.1, "rubber", sides=10, smooth=6)
     put(mesh_of(s, gear, 3, "Welder"))
-    ball(arc, 0.036, soft("Arc", (0.75, 0.90, 1.0), 300.0, 1.2))
-    ball(arc, 0.20, soft("Halo", (0.16, 0.48, 1.0), 1.6, 3.0))
-    glint(arc, 26, (0.50, 0.75, 1.0), 0.03)
-    sparks(arc, (-0.10, -0.45, 0.10), 85, 90, 1.7, seed=5, age=(0.03, 0.60), trail=0.045, width=0.0030)
+    ball(arc, 0.034, soft("Arc", (0.80, 0.92, 1.0), 400.0, 1.2))
+    ball(arc, 0.17, soft("Halo", (0.14, 0.46, 1.0), 1.1, 3.4))
+    glint(arc, 30, (0.45, 0.72, 1.0), 0.03)
+    sparks(arc, (-0.10, -0.45, 0.16), 88, 130, 1.7, seed=5, age=(0.02, 0.58), trail=0.045, width=0.0026)
 
     # Those who came before, on their shelf, and the lamp.
-    rack = wardrobe(dim=0.40, glow=0.0)
+    rack = wardrobe(dim=0.28, glow=0.0)
     for i, (name, bones, x) in enumerate((("Scrapper", ("Chest", "Jaw"), -1.12), ("Gunbot", ("Head", "Eye", "LidT", "LidB"), -0.46), ("Hazmat", ("Head", "Eyes"), 0.42), ("Gunner", ("Head",), 1.02))):
         mid = rc.load(name, 2)[1].pivot[bones[0]]
         Actor(name, (x, 2.6, 1.36 + 0.04 * (i % 2)), yaw=(-1) ** i * 20, pitch=8, pivot=tuple(mid), skip=only(name, *bones, cuts=2), look=rack, cuts=2)
@@ -368,12 +370,13 @@ def lab(v):
     bulb = Vector((0.70, 0.62, 1.48))
     put(mesh_of(s, wardrobe(side=(1.0, 0.62, 0.28), glow=1.0), 2, "Shade"), bulb, roll=12, size=0.52)
     rc.deck(wet=0.45, seed=8, x=(-5, 5), y=(-4, 6))
-    haze(0.030, colour=(0.95, 0.92, 0.88), forward=0.3, low=(-4, -2.5, -0.2), high=(4, 5, 5))
-    o = lamp(bulb + Vector((0, 0, -0.06)), (0.0, 0.0, 0.55), 0.18, 150, (1.0, 0.70, 0.40), haze=True)
+    haze(0.010, colour=(0.95, 0.92, 0.88), forward=0.3, low=(-4, -2.5, -0.2), high=(4, 5, 5))
+    o = lamp(bulb + Vector((0, 0, -0.06)), (0.0, 0.0, 0.55), 0.18, 170, (1.0, 0.66, 0.34), haze=True)
     o.data.spread = math.radians(105)
-    lamp((-1.5, -2.6, 2.3), (0, 0, 0.9), 1.2, 34, (0.74, 0.82, 1.0), floor=False)          # so its face can be read
-    lamp((-1.6, 1.6, 1.7), (0, 0, 0.8), 0.5, 60, (0.14, 0.50, 1.0), tall=1.8, floor=False)
-    lamp((1.7, 1.3, 0.9), (0, 0, 0.7), 0.5, 40, (1.0, 0.42, 0.14), tall=1.8, floor=False)
+    rc.beam(bulb + Vector((0, 0, -0.02)), Vector((-0.42, -0.30, -1.0)), 1.9, 0.62, (1.0, 0.56, 0.24), 0.16, narrow=0.24, fade=1.6, edge=1.6)
+    lamp((-1.5, -2.6, 2.3), (0, 0, 0.9), 1.2, 27, (0.70, 0.82, 1.0), floor=False)          # so its face can be read
+    lamp((-1.6, 1.6, 1.7), (0, 0, 0.8), 0.5, 120, (0.12, 0.48, 1.0), tall=1.8, floor=False)
+    lamp((1.7, 1.3, 0.9), (0, 0, 0.7), 0.5, 80, (1.0, 0.42, 0.14), tall=1.8, floor=False)
     eye = Vector((0.0, -4.2, 0.80))
     lens = Lens(eye, eye + Vector((0, 10, 0)), 50)
     lens.wide = POSTER[0] / POSTER[1]
@@ -1072,11 +1075,11 @@ def near_docks():
     """A crate somebody left there, and what was plugged into it."""
     rc.set_air(fill=(0.10, 0.26, 0.32), light=0.10)
     dark = wardrobe(dim=0.30, wet=0.4, glow=0.0)
-    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.55, wet=0.5, glow=0.25)), 0.884, 0.600)
+    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.45, wet=0.5, glow=0.20)), 0.884, 0.600)
     cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.950, 0.520, 1.08), (0.944, 0.600, 1.08), (0.965, 0.650, 1.12)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-1.2, 2.6, 1.3), (0.5, 1.1, 0.30), 0.5, 60, SODIUM)
-    lamp((0.0, 0.1, 1.3), (0.5, 1.1, 0.25), 0.6, 7.0, (0.24, 0.66, 0.80))
+    lamp((0.0, 0.1, 1.3), (0.5, 1.1, 0.25), 0.6, 2.6, (0.20, 0.62, 0.78))
 
 
 def near_heights():
@@ -1150,7 +1153,7 @@ FOOT = {"bottom": (0.56, 0.84, 0.86)}
 MENU = {"left": (0.58, 0.32, 0.87), "top": (0.17, 0.02, 0.62), "bottom": (0.70, 0.90, 0.80)}
 PICTURES = {"key-docks": (docks, STAGE, MENU | {"left": (0.58, 0.32, 0.77), "bottom": (0.69, 0.87, 0.83)}),
             "key-heights": (heights, STAGE, MENU), "key-core": (core, STAGE, MENU), "key-boss": (boss, STAGE, {"bottom": (0.72, 0.88, 0.88)}),
-            "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, FOOT), "poster-lab": (lab, POSTER, FOOT)}
+            "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, {"bottom": (0.62, 0.82, 0.93), "top": (0.22, 0.0, 0.55)}), "poster-lab": (lab, POSTER, {"bottom": (0.63, 0.82, 0.92)})}
 SHOTS = {"draft": (0.42, 1, 28), "half": (0.75, 1, 64), "final": (1.0, 1, 192), "best": (2.0, 2, 72), "stage": (1.0, 1, 128)}     # how big it's rendered, how much that's shrunk, samples
 
 
@@ -1230,15 +1233,13 @@ def loose():
     """The front layer: it has a screw loose. Two, in fact."""
     studio()
     s = Shape(8)
-    with s.at(z=1.0):
-        s.prism(6, 4.9, 3.6, "hazard", bevel=0.7)
-        with s.at(z=3.5):
-            s.lathe([(3.7, 0), (3.7, 0.3), (2.9, 0.7), (0, 0.7)], 24, "hazard", bevel=0)
-    s.lathe([(0, -0.1), (5.7, -0.1), (5.9, 0.2), (5.9, 0.9), (5.5, 1.2)], 24, "steel", bevel=0)
-    s.lathe([(2.5, 0)] + [(r, -0.45 - 1.5 * i - z) for i in range(7) for r, z in ((2.0, 0.0), (2.7, 0.55), (2.7, 0.85), (2.0, 1.35))][:-1] + [(1.4, -11.6), (0, -11.6)], 24, "steel", bevel=0)
-    me = mesh_of(s, wardrobe(), 3, "Screw")
+    s.prism(6, 5.2, 4.2, "gold", bevel=0.8, foot=True)
+    with s.at(z=4.0):
+        s.lathe([(3.6, 0), (3.6, 0.5), (2.6, 0.9), (0, 0.9)], 24, "gold", bevel=0)
+    s.lathe([(0, -12.0), (2.0, -12.0)] + [(r, -11.4 + 1.9 * i + z) for i in range(6) for r, z in ((2.5, 0.0), (3.1, 0.55), (3.1, 0.95), (2.5, 1.5))] + [(2.5, 0), (0, 0)], 28, "steel", bevel=0)
+    me = mesh_of(s, wardrobe(glow=0.12), 3, "Screw")
     lens = square_lens()
-    for x, y, pitch, roll, yaw, size in ((0.768, 0.232, 38, 128, 0, 0.27), (0.222, 0.782, 30, -38, 0, 0.17)):
+    for x, y, pitch, roll, yaw, size in ((0.764, 0.796, 34, 42, 0, 0.24), (0.212, 0.782, 30, -40, 0, 0.18)):
         put(me, lens.point(x, y, 0.80), yaw=yaw, pitch=pitch, roll=roll, size=size)
 
 

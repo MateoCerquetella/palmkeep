@@ -36,7 +36,7 @@ extension GameController {
             c.head = made.head
             c.cardLevel = cardLevel
             c.modded = modded
-            if modded { made.root.addChild(Models.modRing(radius: stats.radius * 1.5)) }
+            if modded { made.root.addChild(Models.pool(Palette.gold, radius: stats.radius * 2 + 0.008)) }
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
             c.position = landing(stats, 0, of: 1, at: p)
             c.head?.orientation = yawRotation(team == .player ? .pi : 0)
@@ -60,8 +60,7 @@ extension GameController {
             c.modded = modded
             c.position = landing(stats, k, of: n, at: p)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
-            // A modded robot's ring is gold instead (only your cards have mods): no extra model.
-            model.root.addChild(modded ? Models.modRing(radius: stats.radius * 1.3) : Models.teamRing(team, radius: stats.radius * 1.15))
+            light(c)
             if team == .enemy {
                 // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
                 // glow: on the board they're flicked, not pinched.
@@ -161,7 +160,13 @@ extension GameController {
             }
             Profile.measure("unitVisuals") {
                 c.tickVisual(dt: dt)
-                c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched, dt: dt)
+                // (A boss's is on the scoreboard.)
+                c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched && !c.isBoss, dt: dt)
+                if let glow = c.underglow {
+                    // It falls on the deck: not on a robot in the air, nor into a hole.
+                    let on = c.state != .airborne && c.state != .falling && !(c.isFlying && inPit(c.position))
+                    if glow.isEnabled != on { glow.isEnabled = on }
+                }
             }
         }
         separate(dt: dt)
@@ -319,7 +324,8 @@ extension GameController {
             for j in units.indices where j > i {
                 let b = units[j]
                 var d = SIMD2<Float>(pos[j].x - pos[i].x, pos[j].z - pos[i].z)
-                let gap = a.stats.radius + b.stats.radius
+                // A boss's arms hang wider than its feet.
+                let gap = a.stats.radius + b.stats.radius + (a.isBoss || b.isBoss ? 0.006 : 0)
                 let length = simd_length(d)
                 guard length < gap else { continue }
                 if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }
@@ -552,7 +558,7 @@ extension GameController {
             if whole, let puppet = c.puppet {
                 effects.explosion(at: c.aimPoint, size: (c.isBoss ? 0.02 : 0.012) * c.stats.scale, color: c.team.color)
                 puppet.once(.die, blend: 0.05)
-                c.entity.children.filter { $0.name == "teamRing" || $0.name == "modRing" }.forEach { $0.removeFromParent() }
+                c.underglow?.removeFromParent()
                 // A flyer drops the little it hovers on top of the clip's own fall.
                 let height = c.isFlying ? c.visual.position.y : 0
                 c.visual.position = .zero

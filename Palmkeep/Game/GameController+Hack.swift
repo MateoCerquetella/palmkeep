@@ -35,43 +35,50 @@ extension GameController {
         }
         victim.target = nil
         if victim.state == .attacking { setState(victim, .moving) }
-        // It wears its new side's colour, and stands in the hack's light.
         dress(victim)
-        let glow = Models.pool(Palette.magenta, radius: victim.stats.radius * 2 + 0.008)
-        glow.name = "hacked"
-        victim.entity.addChild(glow)
-        victim.hackGlow = glow
         effects.stunSparks(at: victim.aimPoint, color: Palette.magenta)
         stats.hacks += 1
         popup("HACKED", at: victim.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta,
               detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
-    /// Paints a robot in the colour of the side it's on (or `side`): gold if it's an elite of theirs.
-    func dress(_ c: Combatant, as side: Team? = nil) {
-        let side = side ?? c.team
+    /// Puts a robot in the colour of the side it's on, gold for an elite of theirs. `home`: the side a hacked one is really on.
+    func dress(_ c: Combatant, home: Bool = false) {
+        let side = home ? c.hackedFrom ?? c.team : c.team
         Art.tint(c.visual, to: c.elite && side == .enemy ? Palette.gold : side.color)
+        light(c, home: home)
+    }
+
+    /// The light a robot stands in: softly its side's colour. Strong and gold, it's an elite of theirs or one of yours with
+    /// its mod; magenta, it's hacked.
+    func light(_ c: Combatant, home: Bool = false) {
+        let side = home ? c.hackedFrom ?? c.team : c.team
+        var look = (name: "side", color: side.color)
+        if c.hackedFrom != nil && !home {
+            look = ("hacked", Palette.magenta)
+        } else if c.modded || c.elite && side == .enemy {
+            look = (c.modded ? "mod" : "elite", Palette.gold)
+        }
+        let plain = look.name == "side"
+        let glow = Models.pool(look.color, radius: c.stats.radius * 2 + (plain ? 0.004 : 0.008), strength: plain ? 0.5 : 1)
+        glow.name = look.name
+        c.underglow?.removeFromParent()
+        c.entity.addChild(glow)
+        c.underglow = glow
     }
 
     func tickHack(_ c: Combatant, dt: Float) {
         c.hackTime -= dt
-        if let glow = c.hackGlow {
-            // It flickers in its last two seconds, and its own colour shows through.
-            let on = c.hackTime > 2 || Int(c.hackTime * 8) % 2 == 0
-            if glow.isEnabled != on {
-                glow.isEnabled = on
-                dress(c, as: on ? c.team : c.hackedFrom)
-            }
-            if Int(c.hackTime * 1.5) != Int((c.hackTime + dt) * 1.5) { effects.stunSparks(at: c.aimPoint, color: Palette.magenta) }
-        }
+        // In its last two seconds its own side shows through.
+        let home = c.hackTime < 2 && Int(c.hackTime * 8) % 2 != 0
+        if (c.underglow?.name != "hacked") != home { dress(c, home: home) }
+        if Int(c.hackTime * 1.5) != Int((c.hackTime + dt) * 1.5) { effects.stunSparks(at: c.aimPoint, color: Palette.magenta) }
         guard c.hackTime <= 0, let home = c.hackedFrom else { return }
         c.team = home
         c.hackedFrom = nil
         c.stats.damage /= c.hackBoost
         c.hackBoost = 1
         c.target = nil
-        c.hackGlow?.removeFromParent()
-        c.hackGlow = nil
         dress(c)
         if c.state == .attacking { setState(c, .moving) }
         effects.sparks(at: c.aimPoint, color: Palette.red, count: 6, speed: 0.1)

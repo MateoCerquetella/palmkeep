@@ -158,7 +158,7 @@ extension GameController {
         return lane
     }
 
-    /// Quaternius' hover car, nose first along its way, with a light trail behind it.
+    /// A hover car, nose first along its way, with its light behind it.
     private func makeCar(way: Float) -> Entity {
         let holder = Entity()
         holder.name = "trafficCar"
@@ -174,8 +174,10 @@ extension GameController {
             Models.add(holder, Models.box(length, length * 0.25, length * 0.4), Models.metal(Palette.steel, roughness: 0.3, metallic: 0.8),
                        at: .zero)
         }
-        Models.add(holder, Models.box(length * 1.4, 0.002, 0.004), Models.glow(Palette.gold, opacity: 0.5),
-                   at: SIMD3<Float>(-way * length * 1.1, 0, 0))
+        let wake = Models.wake(Palette.gold, length: length * 2.2)
+        wake.position.x = -way * length * 0.4
+        wake.orientation = yawRotation(way * .pi / 2) * wake.orientation
+        holder.addChild(wake)
         return holder
     }
 }
@@ -239,10 +241,10 @@ extension GameController {
             Models.add(holder, Models.box(Tuning.flybyCarLength * 0.4, Tuning.flybyCarLength * 0.25, Tuning.flybyCarLength),
                        Models.metal(Palette.steel, roughness: 0.3, metallic: 0.8), at: .zero)
         }
-        // Its light trail, behind it (the model's nose is +z).
-        let trail = [Palette.cyan, Palette.magenta, Palette.gold][Int.random(in: 0..<3)]
-        Models.add(holder, Models.box(0.0025, 0.0015, Tuning.flybyCarLength * 1.6), Models.glow(trail, opacity: 0.55),
-                   at: SIMD3<Float>(0, 0.002, -Tuning.flybyCarLength * 1.2))
+        // Its light, behind it (the model's nose is +z).
+        let wake = Models.wake([Palette.cyan, Palette.magenta, Palette.gold][Int.random(in: 0..<3)], length: Tuning.flybyCarLength * 2.6)
+        wake.position = SIMD3<Float>(0, 0.002, -Tuning.flybyCarLength * 0.4)
+        holder.addChild(wake)
         holder.orientation = yawRotation(atan2(along.x, along.z))
         let from = offset - along * reach
         holder.position = from

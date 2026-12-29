@@ -227,7 +227,7 @@ private struct MissionRail: View {
             ForEach(Campaign.districts.indices, id: \.self) { district in
                 let levels = Campaign.levels.filter { $0.district == district }
                 let gate = Campaign.districtGate[district]
-                VStack(spacing: 10) {
+                VStack(spacing: 18) {
                     HStack {
                         Text(Campaign.districts[district]).font(Look.font(16, .semibold)).foregroundStyle(Color.white.opacity(0.85))
                         Spacer()
@@ -260,15 +260,15 @@ private struct MissionTile: View {
             VStack(spacing: 8) {
                 if open {
                     Text("\(level.id)").font(Look.digits(28)).foregroundStyle(picked ? Menu.ink : Color.white)
-                    Stars(count: stars, off: picked ? Color.black.opacity(0.18) : Color.white.opacity(0.2),
+                    Stars(count: stars, off: picked ? Color.black.opacity(0.3) : Color.white.opacity(0.26),
                           on: picked ? Color(red: 0.88, green: 0.58, blue: 0) : Look.gold)
                 } else {
-                    Image(systemName: "lock.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.white.opacity(0.38))
+                    Image(systemName: "lock.fill").font(.system(size: 20, weight: .semibold)).foregroundStyle(Color.white.opacity(0.6))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 86)
             .background {
-                (picked ? Color.white : Color(red: 0.08, green: 0.085, blue: 0.16).opacity(open ? 0.86 : 0.6)).clipShape(Cut())
+                (picked ? Color.white : Color(red: 0.12, green: 0.125, blue: 0.22).opacity(open ? 0.92 : 0.62)).clipShape(Cut())
             }
             .contentShape(.hoverEffect, Cut())
             .hoverEffect()

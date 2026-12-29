@@ -185,6 +185,7 @@ public struct Text: View {
     public static func + (a: Text, b: Text) -> Text { a }
     public enum Case { case uppercase, lowercase }
 }
+public enum AccessibilityAdjustmentDirection { case increment, decrement }
 public enum AccessibilityChildBehavior { case ignore, contain, combine }
 public struct Label: View {
     public init(_ title: String, systemImage: String) {}
@@ -323,6 +324,9 @@ extension View {
     public func hoverEffect<C: HoverEffectContent>(isEnabled: Bool = true, body: @escaping @Sendable (EmptyHoverEffectContent, Bool, GeometryProxy) -> C) -> AnyView { AnyView(self) }
     public func saturation(_ s: Double) -> AnyView { AnyView(self) }
     public func colorMultiply(_ c: Color) -> AnyView { AnyView(self) }
+    public func mask<V: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> V) -> AnyView { AnyView(self) }
+    public func accessibilityValue(_ s: String) -> AnyView { AnyView(self) }
+    public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
     public func persistentSystemOverlays(_ v: Visibility) -> AnyView { AnyView(self) }
     public func preferredSurroundingsEffect(_ e: SurroundingsEffect?) -> AnyView { AnyView(self) }
@@ -480,7 +484,10 @@ public struct SpatialTapGesture: Gesture {
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
 public struct DragGesture: Gesture {
+    public struct Value { public var translation: CGSize { .zero } }
     public init(minimumDistance: CGFloat = 10) {}
+    public func onChanged(_ action: @escaping (Value) -> Void) -> DragGesture { self }
+    public func onEnded(_ action: @escaping (Value) -> Void) -> DragGesture { self }
     public func targetedToAnyEntity() -> EntityTargetedGesture { EntityTargetedGesture() }
 }
 public struct MagnifyGesture: Gesture {

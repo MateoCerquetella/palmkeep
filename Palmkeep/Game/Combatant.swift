@@ -91,10 +91,11 @@ final class Combatant {
     /// A Gauntlet elite: tougher, gold, and worth a lot off the table.
     var elite = false
     var bombLight: Entity?
-    /// Hacked (GameController+Hack): the side it really belongs to, seconds left, and its glow.
+    /// Hacked (GameController+Hack): the side it really belongs to, and seconds left.
     var hackedFrom: Team?
     var hackTime: Float = 0
-    var hackGlow: Entity?
+    /// The light it stands in (`GameController.light`).
+    var underglow: Entity?
     /// In the air from a charged flick: stuns robots where it lands.
     var chargedFlight = false
     var walkPhase = Float.random(in: 0...6)

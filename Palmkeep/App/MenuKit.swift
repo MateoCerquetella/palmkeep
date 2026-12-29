@@ -69,6 +69,8 @@ private struct MenuButtonBody: View {
             .font(main ? Look.logo(style.size) : Look.font(style.size, .semibold))
             .foregroundStyle(main ? Menu.ink : style.kind == .danger ? Look.red : Color.white)
             .lineLimit(1)
+            // Orbitron sits high on its line.
+            .offset(y: main ? style.size * 0.1 : 0)
             .padding(.horizontal, style.height * 0.4)
             .frame(maxWidth: style.wide ? CGFloat.infinity : nil, minHeight: style.height, maxHeight: style.height)
             .background { MenuButtonFill(main: main).clipShape(shape) }
@@ -127,6 +129,51 @@ struct Segments<Option: Identifiable & Equatable>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(label): \(title(option))\(on ? ", on" : "")")
+    }
+}
+
+/// A slider in the game's shapes. It follows your hand from wherever you pinch it, so looking a little off the knob is
+/// fine, and settles on 1, where everything starts.
+struct Dial: View {
+    let label: String
+    let range: ClosedRange<Double>
+    @Binding var value: Double
+    @State private var from: Double?
+
+    private let width: CGFloat = 200, knob: CGFloat = 20
+
+    var body: some View {
+        let span = range.upperBound - range.lowerBound
+        let travel = (width - knob) * CGFloat((value - range.lowerBound) / span)
+        let text = "\(Int((value * 100).rounded()))%"
+        HStack(spacing: 14) {
+            ZStack(alignment: .leading) {
+                Color.white.opacity(0.16).clipShape(Cut(corner: 3)).frame(width: width, height: 8)
+                Look.cyan.clipShape(Cut(corner: 3)).frame(width: travel + knob / 2, height: 8)
+                Color.white.clipShape(Cut(corner: 6)).frame(width: knob, height: 32).offset(x: travel)
+            }
+            .frame(width: width, height: 60)
+            .contentShape(Rectangle())
+            .contentShape(.hoverEffect, Cut(corner: 10))
+            .hoverEffect()
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    let start = from ?? value
+                    from = start
+                    set(start + Double(drag.translation.width / (width - knob)) * span)
+                }
+                .onEnded { _ in from = nil })
+            Text(text).font(Look.font(17, .semibold)).monospacedDigit().foregroundStyle(Menu.soft).frame(width: 54, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(text)
+        .accessibilityAdjustableAction { direction in set(value + (direction == .increment ? 0.1 : -0.1)) }
+    }
+
+    private func set(_ new: Double) {
+        let near = abs(new - 1) < 0.03 ? 1 : new
+        value = min(max(near, range.lowerBound), range.upperBound)
     }
 }
 
