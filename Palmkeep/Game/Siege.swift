@@ -210,19 +210,16 @@ extension GameController {
         for name in ["portalRim", "portalHeat"] { gate.findEntity(named: name)?.scale = .one }
         gate.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(1, 1, 1)
         if let frame = Art.instance("GateFrame", team: .enemy) {
-            // The light swirls inside the frame, not past it.
-            gate.findEntity(named: "portalSwirlOuter")?.isEnabled = false
-            gate.findEntity(named: "portalHalo")?.isEnabled = false
             frame.position.y = -Siege.gateSpot.y
             gate.addChild(frame)
         }
         // Light spilling onto the deck in front of it.
         let spill = Entity()
         spill.name = "gateSpill"
-        Models.add(spill, Models.box(1, 0.0006, 1), Models.glow(UIColor(red: 0.85, green: 0.2, blue: 0.9, alpha: 1), opacity: 0.35),
-                   at: SIMD3<Float>(0, 0.0004, 0.03), scale: SIMD3<Float>(r * 2.2, 1, 0.06))
-        Models.add(spill, Models.box(1, 0.0008, 1), Models.glow(Palette.magenta, opacity: 0.9),
-                   at: SIMD3<Float>(0, 0.0005, 0.0015), scale: SIMD3<Float>(r * 2.4, 1, 0.003))
+        let light = Models.pool(UIColor(red: 0.85, green: 0.25, blue: 1, alpha: 1), radius: 1)
+        light.scale = SIMD3<Float>(r * 2.2, 1, r * 1.6)
+        light.position.z = r * 0.35
+        spill.addChild(light)
         spill.position = SIMD3<Float>(0, -Siege.gateSpot.y, 0)
         gate.addChild(spill)
         board.addChild(gate)

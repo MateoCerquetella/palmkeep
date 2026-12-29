@@ -253,23 +253,17 @@ extension GameController {
         return min(0.35, 0.1 + 0.03 * Float(round - Tuning.eliteFrom))
     }
 
-    /// Makes `c` an elite: more health and bite, a gold ring and a gold crest.
+    /// Makes `c` an elite: more health and bite, and gold where the others are red.
     func addElite(_ c: Combatant) {
         guard !c.elite else { return }
         c.elite = true
         c.maxHP *= Tuning.eliteHealth
         c.hp = c.maxHP
         c.stats.damage *= Tuning.eliteDamage
-        let mark = Entity()
+        let mark = Models.pool(Palette.gold, radius: c.stats.radius * 2 + 0.008)
         mark.name = "elite"
-        let r = c.stats.radius * 1.35 + 0.003
-        Models.add(mark, Models.cylinder(0.0012, 1), Models.glow(Palette.gold, opacity: 0.9), at: SIMD3<Float>(0, 0.0015, 0),
-                   scale: SIMD3<Float>(r, 1, r))
-        let top = (c.stats.flying ? 0.07 : 0.056) * c.stats.scale + 0.012
-        let crest = Models.add(mark, Models.box(1, 1, 1, corner: 0), Models.glow(Palette.gold), at: SIMD3<Float>(0, top, 0),
-                               scale: SIMD3<Float>(repeating: 0.0045))
-        crest.orientation = simd_quatf(angle: .pi / 4, axis: simd_normalize(SIMD3<Float>(1, 0, 1)))
         c.entity.addChild(mark)
+        dress(c)
     }
 
     /// An elite flicked off the table: a bounty and a moment.

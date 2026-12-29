@@ -5,7 +5,7 @@ import RealityKit
 @MainActor
 func blastChecks() {
     print("Blasts")
-    check(Sprites.loadedCount == 10, "every picture for fire, smoke and light is in the app (\(Sprites.loadedCount) of 10)")
+    check(Sprites.loadedCount == 12, "every picture for fire, smoke and light is in the app (\(Sprites.loadedCount) of 12)")
     let w = quietFight(level: 1)
     let g = w.game
     let fx = g.effects

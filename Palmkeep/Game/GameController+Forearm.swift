@@ -138,7 +138,7 @@ extension GameController {
     /// Where the energy bar sits when the cards are on your arm: under the row, facing you.
     var armTrayPose: CardPose? {
         guard armDeck.raised else { return nil }
-        let p = local(armDeck.center - SIMD3<Float>(0, 0.052, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
+        let p = local(armDeck.center - SIMD3<Float>(0, 0.058, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
         return CardPose(position: p, orientation: turnToward(from: p, eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
     }
 

@@ -143,7 +143,7 @@ extension GameController {
         play(.click, at: c.position)
     }
 
-    /// A ring on the ground closes round its target while a glint grows on its lens: who, and when.
+    /// A ring of light on the ground closes round its target while a glint grows on its lens: who, and when.
     private func showSight(_ nest: Nest, from muzzle: SIMD3<Float>, on t: Combatant, left: Float) {
         guard let board else { return }
         let sight: Entity
@@ -152,8 +152,8 @@ extension GameController {
         } else {
             sight = Entity()
             sight.name = "sniperSight"
-            Models.add(sight, Models.teamRingMesh, Models.glow(Palette.red), at: .zero)
-            Models.add(sight, Models.sphere(1), Models.glow(Palette.red), at: .zero)
+            sight.addChild(Models.ring(Palette.red, fill: 0.5))
+            sight.addChild(Models.facing(.glow, Palette.red, across: 1))
             board.addChild(sight)
             nest.sight = sight
         }
@@ -163,7 +163,7 @@ extension GameController {
         let r = t.stats.radius * (3.2 - 1.8 * k)
         ring.scale = SIMD3<Float>(r, 1, r)
         glint.position = muzzle
-        glint.scale = SIMD3<Float>(repeating: 0.001 + 0.0025 * k)
+        glint.scale = SIMD3<Float>(repeating: 0.006 + 0.03 * k)
     }
 
     private func endAim(_ nest: Nest) {

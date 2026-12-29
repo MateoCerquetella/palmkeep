@@ -100,12 +100,14 @@ extension GameController {
         let spot = SIMD3<Float>(Layout.lanes[lane], 0, mapLayout == .heights ? 0 : Float.random(in: -0.025...0.025))
         let entity = Entity()
         entity.addChild(Self.supplyCrate())
-        // A pulsing gold ring on the table and a beacon of light: it has to read from across the room.
-        let ring = Models.add(entity, Models.cylinder(0.0008, 1), Models.glow(Palette.gold, opacity: 0.45), at: SIMD3<Float>(0, 0.0012, 0),
-                              scale: SIMD3<Float>(0.032, 1, 0.032))
+        // Light pulsing on the deck and a shaft of it above: it has to read from across the room.
+        let ring = Models.ring(Palette.gold, fill: 0.8)
+        ring.scale = SIMD3<Float>(0.032, 1, 0.032)
         ring.name = "supplyRing"
-        Models.add(entity, Models.box(0.003, 1, 0.003), Models.glow(Palette.gold, opacity: 0.35), at: SIMD3<Float>(0, 0.09, 0),
-                   scale: SIMD3<Float>(1, 0.16, 1))
+        entity.addChild(ring)
+        let shaft = Models.beam(Palette.gold)
+        shaft.scale = SIMD3<Float>(0.03, 0.17, 0.03)
+        entity.addChild(shaft)
         entity.name = "supply"
         // Big enough to look at and pinch from your seat.
         Models.interactive(entity, size: SIMD3<Float>(0.045, 0.05, 0.045), center: SIMD3<Float>(0, 0.02, 0))

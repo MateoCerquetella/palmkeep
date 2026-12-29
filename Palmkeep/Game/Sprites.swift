@@ -17,6 +17,8 @@ enum Sprite: String, CaseIterable {
     case glow
     /// A shaft of light standing on the deck.
     case beam
+    /// An energy shield, the same from everywhere, and the storm round a hole in your wall.
+    case bubble, vortex
     /// Dust racing outward, and a burn mark: both seen from above.
     case ring, scorch
 
@@ -26,14 +28,14 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .ring, .scorch: return 1
+        case .glow, .beam, .bubble, .vortex, .ring, .scorch: return 1
         }
     }
     var frames: Int { across * across }
     /// Its frames are a film, not a choice of pictures.
     var plays: Bool { self == .blast || self == .smoke }
     /// Light is added to what's behind it. The others are laid over it.
-    var isLight: Bool { self == .arcs || self == .flash || self == .glow || self == .beam }
+    var isLight: Bool { self != .blast && self != .smoke && self != .ring && self != .scorch }
 }
 
 @MainActor

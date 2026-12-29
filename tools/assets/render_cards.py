@@ -447,9 +447,9 @@ def swell(p, bone, k):
 
 class Actor:
     """A model on the set. clip and t: the moment of it to start from; push(p, actor): what this picture asks for on top, on
-    the solved pose. pivot: the point (model space, mm) that goes to `at` and that it is tipped about."""
+    the solved pose. pivot: the point (model space, mm) that goes to `at` and that it is tipped about. skip: bones left out."""
 
-    def __init__(self, name, at=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, size=1.0, clip=None, t=0.0, push=None, pivot=(0, 0, 0), cuts=4, look=None, floor=None, **dress):
+    def __init__(self, name, at=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, size=1.0, clip=None, t=0.0, push=None, pivot=(0, 0, 0), cuts=4, skip=(), look=None, floor=None, **dress):
         parts, bones, clips, box = load(name, cuts)
         self.name, self.size, self.box, self.clips = name, size, box, clips
         self.matrix = Matrix.Translation(at) @ turned(pitch, roll, yaw) @ Matrix.Scale(K * size, 4) @ Matrix.Translation(-Vector(pivot))
@@ -464,6 +464,8 @@ class Actor:
         dress = look or wardrobe(size=size, **dress)
         self.objects = {}
         for title, me in parts.items():
+            if title in skip:
+                continue
             me = me.copy()
             for m in dress:
                 me.materials.append(m)
@@ -553,13 +555,15 @@ def lamp(at, aim, size, power, colour=(1, 1, 1), tall=None, spread=180.0, haze=F
     return o
 
 
-def glint(at, power, colour, radius=0.05, haze=True):
+def glint(at, power, colour, radius=0.05, haze=True, floor=True):
     """A light with no direction: a flash, a fire."""
     data = bpy.data.lights.new("Point", "POINT")
     data.energy, data.color, data.shadow_soft_size = power, colour, radius
     o = bpy.data.objects.new("Point", data)
     bpy.context.scene.collection.objects.link(o)
     o.location, o.visible_camera, o.visible_volume_scatter = at, False, haze
+    if not floor:
+        STUDIO.append(o)
     return o
 
 
@@ -1552,7 +1556,7 @@ def buzzsaw():
 def gunship():
     """It drops out of the clouds at you."""
     set_air(stops=((0.0, (0.012, 0.004, 0.026)), (0.22, (0.055, 0.012, 0.085)), (0.48, (0.020, 0.014, 0.066)), (1.0, (0.004, 0.005, 0.024))),
-            glows=((0.60, 0.60, 0.22, 0.13, (0.03, 0.26, 0.55), 0.6), (0.45, 0.20, 0.7, 0.10, (0.42, 0.030, 0.30), 0.5)), density=0.05, start=6.0, seed=4.0)
+            glows=((0.55, 0.62, 0.26, 0.17, (0.05, 0.42, 0.78), 0.6), (0.45, 0.20, 0.7, 0.10, (0.50, 0.035, 0.34), 0.5)), density=0.05, start=6.0, seed=4.0)
     eye = Vector((-0.50, -6.4, 9.0))
     ship = Actor("ShipPlayer", (0.0, 0.0, 10.0), yaw=-15, pitch=20, roll=-33, size=2.0, glow=1.3, pivot=(0, 0, 2))
     up = ship.way("root", (0, 0, 1))
@@ -1560,7 +1564,7 @@ def gunship():
         centre = ship.matrix @ Vector((25.2 * side, 2.8, 0.8))
         fan_ = ship.objects["FanL" if side < 0 else "FanR"]
         fan_.matrix_world = Matrix.Translation(centre) @ Matrix.Rotation(0.4 * side, 4, up) @ Matrix.Translation(-centre) @ fan_.matrix_world
-        ball(centre - up * 0.14, 0.27, soft("Thrust", (0.05, 0.50, 1.0), 13.0, 2.6), squash=(1, 1, 1.5), turn=(20, -33, -15))
+        ball(centre - up * 0.14, 0.27, soft("Thrust", (0.04, 0.42, 1.0), 6.0, 3.2), squash=(1, 1, 1.5), turn=(20, -33, -15))
         beam(centre - up * 0.12, -up + Vector((0, 0.08, 0)), 1.5, 0.40, rgb=(0.04, 0.42, 1.0), strength=1.1, narrow=0.25, fade=2.4)
         glint(centre - up * 0.34, 13, (0.12, 0.62, 1.0), 0.18)
     lens = Lens(eye, (0.0, 0, 9.85), 40, tilt=3.0).frame([ship], 0.375, 0.875, 0.50).focus(ship.matrix @ Vector((0, -20, 6)), 2.2)
@@ -1574,9 +1578,9 @@ def gunship():
                                   (0.02, 0.86, 9.4, (1.7, 1.2, 1.00), 4.0), (0.98, 0.66, 9.2, (1.6, 1.2, 1.00), 5.0), (0.99, 0.16, 4.6, (0.80, 0.6, 0.34), 6.0)):
         puff(lens.point(x, y, far), size, density=2.0, grain=1.05, seed=seed, rgb=(0.80, 0.80, 0.94), cut=0.40, sharp=0.75, forward=0.35, fluff=3.6)
     haze(0.006, forward=0.4, low=(-14, -7, 2), high=(14, 20, 20))
-    studio(ship.matrix @ Vector((0, 0, 4)), 3.8, key=1.35, rim=1.5, under=(0.90, 0.12, 0.72), low=2.4)
-    lamp((1.0, 7.0, 11.6), (0, 0, 9.8), 2.6, 150, (0.12, 0.55, 1.0), haze=True)
-    lamp((-0.4, 3.6, 5.6), (0, 2.5, 9.0), 3.4, 90, (0.95, 0.12, 0.72), haze=True)
+    studio(ship.matrix @ Vector((0, 0, 4)), 3.8, key=0.85, rim=1.35, under=(0.90, 0.12, 0.72), low=2.4)
+    lamp((1.0, 7.0, 11.6), (0, 0, 9.8), 2.6, 330, (0.16, 0.62, 1.0), haze=True)
+    lamp((-0.4, 3.6, 5.6), (0, 2.5, 9.0), 3.4, 150, (0.95, 0.12, 0.72), haze=True)
     embers((-1.6, -2.6, 8.4), (1.6, 1.4, 11.4), 34, seed=4, size=0.008, look=hot(ICE, 12, "Dust"))
 
 
@@ -1741,7 +1745,7 @@ def bay(p, a):
 # name: (the middle of its picture, how much shows either way of it (mm), clip, moment, what's done to it on top, nose down)
 FACES = {"Gunbot": ((0, -2.0, 35.0), 11.6, "idle", 0.0, shut, 0), "Scrapper": ((0, -2.0, 27.5), 16.5, "idle", 0.0, snarl, 0),
          "Hazmat": ((0, -1.0, 36.0), 14.6, "idle", 0.0, stare, 0), "Drone": ((0, 0, 39.6), 14.6, "idle", 0.0, None, 6),
-         "ShipEnemy": ((0, -19.0, 3.4), 15.5, None, 0.0, None, 20), "Crusher": ((0, -9.0, 37.0), 17.5, "idle", 0.0, bay, 0),
+         "ShipEnemy": ((0, -12.0, 3.0), 21.0, None, 0.0, None, 16), "Crusher": ((0, -9.0, 37.0), 17.5, "idle", 0.0, bay, 0),
          "Mech": ((0, -2.0, 49.5), 17.0, "idle", 0.0, None, 0), "Overlord": ((0, -2.0, 41.5), 15.2, "idle", 0.0, bay, 0),
          "Turret": ((0, -6.0, 17.5), 17.5, None, 0.0, None, 0), "Crawler": ((0, -5.0, 5.0), 10.4, "idle", 0.0, None, 8)}
 
@@ -1750,9 +1754,9 @@ def portrait(name):
     """One of theirs, head and shoulders, looking off to the left: the same camera and lamps for all of them."""
     set_air(fill=(0.26, 0.24, 0.46), light=0.10, sheen=0.45)
     middle, half, clip, t, push, down = FACES[name]
-    Actor(name, yaw=-33, pitch=down, size=0.5 / (half * K), clip=clip, t=t, push=push, pivot=middle, side=RED, glow=0.42)
+    Actor(name, yaw=-33, pitch=down, size=0.5 / (half * K), clip=clip, t=t, push=push, pivot=middle, side=RED, glow=1.15)
     Lens((0, -2.0, 0.16), (0, 0, 0.0), 72, wide=1.0)
-    lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.3, 108, (0.74, 0.85, 1.0))
+    lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.3, 62, (0.72, 0.84, 1.0))
     lamp((1.35, 1.15, 0.65), (0, 0, 0), 0.22, 330, (1.0, 0.055, 0.035), tall=1.7)
     lamp((-1.5, 1.1, 0.9), (0, 0, 0), 0.25, 34, (0.45, 0.32, 1.0), tall=1.4)
 

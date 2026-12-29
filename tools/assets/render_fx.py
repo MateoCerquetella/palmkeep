@@ -7,6 +7,7 @@
   fx_arcs.jpg                              4 x 4 frames: electricity (light on black: the game adds it to what's behind)
   fx_flash.jpg                             2 x 2 muzzle flashes, fx_glow.jpg a soft light (both light on black)
   fx_beam.jpg                              a shaft of light standing on the deck (light on black)
+  fx_bubble.jpg, fx_vortex.jpg             an energy shield, and the storm round a hole in your wall (light on black)
   fx_ring.png, fx_scorch.png               dust racing outward and a burn mark, seen from above (how solid they are)
 
 ONLY=blast,ring makes a few of them. DRAFT=1 renders every fourth frame of a coarse simulation, for a look at it.
@@ -215,6 +216,46 @@ def arcs():
                 near = np.minimum(near, away)
         cells.append(np.clip(light, 0, 1) * border(CELL))
     save("fx_arcs.jpg", np.concatenate([np.concatenate(cells[k:k + 4], 1) for k in range(0, 16, 4)], 0))
+
+
+def bubble():
+    """A shell of energy from outside: hardly there in the middle, bright where you look along it. Its edge is at 0.94."""
+    size = 512
+    r, a = polar(size)
+    q = np.clip(r / 0.94, 0, 1)
+    rim = (1 - np.sqrt(1 - q ** 2)) ** 1.7
+    # A honeycomb, laid out over the ball rather than over the picture.
+    turn, cell = np.arcsin(q), 0.27
+    u, v = turn * np.cos(a), turn * np.sin(a)
+    wide = np.array([cell, cell * math.sqrt(3)])
+    near = lambda du, dv: (np.mod(u + du, wide[0]) - wide[0] / 2, np.mod(v + dv, wide[1]) - wide[1] / 2)
+    (au, av), (bu, bv) = near(0, 0), near(wide[0] / 2, wide[1] / 2)
+    first = au ** 2 + av ** 2 < bu ** 2 + bv ** 2
+    gu, gv = np.abs(np.where(first, au, bu)), np.abs(np.where(first, av, bv))
+    edge = 1 - np.maximum(gu, gu * 0.5 + gv * math.sqrt(3) / 2) / (cell / 2)
+    comb = 1 - smooth(0.02, 0.13, edge)
+    x, y = r * np.cos(a), -r * np.sin(a)
+    shine = 0.55 * np.exp(-((x + 0.36) ** 2 + (y - 0.5) ** 2) / 0.018)
+    light = rim * 0.9 + comb * (0.07 + 0.5 * rim) + shine + 0.03
+    save("fx_bubble.jpg", np.clip(light, 0, 1) * (1 - smooth(0.93, 0.96, r)))
+
+
+def vortex():
+    """What's torn round a hole in the world: white-hot at its edge, at half the picture's half width, and streaming into it."""
+    size = 768
+    r, a = polar(size)
+    rng = np.random.default_rng(23)
+    way = np.log(np.maximum(r, 0.05) / 0.5)
+    streams = np.zeros_like(r)
+    for n, bend, weight in ((7, 2.4, 0.5), (19, 2.9, 0.32), (47, 3.3, 0.18)):
+        # Each octave winds in a little tighter and breaks up on its way.
+        curl = a + bend * way + 0.25 * fbm(size, 4, n)
+        streams += weight * around(rng.uniform(0, 1, n), curl) * (0.55 + 0.9 * fbm(size, 6, 60 + n))
+    streams = smooth(0.24, 0.72, streams)
+    away = np.clip((r - 0.5) / 0.48, 0, 1)
+    hot = np.exp(-((r - 0.505) / 0.012) ** 2) + 0.55 * np.exp(-np.abs(r - 0.5) / 0.035)
+    light = hot + streams * (1 - away) ** 1.6 * 0.95 + 0.12 * (1 - away) ** 2.5
+    save("fx_vortex.jpg", np.clip(light, 0, 1) * smooth(0.47, 0.5, r) * (1 - smooth(0.9, 1, r)))
 
 
 def ring():
@@ -444,7 +485,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, flash=flash, arcs=arcs, ring=ring, scorch=scorch, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

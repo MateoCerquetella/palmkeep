@@ -2013,7 +2013,7 @@ func artChecks() {
     for deck in ["docks", "heights", "core", "edge"] {
         for map in ["albedo", "normal", "rough"] { pictures.append("Textures/deck_\(deck)_\(map).jpg") }
     }
-    for name in ["glow", "beam", "flash", "arcs", "blast_color", "smoke_color"] { pictures.append("Textures/fx_\(name).jpg") }
+    for name in ["glow", "beam", "flash", "arcs", "bubble", "vortex", "blast_color", "smoke_color"] { pictures.append("Textures/fx_\(name).jpg") }
     for name in ["blast_alpha", "smoke_alpha", "ring", "scorch"] { pictures.append("Textures/fx_\(name).png") }
     let gone = pictures.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/\($0)") }
     check(gone.isEmpty, "and every picture (missing: \(gone.sorted()))")

@@ -91,6 +91,8 @@ enum Art {
         if recolor(entity, to: color) == 0 { wash(entity, with: color) }
     }
 
+    private static let eyeGlow: Float = 2.5
+
     @discardableResult
     private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
         var count = 0
@@ -102,11 +104,11 @@ enum Art {
                 let hi = max(r, g, b), lo = min(r, g, b)
                 let saturation = hi > 0 ? (hi - lo) / hi : 0
                 guard saturation > 0.6, hi > 0.2 else { return material }
-                // An eye (pure red) glows hard; a panel keeps some of its shading.
-                let isEye = g < 0.05 && b < 0.05
+                // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel keeps some of its shading.
+                let isEye = g < 0.05 && b < 0.05 || pbr.emissiveIntensity == eyeGlow
                 pbr.baseColor.tint = color
                 pbr.emissiveColor = .init(color: color)
-                pbr.emissiveIntensity = isEye ? 2.5 : 0.35
+                pbr.emissiveIntensity = isEye ? eyeGlow : 0.35
                 count += 1
                 return pbr
             }

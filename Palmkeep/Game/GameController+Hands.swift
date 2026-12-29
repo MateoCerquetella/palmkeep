@@ -279,13 +279,11 @@ extension GameController {
     /// Gives a robot an energy shield: a bubble that takes the first flick.
     func addShield(_ c: Combatant) {
         c.shield = true
-        let bubble = Entity()
+        // Round the whole robot: its picture's edge is a little inside the picture.
+        let r = 0.027 * c.stats.scale + 0.003
+        let bubble = Models.facing(.bubble, Palette.cyan, across: r * 2 / 0.94)
         bubble.name = "shield"
-        let r = c.stats.radius * 1.5 + 0.004
-        Models.add(bubble, Models.sphere(1), Models.glow(Palette.cyan, opacity: 0.16), at: SIMD3<Float>(0, r * 0.8, 0),
-                   scale: SIMD3<Float>(repeating: r))
-        Models.add(bubble, Models.cylinder(0.0008, 1), Models.glow(Palette.cyan, opacity: 0.7), at: SIMD3<Float>(0, 0.002, 0),
-                   scale: SIMD3<Float>(r, 1, r))
+        bubble.position.y = r * 0.92 + (c.stats.flying ? c.aimPoint.y - c.position.y - r * 0.92 : 0)
         c.entity.addChild(bubble)
         c.shieldBubble = bubble
     }

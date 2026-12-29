@@ -35,27 +35,34 @@ extension GameController {
         }
         victim.target = nil
         if victim.state == .attacking { setState(victim, .moving) }
-        // A magenta crown of light so you can see whose it is now.
-        let glow = Entity()
+        // It wears its new side's colour, and stands in the hack's light.
+        dress(victim)
+        let glow = Models.pool(Palette.magenta, radius: victim.stats.radius * 2 + 0.008)
         glow.name = "hacked"
-        let r = victim.stats.radius * 1.4 + 0.003
-        Models.add(glow, Models.cylinder(0.0008, 1), Models.glow(Palette.magenta, opacity: 0.6), at: SIMD3<Float>(0, 0.0016, 0),
-                   scale: SIMD3<Float>(r, 1, r))
-        Models.add(glow, Models.sphere(1), Models.glow(Palette.magenta), at: SIMD3<Float>(0, 0.06 * victim.stats.scale + 0.006, 0),
-                   scale: SIMD3<Float>(repeating: 0.003))
         victim.entity.addChild(glow)
         victim.hackGlow = glow
+        effects.stunSparks(at: victim.aimPoint, color: Palette.magenta)
         stats.hacks += 1
         popup("HACKED", at: victim.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta,
               detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
+    /// Paints a robot in the colour of the side it's on (or `side`): gold if it's an elite of theirs.
+    func dress(_ c: Combatant, as side: Team? = nil) {
+        let side = side ?? c.team
+        Art.tint(c.visual, to: c.elite && side == .enemy ? Palette.gold : side.color)
+    }
+
     func tickHack(_ c: Combatant, dt: Float) {
         c.hackTime -= dt
         if let glow = c.hackGlow {
-            // It flickers in its last two seconds.
+            // It flickers in its last two seconds, and its own colour shows through.
             let on = c.hackTime > 2 || Int(c.hackTime * 8) % 2 == 0
-            if glow.isEnabled != on { glow.isEnabled = on }
+            if glow.isEnabled != on {
+                glow.isEnabled = on
+                dress(c, as: on ? c.team : c.hackedFrom)
+            }
+            if Int(c.hackTime * 1.5) != Int((c.hackTime + dt) * 1.5) { effects.stunSparks(at: c.aimPoint, color: Palette.magenta) }
         }
         guard c.hackTime <= 0, let home = c.hackedFrom else { return }
         c.team = home
@@ -65,6 +72,7 @@ extension GameController {
         c.target = nil
         c.hackGlow?.removeFromParent()
         c.hackGlow = nil
+        dress(c)
         if c.state == .attacking { setState(c, .moving) }
         effects.sparks(at: c.aimPoint, color: Palette.red, count: 6, speed: 0.1)
         popup("REBOOTED", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, life: 0.9)

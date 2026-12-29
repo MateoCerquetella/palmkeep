@@ -542,6 +542,26 @@ enum Models {
         return root
     }
 
+    /// A pool of light on the deck under something special, `radius` wide.
+    static func pool(_ color: UIColor, radius: Float) -> Entity {
+        let root = Entity()
+        if let light = Sprites.material(.glow, tint: color, step: Sprites.step(0.9)) {
+            add(root, Sprites.card(.glow, frame: 0), light, at: SIMD3<Float>(0, 0.0007, 0), scale: SIMD3<Float>(radius * 2, radius * 2, 1),
+                rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
+        }
+        return root
+    }
+
+    /// A picture that always faces you, `across` wide.
+    static func facing(_ sprite: Sprite, _ color: UIColor, across: Float, strength: Float = 1) -> Entity {
+        let root = Entity()
+        if let light = Sprites.material(sprite, tint: color, step: Sprites.step(strength)) {
+            add(root, Sprites.card(sprite, frame: 0), light, at: .zero, scale: SIMD3<Float>(across, across, 1))
+        }
+        root.components.set(BillboardComponent())
+        return root
+    }
+
     static let teamRingMesh: MeshResource = annulus(inner: 0.8, outer: 1.0, segments: 32, name: "teamRing")
 
     /// A flat ring, seen from both sides.

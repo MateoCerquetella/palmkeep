@@ -402,9 +402,9 @@ final class Effects {
     }
 
     /// Stunned: a spark jumps across it.
-    func stunSparks(at p: SIMD3<Float>) {
-        show(.arcs, Palette.cyan, at: p, from: 0.02, to: 0.026, life: 0.16, flicker: 24, nearer: 0.012)
-        sparks(at: p, color: Palette.cyan, count: 1, speed: 0.04, size: 0.001)
+    func stunSparks(at p: SIMD3<Float>, color: UIColor = Palette.cyan) {
+        show(.arcs, color, at: p, from: 0.02, to: 0.026, life: 0.16, flicker: 24, nearer: 0.012)
+        sparks(at: p, color: color, count: 1, speed: 0.04, size: 0.001)
     }
 
     /// A burn mark that fades over a few seconds.
