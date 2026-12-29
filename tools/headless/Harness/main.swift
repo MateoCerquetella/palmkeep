@@ -1534,8 +1534,13 @@ func breachChecks() {
     w.step()
     g.flickCharges = 2
     let hole = g.breach!.entity
+    w.idle(0.3)
+    let parts = ["portalRim", "portalMouth", "portalScorch", "portalCracks"].map { hole.findEntity(named: $0)! }
+    let opened = parts.map(\.scale.x)
     g.handleTap(on: hole, worldPoint: w.world(g.breach!.wall.spot))
     check(g.breach == nil && g.flickCharges == 1 && g.roomStats.sealed == 1, "tapping it seals it, for one flick")
+    w.step()
+    check(zip(parts, opened).allSatisfy { $0.scale.x <= $1 }, "still opening, it shuts from as far as it got (\(opened), then \(parts.map(\.scale.x)))")
     w.idle(Tuning.portalClose + 0.1)
     let scorch = hole.findEntity(named: "portalScorch")?.scale.x ?? 1
     check(hole.parent != nil && scorch < 0.3, "shut, it leaves a small burn mark, not a dark plate (\(scorch))")

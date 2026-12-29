@@ -28,10 +28,21 @@ final class Breach {
     }
 }
 
-/// A breach that has closed: its portal shrinking shut, then a scorch mark that fades.
+/// A breach that has closed: its portal shrinking shut from as far as it had opened, then a scorch mark that fades.
+@MainActor
 struct ClosedBreach {
     let entity: Entity
+    /// How big each part was, and the share of it that's left once it's shut: of the scorch and the lightning a small burn
+    /// mark, rather than a dark plate on your wall.
+    let parts: [(part: Entity, was: Float, left: Float)]
     var age: Float = 0
+
+    init(_ hole: Entity) {
+        entity = hole
+        parts = [("portalMouth", 0), ("portalHeat", 0), ("portalRim", 0), ("portalScorch", 0.25), ("portalCracks", 0.25)].compactMap { name, left in
+            hole.findEntity(named: name).map { ($0, $0.scale.x, left) }
+        }
+    }
 }
 
 extension Tuning {
@@ -152,7 +163,7 @@ extension GameController {
         breach.entity.components.remove(CollisionComponent.self)
         breach.entity.components.remove(InputTargetComponent.self)
         breach.entity.name = "breachClosed"
-        closedBreaches.append(ClosedBreach(entity: breach.entity))
+        closedBreaches.append(ClosedBreach(breach.entity))
         self.breach = nil
     }
 
@@ -219,7 +230,7 @@ extension GameController {
         guard let board else { return }
         let hole = breach.entity
         let crack = min(1, breach.age / (Tuning.breachWarning * 0.45))
-        hole.findEntity(named: "portalCracks")?.scale = SIMD3<Float>(repeating: max(0.001, crack))
+        for name in ["portalScorch", "portalCracks"] { hole.findEntity(named: name)?.scale = SIMD3<Float>(repeating: max(0.001, crack)) }
         let open = min(1, max(0, (breach.age - Tuning.breachWarning * 0.35) / Tuning.portalOpen))
         let ease = 1 - (1 - open) * (1 - open)
         hole.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(max(0.001, ease), max(0.001, ease), 1)
@@ -303,12 +314,10 @@ extension GameController {
             closedBreaches[i].age += dt
             let c = closedBreaches[i]
             let shut = min(1, c.age / Tuning.portalClose)
-            let k = max(0.001, 1 - shut * shut)
-            c.entity.findEntity(named: "portalMouth")?.scale = SIMD3<Float>(k, k, 1)
-            c.entity.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: k)
-            c.entity.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: k)
-            // The scorch and the lightning pull in with it, to a small burn mark rather than a dark plate on your wall.
-            for name in ["portalScorch", "portalCracks"] { c.entity.findEntity(named: name)?.scale = SIMD3<Float>(repeating: 0.25 + 0.75 * k) }
+            for (part, was, left) in c.parts {
+                let size = max(0.001, was * (1 - (1 - left) * shut * shut))
+                part.scale = SIMD3<Float>(size, size, part.name == "portalMouth" ? 1 : size)
+            }
             // Collapsing, it spins up.
             spinVortex(c.entity, radius: nil, age: c.age, dt: dt, rate: 1 + 3 * shut)
             if shut >= 1 { c.entity.findEntity(named: "portalWorld")?.removeFromParent() }
@@ -346,6 +355,7 @@ extension Models {
 
         let scorch = Entity()
         scorch.name = "portalScorch"
+        scorch.scale = SIMD3<Float>(repeating: 0.001)
         hang(.scorch, UIColor(white: 0.03, alpha: 1), on: scorch, across: r * 4.4, z: 0.0006, strength: 0.9)
         hole.addChild(scorch)
         let cracks = Entity()
