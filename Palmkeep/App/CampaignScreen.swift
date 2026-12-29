@@ -133,23 +133,25 @@ private struct MissionText: View {
                     .lineLimit(2, reservesSpace: true)
                     .frame(width: 470, alignment: .leading)
                     .padding(.top, 10)
-                facts.padding(.top, 22)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("You're up against").font(Look.font(15)).foregroundStyle(Menu.soft)
+                    FoeRow(level: level, room: 510)
+                }
+                .padding(.top, 22)
             }
             .frame(width: 720, alignment: .leading)
             .id(level.id)
             .transition(.asymmetric(insertion: .offset(x: 26).combined(with: .opacity), removal: .opacity))
             controls.padding(.top, 28)
+            if session != .open || game.phase != .placing {
+                prizes.padding(.top, 26).id(level.id).transition(.opacity)
+            }
         }
     }
 
-    /// Who, what for and what you get. Always as tall as a tile, so FIGHT stays where it is from mission to mission.
-    private var facts: some View {
-        let prize = level.unlocks.flatMap { game.progress.unlocked.contains($0) ? nil : $0 }
-        return HStack(alignment: .top, spacing: 40) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("You're up against").font(Look.font(15)).foregroundStyle(Menu.soft)
-                FoeRow(level: level, room: prize == nil ? 510 : 370)
-            }
+    /// What there is to win, under the button: beside it the robots in the picture would be in the way.
+    private var prizes: some View {
+        HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text("Bonus").foregroundStyle(Menu.soft)
@@ -161,9 +163,9 @@ private struct MissionText: View {
                     }
                 }
                 .font(Look.font(15))
-                Text(level.challenge.text).font(Look.font(18, .semibold)).foregroundStyle(.white).lineLimit(2).frame(width: 160, alignment: .leading)
+                Text(level.challenge.text).font(Look.font(18, .semibold)).foregroundStyle(.white)
             }
-            if let prize {
+            if let prize = level.unlocks, !game.progress.unlocked.contains(prize) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Win and get").font(Look.font(15)).foregroundStyle(Menu.soft)
                     HStack(spacing: 10) {
@@ -171,9 +173,9 @@ private struct MissionText: View {
                         Text(prize.title()).font(Look.font(18, .semibold)).foregroundStyle(Look.rarity(prize))
                     }
                 }
-                .fixedSize()
             }
         }
+        .fixedSize()
     }
 
     @ViewBuilder private var controls: some View {

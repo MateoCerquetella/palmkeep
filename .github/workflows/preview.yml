@@ -1,12 +1,13 @@
 # Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the
-# whole showcase: the launcher's screens (menu), a fight, the explosions (blasts) or the arenas.
+# whole showcase: the launcher's screens (menu), a fight, the explosions (blasts) or the arenas. "film" records the app's
+# first start instead: the opening film and the menu after it.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, fight, blasts, arenas or showcase"
+        description: "menu, fight, blasts, arenas, showcase or film"
         default: "menu"
   push:
     paths: [.github/workflows/preview.yml]
@@ -40,6 +41,19 @@ jobs:
           if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
           dev=$(xcrun simctl create palmkeep "Apple Vision Pro" "$rt")
           app=$(find build/Build/Products -name Palmkeep.app -path "*xrsimulator*" | head -1)
+          if [ "$STAGE" = film ]; then
+            xcrun simctl boot "$dev"
+            xcrun simctl bootstatus "$dev" -b
+            xcrun simctl install "$dev" "$app"
+            xcrun simctl io "$dev" recordVideo --codec h264 --force shots/film.mp4 & rec=$!
+            sleep 4
+            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app > shots/console-1.log 2>&1 &
+            sleep 60
+            kill -INT $rec; wait $rec || true
+            xcrun simctl io "$dev" screenshot shots/after-film.png
+            ls -la shots
+            exit 0
+          fi
           taken=""
           # The simulator's own display service sometimes dies and takes the app with it: reboot, go on.
           for attempt in 1 2 3; do
