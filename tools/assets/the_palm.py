@@ -136,9 +136,12 @@ class Palm:
             self.bones[name] = [link(f"{name}{k}", rk.mesh_of(bone(l, wide * (1 - 0.035 * k), k == 2), look, cuts, name)) for k, l in enumerate(long)]
         self.bend()
 
-    def matrices(self, shut=0.0):
+    def matrices(self, shut=0.0, only=None):
+        """Where every bone goes: {finger: [matrix, ...]}, or one finger's."""
         out = {}
         for name, ((x, y), way, lean, long, _, ajar, fist) in FINGERS.items():
+            if only not in (None, name):
+                continue
             k = shut[name] if isinstance(shut, dict) else shut
             lift = 0.0
             if name == "thumb":            # across the front of the fingers; it goes up and over to get there
@@ -151,7 +154,7 @@ class Palm:
                 m = m @ Matrix.Rotation(math.radians(a + (b - a) * k + (lift if i == 0 else 0)), 4, "X")
                 out[name].append(m @ Matrix.Scale(K, 4))
                 m = m @ Matrix.Translation((0, l, 0))
-        return out
+        return out[only] if only else out
 
     def bend(self, shut=0.0):
         for name, row in self.matrices(shut).items():
@@ -161,7 +164,7 @@ class Palm:
 
 # MARK: The set
 
-EYE, LENS, LEVEL = Vector((0.0, 0.0, 1.12)), 45.0, 0.41
+EYE, LENS, LEVEL = Vector((0.0, 0.0, 1.12)), 45.0, 0.388
 HERE, SIZE = Vector((-0.08, 4.85, 0.0)), 0.85      # the middle of the palm, and how big the hand is
 MIDDLE = 0.497                            # where the core and the moon are, across the picture
 
@@ -198,40 +201,77 @@ def night():
     rk.skyline(rk.towers(lit, far_down=0.42), dim=0.26, neon=1.25)
 
 
+def poses():
+    """What the squad does here that it doesn't in the game, made with its own kits."""
+    import robots_squad
+
+    def hold(b, p):
+        """Rifle up, fist on its hip, and a look that says: come on, then."""
+        b.foot(p, "L", x=2.2, y=-1.0, yaw=14)
+        b.foot(p, "R", x=-2.2, y=1.2, yaw=-14)
+        p.move("Hips", x=-0.9, z=-0.6)
+        p.turn("Hips", roll=2.5)
+        p.turn("Chest", pitch=-5, roll=-4, yaw=6)
+        b.head(p, pitch=0, yaw=-10, roll=4)
+        b.carry(p, (-15.2, -5.0, 33.5, -80, 0, 6))
+        b.crook(p, "R", 0.7, 0.1, -1)
+        b.free(p, "L", (12.6, -2.6, 19.6), on="Hips", thumb=(0.1, 0.5, 0.9), bend=(1, 0.35, 0.1))
+        b.eyes(p, 0.72)
+    rk.also(robots_squad, "trooper_clips", hold=hold)
+
+
+def snarl(p, _):
+    rc.nudge(p, "Jaw", pitch=14)
+    rc.nudge(p, "Chest", pitch=7)
+    rc.nudge(p, "ArmR", pitch=14, roll=-8)
+
+
+# Who stands where: how far across the picture and past the middle of the palm, which way it faces, and the moment of which clip.
+SQUAD = {
+    "Trooper": dict(x=0.372, far=-1.00, yaw=13, size=1.10, clip="hold", glow=1.1),
+    "Scrapper": dict(x=0.630, far=-0.98, yaw=-14, size=1.12, clip="idle", t=0.10, push=snarl, glow=1.1),
+    "Crusher": dict(x=0.772, far=-0.46, yaw=-24, size=1.42, clip="idle", t=0.1, glow=1.0),
+    "Gunner": dict(x=0.236, far=-0.16, yaw=22, size=1.0, clip="idle", t=0.3, glow=1.0),
+    "Drone": dict(at=(0.158, 0.290, -0.3), yaw=20, pitch=6, roll=-10, size=1.0, clip="fly", t=0.2, pivot=(0, 0, 38), glow=1.1),
+}
+BALL = dict(x=0.490, far=-1.34, yaw=4)    # the shockbot, in front
+FAR = HERE.y
+
+
+def spot(name):
+    """Where one of them stands, on the set."""
+    who = SQUAD[name]
+    if "at" in who:
+        x, y, far = who["at"]
+        return rk.seen(x, y, FAR + far)
+    return on(who["x"], FAR + who["far"])
+
+
+def lights():
+    """The moon's, the city's on their backs, and enough in front to read their faces by."""
+    return [lamp(HERE + Vector((1.4, 15.4, 7.4)), HERE + Vector((0, -0.8, 0.8)), 2.4, 5200, (1.0, 0.55, 0.28)),
+            lamp(HERE + Vector((-4.8, 4.9, 3.6)), HERE + Vector((-0.4, -1.0, 0.7)), 1.2, 620, (0.62, 0.34, 1.0), tall=2.6),
+            lamp(HERE + Vector((5.0, 3.0, 2.6)), HERE + Vector((0.6, -0.8, 0.8)), 1.0, 420, (1.0, 0.18, 0.60), tall=2.2),
+            lamp((-2.3, 0.1, 3.0), HERE + Vector((0, -1.2, 0.6)), 1.5, 115, (0.86, 0.92, 1.0)),
+            lamp((2.2, 0.8, 0.5), HERE + Vector((0.2, -1.0, 0.5)), 1.6, 14, (0.45, 0.30, 1.0))]
+
+
+def steel():
+    """What the hand is made of: its paint as coarse as its size asks for."""
+    return wardrobe(size=2.2, dim=0.85, glow=0.8, grain=2.4, wear=0.25)
+
+
+KEEP = dict(yaw=10, size=0.92, glow=0.95)  # the core
+
+
 def title(v=""):
     """The keep in the palm of a hand."""
     night()
-    far = HERE.y
-    Palm(where(), wardrobe(size=2.2, dim=0.85, glow=0.8, grain=3.4, wear=0.55))
-    core = Actor("Core", on(MIDDLE, far + 0.34), yaw=10, size=0.92, cuts=3, glow=0.95)
-
-    def hold(b, p):
-        """Feet planted, rifle across its chest, chin up."""
-        b.foot(p, "L", x=2.6, y=-1.4, yaw=12)
-        b.foot(p, "R", x=-2.6, y=1.6, yaw=-12)
-        p.move("Hips", z=-0.8)
-        p.turn("Hips", yaw=-6)
-        p.turn("Chest", pitch=-4, yaw=-4)
-        b.head(p, pitch=-3, yaw=20, roll=-3)
-        b.eyes(p, 0.86)
-    import robots_squad
-    rk.also(robots_squad, "trooper_clips", hold=hold)
-    hero = Actor("Trooper", on(0.622, far - 1.02), yaw=-14, size=1.06, clip="hold", glow=1.1)
-
-    def snarl(p, a):
-        rc.nudge(p, "Jaw", pitch=12)
-        rc.nudge(p, "Chest", pitch=8)
-    Actor("Scrapper", on(0.368, far - 0.86), yaw=16, size=1.12, clip="taunt", t=0.40, push=snarl, glow=1.1)
-    Actor("Crusher", on(0.762, far - 0.50), yaw=-24, size=1.42, clip="idle", t=0.1, glow=1.0)
-    Actor("Gunner", on(0.250, far - 0.16), yaw=24, clip="idle", t=0.3, glow=1.0)
-    Actor("Drone", rk.seen(0.170, 0.300, far - 0.3), yaw=20, pitch=6, roll=-10, clip="fly", t=0.2, pivot=(0, 0, 38), glow=1.1)
-    shockbot(on(0.486, far - 1.30), yaw=6)
-
-    shard = core.spot("CoreSpin", (0, 0, 45))
-    glint(shard, 70, (0.10, 0.68, 1.0), 0.16)
-    lamp(HERE + Vector((1.4, 15.4, 7.4)), HERE + Vector((0, -0.8, 0.8)), 2.4, 5200, (1.0, 0.55, 0.28))     # the moon's
-    lamp(HERE + Vector((-4.8, 4.9, 3.6)), HERE + Vector((-0.4, -1.0, 0.7)), 1.2, 620, (0.62, 0.34, 1.0), tall=2.6)        # the city's, on their backs
-    lamp(HERE + Vector((5.0, 3.0, 2.6)), HERE + Vector((0.6, -0.8, 0.8)), 1.0, 420, (1.0, 0.18, 0.60), tall=2.2)
-    lamp((-2.3, 0.1, 3.0), HERE + Vector((0, -1.2, 0.6)), 1.5, 115, (0.86, 0.92, 1.0))                   # so their faces can be read
-    lamp((2.2, 0.8, 0.5), HERE + Vector((0.2, -1.0, 0.5)), 1.6, 14, (0.45, 0.30, 1.0))
-    rk.stage_camera(9.0, hero.spot("Chest"))
+    poses()
+    Palm(where(), steel())
+    core = Actor("Core", on(MIDDLE, FAR + 0.34), cuts=3, **KEEP)
+    crew = {name: Actor(name, spot(name), **{k: w for k, w in who.items() if k not in ("x", "far", "at")}) for name, who in SQUAD.items()}
+    shockbot(on(BALL["x"], FAR + BALL["far"]), yaw=BALL["yaw"])
+    glint(core.spot("CoreSpin", (0, 0, 45)), 70, (0.10, 0.68, 1.0), 0.16)
+    lights()
+    rk.stage_camera(9.0, crew["Trooper"].spot("Chest"))

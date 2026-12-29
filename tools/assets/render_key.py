@@ -503,8 +503,9 @@ rc.STUFF.update({"deck": (0.20, 0.50, 0.0, 0.85), "patch": (0.20, 0.50, 0.0, 0.8
                  "screw": (1.0, 0.28, 0.0, 1.0), "pit": (0.0, 0.80, 0.0, 0.6)})
 
 
-def rained_on(puddles, rough=1.0):
-    """A deck after rain. puddles: [(x, y, half as wide, half as deep into the picture, how deep the water)], where they lie on the set."""
+def rained_on(puddles, rough=1.0, flakes=1.0):
+    """A deck after rain. puddles: [(x, y, half as wide, half as deep into the picture, how deep the water)], where they lie on the set.
+    flakes: how much of its paint has come off in patches."""
     def build(s):
         here = s.add("NewGeometry", out="Position")
         at = s.add("VectorMath", {0: s.add("TexCoord", out="Object"), 3: 0.001}, operation="SCALE")
@@ -522,6 +523,8 @@ def rained_on(puddles, rough=1.0):
         fine, grit = s.noise(at, 260, 5), s.noise(at, 1500, 3)
         drag = s.math("MULTIPLY", s.span(s.noise(at, 90, 3, stretch=(1.0, 9.0, 1.0)), 0.52, 0.74), s.span(s.noise(at, 11, 2), 0.42, 0.66))
         flake = s.span(s.math("ADD", s.noise(at, 130, 5), s.math("MULTIPLY", s.span(s.noise(at, 8, 4), 0.45, 0.68), 0.16)), 0.665, 0.685)
+        if flakes != 1.0:
+            flake = s.math("MULTIPLY", flake, flakes)
         col = s.mix(s.math("MULTIPLY", s.span(fine, 0.35, 0.72), 0.35), paint, s.mix(1.0, paint, (0.55, 0.55, 0.58), "MULTIPLY"))
         col = s.mix(s.math("MULTIPLY", drag, 0.45), col, (0.026, 0.027, 0.031))
         col = s.mix(s.math("MAXIMUM", s.math("MULTIPLY", flake, 0.8), s.math("MULTIPLY", chip, 0.6)), col, (0.150, 0.148, 0.146))
