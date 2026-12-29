@@ -175,13 +175,14 @@ struct BoardControls: View {
                 step("minus", "Smaller board") { game.setBoardSize(game.boardSize - 0.1) }
                 Text("\(game.boardSpan.x) x \(game.boardSpan.y) cm")
                     .font(Look.font(19, .semibold)).monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                    .frame(width: 122)
+                    .frame(width: 114)
                 step("plus", "Bigger board") { game.setBoardSize(game.boardSize + 0.1) }
                 step("rotate.left", "Turn the board left") { game.turnBoard(by: 0.26) }.padding(.leading, 8)
                 step("rotate.right", "Turn the board right") { game.turnBoard(by: -0.26) }
                 Spacer(minLength: 0)
                 if game.phase == .ready { Button("Fit") { game.fitToTable() }.accessibilityLabel("Fit the board to your table") }
-                Button(game.boardFloats ? "Set down" : "Float") { game.floatBoard(!game.boardFloats) }
+                Button(game.boardFloats ? "Land" : "Float") { game.floatBoard(!game.boardFloats) }
+                    .accessibilityLabel(game.boardFloats ? "Set the board down" : "Float the board")
             }
             .buttonStyle(MenuButtonStyle(size: 19, height: 60))
         }
@@ -189,6 +190,7 @@ struct BoardControls: View {
 
     private func step(_ symbol: String, _ label: String, act: @escaping () -> Void) -> some View {
         Button(action: act) { Image(systemName: symbol) }.accessibilityLabel(label)
+            .buttonStyle(MenuButtonStyle(size: 19, height: 60, square: true))
     }
 }
 
@@ -278,11 +280,11 @@ struct ResultsView: View {
     /// The card this win gave you, turned face up.
     private func newCard(_ card: CardKind) -> some View {
         CardFace(card: card, level: 1, width: 160, height: 208)
-            .overlay(alignment: .top) {
+            .overlay(alignment: .topTrailing) {
                 Text("NEW CARD").font(Look.font(16, .bold)).foregroundStyle(Menu.ink)
                     .padding(.horizontal, 12).frame(height: 28)
                     .background { Look.gold.clipShape(Cut(corner: 7)) }
-                    .offset(y: -12)
+                    .offset(x: 10, y: -12)
             }
             .scaleEffect(rowsIn ? 1 : 0.4)
             .rotationEffect(.degrees(rowsIn ? 0 : -14))

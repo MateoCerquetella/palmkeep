@@ -355,6 +355,17 @@ enum Demo {
             await shot(name, game)
         }
         let fx = game.effects
+        // Every picture on a card of its own: a missing one shows at once.
+        let cards = Entity()
+        for (k, sprite) in Sprite.allCases.enumerated() {
+            guard let material = Sprites.material(sprite, tint: .white, step: Sprites.step(1)) else { continue }
+            Models.add(cards, Sprites.card(sprite, frame: sprite.frames / 7), material, at: SIMD3<Float>(Float(k % 5) * 0.09 - 0.18, sprite == .beam ? 0.01 : 0.05, k < 5 ? 0.03 : 0.15),
+                       scale: SIMD3<Float>(repeating: 0.08))
+        }
+        game.board?.addChild(cards)
+        try? await Task.sleep(for: .seconds(0.4))
+        await shot("fx-cards", game)
+        cards.removeFromParent()
         // One blast at five ages, the oldest on the left.
         await still("fx-blast", (0..<5).map { k in
             (after: k == 0 ? 0 : [0.3, 0.25, 0.2, 0.12][k - 1], act: { fx.explosion(at: SIMD3<Float>(Float(k) * 0.095 - 0.19, 0.02, 0.09), size: 0.022, color: Palette.red) })

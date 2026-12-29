@@ -65,7 +65,8 @@ enum Sprites {
         var adding = UnlitMaterial.Program.Descriptor()
         adding.blendMode = .add
         adding.applyPostProcessToneMap = false
-        light = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: adding))
+        let light = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: adding))
+        var colors: [Sprite: TextureResource] = [:], opacities: [Sprite: TextureResource] = [:]
         for sprite in Sprite.allCases {
             if sprite.isLight {
                 colors[sprite] = await picture("fx_\(sprite.rawValue).jpg", .color)
@@ -74,6 +75,8 @@ enum Sprites {
                 opacities[sprite] = await picture(sprite.plays ? "fx_\(sprite.rawValue)_alpha.png" : "fx_\(sprite.rawValue).png", .raw)
             }
         }
+        // All at once: a material made from half of them would be kept.
+        (self.light, self.colors, self.opacities) = (light, colors, opacities)
     }
 
     private static func picture(_ file: String, _ semantic: TextureResource.Semantic) async -> TextureResource? {

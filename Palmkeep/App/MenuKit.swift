@@ -50,6 +50,8 @@ struct MenuButtonStyle: ButtonStyle {
     var height: CGFloat = 60
     /// Fills the width it's given.
     var wide = false
+    /// For a symbol on its own: about as wide as it's high.
+    var square = false
 
     func makeBody(configuration: Configuration) -> some View {
         MenuButtonBody(label: configuration.label, pressed: configuration.isPressed, style: self)
@@ -69,9 +71,10 @@ private struct MenuButtonBody: View {
             .font(main ? Look.logo(style.size) : Look.font(style.size, .semibold))
             .foregroundStyle(main ? Menu.ink : style.kind == .danger ? Look.red : Color.white)
             .lineLimit(1)
+            .fixedSize(horizontal: !style.wide, vertical: false)
             // Orbitron sits high on its line.
             .offset(y: main ? style.size * 0.1 : 0)
-            .padding(.horizontal, style.height * 0.4)
+            .padding(.horizontal, style.height * (style.square ? 0.31 : 0.4))
             .frame(maxWidth: style.wide ? CGFloat.infinity : nil, minHeight: style.height, maxHeight: style.height)
             .background { MenuButtonFill(main: main).clipShape(shape) }
             .contentShape(.hoverEffect, shape)

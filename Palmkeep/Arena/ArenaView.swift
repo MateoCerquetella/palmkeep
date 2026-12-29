@@ -16,19 +16,23 @@ struct ArenaView: View {
     var body: some View {
         let game = appModel.game
         RealityView { content, _ in
-            await Art.preload()
-            game.root.removeFromParent()
-            content.add(game.root)
-            // In view wherever you look, from before the board is down.
-            let head = AnchorEntity(.head), keeper = TextureKeeper()
-            keeper.root.position = SIMD3<Float>(0, -0.1, -1)
-            head.addChild(keeper.root)
-            content.add(head)
+            let stage = Entity(), keeper = TextureKeeper()
+            stage.addChild(keeper.root)
+            content.add(stage)
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
-                MainActor.assumeIsolated { game.update(dt: dt) }
+                MainActor.assumeIsolated {
+                    let viewer = game.viewer()
+                    keeper.follow(eye: viewer.eye, look: viewer.look)
+                    keeper.feed()
+                    // The board is made of the models: not before they're all here.
+                    guard Art.ready else { return }
+                    if game.root.parent !== stage { stage.addChild(game.root) }
+                    game.update(dt: dt)
+                }
             }
             game.subscriptions = [frame]
+            Task { await Art.preload() }
         } update: { _, attachments in
             // Reading these makes the view re-run this when the board or the labels change.
             _ = game.boardVersion

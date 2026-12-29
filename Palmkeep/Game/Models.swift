@@ -636,10 +636,10 @@ extension UIColor {
     }
 }
 
-/// Every model's texture, each on a box a tenth of a millimetre across, for a scene to draw all the time, from the moment
-/// it's loaded. The simulator drops a texture that nothing has drawn for a few seconds and it comes back black: a rock after
-/// its throw, every robot in a second fight. So it has to stay in view, with nothing in front of it. (The deck has its own
-/// way: `Slab.loadTextures`.)
+/// Every picture the models and effects wear, each on a piece a tenth of a millimetre across, for a scene to draw all the
+/// time, from the moment it's loaded. The simulator drops a texture that nothing has drawn for a few seconds and it comes
+/// back black: a rock after its throw, every robot in a second fight, every explosion. So it has to stay in view, with
+/// nothing in front of it. (The deck has its own way: `Slab.loadTextures`.)
 @MainActor
 final class TextureKeeper {
     let root = Entity()
@@ -659,10 +659,25 @@ final class TextureKeeper {
         loaded = now
         for material in Art.texturedMaterials() {
             guard let picture = material.baseColor.texture?.resource, held.insert(ObjectIdentifier(picture)).inserted else { continue }
-            Models.add(root, Models.box(1, 1, 1), material, at: .zero)
+            hold(Models.box(1, 1, 1), material)
         }
         for sample in Sprites.samples(everyFrame: false) where held.insert(ObjectIdentifier(sample.mesh)).inserted {
-            Models.add(root, sample.mesh, sample.material, at: .zero)
+            hold(sample.mesh, sample.material)
         }
+    }
+
+    /// Side by side: what's behind another piece isn't drawn.
+    private func hold(_ mesh: MeshResource, _ material: any RealityKit.Material) {
+        let k = root.children.count
+        Models.add(root, mesh, material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
+    }
+
+    /// A metre away, a little to the left of where you look. (An `AnchorEntity(.head)` never showed in the simulator.)
+    func follow(eye: SIMD3<Float>, look: SIMD3<Float>) {
+        let across = simd_cross(look, SIMD3<Float>(0, 1, 0))
+        guard simd_length(across) > 1e-3 else { return }
+        let x = simd_normalize(across), y = simd_cross(x, look)
+        root.position = eye + look - x * 0.3 - y * 0.05
+        root.orientation = basisRotation(x: x, y: y, z: -look)
     }
 }

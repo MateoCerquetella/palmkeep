@@ -12,7 +12,7 @@ struct LauncherView: View {
             if appModel.introDone {
                 screens.transition(.opacity)
             } else {
-                IntroScreen { withAnimation(.easeInOut(duration: 0.6)) { appModel.introDone = true } }.transition(.opacity)
+                IntroScreen(sound: appModel.game.soundEffectsOn) { withAnimation(.easeInOut(duration: 0.6)) { appModel.introDone = true } }.transition(.opacity)
             }
         }
         .frame(width: Menu.width, height: Menu.height)

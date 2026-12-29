@@ -7,6 +7,8 @@ import AVFoundation
 /// What you see while the robots load: our opening film (tools/assets/render_film.py), which ends on the menu's first
 /// picture, and the title over it. The whole film the first time, only its end after that. Tap it to go straight in.
 struct IntroScreen: View {
+    /// Whether sound effects are on.
+    let sound: Bool
     var done: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
     /// Models loaded so far, out of all of them.
@@ -23,7 +25,7 @@ struct IntroScreen: View {
             Menu.ink
             #if canImport(AVFoundation)
             if let film = Film.url, !still {
-                FilmView(url: film, from: UserDefaults.standard.bool(forKey: Self.seenKey) ? Self.stage : 0)
+                FilmView(url: film, from: UserDefaults.standard.bool(forKey: Self.seenKey) ? Self.stage : 0, sound: sound)
             } else {
                 Picture(name: "key-docks").frame(width: Menu.width, height: Menu.height)
             }
@@ -91,12 +93,14 @@ private enum Film {
 private struct FilmView: UIViewRepresentable {
     let url: URL
     let from: Double
+    let sound: Bool
 
     func makeUIView(context: Context) -> Screen {
         let screen = Screen()
         // Whatever you're listening to keeps playing.
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         let player = AVPlayer(url: url)
+        player.isMuted = !sound
         (screen.layer as? AVPlayerLayer)?.player = player
         (screen.layer as? AVPlayerLayer)?.videoGravity = .resizeAspectFill
         if from > 0 { player.seek(to: CMTime(seconds: from, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }

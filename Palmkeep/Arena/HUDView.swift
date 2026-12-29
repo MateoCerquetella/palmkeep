@@ -304,7 +304,7 @@ struct TrayBar: View {
         let energy = game.energyWhole
         HStack(spacing: 12) {
             Button { game.pause() } label: { Image(systemName: "pause.fill") }
-                .buttonStyle(MenuButtonStyle(size: 22, height: 60))
+                .buttonStyle(MenuButtonStyle(size: 22, height: 60, square: true))
                 .accessibilityLabel("Pause")
             // The same tag as a card's price: this is what pays it.
             HStack(spacing: 5) {

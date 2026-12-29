@@ -150,18 +150,16 @@ enum Art {
         for child in entity.children { unlit(child, tint: tint) }
     }
 
-    /// The textured material of every loaded model that has one (no model file carries two).
+    /// Every material with a picture on it, of every model.
     static func texturedMaterials() -> [PhysicallyBasedMaterial] {
-        func textured(_ entity: Entity) -> PhysicallyBasedMaterial? {
-            for material in entity.components[ModelComponent.self]?.materials ?? [] {
-                if let pbr = material as? PhysicallyBasedMaterial, pbr.baseColor.texture != nil { return pbr }
-            }
-            for child in entity.children {
-                if let found = textured(child) { return found }
-            }
-            return nil
+        var found: [PhysicallyBasedMaterial] = []
+        func collect(_ entity: Entity) {
+            let materials = entity.components[ModelComponent.self]?.materials ?? []
+            found += materials.compactMap { $0 as? PhysicallyBasedMaterial }.filter { $0.baseColor.texture != nil }
+            entity.children.forEach(collect)
         }
-        return names.compactMap { templates[$0].flatMap(textured) }
+        names.compactMap { templates[$0] }.forEach(collect)
+        return found
     }
 
     /// Grounding shadows make small models read as standing on the real table.
