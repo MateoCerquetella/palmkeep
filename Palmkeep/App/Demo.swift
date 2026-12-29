@@ -9,12 +9,13 @@ import UIKit
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
-/// `-demo closeups` leans in over the table (DemoCloseUps.swift).
+/// `-demo closeups` leans in over the table (DemoCloseUps.swift), and `-demo city` looks round Neon City.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     static var isShowcase: Bool { enabled && stage == "showcase" }
     static var menuOnly: Bool { enabled && stage == "menu" }
+    static var cityOnly: Bool { enabled && stage == "city" }
     /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false

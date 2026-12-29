@@ -453,7 +453,10 @@ public struct ImmersiveSpace: Scene { public init(id: String, @ViewBuilder conte
 public protocol ImmersionStyle {}
 public struct MixedImmersionStyle: ImmersionStyle {}
 extension ImmersionStyle where Self == MixedImmersionStyle { public static var mixed: MixedImmersionStyle { .init() } }
-public struct ProgressiveImmersionStyle: ImmersionStyle {}
+public struct ProgressiveImmersionStyle: ImmersionStyle {
+    public init() {}
+    public init(immersion: ClosedRange<Double>?, initialAmount: Double?) {}
+}
 extension ImmersionStyle where Self == ProgressiveImmersionStyle { public static var progressive: ProgressiveImmersionStyle { .init() } }
 
 extension Scene {

@@ -1,4 +1,5 @@
 import SwiftUI
+import simd
 
 /// The launcher window: the opening film, then the navigation along the top and one screen under it. It opens your
 /// room's board (`play`), and Neon City round itself in between.
@@ -24,6 +25,8 @@ struct LauncherView: View {
             Task { await openCity() }
         }
         .onDisappear { appModel.launcherOpen = false }
+        // While the film plays, so the city is there when it ends.
+        .task { if appModel.cityOn { await City.load() } }
         .onChange(of: appModel.introDone) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
         // Back from a fight (the arena closed): Neon City comes back round the launcher.
@@ -42,6 +45,7 @@ struct LauncherView: View {
             }
         }
         #if DEBUG
+        .opacity(outOfTheWay ? 0 : 1)
         .task { await enterForDemo() }
         #endif
     }
@@ -90,7 +94,7 @@ struct LauncherView: View {
     private func openCity() async {
         #if DEBUG
         // The demo runs straight into fights; the showcase opens the city only for its last shot.
-        if Demo.enabled && !Demo.cityPending { return }
+        if Demo.enabled && !Demo.cityPending && !Demo.cityOnly { return }
         #endif
         guard appModel.introDone, appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
         appModel.cityOpening = true
@@ -119,8 +123,30 @@ struct LauncherView: View {
     }
 
     #if DEBUG
+    /// For pictures of the city without the menu in front of it.
+    @State private var outOfTheWay = false
+
     private func enterForDemo() async {
         guard Demo.enabled else { return }
+        if Demo.cityOnly {
+            appModel.introDone = true
+            await openCity()
+            try? await Task.sleep(for: .seconds(12))
+            await Demo.shot("c-menu", appModel.game)
+            outOfTheWay = true
+            // The simulator's camera can't turn: the city turns round it.
+            let ways: [(String, Float, Float)] = [("c-front", 0, 0), ("c-left", 60, 0), ("c-right", -60, 0), ("c-back", 180, 0), ("c-down", 0, 35), ("c-up", 0, -35)]
+            for (name, yaw, pitch) in ways {
+                let turn = simd_quatf(angle: pitch * .pi / 180, axis: SIMD3<Float>(1, 0, 0)) * yawRotation(-yaw * .pi / 180)
+                let eye = SIMD3<Float>(0, City.eye, 0)
+                appModel.city.root.orientation = turn
+                appModel.city.root.position = eye - turn.act(eye)
+                try? await Task.sleep(for: .seconds(2.5))
+                await Demo.shot(name, appModel.game)
+            }
+            print("PALMKEEP_SHOT done")
+            return
+        }
         if Demo.cityPending {
             // Back from the last fight: Neon City behind the launcher, then into another (Demo.secondFight).
             for _ in 0..<100 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }

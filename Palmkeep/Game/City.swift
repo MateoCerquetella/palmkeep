@@ -8,27 +8,36 @@ import simd
 /// - All round you (the default): the city replaces your room and you stand on a rooftop.
 /// - Through your walls: you stay in your real room, and every wall the headset finds becomes
 ///   a framed window looking out on the city from high up a tower.
-/// Either way it's the same city: our five towers, windows lit, in three rings below you, and hover
-/// taxis circling between them.
+/// Either way it's the same city, rendered in Blender from where you stand (tools/assets/render_city.py): what's far off is a
+/// picture all round you, the nearest towers are models wearing a picture of themselves, so they shift as you move, and hover
+/// cars fly between the two (tools/assets/own_roof.py, like the roof).
 @MainActor
 final class City {
     let root = Entity()
-    /// The city itself: sky, towers, stars and cars. Through the walls it's a portal world,
+    /// The city itself: the picture, the nearest towers and the traffic. Through the walls it's a portal world,
     /// seen only through the windows.
     let world = Entity()
-    /// The rooftop you stand on when the city is all round you.
+    /// The rooftop you stand on when the city is all round you, with your robots on it.
     let roof = Entity()
     /// The windows in your walls.
     let windows = Entity()
-    /// Each hover car's pivot (it turns about the vertical through you) and its speed (rad/s).
-    private(set) var cars: [(pivot: Entity, speed: Float)] = []
+    /// The nearest towers. (Through the walls there are none: up close to a window you'd see that they have no foot.)
+    private(set) var near = Entity()
+    /// The rings of traffic: each turns about you, at its own speed (rad/s).
+    private(set) var traffic: [(ring: Entity, speed: Float)] = []
+    /// Your robots on the roof, and how long each still stands still (s).
+    private(set) var squad: [(robot: Entity, puppet: Puppet, patience: Float)] = []
+    /// The city's own light: what the metal on the roof mirrors.
+    private let light = Entity()
     private(set) var built = false
     private(set) var throughWalls = false
+    private var age: Float = 0
     var subscription: EventSubscription?
 
-    static let towerNames = ["Skyline1", "Skyline2", "Skyline3", "Skyline4", "Skyline5"]
-    /// How far below you the streets are (m).
-    static let street: Float = 38
+    /// How high your eyes were when the city was painted (m).
+    static let eye: Float = 1.4
+    /// How far off the picture hangs (m).
+    static let far: Float = 300
 
     /// A window in one of your walls: its centre, the way it faces (into the room), its size (m).
     struct Window: Equatable {
@@ -41,9 +50,6 @@ final class City {
     /// Before any wall is found (or without permission to look): one wide window ahead of you,
     /// a backdrop round the menu.
     static let fallbackWindow = Window(center: SIMD3<Float>(0, 1.6, -2.8), facing: SIMD3<Float>(0, 0, 1), width: 3.2, height: 1.8)
-    /// Through the walls, your room is a penthouse: the city sits this much lower, so the windows
-    /// look out over the near rooftops at the skyline instead of into the next tower's wall.
-    static let penthouseDrop: Float = 28
     /// At most this many windows, the nearest walls first.
     static let maxWindows = 6
 
@@ -58,13 +64,13 @@ final class City {
     /// Through your walls, or all round you.
     func show(throughWalls on: Bool) {
         throughWalls = on
-        world.position.y = on ? -Self.penthouseDrop : 0
         if on {
             world.components.set(WorldComponent())
         } else {
             world.components.remove(WorldComponent.self)
         }
         roof.isEnabled = !on
+        near.isEnabled = !on
         windows.isEnabled = on
         if on && windows.children.isEmpty { placeWindows([Self.fallbackWindow]) }
     }
@@ -100,7 +106,7 @@ final class City {
         return plan.isEmpty ? [fallbackWindow] : plan
     }
 
-    /// The windows, as planned: each a portal onto the city in a dark frame lined with neon.
+    /// The windows, as planned: each a portal onto the city in a dark steel frame.
     func placeWindows(_ plan: [Window]) {
         while windows.children.count > plan.count { windows.children[windows.children.count - 1].removeFromParent() }
         while windows.children.count < plan.count { windows.addChild(makeWindow()) }
@@ -109,17 +115,12 @@ final class City {
             frame.orientation = yawRotation(atan2(window.facing.x, window.facing.z))
             let w = window.width, h = window.height
             frame.findEntity(named: "pane")?.scale = SIMD3<Float>(w, h, 1)
-            // The frame's four sides: dark steel, and a neon line just inside it.
             for (name, size, at) in [("top", SIMD2<Float>(w + 0.16, 0.08), SIMD2<Float>(0, h / 2 + 0.04)),
                                      ("bottom", SIMD2<Float>(w + 0.16, 0.08), SIMD2<Float>(0, -h / 2 - 0.04)),
                                      ("left", SIMD2<Float>(0.08, h), SIMD2<Float>(-w / 2 - 0.04, 0)),
                                      ("right", SIMD2<Float>(0.08, h), SIMD2<Float>(w / 2 + 0.04, 0))] {
                 frame.findEntity(named: "frame-" + name)?.scale = SIMD3<Float>(size.x, size.y, 0.05)
                 frame.findEntity(named: "frame-" + name)?.position = SIMD3<Float>(at.x, at.y, 0.02)
-                let horizontal = size.x > size.y
-                let inset = SIMD2<Float>(at.x == 0 ? 0 : (at.x > 0 ? -0.045 : 0.045), at.y == 0 ? 0 : (at.y > 0 ? -0.045 : 0.045))
-                frame.findEntity(named: "neon-" + name)?.scale = horizontal ? SIMD3<Float>(w, 0.012, 0.012) : SIMD3<Float>(0.012, h, 0.012)
-                frame.findEntity(named: "neon-" + name)?.position = SIMD3<Float>(at.x + inset.x, at.y + inset.y, 0.045)
             }
         }
     }
@@ -152,119 +153,220 @@ final class City {
         let steel = Models.metal(UIColor(red: 0.06, green: 0.065, blue: 0.08, alpha: 1), roughness: 0.4, metallic: 0.8)
         for name in ["top", "bottom", "left", "right"] {
             Models.add(frame, Models.box(1, 1, 1), steel, at: .zero).name = "frame-" + name
-            Models.add(frame, Models.box(1, 1, 1), Models.glow(name == "top" || name == "bottom" ? Palette.magenta : Palette.cyan),
-                       at: .zero).name = "neon-" + name
         }
         return frame
     }
 
-    /// Lays the city out (once; the same every time, from a fixed seed).
+    // MARK: Building it
+
+    /// The picture all round you hangs on a box. Its walls reach this far up and down for each metre they're away, and every
+    /// side is a hundredth bigger than it need be: they cross at the edges, so no gap shows.
+    private static let up: Float = 0.92, down: Float = 0.62, spare: Float = 0.01
+    /// The box's sides, a metre away: each one's picture, and its corners from the picture's bottom left, the way round.
+    static let sides: [(picture: String, corners: [SIMD3<Float>])] = {
+        let m = 1 + spare
+        let walls = [("city-front", SIMD3<Float>(0, 0, -1)), ("city-right", SIMD3<Float>(1, 0, 0)),
+                     ("city-back", SIMD3<Float>(0, 0, 1)), ("city-left", SIMD3<Float>(-1, 0, 0))].map { name, ahead in
+            let right = simd_cross(ahead, SIMD3<Float>(0, 1, 0))
+            func corner(_ x: Float, _ y: Float) -> SIMD3<Float> { ahead + right * x + SIMD3<Float>(0, y, 0) }
+            return (name, [corner(-m, -down - spare), corner(m, -down - spare), corner(m, up + spare), corner(-m, up + spare)])
+        }
+        // Overhead, the foot of the picture meets the wall ahead; underfoot, its top does.
+        return walls + [("city-up", [SIMD3(-m, up, -m), SIMD3(m, up, -m), SIMD3(m, up, m), SIMD3(-m, up, m)]),
+                        ("city-down", [SIMD3(-m, -down, m), SIMD3(m, -down, m), SIMD3(m, -down, -m), SIMD3(-m, -down, -m)])]
+    }()
+
+    private(set) static var pictures: [String: TextureResource] = [:]
+    private static var air: EnvironmentResource?
+    private static var loading: Task<Void, Never>?
+
+    /// Reads the city's pictures, once. Safe to call many times; every caller waits for the same load.
+    static func load() async {
+        if loading == nil {
+            loading = Task { @MainActor in
+                await Art.preload()
+                @MainActor func image(_ file: String) -> CGImage? {
+                    let found = UIImage(named: file)?.cgImage
+                    if found == nil { print("Palmkeep: \(file) missing") }
+                    return found
+                }
+                @MainActor func read(_ name: String, _ file: String, _ semantic: TextureResource.Semantic) async {
+                    guard let image = image(file) else { return }
+                    pictures[name] = try? await TextureResource(image: image, withName: name, options: .init(semantic: semantic))
+                }
+                for side in sides { await read(side.picture, side.picture + ".jpg", .color) }
+                await read("albedo", "roof_albedo.jpg", .color)
+                await read("normal", "roof_normal.jpg", .normal)
+                await read("rough", "roof_rough.jpg", .raw)
+                await read("water", "roof_water.png", .raw)
+                if let sky = image("city-light.jpg") { air = try? await EnvironmentResource(equirectangular: sky, withName: "cityLight") }
+            }
+        }
+        await loading?.value
+    }
+
+    /// Puts the city together from what `load` has read (once).
     func build() {
         guard !built else { return }
         built = true
-        var rng = SplitMix(seed: 2077)
-        func rand(_ r: ClosedRange<Float>) -> Float { Float.random(in: r, using: &rng) }
-
-        // The sky: a night-violet box seen from inside (one colour, so its edges never show), and
-        // a magenta glow on the horizon all round: the city's light on the clouds.
-        let r: Float = 260
-        let night = Models.glow(UIColor(red: 0.075, green: 0.035, blue: 0.17, alpha: 1))
-        let haze = Models.glow(UIColor(red: 0.75, green: 0.15, blue: 0.6, alpha: 1), opacity: 0.22)
-        for k in 0..<4 {
-            let turn = yawRotation(Float(k) * .pi / 2)
-            let wall = Models.add(world, .generatePlane(width: 2 * r, height: 2 * r), night, at: turn.act(SIMD3<Float>(0, 0, -r)))
-            wall.orientation = turn
-            // Two overlapping bands, so the glow is brightest at the horizon and fades upward.
-            for (height, y) in [(Float(90), Float(20)), (Float(40), Float(4))] {
-                let glow = Models.add(world, .generatePlane(width: 2 * r, height: height), haze,
-                                      at: turn.act(SIMD3<Float>(0, y, -r + 2)))
-                glow.orientation = turn
-            }
+        if let air = Self.air {
+            light.components.set(ImageBasedLightComponent(source: .single(air), intensityExponent: 1.5))
+            world.addChild(light)
         }
-        let top = Models.add(world, .generatePlane(width: 2 * r, depth: 2 * r), night, at: SIMD3<Float>(0, r, 0))
-        top.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(1, 0, 0))
-        Models.add(world, .generatePlane(width: 2 * r, depth: 2 * r), Models.glow(UIColor(red: 0.08, green: 0.03, blue: 0.1, alpha: 1)),
-                   at: SIMD3<Float>(0, -Self.street - 1, 0))
+        for side in Self.sides {
+            // Before its picture (or without it): the colour of the haze.
+            var paint = UnlitMaterial(applyPostProcessToneMap: false)
+            paint.color = .init(tint: UIColor(red: 0.12, green: 0.05, blue: 0.2, alpha: 1))
+            if let picture = Self.pictures[side.picture] { paint.color = .init(tint: .white, texture: .init(picture)) }
+            Models.add(world, Self.sheet(side.corners), paint, at: SIMD3<Float>(0, Self.eye, 0), scale: SIMD3<Float>(repeating: Self.far)).name = side.picture
+        }
+        if let towers = Art.instance("CityNear", shadows: false) {
+            Art.unlit(towers, asRendered: true)
+            towers.position.y = Self.eye
+            near = towers
+            world.addChild(near)
+        }
+        buildTraffic()
+        buildRoof()
+    }
 
-        // Your rooftop, when the city is all round you: a square steel deck, and roof clutter
-        // behind you.
-        Models.add(roof, Models.box(1, 1, 1), Models.metal(UIColor(red: 0.07, green: 0.075, blue: 0.09, alpha: 1), roughness: 0.55, metallic: 0.5),
-                   at: SIMD3<Float>(0, -0.15, 0), scale: SIMD3<Float>(10, 0.3, 10))
-        // You face -Z, so angle 0 (+Z) is straight behind you and ±π/2 at your sides.
-        for (name, angle, size, wide) in [("PropAirCon", Float(0.35), Float(1.0), false), ("PropAirCon", 0.75, 0.9, false),
-                                          ("PropPipes", -0.4, 2.2, true), ("PropAntenna", -0.9, 2.6, false),
-                                          ("PropStreetLamp", 1.45, 2.4, false), ("PropStreetLamp", -1.45, 2.4, false)] {
+    /// A picture stretched between four corners.
+    private static func sheet(_ corners: [SIMD3<Float>]) -> MeshResource {
+        var d = MeshDescriptor(name: "citySide")
+        d.positions = MeshBuffers.Positions(corners)
+        d.textureCoordinates = MeshBuffers.TextureCoordinates([SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 1), SIMD2(0, 1)])
+        d.primitives = .triangles([0, 1, 2, 0, 2, 3])
+        return (try? MeshResource.generate(from: [d])) ?? .generatePlane(width: 1, height: 1)
+    }
+
+    /// Four rings of hover cars: one just under your roof's edge, the others between the nearest towers and the picture.
+    /// They follow the way their cars face: 1 to your right, seen from the middle.
+    private func buildTraffic() {
+        guard let all = Art.instance("CityTraffic", shadows: false) else { return }
+        for (name, height, way, pace) in [("Close", Float(-6.5), Float(1), Float(0.085)), ("Low", -14, 1, 0.07), ("High", -5, -1, 0.06), ("Top", 8, 1, 0.05)] {
+            let ring = Entity()
+            ring.name = "traffic" + name
+            ring.position.y = Self.eye + height
+            for part in ["", "Heads", "Tails"] {
+                guard let piece = Models.piece(name + part, of: all) else { continue }
+                if part.isEmpty {
+                    shine(piece)
+                } else if let glow = Sprites.material(.glow, tint: part == "Heads" ? UIColor(red: 1, green: 0.93, blue: 0.82, alpha: 1) : UIColor(red: 1, green: 0.13, blue: 0.1, alpha: 1), step: Sprites.step(1)) {
+                    Self.each(piece) { $0.materials = $0.materials.map { _ in glow } }
+                } else {
+                    continue
+                }
+                ring.addChild(piece)
+            }
+            ring.orientation = yawRotation(Float(traffic.count) * 1.1)
+            world.addChild(ring)
+            traffic.append((ring, -way * pace))
+        }
+    }
+
+    /// Your rooftop: a steel landing deck with last night's rain on it, what stands at the back of it, and three of your robots.
+    private func buildRoof() {
+        if let deck = Art.instance("CityRoof", shadows: false) {
+            let sheet = deck.findEntity(named: "RoofWater")
+            if let sheet, let water = Self.pictures["water"] {
+                Self.each(sheet) { model in
+                    model.materials = model.materials.map { material in
+                        guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                        pbr.blending = .transparent(opacity: .init(scale: 0.85, texture: .init(water)))
+                        return pbr
+                    }
+                }
+            } else {
+                sheet?.removeFromParent()
+            }
+            Self.each(deck) { model in model.materials = model.materials.map(Self.steel) }
+            shine(deck)
+            roof.addChild(deck)
+        } else {
+            Models.add(roof, Models.box(1, 1, 1), Models.metal(Palette.deck, roughness: 0.4, metallic: 0.8), at: SIMD3<Float>(0, -0.15, 0), scale: SIMD3<Float>(18, 0.3, 8))
+        }
+        // The moon, low on your left: it shines across the deck.
+        let moon = Entity()
+        moon.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.7, blue: 0.48, alpha: 1), intensity: 1400))
+        moon.look(at: .zero, from: Self.toward(-33, up: 17), relativeTo: nil)
+        roof.addChild(moon)
+
+        // You face -Z: x to your right, z behind you.
+        for (name, x, z, size, wide, turn) in [("PropAirCon", Float(1.5), Float(3.2), Float(1.0), false, Float(0.1)), ("PropAirCon", 2.9, 3.3, 0.9, false, -0.15),
+                                               ("PropPipes", -1.6, 3.5, 2.4, true, 0), ("PropAntenna", -3.6, 3.0, 2.8, false, 0.6),
+                                               ("PropStreetLamp", 7.4, 0.4, 2.7, false, -1.45), ("PropStreetLamp", -7.8, 1.0, 2.7, false, 1.45)] {
             guard let prop = Art.instance(name, shadows: false) else { continue }
             if wide { fit(prop, width: size) } else { fit(prop, height: size) }
-            prop.position = SIMD3<Float>(sin(angle) * 4.3, 0, cos(angle) * 4.3)
-            prop.orientation = yawRotation(angle + .pi)
+            prop.position = SIMD3<Float>(x, 0, z)
+            prop.orientation = yawRotation(.pi + turn)
+            shine(prop)
             roof.addChild(prop)
         }
-
-        // Three rings of towers, taller the further out, standing on the streets below.
-        // Each gets its footprint, then is drawn up to its height, so no two are quite alike.
-        let rings: [(radius: ClosedRange<Float>, count: Int, height: ClosedRange<Float>, width: ClosedRange<Float>)] = [
-            (45...55, 12, 45...70, 10...15), (75...95, 16, 60...100, 14...20), (125...170, 22, 80...140, 18...28),
-        ]
-        // The robot-headed stack stands out: half as many of those.
-        let pick = Self.towerNames + Self.towerNames.filter { $0 != "Skyline4" }
-        for (k, ring) in rings.enumerated() {
-            for i in 0..<ring.count {
-                let name = pick[Int(rand(0...Float(pick.count) - 0.001))]
-                guard let tower = Art.instance(name, shadows: false) else { continue }
-                let angle = (Float(i) + rand(-0.3...0.3)) / Float(ring.count) * 2 * .pi + Float(k) * 0.4
-                let r = rand(ring.radius)
-                fit(tower, width: rand(ring.width))
-                stretch(tower, height: rand(ring.height))
-                tower.position = SIMD3<Float>(cos(angle) * r, -Self.street, sin(angle) * r)
-                tower.orientation = yawRotation(rand(0...(2 * .pi)))
-                world.addChild(tower)
-            }
-        }
-
-        // A few stars overhead, where the city's glow doesn't reach.
-        for _ in 0..<28 {
-            let yaw = rand(0...(2 * .pi))
-            let up = rand(0.55...1.35)
-            let dir = SIMD3<Float>(cos(up) * sin(yaw), sin(up), cos(up) * cos(yaw))
-            Models.add(world, Models.sphere(1), Models.glow(UIColor(red: 1, green: 0.95, blue: 1, alpha: 1), opacity: rand(0.5...0.95)),
-                       at: dir * (r - 8), scale: SIMD3<Float>(repeating: rand(0.35...0.7)))
-        }
-
-        // Hover cars on circuits between the towers, each with a light trail.
-        cars = []
-        for i in 0..<8 {
-            let pivot = Entity()
-            pivot.position.y = rand(-14...14)
-            pivot.orientation = yawRotation(rand(0...(2 * .pi)))
-            let radius = i % 2 == 0 ? rand(10...20) : rand(26...34)
-            let speed = (i % 2 == 0 ? 1 : -1) * rand(0.05...0.12)
-            if let car = Art.instance("PropHoverCar", shadows: false) {
-                fit(car, width: 3.2)
-                car.position = SIMD3<Float>(radius, 0, 0)
-                // Nose along the way it flies.
-                car.orientation = yawRotation(speed > 0 ? .pi : 0)
-                pivot.addChild(car)
-            }
-            let trail = i % 2 == 0 ? Palette.cyan : Palette.magenta
-            Models.add(pivot, Models.box(1, 1, 1), Models.glow(trail, opacity: 0.55),
-                       at: SIMD3<Float>(radius, -0.2, (speed > 0 ? -1 : 1) * 4.5), scale: SIMD3<Float>(0.12, 0.08, 7))
-            world.addChild(pivot)
-            cars.append((pivot, speed))
+        // As big as life, off to the sides of the menu, looking out over the edge or at you.
+        for (card, x, y, z, size, turn) in [(CardKind.troopers, Float(-3.0), Float(0), Float(-2.9), Float(1.85), Float(0.75)),
+                                            (.mech, 5.3, 0, -1.9, 3.3, -0.85), (.drones, -5.6, 2.1, -0.6, 0.75, 1.2)] {
+            let unit = Models.unit(card, team: .player)
+            guard let puppet = unit.puppet else { continue }
+            fit(unit.root, height: size)
+            unit.root.position = SIMD3<Float>(x, y, z)
+            unit.root.orientation = yawRotation(turn)
+            shine(unit.root)
+            roof.addChild(unit.root)
+            squad.append((unit.root, puppet, 4 + Float(squad.count) * 5))
         }
     }
 
-    /// The cars fly.
+    /// Somewhere a metre off: degrees to the right of straight ahead, and up.
+    private static func toward(_ right: Float, up: Float) -> SIMD3<Float> {
+        let a = right * .pi / 180, e = up * .pi / 180
+        return SIMD3<Float>(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+    }
+
+    /// The deck's metals come from the file with a colour and a shine of their own; the steel they're all cut from is laid over that.
+    /// (0.46: how rough that steel is on average, tools/assets/own_roof.py.) The lamps, the painted stripes and the water stay as they are.
+    private static func steel(_ material: any RealityKit.Material) -> any RealityKit.Material {
+        guard var pbr = material as? PhysicallyBasedMaterial, !Art.isAccent(material), case .opaque = pbr.blending,
+              let albedo = pictures["albedo"], let normal = pictures["normal"], let rough = pictures["rough"] else { return material }
+        pbr.baseColor = .init(tint: pbr.baseColor.tint, texture: .init(albedo))
+        pbr.normal = .init(texture: .init(normal))
+        pbr.roughness = .init(scale: pbr.roughness.scale / 0.46, texture: .init(rough))
+        return pbr
+    }
+
+    /// Lit by the city instead of your room.
+    private func shine(_ entity: Entity) {
+        guard Self.air != nil else { return }
+        if entity.components.has(ModelComponent.self) { entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light)) }
+        for child in entity.children { shine(child) }
+    }
+
+    private static func each(_ entity: Entity, _ change: (inout ModelComponent) -> Void) {
+        if var model = entity.components[ModelComponent.self] {
+            change(&model)
+            entity.components.set(model)
+        }
+        for child in entity.children { each(child, change) }
+    }
+
+    /// The cars fly, your robots shift their weight.
     func update(dt: Float) {
-        for car in cars where !UIAccessibility.isReduceMotionEnabled {
-            car.pivot.orientation = yawRotation(car.speed * dt) * car.pivot.orientation
+        age += dt
+        if !UIAccessibility.isReduceMotionEnabled {
+            for lane in traffic { lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation }
         }
-    }
-
-    /// Scales a model's height alone to `height` metres.
-    private func stretch(_ entity: Entity, height: Float) {
-        let b = entity.visualBounds(relativeTo: nil)
-        if b.max.y - b.min.y > 1e-4 { entity.scale.y *= height / (b.max.y - b.min.y) }
+        guard !throughWalls else { return }
+        for i in squad.indices {
+            let puppet = squad[i].puppet
+            puppet.tick(dt: dt)
+            guard puppet.busy <= 0 else { continue }
+            squad[i].patience -= dt
+            if squad[i].patience <= 0 {
+                squad[i].patience = Float.random(in: 11...20)
+                puppet.once(.taunt, blend: 0.3)
+            } else {
+                puppet.loop(.idle)
+            }
+        }
     }
 
     /// Scales a model so its height (or width) is `height` (or `width`) metres.

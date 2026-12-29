@@ -26,7 +26,7 @@ final class TextureKeeper {
             root.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
             board.addChild(root)
         }
-        let now = Art.loadedCount + Sprites.loadedCount
+        let now = Art.loadedCount + Sprites.loadedCount + City.pictures.count
         guard now != loaded else { return }
         loaded = now
         for name in Art.names where !models.contains(name) {
@@ -38,6 +38,12 @@ final class TextureKeeper {
             for (k, material) in materials.enumerated() where !pictures[..<k].contains(where: { $0 === pictures[k] }) {
                 hold(Models.box(1, 1, 1), material)
             }
+        }
+        for (name, picture) in City.pictures where !models.contains(name) {
+            models.insert(name)
+            var flat = UnlitMaterial(applyPostProcessToneMap: false)
+            flat.color = .init(tint: .white, texture: .init(picture))
+            hold(Models.box(1, 1, 1), flat)
         }
         if !effects, Sprites.loadedCount > 0 {
             effects = true

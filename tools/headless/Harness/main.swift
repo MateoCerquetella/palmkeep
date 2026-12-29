@@ -1836,22 +1836,57 @@ func cityChecks() {
     let city = City()
     city.build()
     func count(_ e: Entity) -> Int { e.children.reduce(e is ModelEntity ? 1 : 0) { $0 + count($1) } }
-    let towers = city.world.children.filter { e in City.towerNames.contains { e.name.contains($0) } || e.position.y <= -City.street + 0.01 }
-    check(towers.count >= 30, "towers stand in rings round you, on the streets below (\(towers.count))")
-    check(city.cars.count == 8, "hover cars circle between them")
-    let walls = towers.filter { simd_length(SIMD2($0.position.x, $0.position.z)) > 5 }.map { t -> Float in
-        let b = t.visualBounds(relativeTo: city.root)
-        return simd_length(SIMD2(t.position.x, t.position.z)) - max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.5
+    // The picture: six sides round where your eyes are, each facing them, closed at every edge.
+    let sides = city.world.children.filter { e in City.sides.contains { $0.picture == e.name } }
+    check(sides.count == 6 && sides.allSatisfy { $0.position == SIMD3(0, City.eye, 0) }, "the picture hangs on six sides round your eyes (\(sides.count))")
+    check(City.sides.allSatisfy { side in
+        let c = side.corners
+        return simd_dot(simd_cross(c[1] - c[0], c[3] - c[0]), c[0] + c[2]) < 0
+    }, "each of them faces you, not away")
+    // Look out every way: a side is there, and it's the one that was painted for that way.
+    var holes = 0, wrong: [String] = []
+    for k in 0..<4000 {
+        let y = 1 - 2 * (Float(k) + 0.5) / 4000, turn = Float(k) * 2.39996
+        let look = SIMD3<Float>(cos(turn) * sqrt(1 - y * y), y, sin(turn) * sqrt(1 - y * y))
+        var nearest: (name: String, off: Float)?
+        for side in City.sides {
+            let c = side.corners, across = c[1] - c[0], along = c[3] - c[0], n = simd_cross(across, along)
+            let off = simd_dot(c[0], n) / simd_dot(look, n)
+            guard off > 0, off < nearest?.off ?? .infinity else { continue }
+            let p = look * off - c[0], u = simd_dot(p, across) / simd_length_squared(across), v = simd_dot(p, along) / simd_length_squared(along)
+            if (0...1).contains(u) && (0...1).contains(v) { nearest = (side.picture, off) }
+        }
+        guard let nearest else { holes += 1; continue }
+        let flat = max(abs(look.x), abs(look.z))
+        let painted = look.y > 0.92 * flat ? "city-up" : look.y < -0.62 * flat ? "city-down"
+            : abs(look.z) > abs(look.x) ? (look.z < 0 ? "city-front" : "city-back") : (look.x > 0 ? "city-right" : "city-left")
+        if nearest.name != painted { wrong.append("\(look) \(nearest.name)") }
     }
-    check((walls.min() ?? 0) > 15, "the nearest tower wall is well off your roof (\(walls.min() ?? 0) m)")
-    let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
-    check(!roof.isEmpty && roof.allSatisfy { $0.position.z > -0.5 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
-    let before = city.cars[0].pivot.orientation
+    check(holes == 0, "no gap between them, whichever way you look (\(holes))")
+    check(wrong.isEmpty, "and each shows only what was painted for it (\(wrong.first ?? ""))")
+    check(city.near.parent === city.world && city.near.position.y == City.eye, "the nearest towers stand where they were painted from")
+    // The traffic.
+    check(city.traffic.count == 4 && city.traffic.allSatisfy { $0.ring.children.count >= 1 }, "four rings of hover cars (\(city.traffic.count))")
+    check(city.traffic.contains { $0.speed > 0 } && city.traffic.contains { $0.speed < 0 }, "that go both ways")
+    let before = city.traffic[0].ring.orientation.act(SIMD3<Float>(0, 0, -1))
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
-    let after = city.cars[0].pivot.orientation.act(SIMD3<Float>(1, 0, 0))
-    check(simd_distance(before.act(SIMD3<Float>(1, 0, 0)), after) > 0.01, "and they move")
+    let after = city.traffic[0].ring.orientation.act(SIMD3<Float>(0, 0, -1))
+    check(simd_distance(before, after) > 0.05 && after.x > before.x, "and they move the way they face: the nearest to your right")
+    // The roof.
+    let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
+    check(roof.count == 6 && roof.allSatisfy { $0.position.z > 0.3 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
+    check(city.squad.count == 3 && city.squad.allSatisfy { simd_length(SIMD2($0.robot.position.x, $0.robot.position.z)) > 3 }, "three of your robots stand on it with you, not too near (\(city.squad.count))")
+    // The menu hangs straight ahead of you, 40 degrees wide.
+    check(city.squad.allSatisfy { abs(atan2($0.robot.position.x, -$0.robot.position.z)) > 0.7 }, "beside the menu, not behind it")
+    check(city.squad.allSatisfy { $0.puppet.current == .idle }, "and shift their weight")
+    var showedOff = false
+    for _ in 0..<(60 * 25) {
+        city.update(dt: 1.0 / 60)
+        if city.squad.contains(where: { $0.puppet.current == .taunt }) { showedOff = true }
+    }
+    check(showedOff, "now and then one of them shows off")
     let models = count(city.root)
-    check(models < 160, "it stays light: \(models) models")
+    check(models < 60, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
 
@@ -1859,9 +1894,7 @@ func cityChecks() {
     city.show(throughWalls: true)
     check(city.world.components.has(WorldComponent.self) && !city.roof.isEnabled && city.windows.isEnabled,
           "through your walls: the city is a world seen through windows, and no rooftop")
-    let nearTops = city.world.children.filter { e in City.towerNames.contains { e.name.contains($0) } }
-        .map { $0.visualBounds(relativeTo: city.root) }.filter { simd_length(SIMD2(($0.min.x + $0.max.x) / 2, ($0.min.z + $0.max.z) / 2)) < 60 }
-    check(!nearTops.isEmpty && nearTops.allSatisfy { $0.max.y < 1.5 }, "from your penthouse, the nearest towers' roofs are below your eyes")
+    check(!city.near.isEnabled, "no near towers: up close to a window you'd see where they were cut off")
     check(city.windowFrames.count == 1 && simd_distance(city.windowFrames[0].position, City.fallbackWindow.center) < 1e-4,
           "before any wall is found: one window ahead of you")
     let pane = city.windowFrames[0].findEntity(named: "pane")
@@ -1894,7 +1927,7 @@ func cityChecks() {
     city.show(throughWalls: false)
     check(!city.world.components.has(WorldComponent.self) && city.roof.isEnabled && !city.windows.isEnabled,
           "all round you: the city replaces the room, and you're on the rooftop")
-    check(city.world.position.y == 0, "at the rooftop's height")
+    check(city.near.isEnabled, "with the nearest towers back")
 }
 
 @MainActor

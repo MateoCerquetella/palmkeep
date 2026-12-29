@@ -13,12 +13,12 @@ enum Art {
                         "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Overlord", "Crawler",
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: the gloves, the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
-    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars.
+    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars; Neon City round the menu.
     static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "GateFrame", "TrophyStar"] + City.towerNames
-        + ["PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
+                            "PropAntenna", "PropPod", "GateFrame", "TrophyStar",
+                            "CityNear", "CityTraffic", "CityRoof", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true
@@ -151,18 +151,18 @@ enum Art {
     }
 
     /// Shows a model's paint as it is, with no light on it: the scenery under the board has its light painted in, and
-    /// your room's doesn't reach it. `tint` darkens it.
-    static func unlit(_ entity: Entity, tint: UIColor? = nil) {
+    /// your room's doesn't reach it. `tint` darkens it. `asRendered`: exactly Blender's colours, like the pictures it stands in front of.
+    static func unlit(_ entity: Entity, tint: UIColor? = nil, asRendered: Bool = false) {
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
                 guard let pbr = material as? PhysicallyBasedMaterial else { return material }
-                var flat = UnlitMaterial()
+                var flat = UnlitMaterial(applyPostProcessToneMap: !asRendered)
                 flat.color = .init(tint: tint ?? pbr.baseColor.tint, texture: pbr.baseColor.texture)
                 return flat
             }
             entity.components.set(model)
         }
-        for child in entity.children { unlit(child, tint: tint) }
+        for child in entity.children { unlit(child, tint: tint, asRendered: asRendered) }
     }
 
     /// Grounding shadows make small models read as standing on the real table.

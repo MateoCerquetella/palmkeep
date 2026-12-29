@@ -11,7 +11,7 @@ struct CityView: View {
         let roomWalls = appModel.roomWalls
         let throughWalls = appModel.cityThroughWalls
         RealityView { content in
-            await Art.preload()
+            await City.load()
             print("Palmkeep: building Neon City")
             city.build()
             print("Palmkeep: Neon City built")
