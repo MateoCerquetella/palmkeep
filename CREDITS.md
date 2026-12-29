@@ -1,53 +1,14 @@
 # Credits
 
-## 3D models
+## 3D models, pictures and film
 
-Both sides' cores, gun towers and gunships, the wreck a building leaves, the turret, the rocks you throw and
-their bin, the armour on your arm, the supply crate and the hatch rims are Palmkeep's own: modelled in Blender by
-`tools/assets/own_models.py`, with the finished scene in `tools/assets/palmkeep_models.blend`.
+All Palmkeep's own, built in Blender by the scripts in `tools/assets`: the robots, both sides' buildings and
+ships, the three arenas, the city, the props, the card art, the posters, the explosions, the app icon and the
+opening film. `tools/assets/palmkeep_models.blend` has the finished models to open and look at.
 
-The cyberpunk cast and the other buildings are by **Quaternius** ([quaternius.com](https://quaternius.com)),
-released under [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), downloaded from
-[Poly Pizza](https://poly.pizza) as GLB:
-
-- Cyberpunk Game Kit robots: [Robot Enemy](https://poly.pizza/m/1gNo5ezvmr),
-  [Robot Enemy Legs Gun](https://poly.pizza/m/lFZfDh2hzP), [Robot Enemy Large](https://poly.pizza/m/mPDR0L5uKx),
-  [Robot Enemy Large Gun](https://poly.pizza/m/mWojM4i2IH),
-  [Robot Enemy Flying Gun](https://poly.pizza/m/UDTM6X1y9a) (the raiders), Turret Teleporter (their spawn pads)
-- Street punks: [Punk](https://poly.pizza/m/BTALZymknF) (the riflemen) and
-  [Punk](https://poly.pizza/m/djXoqejw6w) (the tower gunners), holding a
-  [Scifi Smg](https://poly.pizza/m/NHYaHnTNIM) and a [Scifi Pistol](https://poly.pizza/m/U0Q1BrKL1y)
-- Toon Shooter: [Character Hazmat](https://poly.pizza/m/z3TSQYx1Kn) (the flamer)
-- Spike Platform (the spike trap)
-- [Cyberpunk Platform](https://poly.pizza/m/ctQ5CDmraQ) and [Cyberpunk Platform](https://poly.pizza/m/dHymLbsOMY) (the launcher map's floating platforms)
-- The level tiles' portraits (Palmkeep/Resources/Portraits) are renders of the robot models above, made with tools/assets/render_portraits.py.
-- Sci-fi props: Barrier Single (walls), Shipping Container and Container Small (market)
-- [Mech](https://poly.pizza/m/o3Ps8z8ByP) (the Palm Guard mech; its frog pilot swapped for the
-  cyan punk)
-- [Scifi Kit](https://poly.pizza/m/b6otgtfVoe) (the board's floor panels and corner pylons; the energy
-  cell, terminal, container, pod, laser and shelf props)
-- [Roof Antenna](https://poly.pizza/m/Fbdg52kqJ6) and [Roof Radar](https://poly.pizza/m/V7XQDxF8JC)
-  (board props)
-- Street dressing:
-  [Street Light](https://poly.pizza/m/nFwrlcLvM5), [Air Conditioner](https://poly.pizza/m/amFuyE3IF6),
-  [Dumpster](https://poly.pizza/m/PKsbolkZSr), [Antenna](https://poly.pizza/m/OuHQCigiUR) (the dish),
-  [Exploding Barrel](https://poly.pizza/m/1orHe0kCc1), [Pipes](https://poly.pizza/m/LqinclZKTn),
-  [Trashcan Large](https://poly.pizza/m/eYNKnGlhon) and [TV](https://poly.pizza/m/mBGTVozH1u) (the relay box)
-
-The towers of Neon City (round the launcher) and its hover cars are by **Kenney** ([kenney.nl](https://kenney.nl)), also CC0, from
-Poly Pizza: City Kit [Skyscraper](https://poly.pizza/m/BwEXdOoUSO), [Skyscraper](https://poly.pizza/m/JTsKOSB23Y),
-[Skyscraper](https://poly.pizza/m/XST1j6kYsL), [Skyscraper](https://poly.pizza/m/obYD8hWLTZ) and
-[Large Building](https://poly.pizza/m/h7Jaq7bqMq) (recoloured for night), and Space Kit
-[Space Craft Speeder](https://poly.pizza/m/mlQBUQRUpM) (the hover car).
-
-The market's pallets come from the **KayKit Medieval Hexagon Pack 1.0** by **Kay Lousberg**
-([kaylousberg.com](https://kaylousberg.com)), also CC0.
-
-`tools/assets/import_kaykit.py` converts them to the USDZ files in `Palmkeep/Resources/Models`
-(rescaled, clips laid out on one timeline). Thank you, Quaternius, Kenney and Kay.
-
-The neon longbow, the arrow and the kite are Palmkeep's own (`tools/assets/build_assets.py` and
-`Models.swift`).
+Earlier versions used CC0 models by **Quaternius** ([quaternius.com](https://quaternius.com)), **Kenney**
+([kenney.nl](https://kenney.nl)) and **Kay Lousberg** ([kaylousberg.com](https://kaylousberg.com)). None are left in
+the game. Thank you, all three: the first builds were playable because of you.
 
 ## Music
 
@@ -69,7 +30,7 @@ Ruskerdax, vitalezzz, Luis and tebruno99.
 
 Sound effects are Palmkeep's own (`tools/make_sounds.py`).
 
-## Font
+## Fonts
 
 Two typefaces, both under the SIL Open Font License 1.1 and bundled unmodified:
 

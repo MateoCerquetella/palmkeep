@@ -1,12 +1,12 @@
 # Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the
-# whole showcase: the launcher's screens (menu) or the arenas.
+# whole showcase: the launcher's screens (menu), a fight, the explosions (blasts) or the arenas.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, fight, arenas or showcase"
+        description: "menu, fight, blasts, arenas or showcase"
         default: "menu"
   push:
     paths: [.github/workflows/preview.yml]

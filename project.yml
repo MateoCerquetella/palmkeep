@@ -20,7 +20,7 @@ targets:
       path: Palmkeep/Info.plist
       properties:
         CFBundleDisplayName: Palmkeep
-        LSApplicationCategoryType: public.app-category.action-games
+        LSApplicationCategoryType: public.app-category.strategy-games
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts: [ChakraPetch-Regular.ttf, ChakraPetch-Medium.ttf, ChakraPetch-SemiBold.ttf, ChakraPetch-Bold.ttf, Orbitron-Bold.ttf, Orbitron-Black.ttf]  # bundled flat from Resources/Fonts
         NSHandsTrackingUsageDescription: Palmkeep follows your fingers so you can flick robots, pull the slingshot and shake crawlers off your hand.

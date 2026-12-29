@@ -4,85 +4,89 @@ Everything App Store Connect asks for, drafted. Fill in the parts marked **(you)
 
 ## Listing
 
-**Name:** Palmkeep
+**Name (30 max):** Palmkeep
 **Subtitle (30 max):** Robot war on your real table
 **Category:** Games › Strategy (secondary: Games › Action)
 **Age rating:** 9+. Answer: infrequent/mild cartoon or fantasy violence, and "None" for everything else.
 **Price:** (you)
 
 **Promotional text (170 max):**
-A neon robot war lands on your desk. Drag cards to deploy troops, take their turrets, and flick their robots off the table with one finger.
+Robots march across your table. Flick them off with your fingers, shoot them with a slingshot, and shake them off when they jump on your hand.
 
 **Description:**
 
-Your desk is the battlefield.
+Your table is the battlefield.
 
-Palmkeep drops a glowing cyberpunk battlefield onto any real table. Two turrets and a core a side, three lanes, and a Rogue AI that wants your core.
+Palmkeep puts a neon arena on any real table: two towers and a core a side, three lanes, and a Rogue AI that wants yours. Play cards to send your robots at it. Handle the ones that get through yourself.
 
-DRAG TO DEPLOY: pull a card from the tray in front of you and drop it on your half. Troopers, scrappers, flamethrowers, drones, crushers, mechs and a legendary titan beam in and march.
+FLICK THEM OFF. Middle finger on your thumb, next to a robot. Snap. It flies off the table and breaks on your real floor, or bowls over its friends on the way.
 
-FLICK THEM OFF: rest your middle finger on your thumb next to an enemy robot and snap. It flies. Off the edge pays energy; into its friends knocks them down like pins.
+TAKE THE SLINGSHOT. Three rocks a fight. Pinch one, pull it back, let go.
 
-THROW ROCKS: pinch one out of the bin in your base, line it up, and snap it off your thumb with your index finger. It flies at the robot across the board, the drone above it, or the sniper on your shelf.
+MIND YOUR HANDS. Crawlers climb over the edge and jump on you. The hand they're on can't do a thing until you shake them off.
 
-CALL IN STRIKES: an orbital beam that flattens a push, an EMP that freezes it.
+YOUR ROOM IS IN IT. Portals burn open in your walls, snipers set up on your furniture, and bosses come through your ceiling.
 
-THREE STARS: each turret is a star, the core is all three. Two minutes, then overtime at double energy.
+- 12 missions over three arenas: a cargo deck, a rooftop with a drop to the city below, and a reactor with a hole in the middle
+- 13 cards with five levels each, and a deck to build from them
+- Bosses that stomp, until you flick them mid-stomp
+- Gauntlet, a Daily Run that's the same for everyone, and Last Stand: eight waves through one gate
+- Room Lab, to bring in whatever you like and practise on it
+- A board that fits itself to your table, or floats above it
+- Every robot, building and arena modelled for this game
+- Works without hand tracking too: look and pinch
 
-- A 12-level campaign over three districts, with three bosses
-- Flick combos and supply crates to fight over (or flick a robot into)
-- Grid events mid-fight: EMP bursts, gravity glitches, laser sweeps
-- Bomb-carrying robots to flick back into their own lines
-- A bonus goal on every level: ring-outs, strikes, flawless defence, speed runs
-- Eleven cards with five levels each (including a Hack that turns their robots against them), and a deck builder
-- Four AI personalities: rushers, turtlers, swarmers and the balanced ones
-- Resize, move and turn the board with its corner handles to fit any table
-- Spatial sound, a synthwave soundtrack, and hand-made animated models
-- Cyberpunk gloves over your own hands that show your flick charges
-- No hand tracking? Look and pinch works too
-
-Built for Apple Vision Pro. Uses hand tracking and table detection; nothing ever leaves your device.
+Made for Apple Vision Pro. No account, no ads, and nothing leaves your device.
 
 **Keywords (100 max):**
-tabletop,strategy,cards,robots,mixed reality,lanes,flick,spatial,cyberpunk,towers,battle,arcade
+tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,battle,arcade,hands,mech
+
+**What's new (first version):** leave empty.
 
 **Support URL:** (you): a simple page or a GitHub repo issues page
 **Marketing URL:** (you, optional)
 **Copyright:** © 2026 (you)
 
-## App Privacy ("nutrition label")
+## App Privacy
 
-- **Data collection:** *Data Not Collected.*
-- Hand and world data are processed on device by ARKit, and the game keeps only joint positions for the current frame.
-- Settings and personal bests are stored locally in UserDefaults, which is declared in `Palmkeep/Resources/PrivacyInfo.xcprivacy` with reason CA92.1.
+- **Data collection:** *Data Not Collected.* The groups visionOS adds, **Surroundings** and **Body**, are about data that leaves the device. Here none does.
+- Hands, walls and tables are read on the device by ARKit. The game keeps only the current frame's joints and the current room's surfaces, and saves none of it.
+- Settings and progress are stored in UserDefaults, declared in `Palmkeep/Resources/PrivacyInfo.xcprivacy` with reason CA92.1.
 - No tracking, no third-party SDKs, no network calls.
 
 **Export compliance:** `ITSAppUsesNonExemptEncryption = NO` is already in Info.plist, so uploads skip the encryption question.
 
+## App motion information
+
+App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › Neon City round the menu), and robots that cross the room. Answer **no**, and check it once on a headset.
+
 ## App Review notes (paste into "Notes")
 
 > Palmkeep is a mixed-reality game. Please run it in a room with a table.
-> 1. Tap Play and allow Hand Tracking and World Sensing.
-> 2. Touch the table with a fingertip and hold, or look at it until it glows and pinch (or tap "Put it in front of me").
-> 3. Tap FIGHT. Level 1 shows what to do: drag a card from the tray onto the cyan zone, then flick the two robots that walk in (middle finger on thumb, snap it out), then pinch a rock from the bin beside your core and snap it at one (index finger off the thumb).
-> The game also works without hand-tracking permission: look at a robot and pinch to flick it; look at a card and pinch, then at the board and pinch, to deploy; look at the rock bin and pinch to throw one.
+> 1. Tap FIGHT on the first mission and allow Hand Tracking and World Sensing.
+> 2. Look at the table: the board lands on it by itself. With no table it appears in front of you after a moment. Drag a corner to resize it.
+> 3. Tap FIGHT. The first mission shows what to do: drag a card from the tray onto your half, flick the two robots that walk in (middle finger on the thumb, snap it out), then pull back the slingshot on your core with thumb and index finger and let go.
+> 4. To see the rest quickly, open Modes › Room Lab. Its buttons bring in crawlers, a wall breach, a sniper, a drop pod and a boss.
+> The game also works without the hand-tracking permission: look at a robot and pinch to flick it, look at a card and pinch, then at the board and pinch, to play it, and look at the slingshot and pinch to shoot.
 
 ## Screenshots and preview
 
-CI stages about thirty 3840 × 2160 shots in the Apple Vision Pro simulator on every push with `-demo showcase`: the launcher's campaign, deck, feats and settings tabs, then brief, battle, flick, gloves, a rock pinched and thrown, the cards on your arm, orbital, supply drop, laser sweep, hover traffic, a sniper, a climber, the other board looks, buzzsaw, the maps, turret down, boss, victory, a Gauntlet brief and its augment draft, Last Stand, Neon City, and a second battle. They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`. `AppStore/screenshots/` holds a set from December 2026, as JPEG. The simulator has no hands, so a capture from the device is better for the flick.
+Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video. CI takes them in the Apple Vision Pro simulator on every push (`-demo showcase`). They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`; the chosen ten are in `AppStore/screenshots/`.
 
-On device: **Settings › Developer › Capture**. In Xcode: **Debug › Capture visionOS Screenshot**.
+The simulator has no hands, so the flick, the slingshot and the crawlers look better captured on the headset: **Settings › Developer › Capture**, or in Xcode **Debug › Capture visionOS Screenshot**. Apple wants a real, tidy room behind the app.
 
 ## Submission checklist
 
 - [ ] Signing: team set, bundle ID registered (`dev.palmkeep.app`, or your own)
 - [ ] `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml` (currently 1.0.0 / 1)
+- [ ] Built with the visionOS 26 SDK or newer (CI already does)
 - [ ] Played start to finish on a Vision Pro in at least two rooms (lighting, table sizes)
-- [ ] Flick threshold tuned on device (`Tuning.flickSpeed`, plus the Flick sensitivity slider)
-- [ ] Hand tracking and world sensing denial paths tried: the game must stay playable
-- [ ] Pause works: take the headset off mid-battle, put it back on, resume
+- [ ] The flick, the slingshot and shaking off a crawler feel right on a real hand (Settings › Flick and slingshot strength)
+- [ ] Hand tracking and world sensing refused: the game must stay playable
+- [ ] Pause works: take the headset off in a fight, put it back on, resume
 - [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen
-- [ ] Icon looks right in the Home View (three parallax layers)
-- [ ] Screenshots captured (above), optional app preview video
-- [ ] Privacy answers entered (Data Not Collected)
-- [ ] Archive in Xcode (**Product › Archive**), validate, upload, and submit with the review notes above
+- [ ] Icon looks right in the Home View (its layers float apart as you look at it)
+- [ ] Ten screenshots chosen, optional preview video
+- [ ] Privacy and motion answers entered (above)
+- [ ] Uploaded: `gh workflow run TestFlight` once the Apple secrets are set (see the README), or Xcode **Product › Archive**
+- [ ] Submitted with the review notes above

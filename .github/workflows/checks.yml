@@ -9,6 +9,9 @@ on:
       only:
         description: "Names of the checks to run (comma-separated); empty runs them all"
         default: ""
+      runs:
+        description: "How often the bots play each level for the balance report"
+        default: "1"
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -21,7 +24,7 @@ jobs:
       - name: Play it
         env:
           ONLY: ${{ inputs.only }}
-          RUNS: "1"
+          RUNS: ${{ inputs.runs || '1' }}
         run: |
           status=0
           tools/headless/build.sh > harness.log 2>&1 || status=$?
