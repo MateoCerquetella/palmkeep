@@ -43,7 +43,7 @@ tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,batt
 
 **What's new (first version):** leave empty.
 
-**Support URL:** (you): a simple page or a GitHub repo issues page
+**Privacy policy URL (required) and support URL (required):** the pages are written, `docs/privacy.md` and `docs/support.md`. **(you)** Put them online: on GitHub, Settings › Pages › Deploy from a branch › `/docs`. Then they are `https://<your GitHub name>.github.io/palmkeep/privacy` and `/support`.
 **Marketing URL:** (you, optional)
 **Copyright:** © 2026 (you)
 
@@ -87,6 +87,7 @@ The simulator has no hands, so the flick, the slingshot and the crawlers look be
 - [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen
 - [ ] Icon looks right in the Home View (its layers float apart as you look at it)
 - [ ] Ten screenshots chosen, optional preview video
+- [ ] The privacy policy and support pages are online (above)
 - [ ] Privacy and motion answers entered (above)
 - [ ] Uploaded: `gh workflow run TestFlight` once the Apple secrets are set (see the README), or Xcode **Product › Archive**
 - [ ] Submitted with the review notes above
