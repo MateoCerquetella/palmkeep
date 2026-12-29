@@ -20,7 +20,11 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -qi xros || xcodebuild -downloadPlatform visionOS
       - name: Generate the project
-        run: brew install xcodegen && xcodegen generate
+        run: |
+          # (Ready-made: on an Intel Mac, brew builds it from source.)
+          curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Build for device
         run: |
           set -o pipefail
