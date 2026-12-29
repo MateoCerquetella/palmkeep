@@ -221,6 +221,7 @@ extension GameController {
         layoutPanels()
         popup("3", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
         play(.countdown, at: .zero)
+        powerUp()
         // The arena's one rule, over the middle of the board, through the countdown.
         if !(level.tutorial && !progress.tutorialDone) {
             popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .docks ? .cyan : .gold,
@@ -232,6 +233,19 @@ extension GameController {
             // Until you've shot one: what's on top of your core.
             popup("SLINGSHOT", at: Layout.slingRest + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .cyan,
                   detail: Self.slingHint, life: 9)
+        }
+    }
+
+    /// The bases come to life through the countdown: the cores on 3, then the towers, yours an instant before theirs.
+    private func powerUp() {
+        for c in combatants where c.isBaseBuilding {
+            let core = c.role == .core
+            effects.later((core ? 0.15 : c.position.x < 0 ? 1.1 : 1.4) + (c.team == .enemy ? 0.12 : 0)) { [weak self] in
+                guard let self, c.isAlive else { return }
+                c.squash = Combatant.squashTime
+                effects.beamIn(at: c.position, color: c.team.color, radius: core ? 0.05 : 0.034, height: core ? 0.2 : 0.16)
+                play(.build, at: c.position)
+            }
         }
     }
 
