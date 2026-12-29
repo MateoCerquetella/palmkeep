@@ -32,8 +32,8 @@ PAINTS = {
     "worn": ((0.094, 0.096, 0.101), 0.40, 0.8, "blasted"),    # steel with hardly any paint left
     "bead": ((0.080, 0.094, 0.106), 0.46, 0.45, None),        # weld, painted over
     # The Core
-    "armour": ((0.232, 0.121, 0.080), 0.27, 0.9, "ringed"),   # bronze (redder than it looks: your side's light is blue)
-    "scorched": ((0.084, 0.073, 0.080), 0.33, 0.9, "ringed"),  # steel burnt blue-black
+    "armour": ((0.276, 0.146, 0.094), 0.26, 0.9, "ringed"),   # bronze (redder than it looks: your side's light is blue)
+    "scorched": ((0.088, 0.078, 0.088), 0.32, 0.9, "ringed"),  # steel burnt blue-black
     "ribbed": ((0.064, 0.056, 0.061), 0.40, 0.9, "ringed"),
     "rail": ((0.176, 0.146, 0.140), 0.27, 0.9, "blasted"),
     "bolt": ((0.214, 0.182, 0.170), 0.25, 0.6, "turned"),
@@ -374,7 +374,7 @@ class Skin:
               f"{np.quantile(light, 0.01):.3f}, 1% lighter than {np.quantile(light, 0.99):.3f}, brightest {light.max():.3f}; "
               f"roughness {rough.mean():.2f} ({np.quantile(rough, 0.02):.2f} to {np.quantile(rough, 0.98):.2f})")
         write(os.path.join(out, f"deck_{name}_albedo.jpg"), srgb(rgb))
-        write(os.path.join(out, f"deck_{name}_normal.jpg"), n * 0.5 + 0.5, (98, 97, 96, 95, 94, 92, 90))
+        write(os.path.join(out, f"deck_{name}_normal.jpg"), n * 0.5 + 0.5, (98, 97, 96, 95, 94, 93, 92, 90), 1560)
         write(os.path.join(out, f"deck_{name}_rough.jpg"), shrink(rough, 2))
         if self.glow is not None:
             write(os.path.join(out, f"deck_{name}_glow.jpg"), srgb(shrink(self.glow, 4)))
@@ -473,7 +473,7 @@ def core(g):
     heat = 1 - span(r + 54 * (g.noise(70, 4, 61) - 0.5) + 9 * g.each(62), 58, 262)
     duct = r * np.abs(np.sin(np.radians(way % 60 - 30)))  # mm to the nearest one's middle (they lie at 30, 90, 150 ...)
     heat = np.maximum(heat, 0.46 * span(duct + 40 * (g.noise(48, 5, 76) - 0.5) + 14 * span(r, 180, 400), 36, 8) * (1 - 0.72 * span(r, 170, 400)))
-    for at, wide, colour in ((0.20, 0.17, (0.290, 0.143, 0.068)), (0.46, 0.18, (0.262, 0.096, 0.054)), (0.72, 0.11, (0.156, 0.083, 0.126)), (0.96, 0.19, (0.076, 0.116, 0.212))):
+    for at, wide, colour in ((0.20, 0.17, (0.325, 0.164, 0.078)), (0.46, 0.18, (0.306, 0.115, 0.062)), (0.72, 0.11, (0.190, 0.100, 0.156)), (0.96, 0.19, (0.092, 0.146, 0.268))):
         s.mix(steel * np.exp(-((heat - at) / wide) ** 2) * 0.74, colour, None)
     s.shade(1 + ring * 0.30 * lines * heat)
     s.rough -= steel * 0.07 * heat

@@ -47,7 +47,8 @@ def save(name, pixels, folder=""):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     settings = bpy.context.scene.render.image_settings
     settings.file_format = "PNG" if name.endswith(".png") else "JPEG"
-    settings.color_mode = "BW" if n == 1 else "RGB"
+    # How solid something is: one channel. Light has a colour, even white light.
+    settings.color_mode = "BW" if name.endswith(".png") else "RGB"
     settings.color_depth, settings.quality, settings.compression = "8", 92, 100
     view = bpy.context.scene.view_settings
     was = view.view_transform

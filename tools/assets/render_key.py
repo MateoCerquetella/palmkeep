@@ -85,6 +85,13 @@ def also(module, clips, **poses):
     setattr(module, clips, more)
 
 
+def muzzle(robot, bone="Gun"):
+    """Where its barrel ends: the middle of what is farthest from the grip."""
+    p, grip = robot.points([bone]), np.array(robot.spot("Gun"))
+    far = np.linalg.norm(p - grip, axis=1)
+    return Vector(p[far > far.max() - 0.03].mean(0))
+
+
 def only(name, *keep, cuts=4):
     """What to skip to see only these bones of a robot."""
     return [t for t in rc.load(name, cuts)[0] if t not in keep]
@@ -642,9 +649,9 @@ def docks(v):
     band += [Actor(name, ground(x, far), yaw=yaw, size=size, clip=clip, t=t, cuts=1, look=foes) for name, x, far, yaw, size, clip, t in (
         ("Gunbot", 0.972, 14.5, -80, 1.0, "attack", 0.03), ("Crusher", 0.818, 40.0, -20, 1.5, "walk", 0.3), ("Trooper", 0.841, 34.0, -14, 1.0, "walk", 0.4))]
     way = (band[0].spot("Chest") - team[0].spot("Chest")).normalized()
-    muzzle = team[0].spot("Gun") + way * 0.40 + Vector((0, 0, 0.05))
-    rc.flash(muzzle, way, 0.30, seed=4, strength=30.0)
-    glint(muzzle + way * 0.1, 10, (0.25, 0.80, 1.0), 0.06)
+    end = muzzle(team[0])
+    rc.flash(end, way, 0.30, seed=4, strength=16.0)
+    glint(end + way * 0.1, 10, (0.25, 0.80, 1.0), 0.06)
     for look, runs in ((hot(ICE, 26.0, "Shot"), ((0.795, 0.832, 0.407, 11.4),)),
                        (hot(((0.6, 0.0, 0.0), (1.0, 0.06, 0.05), (1.0, 0.55, 0.45)), 26.0, "Red shot"), ((0.915, 0.940, 0.459, 14.5),))):
         rc.ribbons("Shots", [([seen(a, h, far), seen((a + b) / 2, h, far), seen(b, h, far)], 0.011, 1.0) for a, b, h, far in runs], look)
@@ -700,10 +707,10 @@ def traffic(lanes, seed=5):
         a, b, items = seen(*a), seen(*b), []
         way = (b - a).normalized()
         for i in range(n):
-            at = a.lerp(b, (i + rng.random()) / n) + Vector((0, 0, rng.uniform(-0.25, 0.25)))
+            at = a.lerp(b, (i + rng.uniform(0.15, 0.85)) / n) + Vector((0, 0, rng.uniform(-0.10, 0.10)))
             if not behind(at):
-                long = rng.uniform(0.0022, 0.0060) * at.y
-                items.append(([at - way * long, at, at + way * long * 0.4], 0.00058 * at.y, rng.uniform(0.5, 1.0)))
+                long = rng.uniform(0.0012, 0.0026) * at.y
+                items.append(([at - way * long, at, at + way * long * 0.4], 0.00040 * at.y, rng.uniform(0.45, 1.0)))
         rc.ribbons("Cars", items, look)
 
 
@@ -787,7 +794,7 @@ def heights(v):
     skyline(towers(dim), dim=0.16, neon=0.11)
     skyline(towers(lit), dim=0.30, neon=1.35)
     hot_red = hot(((0.5, 0.0, 0.12), (1.0, 0.05, 0.30), (1.0, 0.50, 0.55)), 9.0, "Tail lights")
-    traffic([((0.40, 0.300, 78), (1.02, 0.365, 104), 40, hot(ICE, 7.0, "Head lights")), ((1.02, 0.250, 66), (0.44, 0.400, 118), 40, hot_red), ((0.42, 0.462, 60), (1.02, 0.440, 84), 36, hot(ICE, 6.0, "Low lights"))])
+    traffic([((0.40, 0.300, 78), (1.02, 0.365, 104), 66, hot(ICE, 6.0, "Head lights")), ((1.02, 0.250, 66), (0.44, 0.400, 118), 66, hot_red), ((0.42, 0.462, 60), (1.02, 0.440, 84), 50, hot(ICE, 5.0, "Low lights"))])
 
     # The bridge, the tower at either end of it, and who is on it.
     a, b, n = Vector((-0.95, 11.0, 0.24)), Vector((5.30, 13.6, 0.24)), 6
@@ -803,15 +810,14 @@ def heights(v):
     def on(t, side=0.0):
         return a + way * (t * 57 * n * K) + Vector((-way.y, way.x, 0)) * side + Vector((0, 0, 0.021))
     chest = seen(0.755, 0.425, 5.2)
-    for name, t, side, turn, moment, shots in (("Gunner", 0.236, -0.10, 42, 0.02, ((0.10, 0.17), (0.34, 0.44), (0.66, 0.78))), ("Trooper", 0.150, 0.14, 36, 0.50, ((0.22, 0.30),))):
+    for name, t, side, turn, moment, shots in (("Gunner", 0.236, -0.10, 42, 0.02, ((0.16, 0.27), (0.44, 0.56), (0.74, 0.86))), ("Trooper", 0.150, 0.14, 36, 0.50, ((0.10, 0.20), (0.50, 0.62)))):
         one = Actor(name, on(t, side), yaw=turn, clip="attack", t=moment, cuts=3, look=ours)
-        aim = Vector((math.sin(math.radians(turn)), -math.cos(math.radians(turn)), 0))
-        muzzle = one.spot("Gun") + aim * 0.42
-        path = chest - muzzle
+        end = muzzle(one, "Barrels" if name == "Gunner" else "Gun")
+        aim, path = (end - one.spot("Gun")).normalized(), chest - end
         if name == "Gunner":
-            rc.flash(muzzle, (aim + path.normalized()).normalized(), 0.26, seed=4, strength=30.0)
-            glint(muzzle + aim * 0.1, 10, (0.25, 0.80, 1.0), 0.06)
-        rc.ribbons("Shots", [([muzzle + path * k for k in (a, (a + b) / 2, b)], 0.0105, 1.0) for a, b in shots], hot(ICE, 26.0, "Shot"))
+            rc.flash(end, aim, 0.26, seed=4, strength=16.0)
+            glint(end + aim * 0.1, 10, (0.25, 0.80, 1.0), 0.06)
+        rc.ribbons("Shots", [([end + path * k for k in (a, (a + b) / 2, b)], 0.0085, 1.0) for a, b in shots], hot(ICE, 26.0, "Shot"))
 
     # In the air.
     Actor("Drone", seen(0.948, 0.178, 7.9), yaw=-40, pitch=10, roll=16, clip="fly", t=0.1, pivot=(0, 0, 38), cuts=3, look=foes)
@@ -852,9 +858,9 @@ def painted(shape, *names):
     return [f for f in shape.bm.faces if f[shape.paint] in want]
 
 
-def hall(across, glows=(), clear=behind):
+def hall(across, glows=(), clear=behind, ribs=5200, spit=260):
     """The reactor hall, its shaft at `across` in the picture: the floor, the ring, a small sun in its claws, ribs up into the
-    dark. clear: where no sparks fly. Gives the shaft's middle and the sun's."""
+    dark. clear: where no sparks fly. ribs: the light on them. spit: how many sparks. Gives the shaft's middle and the sun's."""
     import own_arena
     import own_depths
     set_sky(stops=((0.0, (0.0030, 0.0014, 0.0016)), (0.48, (0.012, 0.0036, 0.0026)), (0.66, (0.0060, 0.0020, 0.0024)), (1.0, (0.0014, 0.0008, 0.0020))),
@@ -882,7 +888,7 @@ def hall(across, glows=(), clear=behind):
     grip, _ = own_depths.reactor_core()    # its light is in paints that are black to anybody else: ours instead
     bmesh.ops.delete(grip.bm, geom=painted(grip, "heart"), context="FACES")
     for f in painted(grip, "ember"):
-        f[grip.paint] = code("gold")
+        f[grip.paint] = code("dark")
     heart = pit + Vector((0, 0, -0.62))
     put(mesh_of(grip, wardrobe(side=RED, dim=0.10, glow=2.4), 2, "Grip"), heart, 14, size=big)
 
@@ -898,26 +904,26 @@ def hall(across, glows=(), clear=behind):
     s.bar((0, 0, 232), (0, -80, 420), 28, 40, "dark", up=(0, 1, 0.4), sink=20, bevel=3.0, foot=True)
     s.bar((0, -76, 414), (0, -260, 560), 26, 36, "dark", up=(0, 1, 1), sink=18, bevel=3.0, foot=True)
     rib = mesh_of(s, wardrobe(side=RED, dim=0.8, glow=0.8), 1, "Rib")
-    ribs = []
+    row = []
     for k in range(-5, 6):
         a = math.radians(90 - 17 * k + 8.5)
-        ribs.append(put(rib, pit + Vector((13.0 * math.cos(a), 13.0 * math.sin(a), 0)), math.degrees(a) - 90, size=1.6))
+        row.append(put(rib, pit + Vector((13.0 * math.cos(a), 13.0 * math.sin(a), 0)), math.degrees(a) - 90, size=1.6))
 
     for far, tall, thick, seed, low in ((7.6, 1.5, 0.55, 2.0, -0.1), (8.7, 1.5, 0.32, 6.0, -0.1), (12.0, 2.6, 0.35, 9.0, 0.0), (17.0, 5.0, 0.4, 12.0, 0.0)):
         mist(far, tall, thick, seed, low, grain=0.9)
     glint(centre, 1000, (1.0, 0.46, 0.15), 0.22, floor=False)              # from inside the claws: their shadows go up the walls
     glint(centre + Vector((0, 0, 0.9)), 220, (1.0, 0.44, 0.13), 0.5).visible_glossy = False       # on the floor
-    only_on(lamp(pit + Vector((0, 0.5, 0.5)), pit + Vector((0, 9, 4.0)), 2.0, 5200, (1.0, 0.36, 0.08)), *ribs)
+    only_on(lamp(pit + Vector((0, 0.5, 0.5)), pit + Vector((0, 9, 4.0)), 2.0, ribs, (1.0, 0.36, 0.08)), *row)
     for turn, lean, k in ((178, 33, 0.60), (4, 38, 0.50), (150, 16, 0.35)):       # light between the claws
         a, b = math.radians(turn), math.radians(lean)
         rc.beam(centre + Vector((0, 0.3, 0.2)), (math.cos(a) * math.sin(b), math.sin(a) * math.sin(b), math.cos(b)), 6.0, 0.62, (1.0, 0.27, 0.050), 0.34 * k, narrow=0.16, fade=2.0, edge=2.2)
     items = []
-    for _ in range(260):                   # what it spits, going up in its own heat
+    for _ in range(spit):                  # what it spits, going up in its own heat
         a, r, z = rng.uniform(0, 2 * math.pi), rng.uniform(0.2, 1.0), 4.4 * rng.random() ** 1.5
         at = pit + Vector((math.cos(a) * r * (1 + 0.45 * z), math.sin(a) * r * (1 + 0.3 * z), 0.2 + z))
         if not clear(at) and rng.random() < 0.6 and at.z < EYE.z + 0.34 / (LENS / 36) * at.y:
-            d = Vector((0.25 * math.cos(a) + rng.uniform(-0.2, 0.2), 0.0, 1.0)).normalized() * rng.uniform(0.02, 0.075)
-            items.append(([at - d, at, at + d], rng.uniform(0.004, 0.009), rng.uniform(0.35, 1.0) * (1 - 0.13 * z)))
+            d = Vector((0.25 * math.cos(a) + rng.uniform(-0.2, 0.2), 0.0, 1.0)).normalized() * rng.uniform(0.02, 0.085)
+            items.append(([at - d, at, at + d], rng.uniform(0.0028, 0.0060), rng.uniform(0.35, 1.0) * (1 - 0.13 * z)))
     rc.ribbons("Sparks", items, hot())
     embers((pit.x - 2.1, 4.2, 0.1), (pit.x + 2.4, 6.4, 2.4), 26, seed=9, size=0.006)
     stage_camera(9.0)
@@ -944,20 +950,16 @@ def embered(**dress):
 
 
 def core(v):
-    """The shaft from its rim. Whoever stands on the spot stands in its light, and the court waits on either side."""
-    pit, centre = hall(0.740, glows=((0.740, 0.70, 0.105, 0.36, (0.30, 0.060, 0.0085), 0.45), (0.740, 0.50, 0.33, 0.060, (0.42, 0.090, 0.011), 0.4)))
-    you = Vector((0.95, 5.0, 0.55))
-    them = court((("Scrapper", 0.492, 13.4, 1.15, 0.1), ("Trooper", 0.527, 15.4, 1.0, 0.7), ("Gunbot", 0.560, 14.4, 1.0, 0.3),
-                  ("Trooper", 0.893, 15.4, 1.0, 0.4), ("Crusher", 0.938, 14.4, 1.5, 0.2), ("Scrapper", 0.990, 13.0, 1.15, 0.6)), embered(dim=0.12), you)
+    """The shaft from its rim. Whoever stands on the spot stands in its light; the court waits in two ranks, all eyes on you."""
+    pit, centre = hall(0.740, glows=((0.740, 0.66, 0.135, 0.34, (0.46, 0.100, 0.014), 0.40), (0.740, 0.50, 0.34, 0.060, (0.46, 0.100, 0.012), 0.35)), ribs=1500, spit=130)
+    rng, rank = random.Random(4), []
+    for k, (left, right) in enumerate((("Scrapper", "Crusher"), ("Trooper", "Trooper"), ("Gunner", "Hazmat"), ("Trooper", "Trooper"), ("Trooper", "Gunbot"))):
+        for side, name in ((-1, left), (1, right)):
+            far = 12.6 + 1.9 * k + (0.9 if name == "Crusher" else 0)
+            rank.append((name, 0.740 + side * 2.92 / far, far, {"Scrapper": 1.15, "Crusher": 1.5}.get(name, 1.0), rng.random()))
+    them = court(rank, embered(dim=0.10), Vector((0.95, 5.0, 0.55)))
     for x in (-4.0, 7.0):
-        only_on(lamp((x, 21, 5.0), (1.6, 14.5, 0.7), 1.0, 900, (1.0, 0.16, 0.04), tall=3.0), *them)
-    if v == "maw":                         # the other half of the grip, hanging over it
-        import own_depths
-        grip, _ = own_depths.reactor_core()
-        bmesh.ops.delete(grip.bm, geom=painted(grip, "heart"), context="FACES")
-        for f in painted(grip, "ember"):
-            f[grip.paint] = code("gold")
-        put(mesh_of(grip, wardrobe(side=RED, dim=0.10, glow=0.5), 2, "Maw"), pit + Vector((0, 1.0, 3.75)), 40, pitch=180, size=2.6)
+        only_on(lamp((x, 24, 5.0), (1.6, 15.5, 0.7), 1.0, 1100, (1.0, 0.16, 0.04), tall=3.0), *them)
 
 
 def boss(v):
@@ -1021,8 +1023,8 @@ def near_docks():
     """A crate somebody left there, and what was plugged into it."""
     rc.set_air(fill=(0.10, 0.26, 0.32), light=0.10)
     dark = wardrobe(dim=0.30, wet=0.4, glow=0.0)
-    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-24, size=0.62, look=wardrobe(dim=0.34, wet=0.4, glow=0.15)), 0.905, 0.672)
-    cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.955, 0.540, 1.08), (0.962, 0.640, 1.1), (0.985, 0.690, 1.2)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
+    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.40, wet=0.4, glow=0.15)), 0.884, 0.600)
+    cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.950, 0.520, 1.08), (0.944, 0.600, 1.08), (0.965, 0.650, 1.12)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.6, 5.5, 1.9), (0.5, 1.1, 0.25), 0.5, 120, SODIUM)
     lamp((0.2, 0.2, 1.6), (0.5, 1.1, 0.2), 0.6, 2.0, (0.20, 0.70, 0.85))
@@ -1032,7 +1034,7 @@ def near_heights():
     """One of theirs that didn't make it over."""
     rc.set_air(fill=(0.20, 0.18, 0.50), light=0.12)
     dark = wardrobe(dim=0.30, glow=0.0)
-    tucked(Actor("Drone", (0.6, 1.25, 0.2), yaw=-58, pitch=26, roll=62, size=0.56, pivot=(0, 0, 38), look=wardrobe(side=RED, dim=0.34, glow=0.10)), 0.900, 0.655)
+    tucked(Actor("Drone", (0.6, 1.25, 0.2), yaw=-34, pitch=20, roll=48, size=0.50, pivot=(0, 0, 38), look=wardrobe(side=RED, dim=0.40, glow=0.10)), 0.880, 0.560)
     cables([([(0.984, -0.02, 1.1), (0.978, 0.140, 1.1), (0.984, 0.300, 1.1), (1.02, 0.420, 1.1)], 0.30), ([(1.004, -0.02, 1.15), (0.990, 0.200, 1.15), (0.996, 0.420, 1.15), (0.975, 0.560, 1.15), (0.968, 0.660, 1.2)], 0.22)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.6, 5.5, 1.7), (0.5, 1.2, 0.25), 0.5, 120, (1.0, 0.50, 0.26))
@@ -1043,7 +1045,7 @@ def near_core():
     """The last one of ours who came this far."""
     rc.set_air(fill=(0.40, 0.14, 0.10), light=0.05)
     dark = wardrobe(dim=0.26, glow=0.0)
-    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-38, pitch=-20, roll=74, size=0.50, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.12)), 0.902, 0.655)
+    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-30, pitch=-12, roll=64, size=0.42, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.05)), 0.888, 0.590)
     cables([([(0.980, -0.02, 1.1), (0.974, 0.160, 1.1), (0.982, 0.300, 1.1), (0.970, 0.400, 1.1), (0.978, 0.440, 1.1)], 0.34), ([(0.998, -0.02, 1.15), (0.988, 0.240, 1.15), (0.994, 0.460, 1.15), (0.982, 0.540, 1.15)], 0.24)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.5, 5.0, 0.35), (0.5, 1.2, 0.25), 0.6, 130, (1.0, 0.42, 0.10))
@@ -1176,12 +1178,15 @@ def grin():
 
 
 def splinters():
-    """The front layer: two hot splinters, off the face and off the edge."""
+    """The front layer: two sparks from its saw, off the face and off the edge."""
     studio()
     lens = square_lens()
-    look = hot(((0.9, 0.10, 0.01), (1.0, 0.36, 0.05), (1.0, 0.66, 0.26)), 6.0)
-    rc.ribbons("Splinters", [([lens.point(x + dx * k, y + dy * k, 0.8) for k in (-1, -0.45, 0.1, 0.6, 1)], w, h) for x, y, dx, dy, w, h in (
-        (0.772, 0.222, 0.056, 0.040, 0.0125, 0.86), (0.190, 0.742, -0.030, 0.034, 0.0080, 0.78))], look)
+    for name, wide, k, look in (("Glow", 1.0, 0.86, hot(((0.9, 0.05, 0.0), (1.0, 0.20, 0.01), (1.0, 0.36, 0.04)), 1.5, "Edge")), ("Heart", 0.50, 1.0, hot(((1.0, 0.30, 0.04), (1.0, 0.50, 0.12), (1.0, 0.80, 0.42)), 5.0, "Heart"))):
+        items = []
+        for x, y, dx, dy, w in ((0.800, 0.200, 0.066, 0.050, 0.0150), (0.176, 0.760, -0.036, 0.040, 0.0100)):
+            far = 0.80 - 0.02 * (name == "Heart")
+            items.append(([lens.point(x + dx * q * (0.6 + 0.4 * wide), y + dy * q * (0.6 + 0.4 * wide), far) for q in [i / 6 - 1 for i in range(13)]], w * wide, k))
+        rc.ribbons(name, items, look)
 
 
 def glow_back(n):

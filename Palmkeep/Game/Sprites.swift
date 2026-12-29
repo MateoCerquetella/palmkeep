@@ -90,11 +90,20 @@ enum Sprites {
         tint.getRed(&r, green: &g, blue: &b, alpha: &a)
         let look = Look(sprite: sprite, tint: UInt32(r * 255) << 16 | UInt32(g * 255) << 8 | UInt32(b * 255), step: step)
         if let known = materials[look] { return known }
-        // Light is its own opacity: where it's dark, there's nothing.
-        guard let opacity = opacities[sprite] ?? colors[sprite] else { return nil }
-        var made = (sprite.isLight ? light : nil) ?? UnlitMaterial(applyPostProcessToneMap: false)
-        made.color = .init(tint: tint, texture: colors[sprite].map { .init($0) })
-        made.blending = .transparent(opacity: .init(scale: Float(step) / Float(steps), texture: .init(opacity)))
+        let strength = Float(step) / Float(steps)
+        var made: UnlitMaterial
+        if sprite.isLight, let light, let color = colors[sprite] {
+            // Added to what's behind it, black is nothing already: weaker light is only a darker tint.
+            let dim = CGFloat(pow(strength, 1 / 2.2))
+            made = light
+            made.color = .init(tint: UIColor(red: r * dim, green: g * dim, blue: b * dim, alpha: 1), texture: .init(color))
+            made.blending = .transparent(opacity: 1.0)
+        } else {
+            guard let opacity = opacities[sprite] ?? colors[sprite] else { return nil }
+            made = UnlitMaterial(applyPostProcessToneMap: false)
+            made.color = .init(tint: tint, texture: colors[sprite].map { .init($0) })
+            made.blending = .transparent(opacity: .init(scale: strength, texture: .init(opacity)))
+        }
         made.writesDepth = false
         made.faceCulling = .none
         materials[look] = made
