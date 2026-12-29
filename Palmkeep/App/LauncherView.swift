@@ -158,12 +158,6 @@ struct LauncherView: View {
         }
         guard !Demo.launcherShotsTaken else { return }
         Demo.launcherShotsTaken = true
-        if Demo.menuOnly {
-            // The film's end, with the title on it, then in.
-            for _ in 0..<200 where !Art.ready { try? await Task.sleep(for: .seconds(0.1)) }
-            try? await Task.sleep(for: .seconds(9.2))
-            await Demo.shot("0-intro", appModel.game)
-        }
         appModel.introDone = true
         if Demo.isShowcase || Demo.menuOnly {
             // The launcher's own App Store shots.

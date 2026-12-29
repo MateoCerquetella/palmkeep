@@ -16,11 +16,9 @@ struct IntroScreen: View {
     @State private var loaded = 0.0
     @State private var titled = false
     @State private var leaving = false
-    @State private var pictured = false
 
     /// Where the film's last shot begins, and where the name comes up in it (s): its frames 261 and 306, 24 a second.
-    /// For now the film in the app is the one before: it goes black at 7.9, and the title picture itself takes over there.
-    static let palm = 7.95, name = 8.2
+    static let palm = 260.0 / 24, name = 305.0 / 24
     private static let seenKey = "introSeen"
     #if DEBUG
     /// CI slows it down to photograph it (`-filmPace 0.05`): one picture takes the simulator seconds.
@@ -35,7 +33,6 @@ struct IntroScreen: View {
             #if canImport(AVFoundation)
             if let film = Film.url, !still {
                 FilmView(url: film, from: UserDefaults.standard.bool(forKey: Self.seenKey) ? Self.palm : 0, sound: sound)
-                if pictured { Picture(name: "key-title").frame(width: Menu.width, height: Menu.height).transition(.opacity) }
             } else {
                 Picture(name: "key-title").frame(width: Menu.width, height: Menu.height)
             }
@@ -75,7 +72,6 @@ struct IntroScreen: View {
             loaded = Double(Art.loadedCount) / Double(max(Art.names.count, 1))
             if Art.ready { loaded = 1 }
             let at = Date().timeIntervalSince(start) * Self.pace + (still || !Film.there ? Self.name : seen ? Self.palm : 0)
-            if at >= Self.palm - 0.05, !pictured { withAnimation(.easeOut(duration: 0.4)) { pictured = true } }
             if at > Self.name { title() }
             if at > Self.name + 1.7, loaded >= 1 { return leave() }
             try? await Task.sleep(for: .seconds(0.05))
