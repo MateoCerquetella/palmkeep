@@ -45,13 +45,20 @@ jobs:
             xcrun simctl boot "$dev"
             xcrun simctl bootstatus "$dev" -b
             xcrun simctl install "$dev" "$app"
-            xcrun simctl io "$dev" recordVideo --codec h264 --force shots/film.mp4 & rec=$!
+            # Job control, or a recorder in the background never hears the interrupt that ends its file.
+            set -m
+            xcrun simctl io "$dev" recordVideo --codec h264 --force shots/film.mp4 > shots/record.log 2>&1 & rec=$!
             sleep 4
             xcrun simctl launch --console-pty "$dev" dev.palmkeep.app > shots/console-1.log 2>&1 &
-            sleep 60
-            kill -INT $rec; wait $rec || true
-            xcrun simctl io "$dev" screenshot shots/after-film.png
-            ls -la shots
+            sleep 50
+            kill -INT $rec || true
+            for i in $(seq 1 40); do kill -0 $rec 2>/dev/null || break; sleep 1; done
+            kill -9 $rec 2>/dev/null || true
+            # The second launch, in stills: the short version of the film.
+            xcrun simctl terminate "$dev" dev.palmkeep.app || true
+            xcrun simctl launch "$dev" dev.palmkeep.app
+            for i in $(seq 1 12); do xcrun simctl io "$dev" screenshot --type=jpeg "shots/second-$i-$(date +%M%S).jpg" || true; done
+            ls -la shots; cat shots/record.log
             exit 0
           fi
           taken=""
