@@ -355,7 +355,6 @@ extension GameController {
     /// Shows the parts of the board its look asks for. The deck goes up or down with the slab.
     func applyBoardLook() {
         guard let board else { return }
-        // A new slab, not one kept hidden: its textures don't last out of sight (Slab.loadTextures).
         board.findEntity(named: "slab")?.removeFromParent()
         if boardLook == .board { board.addChild(Models.slab(mapLayout)) }
         slabSkin = boardLook == .board ? mapLayout.skin : nil
@@ -390,10 +389,6 @@ extension GameController {
         poseBoard()
         newBoard.addChild(Models.lamps())
         newBoard.addChild(effects.root)
-        // On the metal edge to your left, where a speck goes unnoticed, and just above everything on it.
-        keeper.root.position = SIMD3<Float>(-(Layout.halfWidth + Slab.rim / 2), 0.0048, 0.1)
-        keeper.root.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
-        newBoard.addChild(keeper.root)
         let grips = Models.handles()
         newBoard.addChild(grips)
         // The whole board is a grip outside battle: pinch anywhere on it and drag to slide it.

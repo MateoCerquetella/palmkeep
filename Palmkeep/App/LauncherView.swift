@@ -16,7 +16,9 @@ struct LauncherView: View {
             }
         }
         .frame(width: Menu.width, height: Menu.height)
+        #if targetEnvironment(simulator)
         .overlay(alignment: .bottomLeading) { KeepTextures().padding(48) }
+        #endif
         .onAppear {
             appModel.launcherOpen = true
             Task { await openCity() }

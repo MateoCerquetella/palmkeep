@@ -337,25 +337,3 @@ struct FoeChip: View {
         .accessibilityLabel(foe.id)
     }
 }
-
-/// Keeps the models' textures alive while no battle is open, whichever screen is up (see `TextureKeeper`). In front of the
-/// window's panel: nothing behind that is drawn.
-struct KeepTextures: View {
-    @Environment(AppModel.self) private var appModel
-    @State private var updates: EventSubscription?
-
-    var body: some View {
-        RealityView { content in
-            let keeper = TextureKeeper()
-            content.add(keeper.root)
-            updates = content.subscribe(to: SceneEvents.Update.self) { _ in MainActor.assumeIsolated { keeper.feed() } }
-            appModel.launcherKeepsTextures = true
-        }
-        .frame(width: 4, height: 4)
-        .frame(depth: 4)
-        .offset(z: 8)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onDisappear { appModel.launcherKeepsTextures = false }
-    }
-}

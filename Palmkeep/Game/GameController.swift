@@ -309,7 +309,6 @@ final class GameController {
     @ObservationIgnored var pendingResult: BattleResult?
     /// Demo screenshots: stops the world without the pause panel.
     @ObservationIgnored var photoFreeze = false
-    @ObservationIgnored let keeper = TextureKeeper()
     #if DEBUG
     /// The simulator's camera can't look down at a table: the demo stands the board up in front of it, and there it stays.
     @ObservationIgnored var posedForCamera: (SIMD3<Float>, simd_quatf, SIMD3<Float>)?

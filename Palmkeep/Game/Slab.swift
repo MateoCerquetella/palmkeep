@@ -106,10 +106,16 @@ enum Slab {
 
     typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource, glow: TextureResource?)
 
-    /// An arena's floor (tools/assets/own_arena.py), new textures for every slab. In the simulator a set loaded a minute
-    /// before it was drawn came out black, and a `TextureKeeper` didn't save it. They have no name because RealityKit
-    /// tells textures apart by it.
+    /// What the board on the table wears. Loading takes long enough to be noticed when you let go of a corner or start the next
+    /// mission, and two arenas at once would take too much memory.
+    @MainActor private static var worn: [String: Textures] = [:]
+
+    /// An arena's floor (tools/assets/own_arena.py), or the docks' painted edge.
     @MainActor static func loadTextures(_ skin: String) -> Textures? {
+        #if !targetEnvironment(simulator)
+        // (The simulator would show them black: see `TextureKeeper`. There every slab loads its own.)
+        if let ready = worn[skin] { return ready }
+        #endif
         func load(_ part: String, _ semantic: TextureResource.Semantic) -> TextureResource? {
             guard let image = UIImage(named: "deck_\(skin)_\(part).jpg")?.cgImage else { return nil }
             return try? TextureResource(image: image, options: .init(semantic: semantic))
@@ -118,6 +124,9 @@ enum Slab {
             print("Palmkeep: deck \(skin) missing, using a flat one")
             return nil
         }
-        return (albedo, normal, roughness, load("glow", .color))
+        if skin != "edge" { worn = [:] }
+        let made = (albedo, normal, roughness, load("glow", .color))
+        worn[skin] = made
+        return made
     }
 }

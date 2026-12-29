@@ -16,15 +16,20 @@ struct ArenaView: View {
     var body: some View {
         let game = appModel.game
         RealityView { content, _ in
-            let stage = Entity(), keeper = game.keeper
+            let stage = Entity()
+            content.add(stage)
+            #if targetEnvironment(simulator)
             // In front of you, until there's a board for it.
+            let keeper = TextureKeeper()
             keeper.root.position = SIMD3<Float>(0, 1.5, -1)
             stage.addChild(keeper.root)
-            content.add(stage)
+            #endif
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
-                    keeper.feed()
+                    #if targetEnvironment(simulator)
+                    keeper.update(board: game.board)
+                    #endif
                     // The board is made of the models: not before they're all here.
                     guard Art.ready else { return }
                     if game.root.parent !== stage { stage.addChild(game.root) }
@@ -146,8 +151,6 @@ struct ArenaView: View {
         appModel.launcherTab = .campaign
         showLauncher()
         Task {
-            // The launcher holds the models' textures by the time the arena lets go of them.
-            for _ in 0..<20 where !appModel.launcherKeepsTextures { try? await Task.sleep(for: .seconds(0.1)) }
             await dismissImmersiveSpace()
         }
     }

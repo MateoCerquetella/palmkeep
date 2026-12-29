@@ -741,48 +741,24 @@ func warmUpChecks() {
     } else {
         check(g.sparePortal != nil, "the brief builds the first breach portal (no room walls here to open it on)")
     }
-    // Models with a texture each, on a part inside them.
-    let paints = ["albedo", "normal", "rough"].compactMap { part in
-        UIImage(named: "deck_docks_\(part).jpg")?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }
-    }
-    func load(_ paint: TextureResource, as name: String) {
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: .white, texture: .init(paint))
-        let file = Entity()
-        file.addChild(ModelEntity(mesh: Models.box(1, 1, 1), materials: [material]))
-        Art.install(file, as: name)
-    }
-    Art.removeAll()
-    for (name, paint) in zip(["Rock1", "SupplyCrate"], paints) { load(paint, as: name) }
-    let keeper = TextureKeeper()
-    func kept() -> [TextureResource] {
-        keeper.root.children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
-            .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
-    }
-    check(paints.count == 3 && kept().count == 2 && paints.prefix(2).allSatisfy { paint in kept().contains { $0 === paint } },
-          "every model's texture is kept alive, once each (\(kept().count))")
-    // The first in the list, last to load.
-    if let paint = paints.last { load(paint, as: "Core") }
-    keeper.feed()
-    keeper.feed()
-    check(kept().count == 3 && kept().contains { $0 === paints.last }, "one that loads later joins them")
-    check(keeper.root.children.count == 3 + Sprite.allCases.count, "and every effect's picture (\(keeper.root.children.count - 3))")
-    FakeArt.install()
-    g.placeBoard(at: .zero)
-    // The deck's own are never kept: every slab brings new ones.
+    // The floor's pictures.
     func deckPaint() -> TextureResource? {
         g.board?.findEntity(named: "slab")?.children.compactMap {
             ($0.components[ModelComponent.self]?.materials.first as? PhysicallyBasedMaterial)?.baseColor.texture?.resource
         }.first
     }
+    g.levelID = 5
+    g.placeBoard(at: .zero)
     let first = deckPaint()
     g.boardLook = .none
     g.boardLook = .board
     let second = deckPaint()
     g.placeBoard(at: .zero)
     let third = deckPaint()
-    check(first != nil && second != nil && third != nil && first !== second && second !== third,
-          "a deck that comes back, or a new board, has textures loaded just then")
+    check(first != nil && first === second && second === third, "a floor that comes back, or a new board, doesn't load its pictures again")
+    g.levelID = 9
+    g.placeBoard(at: .zero)
+    check(deckPaint() != nil && deckPaint() !== first, "another arena brings its own")
     FakeArt.install()
 }
 
