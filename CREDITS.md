@@ -37,4 +37,4 @@ Two typefaces, both under the SIL Open Font License 1.1 and bundled unmodified:
 - [Chakra Petch](https://github.com/m4rc1e/Chakra-Petch) by Cadson Demak (Regular, Medium, SemiBold,
   Bold): all the text you read. [Licence](Palmkeep/Resources/Fonts/ChakraPetch-OFL.txt).
 - [Orbitron](https://github.com/theleagueof/orbitron) by Matt McInerney / The League of Moveable
-  Type (Bold, Black): the logo, titles and numbers. [Licence](Palmkeep/Resources/Fonts/Orbitron-OFL.txt).
+  Type (Black): the logo and the headings. [Licence](Palmkeep/Resources/Fonts/Orbitron-OFL.txt).

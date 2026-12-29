@@ -58,7 +58,7 @@ tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,batt
 
 ## App motion information
 
-App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › Neon City round the menu), and robots that cross the room. Answer **no**, and check it once on a headset.
+App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Answer **no**, and check it once on a headset.
 
 ## App Review notes (paste into "Notes")
 
@@ -81,7 +81,7 @@ The simulator has no hands, so the flick, the slingshot and the crawlers look be
 - [ ] `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml` (currently 1.0.0 / 1)
 - [ ] Built with the visionOS 26 SDK or newer (CI already does)
 - [ ] Played start to finish on a Vision Pro in at least two rooms (lighting, table sizes)
-- [ ] The flick, the slingshot and shaking off a crawler feel right on a real hand (Settings › Flick and slingshot strength)
+- [ ] The flick, the slingshot and shaking off a crawler feel right on a real hand (Settings › Flick and slingshot)
 - [ ] Hand tracking and world sensing refused: the game must stay playable
 - [ ] Pause works: take the headset off in a fight, put it back on, resume
 - [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen

@@ -4,7 +4,7 @@
 
 **The board is too big or too small.** Before a fight, drag a corner. *Fit* sizes it to your table, and *Float* lifts it into the air.
 
-**My flick doesn't register.** Put your middle finger on your thumb, next to the robot, and snap it out like flicking a crumb. Keep your hand where the headset can see it. *Settings › Flick and slingshot strength* makes it easier or harder.
+**My flick doesn't register.** Put your middle finger on your thumb, next to the robot, and snap it out like flicking a crumb. Keep your hand where the headset can see it. *Settings › Flick and slingshot* makes it easier or harder.
 
 **Nothing works with one of my hands.** Look for a crawler on it. Shake that hand, or knock the crawler off with the other one.
 

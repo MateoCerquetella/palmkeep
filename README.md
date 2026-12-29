@@ -75,7 +75,7 @@ Eighteen **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
-Difficulty, sound, music, flick and slingshot strength, how far your room dims in a fight, how much of the board is drawn, its size, and the neon city round the menu. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch and the cards come to it. **Glowing gloves** is off as well.
+Difficulty, sound, music, flick and slingshot strength, how far your room dims in a fight, how much of the board is drawn, its size, and the neon city behind the menu. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch and the cards come to it. **Glowing gloves** is off as well.
 
 ![The campaign menu](docs/launcher.jpg)
 
