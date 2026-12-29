@@ -33,6 +33,9 @@ final class FlickerWatch {
     /// a third of a radian a frame, and landing upside down a second's fraction to get up from.
     private var ways: [Int: (way: simd_quatf, state: Combatant.State)] = [:]
     private(set) var snaps: [String: Float] = [:]
+    /// Where those on their feet were heading, and those that flipped round.
+    private var headings: [Int: simd_quatf] = [:]
+    private(set) var flips: [String: Float] = [:]
     private(set) var frames = 0
 
     func look(at game: GameController) {
@@ -50,6 +53,7 @@ final class FlickerWatch {
         fresh = Set(now.keys.filter { last[$0] == nil })
         last = now
         var standing: [Int: SIMD3<Float>] = [:]
+        var heading: [Int: simd_quatf] = [:]
         for c in game.combatants where c.role == .unit && c.state != .dead {
             let way = c.visual.orientation
             if let was = ways[c.id] {
@@ -63,11 +67,17 @@ final class FlickerWatch {
             note(c)
             guard [.moving, .attacking, .stunned].contains(c.state), !c.inRoom, c.inbound == nil else { continue }
             standing[c.id] = c.position
+            heading[c.id] = c.entity.orientation
+            if let was = headings[c.id] {
+                let turn = tilt(was.inverse * c.entity.orientation)
+                if turn > 0.25 { flips["\(c.card?.rawValue ?? "?") \(c.state)"] = turn }
+            }
             guard let was = feet[c.id] else { continue }
             let step = simd_distance(was, c.position)
             if step > 0.012 { leaps["\(c.card?.rawValue ?? "?") \(c.team) \(c.state)"] = step }
         }
         feet = standing
+        headings = heading
     }
 
     private func note(_ c: Combatant) {
@@ -184,6 +194,7 @@ func flickerChecks() {
     _ = play(level: 6, style: .skilled, siege: true)
     check(watch.jumps.isEmpty, "through two fights and a Last Stand nothing stands somewhere else for a frame (\(watch.jumps))")
     check(watch.leaps.isEmpty, "no robot on its feet leaps from one frame to the next (\(watch.leaps))")
+    check(watch.flips.isEmpty, "none flips round from one frame to the next (\(watch.flips))")
     check(watch.snaps.isEmpty, "none is suddenly another way up: a flicked one rolls back onto its feet, a ship eases into its lean (\(watch.snaps))")
     // A robot whose target falls just as it reaches it does swap back: a few in every fight.
     let twitches = watch.twitches.values.reduce(0, +), minutes = Float(watch.frames) * dt / 60

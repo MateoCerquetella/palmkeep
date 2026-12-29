@@ -206,9 +206,10 @@ extension GameController {
             let d = c.distance(to: t)
             // Right at the edge of its reach it would walk and swing in turns, a frame of each.
             if d <= c.stats.range + (c.state == .attacking ? Tuning.holdOn : 0) {
-                face(c, toward: t.position)
+                face(c, toward: t.position, rate: (c.stats.heavy ? 8 : 14) * dt)
                 setState(c, .attacking)
-                if c.cooldown <= 0 {
+                // (It turns first, then it hits.)
+                if c.cooldown <= 0, faces(c, t.position) {
                     c.cooldown = c.stats.interval
                     attack(c, t)
                 }
@@ -293,11 +294,18 @@ extension GameController {
         face(c, toward: next, rate: 8 * dt)
     }
 
+    /// Turns a robot toward `p`. `rate`: the share of the way it gets this frame, and the most radians. 1: all of it.
     func face(_ c: Combatant, toward p: SIMD3<Float>, rate: Float = 1) {
         let d = (p - c.position).flat
         guard simd_length(d) > 1e-4 else { return }
-        let goal = facing(d)
-        c.entity.orientation = rate >= 1 ? goal : simd_slerp(c.entity.orientation, goal, min(rate, 1))
+        let goal = facing(d), now = c.entity.orientation
+        let off = 2 * acos(min(1, abs((now.inverse * goal).real)))
+        c.entity.orientation = rate >= 1 ? goal : simd_slerp(now, goal, rate / max(1, off))
+    }
+
+    private func faces(_ c: Combatant, _ p: SIMD3<Float>) -> Bool {
+        let d = (p - c.position).flat, length = simd_length(d)
+        return length < 1e-4 || simd_dot(d / length, c.entity.orientation.act(SIMD3<Float>(0, 0, 1))) > 0.8
     }
 
     private func thinkStructure(_ c: Combatant, dt: Float) {
