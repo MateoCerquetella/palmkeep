@@ -206,22 +206,17 @@ def title(v=""):
     core = Actor("Core", on(MIDDLE, far + 0.34), yaw=10, size=0.92, cuts=3, glow=0.95)
 
     def hold(b, p):
-        """Rifle up, chin up, feet planted."""
-        b.foot(p, "L", x=2.4, y=-1.6, yaw=10)
-        b.foot(p, "R", x=-2.4, y=1.8, yaw=-12)
-        p.move("Hips", z=-0.7)
-        p.turn("Hips", yaw=-12)
-        p.turn("Chest", pitch=-3, yaw=-8)
-        b.head(p, pitch=-4, yaw=34, roll=-3)
-        b.carry(p, (-12.6, -4.4, 38.6, -74, 0, 14))
-        b.free(p, "L", (16.4, -3.0, 15.0), thumb=(-0.2, -1, 0.2), bend=(1, 0.6, 0.1))
+        """Feet planted, rifle across its chest, chin up."""
+        b.foot(p, "L", x=2.6, y=-1.4, yaw=12)
+        b.foot(p, "R", x=-2.6, y=1.6, yaw=-12)
+        p.move("Hips", z=-0.8)
+        p.turn("Hips", yaw=-6)
+        p.turn("Chest", pitch=-4, yaw=-4)
+        b.head(p, pitch=-3, yaw=20, roll=-3)
         b.eyes(p, 0.86)
     import robots_squad
     rk.also(robots_squad, "trooper_clips", hold=hold)
-    if v == "hold":
-        hero = Actor("Trooper", on(0.622, far - 1.02), yaw=-14, size=1.06, clip="hold", glow=1.1)
-    else:
-        hero = Actor("Trooper", on(0.632, far - 0.98), yaw=-52, size=1.06, clip="attack", t=0.0, glow=1.1)
+    hero = Actor("Trooper", on(0.622, far - 1.02), yaw=-14, size=1.06, clip="hold", glow=1.1)
 
     def snarl(p, a):
         rc.nudge(p, "Jaw", pitch=12)

@@ -788,14 +788,14 @@ def moon(at, r, veil=(0.06, 0.93), torn=2.4):
         here = s.add("TexCoord", out="Object")
         z = s.add("SeparateXYZ", {0: here}, out=2)
         seas = s.span(s.noise(here, 1.5, 5), 0.42, 0.64)
-        for scale, deep in ((3.2, 0.16), (7.5, 0.10)):      # craters, every one its own size: a dark floor and a bright rim
+        for scale, deep in ((3.2, 0.30), (7.5, 0.22)):      # craters, every one its own size: a dark floor and a bright rim
             pit = s.add("TexVoronoi", {"Vector": here, "Scale": scale}, out="Distance").node.outputs
             q = s.math("DIVIDE", pit["Distance"], s.span(pit["Color"], 0.2, 0.9, 0.06, 0.30))
             seas = s.math("ADD", seas, s.math("MULTIPLY", s.math("SUBTRACT", s.span(q, 0.95, 0.55), s.math("SUBTRACT", s.span(q, 0.75, 1.0), s.span(q, 1.0, 1.5))), deep))
-        face = s.mix(1.0, s.mix(seas, (1.0, 0.50, 0.21), (0.60, 0.22, 0.10)), s.mix(s.span(z, -1.0, 0.6), (0.85, 0.42, 0.50), (1.0, 1.0, 1.0)), "MULTIPLY")
+        face = s.mix(1.0, s.mix(seas, (1.0, 0.50, 0.21), (0.46, 0.155, 0.075)), s.mix(s.span(z, -1.0, 0.6), (0.85, 0.42, 0.50), (1.0, 1.0, 1.0)), "MULTIPLY")
         cloud = s.noise(here, 2.2, 6, stretch=(0.55, 1.0, 3.2))
         f = s.span(s.math("ADD", z, s.math("MULTIPLY", s.math("SUBTRACT", cloud, 0.5), torn)), 0.45, -1.15, *veil)
-        return s.add("MixShader", {0: f, 1: s.add("Emission", {"Color": face, "Strength": 1.9}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
+        return s.add("MixShader", {0: f, 1: s.add("Emission", {"Color": face, "Strength": 1.6}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
     return ball(at, r, material("Moon", look), n=96)
 
 
