@@ -721,6 +721,7 @@ def so_many():
     side.light_linking.receiver_collection = dry
     Camera(lambda f: ((0.0, 0.0, 0.62), Vector((0.0, 0.0, 0.62)) + Vector((0, 10, 10 * math.tan(math.radians(track(f, (72, 0.6), (94, 12.5)))))), 0.0), 50,
            lambda f: (0, track(f, (80, 7.6), (90, 12.6)), 1), 2.0)
+    return Finish(reds=0.25)                                     # white hot, here in the dark
 
 
 # MARK: 4. The charge
@@ -1516,7 +1517,7 @@ def load():
     @each
     def zoom(f):
         lens.data.lens = track(f, (205, 50), (let_go, 58))
-    return Finish(fade=lambda f: track(f, (190.6, 0.0), (194.6, 1.0)))
+    return Finish(fade=lambda f: track(f, (190.6, 0.0), (194.6, 1.0)), reds=0)
 
 
 def boom():
@@ -1624,15 +1625,19 @@ def boom():
     def eye(f):
         kick = jolt(f, bang, 0.30, 0.33) * 0.03 + jolt(f, 229, 0.5, 0.3) * 0.010
         return between((0.56, -2.86, 0.42), (0.46, -2.50, 0.31), track(f, (225, 0), (253, 1))) + Vector((kick, 0, 0.7 * kick))
-    Camera(lambda f: (eye(f), between((0.20, -0.30, 0.50), (0.24, -0.36, 0.48), track(f, (225, 0), (253, 1))), -1.5), 35,
-           lambda f: between(boots, ball_at(f) + Vector((0, -BALL, 0)), track(f, (228.5, 0), (231, 1))), 1.4)
+    lens = Camera(lambda f: (eye(f), between((0.20, -0.30, 0.48), (0.24, -0.36, 0.44), track(f, (225, 0), (253, 1))), -1.5), 38,
+                  lambda f: between(boots, ball_at(f) + Vector((0, -BALL, 0)), track(f, (228.5, 0), (231, 1))), 1.4)
+
+    @each
+    def closer(f):
+        lens.data.lens = track(f, (229, 38), (253, 43))
 
     def light(img, f):
         """The flash starts in the ball and eats the picture."""
         x = f - bang
         if x < 0.5:
             return img
-        return flash(img * 2 ** track(x, (0.5, 0.0), (5.8, 2.6)), on_picture(home), track(x, (0.5, 0.10), (3.0, 0.42), (5.8, 2.4, "in")), track(x, (0.5, 0.0), (2.0, 5.0), (5.8, 16.0)))
+        return flash(img * 2 ** track(x, (1.5, 0.0), (5.8, 2.6)), on_picture(home), track(x, (0.5, 0.08), (2.6, 0.24), (4.2, 0.75), (5.8, 2.6, "in")), track(x, (0.5, 0.0), (2.0, 5.0), (5.8, 16.0)))
     return Finish(light=light)
 
 
@@ -1773,7 +1778,7 @@ def palm():
     def after(rgb, f):
         k = track(f, (309, 0.0), (319, 1.0)) if last is not None else 0.0
         return rgb * (1 - k) + fitted(last, rgb) * k if k > 0 else rgb
-    return Finish(light=light, after=after, grain=lambda f: track(f, (309, 1.0), (319, 0.0)), calm=rk.PICTURES["title"][2], vignette=0.40)
+    return Finish(light=light, after=after, grain=lambda f: track(f, (309, 1.0), (319, 0.0)), calm=rk.PICTURES["title"][2], vignette=0.40, reds=0)
 
 
 def picture(name):
@@ -1829,7 +1834,8 @@ def flash(img, middle, size, power):
     h, w = img.shape[:2]
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     r = np.hypot((x + 0.5) / h - middle[0] * w / h, (y + 0.5) / h - middle[1]) / size
-    return img + (power * np.exp(-r * r))[..., None] * np.array((1.0, 0.84, 0.95), dtype=np.float32)
+    core, rim = np.exp(-r * r)[..., None], np.exp(-(r / 1.8) ** 2)[..., None]
+    return img + power * (core * np.array((1.0, 0.86, 0.95), dtype=np.float32) + 0.16 * rim * np.array((1.0, 0.07, 0.50), dtype=np.float32))
 
 
 def cracked(width, height, hub=(0.70, 0.21), seed=21):
@@ -1894,11 +1900,20 @@ def cracked(width, height, hub=(0.70, 0.21), seed=21):
 
 class Finish:
     """What happens to a shot's pictures between the lens and the file. fade(f): how bright; light(img, f): to the light itself;
-    after(rgb, f): to what is shown; grain(f): how much of the film's grain; the rest is render_key.graded's."""
+    after(rgb, f): to what is shown; grain(f): how much of the film's grain; reds: see redder(); the rest is render_key.graded's."""
 
-    def __init__(self, fade=None, light=None, after=None, grain=None, calm=None, vignette=0.34):
+    def __init__(self, fade=None, light=None, after=None, grain=None, calm=None, vignette=0.34, reds=0.5):
         self.fade, self.light, self.after, self.grain = fade or (lambda f: 1.0), light, after, grain or (lambda f: 1.0)
-        self.calm, self.vignette = calm or {}, vignette
+        self.calm, self.vignette, self.reds = calm or {}, vignette, reds
+
+
+def redder(rgb, k):
+    """The film's view turns a bright red into salmon. This side's lights are to be red: only they change, not amber or pink."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    lean = (g - b) / np.maximum(r - np.minimum(g, b), 1e-4)
+    much = np.clip((r - np.maximum(g, b)) / 0.22, 0, 1)
+    w = k * np.clip((0.13 - lean) / 0.07, 0, 1) * np.clip((lean + 0.30) / 0.15, 0, 1) * much * much * (3 - 2 * much)
+    return np.stack((r, g * (1 - w), b * (1 - w)), axis=-1)
 
 
 def grained(rgb, f, k):
@@ -1961,6 +1976,7 @@ def shoot(folder, shot, first, last, step, quality):
         took = time.time() - start
         img = done.light(img, f) if done.light else img
         rgb = rc.shown(rk.graded(img, done.calm, vignette=done.vignette, vivid=1.18, lift=tuple(c * done.fade(f) for c in (0.0016, 0.0010, 0.0042))))
+        rgb = redder(rgb, done.reds) if done.reds else rgb
         rgb = done.after(rgb, f) if done.after else rgb
         rc.save(os.path.join(place, f"{f:04d}.jpg"), grained(rgb, f, done.grain(f)), quality=97)
         print(f"FRAME {f}: {took:.0f} s, {time.time() - start:.0f} s with developing")
