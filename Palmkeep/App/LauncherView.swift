@@ -98,13 +98,21 @@ struct LauncherView: View {
 
     private func leave() { Task { await dismissImmersiveSpace() } }
 
+    private var cityWanted: Bool {
+        appModel.introDone && appModel.cityOn && !appModel.cityOpen && !appModel.cityOpening && appModel.immersiveState == .closed
+    }
+
     /// Neon City round the launcher, if it's on and no fight is open.
     private func openCity() async {
         #if DEBUG
         // The demo runs straight into fights; the showcase opens the city only for its last shot.
         if Demo.enabled && !Demo.cityPending && !Demo.cityOnly { return }
         #endif
-        guard appModel.introDone, appModel.cityOn, !appModel.cityOpen, !appModel.cityOpening, appModel.immersiveState == .closed else { return }
+        guard cityWanted else { return }
+        // Built before it opens: an empty space is black all round you.
+        await City.load()
+        appModel.city.build()
+        guard cityWanted else { return }
         appModel.cityOpening = true
         defer { appModel.cityOpening = false }
         print("Palmkeep: opening Neon City")

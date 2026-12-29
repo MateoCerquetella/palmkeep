@@ -327,25 +327,8 @@ def rival():
     far, tall = 540.0, 380.0
     at = toward(RIVAL) * far
     size = tall / 1.35
-    him = Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2,
-                look=wardrobe(side=RED, size=size, dim=0.22, glow=0.55, wet=0.35, grain=2.2))
-    # Lamps on his armour, and people behind the smaller ones: they tell how big he is.
-    rng, spots = random.Random(8), []
-    for o in him.objects.values():
-        m, turn = o.matrix_world, o.matrix_world.to_3x3()
-        for v in o.data.vertices:
-            p = m @ v.co
-            if p.z > 0 and (turn @ v.normal).normalized().dot(-p.normalized()) > 0.25:
-                spots.append(p + (turn @ v.normal).normalized() * 0.5)
-    rng.shuffle(spots)
-    kept = []
-    for p in spots:
-        if len(kept) == 110:
-            break
-        if all((p - q).length > 14.0 for q in kept):
-            kept.append(p)
-    rk.lights([p for i, p in enumerate(kept) if i % 4], (1.0, 0.62, 0.34), 2.6, r=0.6)
-    rk.lights([p for i, p in enumerate(kept) if i % 4 == 0], (1.0, 0.07, 0.04), 6.0, r=0.9)
+    Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2,
+          look=wardrobe(side=RED, size=size, dim=0.22, glow=0.55, wet=0.35, grain=2.2))
 
 
 def sun(az, el, power, colour, soft):

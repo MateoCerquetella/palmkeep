@@ -25,8 +25,8 @@ final class City {
     private(set) var near = Entity()
     /// The rings of traffic: each turns about you, at its own speed (rad/s).
     private(set) var traffic: [(ring: Entity, speed: Float)] = []
-    /// The painted city's red lamps, a third of them in each, and how strong they are now (`Sprites.step`).
-    private(set) var lamps: [(third: ModelEntity, step: Int)] = []
+    /// The painted city's red lamps, in sets that flash in turn, and how strong each is now (`Sprites.step`).
+    private(set) var lamps: [(set: ModelEntity, step: Int)] = []
     /// The glow on their tyrant's core and in his eyes, and how far across it is (m).
     private(set) var embers: [(glow: Entity, across: Float)] = []
     /// Your robots on the roof, and how long each still stands still (s).
@@ -242,24 +242,28 @@ final class City {
     static let lampSpots: [SIMD2<Float>] = [
         SIMD2(-168.5, 27.3), SIMD2(-159.7, 31.8), SIMD2(-128.6, 18.6), SIMD2(-119.1, 28.8), SIMD2(-110.9, 25.7), SIMD2(-90.2, 25.5),
         SIMD2(-85.1, 26.9), SIMD2(-76.4, 24.4), SIMD2(-54.7, 22.1), SIMD2(-51.1, 18.4), SIMD2(-41.8, 9.2), SIMD2(-16.8, 10.5),
-        SIMD2(-13.1, 15.5), SIMD2(-4.5, 14.9), SIMD2(-2.9, 12.7), SIMD2(11.7, 12.6), SIMD2(17.9, 8.3), SIMD2(27.8, 15.0),
-        SIMD2(31.0, 8.4), SIMD2(39.7, 10.9), SIMD2(39.9, 20.0), SIMD2(48.2, 16.8), SIMD2(73.2, 23.6), SIMD2(80.5, 24.2),
-        SIMD2(87.9, 20.3), SIMD2(91.7, 23.5), SIMD2(103.8, 22.2), SIMD2(108.0, 26.8), SIMD2(118.1, 23.8), SIMD2(162.5, 21.4),
+        SIMD2(-13.1, 15.5), SIMD2(-4.5, 14.9), SIMD2(-2.9, 12.7), SIMD2(11.7, 12.6), SIMD2(17.9, 8.3), SIMD2(73.2, 23.6),
+        SIMD2(80.5, 24.2), SIMD2(87.9, 20.3), SIMD2(91.7, 23.5), SIMD2(103.8, 22.2), SIMD2(108.0, 26.8), SIMD2(118.1, 23.8),
+        SIMD2(162.5, 21.4),
     ]
+    /// The tips of his horns and of the spikes on his shoulders. He's taller than any mast: he has lamps too, all at once.
+    static let hornSpots: [SIMD2<Float>] = [SIMD2(22.8, 17.4), SIMD2(25.7, 18.9), SIMD2(30.7, 18.7), SIMD2(34.9, 21.0), SIMD2(37.8, 20.6), SIMD2(47.9, 17.3)]
     static let emberSpots: [(at: SIMD2<Float>, across: Float)] = [(SIMD2(37.2, 9.1), 13), (SIMD2(38.6, 16.6), 5), (SIMD2(40.5, 15.9), 4)]
     private static let ruby = UIColor(red: 1, green: 0.15, blue: 0.09, alpha: 1)
     /// Seconds from one flash of a lamp to the next.
     private static let flash: Float = 2.7
 
-    /// What moves in the painted city: the lamps on the masts flash, a third of them at a time, and their tyrant's core breathes.
+    /// What moves in the painted city: the lamps on the masts flash, a third of them at a time, then the ones on their tyrant,
+    /// and his core breathes.
     private func buildLights() {
         guard let out = Sprites.material(.glow, tint: Self.ruby, step: 0), let lit = Sprites.material(.glow, tint: Self.ruby, step: Sprites.step(0.5)) else { return }
         // Just this side of the picture.
         let off = Self.far * 0.97
-        for third in 0..<3 {
+        let thirds = (0..<3).map { third in stride(from: third, to: Self.lampSpots.count, by: 3).map { Self.lampSpots[$0] } }
+        for spots in thirds + [Self.hornSpots] {
             var d = MeshDescriptor(name: "cityLamps")
             var corners: [SIMD3<Float>] = [], across: [SIMD2<Float>] = [], faces: [UInt32] = []
-            for spot in stride(from: third, to: Self.lampSpots.count, by: 3).map({ Self.lampSpots[$0] }) {
+            for spot in spots {
                 let ahead = Self.toward(spot.x, up: spot.y), side = simd_normalize(simd_cross(ahead, SIMD3<Float>(0, 1, 0)))
                 let up = simd_cross(side, ahead), first = UInt32(corners.count)
                 for (x, y) in [(Float(0), Float(0)), (1, 0), (1, 1), (0, 1)] {
@@ -418,11 +422,11 @@ final class City {
         }
         for k in lamps.indices {
             // On at once, then it dies away.
-            let t = (age / Self.flash + Float(k) / 3).truncatingRemainder(dividingBy: 1)
-            let step = Sprites.step(still ? 0.4 : t < 0.03 ? t / 0.03 : max(0, 1 - (t - 0.03) / 0.24))
+            let t = (age / Self.flash + Float(k) / Float(lamps.count)).truncatingRemainder(dividingBy: 1)
+            let step = Sprites.step(still ? 0.4 : t < 0.03 ? t / 0.03 : max(0, 1 - (t - 0.03) / 0.2))
             guard step != lamps[k].step, let look = Sprites.material(.glow, tint: Self.ruby, step: step) else { continue }
             lamps[k].step = step
-            lamps[k].third.model?.materials = [look]
+            lamps[k].set.model?.materials = [look]
         }
         guard !throughWalls else { return }
         for i in squad.indices {
