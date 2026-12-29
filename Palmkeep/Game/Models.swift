@@ -656,18 +656,20 @@ extension UIColor {
     }
 }
 
-/// Every picture the models and effects wear, each on a card of its own that is drawn all the time, from the moment it's
-/// loaded. The simulator drops a picture no pixel has asked for in a few seconds, and it comes back black. So the cards are a few
-/// pixels wide, side by side, and too faint to see.
+/// Every picture the models and effects wear, each on a speck a tenth of a millimetre across, for a scene to draw all the time,
+/// from the moment it's loaded. The simulator drops a texture that nothing has drawn for a few seconds and it comes back black:
+/// a rock after its throw, every robot in a second fight, every explosion. The specks are solid and side by side, because one
+/// too faint to see, or on an `AnchorEntity(.head)`, didn't count. (The deck has its own way: `Slab.loadTextures`.)
 @MainActor
 final class TextureKeeper {
     let root = Entity()
     private var loaded = 0
-    private var held: Set<ObjectIdentifier> = []
+    private var models: Set<String> = []
+    private var effects = false
 
     init() {
         root.name = "textureKeeper"
-        root.scale = SIMD3<Float>(repeating: 0.0015)
+        root.scale = SIMD3<Float>(repeating: 1e-4)
         feed()
     }
 
@@ -676,22 +678,23 @@ final class TextureKeeper {
         let now = Art.loadedCount + Sprites.loadedCount
         guard now != loaded else { return }
         loaded = now
-        for picture in Art.pictures() + Sprites.pictures where held.insert(ObjectIdentifier(picture)).inserted {
-            var material = UnlitMaterial(applyPostProcessToneMap: false)
-            material.color = .init(tint: .black, texture: .init(picture))
-            material.blending = .transparent(opacity: 0.002)
-            let k = root.children.count
-            Models.add(root, Sprites.card(.glow, frame: 0), material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
+        for name in Art.names where !models.contains(name) {
+            guard let materials = Art.texturedMaterials(of: name) else { continue }
+            models.insert(name)
+            // Pictures are told apart by address, so they all have to be around at once: a freed one's address is used again.
+            let pictures = materials.map { $0.baseColor.texture?.resource }
+            for (k, material) in materials.enumerated() where !pictures[..<k].contains(where: { $0 === pictures[k] }) {
+                hold(Models.box(1, 1, 1), material)
+            }
+        }
+        if !effects, Sprites.loadedCount > 0 {
+            effects = true
+            for sample in Sprites.samples(everyFrame: false) { hold(sample.mesh, sample.material) }
         }
     }
 
-    /// Nearer than the board and above your line of sight, so nothing covers them. (An `AnchorEntity(.head)` never showed in the
-    /// simulator.)
-    func follow(eye: SIMD3<Float>, look: SIMD3<Float>) {
-        let across = simd_cross(look, SIMD3<Float>(0, 1, 0))
-        guard simd_length(across) > 1e-3 else { return }
-        let x = simd_normalize(across), y = simd_cross(x, look)
-        root.position = eye + look * 0.4 - x * 0.12 + y * 0.08
-        root.orientation = basisRotation(x: x, y: y, z: -look)
+    private func hold(_ mesh: MeshResource, _ material: any RealityKit.Material) {
+        let k = root.children.count
+        Models.add(root, mesh, material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
     }
 }

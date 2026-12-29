@@ -16,14 +16,14 @@ struct ArenaView: View {
     var body: some View {
         let game = appModel.game
         RealityView { content, _ in
-            let stage = Entity(), keeper = TextureKeeper()
+            let stage = Entity(), keeper = game.keeper
+            // In front of you, until there's a board for it.
+            keeper.root.position = SIMD3<Float>(0, 1.5, -1)
             stage.addChild(keeper.root)
             content.add(stage)
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
-                    let viewer = game.viewer()
-                    keeper.follow(eye: viewer.eye, look: viewer.look)
                     keeper.feed()
                     // The board is made of the models: not before they're all here.
                     guard Art.ready else { return }

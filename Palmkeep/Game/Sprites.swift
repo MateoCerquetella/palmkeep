@@ -58,7 +58,6 @@ enum Sprites {
     private static var cards: [Sprite: [MeshResource]] = [:]
 
     static var loadedCount: Int { colors.count + opacities.count }
-    static var pictures: [TextureResource] { Array(colors.values) + Array(opacities.values) }
 
     /// Called by `Art.preload`. A picture that's missing just isn't drawn.
     static func load() async {
@@ -134,11 +133,11 @@ enum Sprites {
         return made[frame]
     }
 
-    /// Every card there is, to be put in the scene before they're needed.
-    static func samples() -> [(mesh: MeshResource, material: UnlitMaterial)] {
+    /// Every picture on a card, and with `everyFrame` every card there is: to be put in the scene before they're needed.
+    static func samples(everyFrame: Bool) -> [(mesh: MeshResource, material: UnlitMaterial)] {
         Sprite.allCases.flatMap { sprite -> [(mesh: MeshResource, material: UnlitMaterial)] in
             guard let material = material(sprite, tint: .white, step: steps) else { return [] }
-            return (0..<sprite.frames).map { (card(sprite, frame: $0), material) }
+            return (0..<(everyFrame ? sprite.frames : 1)).map { (card(sprite, frame: $0), material) }
         }
     }
 }

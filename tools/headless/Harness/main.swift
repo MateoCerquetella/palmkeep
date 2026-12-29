@@ -757,16 +757,16 @@ func warmUpChecks() {
     let keeper = TextureKeeper()
     func kept() -> [TextureResource] {
         keeper.root.children.flatMap { $0.components[ModelComponent.self]?.materials ?? [] }
-            .compactMap { ($0 as? UnlitMaterial)?.color.texture?.resource }
+            .compactMap { ($0 as? PhysicallyBasedMaterial)?.baseColor.texture?.resource }
     }
-    let effects = Sprites.pictures
-    check(paints.count == 3 && kept().count == 2 + effects.count && (paints.prefix(2) + effects).allSatisfy { paint in kept().contains { $0 === paint } },
-          "every model's and effect's picture is kept alive, once each (\(kept().count))")
+    check(paints.count == 3 && kept().count == 2 && paints.prefix(2).allSatisfy { paint in kept().contains { $0 === paint } },
+          "every model's texture is kept alive, once each (\(kept().count))")
     // The first in the list, last to load.
     if let paint = paints.last { load(paint, as: "Core") }
     keeper.feed()
     keeper.feed()
-    check(kept().count == 3 + effects.count && kept().contains { $0 === paints.last }, "one that loads later joins them")
+    check(kept().count == 3 && kept().contains { $0 === paints.last }, "one that loads later joins them")
+    check(keeper.root.children.count == 3 + Sprite.allCases.count, "and every effect's picture (\(keeper.root.children.count - 3))")
     FakeArt.install()
     g.placeBoard(at: .zero)
     // The deck's own are never kept: every slab brings new ones.

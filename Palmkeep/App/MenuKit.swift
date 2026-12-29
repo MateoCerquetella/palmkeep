@@ -351,8 +351,7 @@ struct KeepTextures: View {
             updates = content.subscribe(to: SceneEvents.Update.self) { _ in MainActor.assumeIsolated { keeper.feed() } }
             appModel.launcherKeepsTextures = true
         }
-        // All of its cards: 17 mm across.
-        .frame(width: 26, height: 26)
+        .frame(width: 4, height: 4)
         .frame(depth: 4)
         .offset(z: 8)
         .allowsHitTesting(false)
