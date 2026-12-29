@@ -26,6 +26,9 @@ struct SiegeClock {
     /// The robots this wave brought through the gate (room robots don't hold a wave up).
     var alive: Set<Int> = []
     var boss = false
+    /// How fast the storm in the gate turns, and how far it has.
+    var spin: Float = 0.6
+    var turned: Float = 0
 }
 
 enum Siege {
@@ -228,8 +231,10 @@ extension GameController {
 
     private func spinGate(dt: Float) {
         guard let gate = siegeGate else { return }
-        // Spins faster while a wave is coming through.
-        spinVortex(gate, radius: Siege.gateRadius, age: battleTime, dt: dt, rate: siegeClock.resting ? 0.6 : 1.6)
+        // Spins up while a wave is coming through.
+        siegeClock.spin += ((siegeClock.resting ? 0.6 : 1.6) - siegeClock.spin) * min(1, dt * 2)
+        siegeClock.turned += dt * siegeClock.spin
+        spinVortex(gate, pull: (Siege.gateRadius, siegeClock.turned), age: battleTime, dt: dt, rate: siegeClock.spin)
     }
 }
 

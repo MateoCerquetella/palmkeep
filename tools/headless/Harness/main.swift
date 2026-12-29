@@ -1285,9 +1285,16 @@ func siegeChecks() {
 
     w.fight()
     check(w.enemies.isEmpty && g.siegeLine.hasPrefix("First wave in"), "a short breather before the first wave")
-    w.idle(Siege.firstWave + 0.8)
+    let sparks = Array(w.board.findEntity(named: "gate")!.findEntity(named: "portalHeat")!.children)
+    var jump: Float = 0
+    for _ in 0..<Int((Siege.firstWave + 0.8) / dt) {
+        let was = sparks.map { (at: $0.position, size: $0.scale.x) }
+        w.step()
+        for (spark, was) in zip(sparks, was) where min(spark.scale.x, was.size) > 0.002 { jump = max(jump, simd_distance(spark.position, was.at)) }
+    }
     let first = w.enemies
     check(!first.isEmpty && first.allSatisfy { $0.position.z < -0.2 }, "then robots come out of the gate (\(first.map(\.position.z)))")
+    check(jump < 0.02, "its storm speeds up without throwing the sparks about (\(jump) m in a frame)")
     check(g.siegeLine.hasSuffix("left"), "the scoreboard counts what's left of the wave (\(g.siegeLine))")
 
     // Yours hold the guard line with nothing to fight; the waves come one after another while

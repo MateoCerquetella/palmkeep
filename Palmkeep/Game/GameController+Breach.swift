@@ -239,7 +239,7 @@ extension GameController {
         let wound = 1 - (1 - grow) * (1 - grow) * (1 - grow)
         hole.findEntity(named: "portalRim")?.scale = SIMD3<Float>(repeating: max(0.001, wound))
         hole.findEntity(named: "portalHeat")?.scale = SIMD3<Float>(repeating: max(0.001, wound))
-        spinVortex(hole, radius: breach.radius, age: breach.age, dt: dt, rate: 1)
+        spinVortex(hole, pull: (breach.radius, breach.age), age: breach.age, dt: dt, rate: 1)
         if breach.age < Tuning.breachWarning, Int(breach.age * 14) % 2 == 0 {
             let a = Float.random(in: 0..<(2 * .pi))
             let p = hole.convert(position: SIMD3<Float>(cos(a), sin(a), 0.1) * breach.radius * 1.3, to: board)
@@ -272,8 +272,9 @@ extension GameController {
     /// Turns the storm (its inner layer faster, the way matter speeds up as it falls in) and walks the sparks in along
     /// the spiral, shrinking, until the dark swallows them and they start again at the edge. Everything flows inward:
     /// it turns clockwise as you face the wall.
-    /// `radius` nil (a breach closing) leaves the debris where it is.
-    func spinVortex(_ hole: Entity, radius: Float?, age: Float, dt: Float, rate: Float) {
+    /// `pull`: how wide the hole is and how far the storm has turned, every `dt * rate` so far added up (time times the rate
+    /// would throw the sparks about when the rate changes). Nil, for a breach that's closing, leaves them where they are.
+    func spinVortex(_ hole: Entity, pull: (radius: Float, turned: Float)?, age: Float, dt: Float, rate: Float) {
         let z = SIMD3<Float>(0, 0, 1)
         for (name, speed) in [("portalSwirlOuter", Float(1.1)), ("portalSwirlInner", Float(2.6))] {
             guard let arm = hole.findEntity(named: name) else { continue }
@@ -287,15 +288,15 @@ extension GameController {
                 arc.orientation = simd_quatf(angle: .random(in: 0..<(2 * .pi)), axis: z)
             }
         }
-        guard let r = radius, let motes = hole.findEntity(named: "portalHeat") else { return }
+        guard let (r, turned) = pull, let motes = hole.findEntity(named: "portalHeat") else { return }
         let n = Float(Tuning.portalMotes)
         for (k, mote) in motes.children.enumerated() {
             let phase = Float(k) / n
-            var p = age * 0.45 * rate + phase
+            var p = turned * 0.45 + phase
             p -= p.rounded(.down)
             let fall = p * p
             let rho = r * (1.85 - 0.9 * fall)
-            let theta = phase * 2 * .pi * 2.3 - p * 2.6 - age * 0.4 * rate
+            let theta = phase * 2 * .pi * 2.3 - p * 2.6 - turned * 0.4
             mote.position = SIMD3<Float>(cos(theta) * rho, sin(theta) * rho, 0.0025)
             // Out of nothing at the edge, and into nothing at the end.
             mote.scale = SIMD3<Float>(repeating: max(0.0001, r * 0.3 * (1 - 0.8 * fall) * min(1, p * 8, (1 - p) * 8)))
@@ -319,7 +320,7 @@ extension GameController {
                 part.scale = SIMD3<Float>(size, size, part.name == "portalMouth" ? 1 : size)
             }
             // Collapsing, it spins up.
-            spinVortex(c.entity, radius: nil, age: c.age, dt: dt, rate: 1 + 3 * shut)
+            spinVortex(c.entity, pull: nil, age: c.age, dt: dt, rate: 1 + 3 * shut)
             if shut >= 1 { c.entity.findEntity(named: "portalWorld")?.removeFromParent() }
             let fade = max(0, 1 - (c.age - Tuning.portalClose) / Tuning.scorchLife)
             if c.age > Tuning.portalClose { c.entity.components.set(OpacityComponent(opacity: fade)) }
