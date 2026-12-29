@@ -168,23 +168,43 @@ def water(out):
     rc.save(os.path.join(out, "roof_water.png"), np.repeat(wet()[..., None], 3, 2), most=10 ** 9)
 
 
-def puddles(cell=0.125):
-    """A sheet over the roof, but only where there's water: (corners, faces, where each corner is in the picture). Cut close: in
-    the app what's see-through still mirrors a little."""
-    mask = wet()[::2, ::2]
-    k = mask.shape[1] / (2 * WIDE)
-    verts, faces, uvs = [], [], []
-    for i in range(math.ceil(2 * WIDE / cell)):
-        for j in range(math.ceil((AHEAD - BEHIND) / cell)):
-            x0, y1 = -WIDE + i * cell, AHEAD - j * cell
-            x1, y0 = min(WIDE, x0 + cell), max(BEHIND, y1 - cell)
-            if mask[int((AHEAD - y1) * k):int((AHEAD - y0) * k) + 1, int((x0 + WIDE) * k):int((x1 + WIDE) * k) + 1].max() < 0.02:
-                continue
-            n = len(verts)
-            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-                verts.append((x, y, 0.0024))
-                uvs.append(((x + WIDE) / (2 * WIDE), (y - BEHIND) / (AHEAD - BEHIND)))
-            faces.append((n, n + 1, n + 2, n + 3))
+def puddles(cell=0.075, shore=0.10):
+    """A sheet over the roof, cut to the outline of the puddles: (corners, faces, where each corner is in the picture). In the app
+    what's see-through still mirrors at a slant, so nothing of the sheet may stick out past the water."""
+    mask = wet()
+    k, r = mask.shape[1] / (2 * WIDE), 3
+    soft = np.pad(mask, r, mode="edge")
+    for ax in (0, 1):
+        soft = np.lib.stride_tricks.sliding_window_view(soft, 2 * r + 1, axis=ax).mean(-1)
+    across, down = math.ceil(2 * WIDE / cell), math.ceil((AHEAD - BEHIND) / cell)
+    xs = np.minimum(WIDE, -WIDE + cell * np.arange(across + 1))
+    ys = np.maximum(BEHIND, AHEAD - cell * np.arange(down + 1))
+    deep = soft[np.clip(((AHEAD - ys) * k).astype(int), 0, soft.shape[0] - 1)][:, np.clip(((xs + WIDE) * k).astype(int), 0, soft.shape[1] - 1)]
+    verts, faces, uvs, known = [], [], [], {}
+
+    def corner(p, q):
+        """The corner p of the grid, or where the shore crosses the side from p to q."""
+        key = (p, q) if q is None or p < q else (q, p)
+        if key not in known:
+            x, y = xs[p[0]], ys[p[1]]
+            if q is not None:
+                t = (shore - deep[p[1], p[0]]) / (deep[q[1], q[0]] - deep[p[1], p[0]])
+                x, y = x + (xs[q[0]] - x) * t, y + (ys[q[1]] - y) * t
+            known[key] = len(verts)
+            verts.append((float(x), float(y), 0.0024))
+            uvs.append((float((x + WIDE) / (2 * WIDE)), float((y - BEHIND) / (AHEAD - BEHIND))))
+        return known[key]
+
+    for i in range(across):
+        for j in range(down):
+            ring, part = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)], []
+            for p, q in zip(ring, ring[1:] + ring[:1]):
+                here, there = deep[p[1], p[0]] >= shore, deep[q[1], q[0]] >= shore
+                if here:
+                    part.append(corner(p, None))
+                if here != there:
+                    part.append(corner(p, q))
+            faces += [tuple(part)] if len(part) in (3, 4) else [(part[0], *part[n:n + 2]) for n in range(1, len(part) - 1)]
     return verts, faces, uvs
 
 

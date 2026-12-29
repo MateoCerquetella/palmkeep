@@ -60,7 +60,9 @@ final class Combatant {
     var stateTime: Float = 0
     var stun: Float = 0
     var velocity = SIMD3<Float>.zero
-    var spin = SIMD3<Float>.zero
+    /// How it tumbles, from the way it was turned when that was set (flicked again before it's up, or in mid-air, it goes on).
+    var spin = SIMD3<Float>.zero { didSet { spunFrom = visual.orientation } }
+    private var spunFrom = Combatant.upright
     var age: Float = 0
     /// Buildings only: seconds left before it powers down.
     var lifetime: Float?
@@ -288,7 +290,7 @@ final class Combatant {
         if state == .airborne || state == .falling {
             // It tumbles.
             let rate = simd_length(spin)
-            way = simd_quatf(angle: rate * age, axis: rate > 0 ? spin / rate : SIMD3<Float>(1, 0, 0))
+            way = simd_quatf(angle: rate * age, axis: rate > 0 ? spin / rate : SIMD3<Float>(1, 0, 0)) * spunFrom
         } else {
             // A ship banks and pitches a little as it flies.
             if isShip {

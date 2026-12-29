@@ -199,4 +199,17 @@ func flickerChecks() {
     // A robot whose target falls just as it reaches it does swap back: a few in every fight.
     let twitches = watch.twitches.values.reduce(0, +), minutes = Float(watch.frames) * dt / 60
     check(Float(twitches) < minutes * 15, "and no robot twitches between two clips (\(twitches) times in \(Int(minutes)) minutes: \(watch.twitches))")
+
+    // Flicked again before it's up, a robot tumbles on from the way it lay. (It's turned by hand here, so nobody watches.)
+    World.watch = nil
+    let twice = g.spawn(.troopers, team: .enemy, at: SIMD3(0.1, 0, -0.1), cardLevel: 1, count: 1).first!
+    g.breakShield(twice)
+    twice.bomb = false
+    w.idle(0.7)
+    let lay = simd_quatf(angle: 2.4, axis: SIMD3<Float>(1, 0, 0))
+    twice.visual.orientation = lay
+    g.launch(twice, along: SIMD3(1, 0, 0), power: 0.5)
+    w.step()
+    let jolt = tilt(lay.inverse * twice.visual.orientation)
+    check(twice.state == .airborne && jolt < 0.5, "flicked again before it's up, it goes on from there (\(jolt) rad in a frame)")
 }
