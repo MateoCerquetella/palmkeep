@@ -58,7 +58,7 @@ enum Sprites {
     private static var cards: [Sprite: [MeshResource]] = [:]
 
     static var loadedCount: Int { colors.count + opacities.count }
-    static var pictures: (colors: [TextureResource], opacities: [TextureResource]) { (Array(colors.values), Array(opacities.values)) }
+    static var pictures: [TextureResource] { Array(colors.values) + Array(opacities.values) }
 
     /// Called by `Art.preload`. A picture that's missing just isn't drawn.
     static func load() async {

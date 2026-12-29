@@ -676,21 +676,13 @@ final class TextureKeeper {
         let now = Art.loadedCount + Sprites.loadedCount
         guard now != loaded else { return }
         loaded = now
-        let faint: Float = 0.002
-        let (colors, opacities) = Sprites.pictures
-        for picture in Art.pictures() + colors {
-            hold(picture, .init(tint: .black, texture: .init(picture)), opacity: .init(scale: faint))
+        for picture in Art.pictures() + Sprites.pictures where held.insert(ObjectIdentifier(picture)).inserted {
+            var material = UnlitMaterial(applyPostProcessToneMap: false)
+            material.color = .init(tint: .black, texture: .init(picture))
+            material.blending = .transparent(opacity: 0.002)
+            let k = root.children.count
+            Models.add(root, Sprites.card(.glow, frame: 0), material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
         }
-        for picture in opacities { hold(picture, .init(tint: .black), opacity: .init(scale: faint, texture: .init(picture))) }
-    }
-
-    private func hold(_ picture: TextureResource, _ color: UnlitMaterial.BaseColor, opacity: PhysicallyBasedMaterial.Opacity) {
-        guard held.insert(ObjectIdentifier(picture)).inserted else { return }
-        var material = UnlitMaterial(applyPostProcessToneMap: false)
-        material.color = color
-        material.blending = .transparent(opacity: opacity)
-        let k = root.children.count
-        Models.add(root, Sprites.card(.glow, frame: 0), material, at: SIMD3<Float>(Float(k % 8) - 3.5, Float(k / 8) - 3.5, 0) * 1.4)
     }
 
     /// Nearer than the board and above your line of sight, so nothing covers them. (An `AnchorEntity(.head)` never showed in the

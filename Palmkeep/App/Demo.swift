@@ -355,12 +355,15 @@ enum Demo {
             await shot(name, game)
         }
         let fx = game.effects
-        // Every picture on a card of its own: a missing one shows at once.
+        // Every picture on a card of its own, and above it at a quarter of its strength: a missing one shows at once.
         let cards = Entity()
         for (k, sprite) in Sprite.allCases.enumerated() {
-            guard let material = Sprites.material(sprite, tint: .white, step: Sprites.step(1)) else { continue }
-            Models.add(cards, Sprites.card(sprite, frame: sprite.frames / 7), material, at: SIMD3<Float>(Float(k % 5) * 0.09 - 0.18, sprite == .beam ? 0.01 : 0.05, k < 5 ? 0.03 : 0.15),
-                       scale: SIMD3<Float>(repeating: 0.08))
+            for (up, strength) in [(Float(0), Float(1)), (0.085, 0.25)] {
+                guard let material = Sprites.material(sprite, tint: .white, step: Sprites.step(strength)) else { continue }
+                Models.add(cards, Sprites.card(sprite, frame: sprite.frames / 7), material,
+                           at: SIMD3<Float>(Float(k % 5) * 0.09 - 0.18, up + (sprite == .beam ? 0.01 : 0.05), k < 5 ? -0.05 : 0.15),
+                           scale: SIMD3<Float>(repeating: 0.08))
+            }
         }
         game.board?.addChild(cards)
         try? await Task.sleep(for: .seconds(0.4))
