@@ -382,6 +382,7 @@ public struct GroundingShadowComponent: Component {
 public struct ModelComponent: Component {
     public var mesh: MeshResource
     public var materials: [any Material]
+    public init(mesh: MeshResource, materials: [any Material]) { self.mesh = mesh; self.materials = materials }
 }
 
 // MARK: - Animation
@@ -642,7 +643,11 @@ public struct PointLightComponent: Component {
     public var color: UIColor = .white
     public var intensity: Float = 0
     public var attenuationRadius: Float = 10
-    public init() {}
+    public init(color: UIColor = .white, intensity: Float = 26963.76, attenuationRadius: Float = 10) {
+        self.color = color
+        self.intensity = intensity
+        self.attenuationRadius = attenuationRadius
+    }
 }
 
 @MainActor
@@ -656,10 +661,6 @@ open class PointLight: Entity {
 
 // MARK: - Events
 
-public struct PointLightComponent: Component {
-    public var intensity: Float
-    public init(color: UIColor = .white, intensity: Float = 26963.76, attenuationRadius: Float = 10) { self.intensity = intensity }
-}
 public struct DirectionalLightComponent: Component { public init(color: UIColor = .white, intensity: Float = 2145) {} }
 public final class EnvironmentResource { public init(equirectangular image: CGImage, withName name: String? = nil) async throws {} }
 public struct ImageBasedLightComponent: Component {
