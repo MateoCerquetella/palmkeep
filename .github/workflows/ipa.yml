@@ -1,0 +1,37 @@
+# Just the app file (unsigned; sideloading tools sign it themselves), on whichever kind of Mac GitHub has free first.
+# "visionOS build" makes it too, and then plays the game in the simulator.
+name: App file
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  ipa:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pick the newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -qi xros || xcodebuild -downloadPlatform visionOS
+      - name: Generate the project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build for device
+        run: |
+          set -o pipefail
+          xcodebuild -project Palmkeep.xcodeproj -scheme Palmkeep -destination 'generic/platform=visionOS' -configuration Release \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee device.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" device.log
+          mkdir Payload && cp -R build/Build/Products/Release-xros/Palmkeep.app Payload/
+          zip -qry Palmkeep-unsigned.ipa Payload && ls -la Palmkeep-unsigned.ipa
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ipa
+          path: Palmkeep-unsigned.ipa
+          if-no-files-found: error
+          overwrite: true
