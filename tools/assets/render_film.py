@@ -1907,12 +1907,14 @@ class Finish:
         self.calm, self.vignette, self.reds = calm or {}, vignette, reds
 
 
-def redder(rgb, k):
-    """The film's view turns a bright red into salmon. This side's lights are to be red: only they change, not amber or pink."""
+def redder(rgb, light, k):
+    """The film's view turns a bright red into salmon. This side's lights are to be red. Nothing else is: where amber runs into
+    purple the picture is red too, but the light there (light: before the view) is nowhere near as pure."""
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    pure = np.clip((0.26 - np.maximum(light[..., 1], light[..., 2]) / np.maximum(light[..., 0], 1e-4)) / 0.12, 0, 1)
     lean = (g - b) / np.maximum(r - np.minimum(g, b), 1e-4)
     much = np.clip((r - np.maximum(g, b)) / 0.22, 0, 1)
-    w = k * np.clip((0.13 - lean) / 0.07, 0, 1) * np.clip((lean + 0.30) / 0.15, 0, 1) * much * much * (3 - 2 * much)
+    w = k * pure * np.clip((0.17 - lean) / 0.08, 0, 1) * much * much * (3 - 2 * much)
     return np.stack((r, g * (1 - w), b * (1 - w)), axis=-1)
 
 
@@ -1975,8 +1977,9 @@ def shoot(folder, shot, first, last, step, quality):
         img = exposed(width, width * SIZE[1] // SIZE[0], samples) * done.fade(f)
         took = time.time() - start
         img = done.light(img, f) if done.light else img
-        rgb = rc.shown(rk.graded(img, done.calm, vignette=done.vignette, vivid=1.18, lift=tuple(c * done.fade(f) for c in (0.0016, 0.0010, 0.0042))))
-        rgb = redder(rgb, done.reds) if done.reds else rgb
+        img = rk.graded(img, done.calm, vignette=done.vignette, vivid=1.18, lift=tuple(c * done.fade(f) for c in (0.0016, 0.0010, 0.0042)))
+        rgb = rc.shown(img)
+        rgb = redder(rgb, img, done.reds) if done.reds else rgb
         rgb = done.after(rgb, f) if done.after else rgb
         rc.save(os.path.join(place, f"{f:04d}.jpg"), grained(rgb, f, done.grain(f)), quality=97)
         print(f"FRAME {f}: {took:.0f} s, {time.time() - start:.0f} s with developing")

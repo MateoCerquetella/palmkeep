@@ -312,6 +312,7 @@ extension View {
     public func tag<V: Hashable>(_ tag: V) -> AnyView { AnyView(self) }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat) -> AnyView { AnyView(self) }
+    public func blur(radius: CGFloat, opaque: Bool = false) -> AnyView { AnyView(self) }
     public func scaleEffect(_ s: CGFloat, anchor: UnitPoint) -> AnyView { AnyView(self) }
     public func scaledToFit() -> AnyView { AnyView(self) }
     public func scaledToFill() -> AnyView { AnyView(self) }

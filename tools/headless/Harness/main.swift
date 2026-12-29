@@ -2048,7 +2048,7 @@ func artChecks() {
         let face = card.artName(for: .enemy)
         if !face.isEmpty { pictures.append("Pictures/portrait-\(face).png") }
     }
-    for name in ["poster-gauntlet", "poster-daily", "poster-siege", "poster-lab", "key-docks", "key-heights", "key-core"] { pictures.append("Pictures/\(name).jpg") }
+    for name in ["poster-gauntlet", "poster-daily", "poster-siege", "poster-lab", "key-title", "key-docks", "key-heights", "key-core"] { pictures.append("Pictures/\(name).jpg") }
     for deck in ["docks", "heights", "core", "edge"] {
         for map in ["albedo", "normal", "rough"] { pictures.append("Textures/deck_\(deck)_\(map).jpg") }
     }

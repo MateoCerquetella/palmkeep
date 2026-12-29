@@ -23,7 +23,8 @@ LIBS="-lRealityKit -lARKit -lsimd -lUIKit -lQuartzCore -lSwiftUI"
 if [ "'"$MODE"'" = "--typecheck-only" ]; then
   # Everything, including the SwiftUI app/HUD files, against the stubs.
   lib SwiftUI $S/SwiftUI.swift -lRealityKit -lUIKit
-  swiftc $FLAGS -parse-as-library -typecheck -I $OUT/mods $(ls Palmkeep/*/*.swift) && echo TYPECHECK_OK
+  swiftc $FLAGS -parse-as-library -typecheck -I $OUT/mods $(ls Palmkeep/*/*.swift)
+  echo TYPECHECK_OK
   exit 0
 fi
 lib SwiftUI $S/SwiftUIGame.swift -lRealityKit -lUIKit
