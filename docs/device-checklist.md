@@ -29,6 +29,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and ro
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
 | Boss | Mission 4 | A red ring grows before it stomps; a flick while it grows stops it |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
+| Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | No film, no board shake, still portals, no cars behind the menu |
 | Speed | Mission 12 in overtime | No stutter when the boss lands or something new appears |
 
 Things only you can answer: is any of it tiring after three fights, do the crawlers annoy you more than they

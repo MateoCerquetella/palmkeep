@@ -60,6 +60,16 @@ tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,batt
 
 App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Answer **no**, and check it once on a headset.
 
+## Accessibility labels
+
+App Store Connect asks which accessibility features the app supports. Answering is voluntary for now. What's true today:
+
+- **Reduced Motion:** yes. With Reduce Motion on in the headset's settings there's no opening film, the board doesn't shake, portals don't swirl, the robot in the deck doesn't turn round, and nothing drifts or drives past behind the menus.
+- **Dark Interface:** yes, the game is always dark.
+- **Sufficient Contrast:** yes. Apple asks for 4.5 to 1; the dimmest text measures 7.7 to 1.
+- **VoiceOver, Voice Control, Larger Text, Differentiate Without Color Alone:** no. The menus are labelled for VoiceOver, but a fight can't be played without seeing it, and the two sides' robots differ mostly by colour.
+- **Captions, Audio Descriptions:** nothing in the game is spoken.
+
 ## App Review notes (paste into "Notes")
 
 > Palmkeep is a mixed-reality game. Please run it in a room with a table.
