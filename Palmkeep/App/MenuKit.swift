@@ -220,17 +220,62 @@ struct Picture: View {
     }
 }
 
-/// One of theirs on a tile, for "who you're up against".
-struct EnemyChip: View {
-    let card: CardKind
-    var size: CGFloat = 60
+/// Who or what a mission sends at you: a robot's face, or a picture of what a power does.
+struct Foe: Identifiable {
+    let id: String
+    let picture: UIImage?
+    /// While there's no picture.
+    let symbol: String
+    var isPower = false
+}
+
+extension CardKind {
+    /// It, on their side.
+    @MainActor var foe: Foe {
+        let robot = !artName(for: .enemy).isEmpty
+        return Foe(id: title(for: .enemy), picture: robot ? Pictures.portrait(self) : Pictures.card(self), symbol: symbol, isPower: !robot)
+    }
+}
+
+extension Level {
+    /// Their robots, the crawlers and the boss, then the powers they use.
+    @MainActor var foes: [Foe] {
+        let cards = enemyDeck.map { $0.foe }
+        var all = cards.filter { !$0.isPower }
+        if hasCrawlers { all.append(Foe(id: "Crawlers", picture: Pictures.image("portrait-Crawler"), symbol: "ant.fill")) }
+        if isBoss && !enemyDeck.contains(.titan) { all.append(CardKind.titan.foe) }
+        return all + cards.filter { $0.isPower }
+    }
+}
+
+/// Everyone a mission sends at you, in one row no wider than `room`.
+struct FoeRow: View {
+    let level: Level
+    let room: CGFloat
+    var powers = true
+
+    var body: some View {
+        let foes = level.foes.filter { powers || !$0.isPower }
+        let tile = min(60, (room - 8 * CGFloat(foes.count - 1)) / CGFloat(foes.count))
+        HStack(spacing: 8) { ForEach(foes) { FoeChip(foe: $0, size: tile) } }
+            .frame(height: 60, alignment: .top)
+            .fixedSize()
+    }
+}
+
+/// One of them on a red tile.
+struct FoeChip: View {
+    let foe: Foe
+    let size: CGFloat
 
     var body: some View {
         Group {
-            if let portrait = Pictures.portrait(card) {
-                Image(uiImage: portrait).resizable().scaledToFit()
+            if let picture = foe.picture, foe.isPower {
+                Image(uiImage: picture).resizable().scaledToFill().saturation(0).colorMultiply(Look.red)
+            } else if let picture = foe.picture {
+                Image(uiImage: picture).resizable().scaledToFit()
             } else {
-                Image(systemName: card.symbol).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(Look.red)
+                Image(systemName: foe.symbol).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(Look.red)
             }
         }
         .frame(width: size, height: size)
@@ -239,7 +284,7 @@ struct EnemyChip: View {
                            startPoint: .topTrailing, endPoint: .bottomLeading)
         }
         .clipShape(Cut(corner: size * 0.17))
-        .accessibilityLabel(card.title(for: .enemy))
+        .accessibilityLabel(foe.id)
     }
 }
 

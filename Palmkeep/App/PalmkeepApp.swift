@@ -8,7 +8,7 @@ struct PalmkeepApp: App {
         WindowGroup(id: AppModel.launcherID) {
             LauncherView()
                 .environment(appModel)
-                .font(Look.text(.body))
+                .font(Look.font(19, .regular))
         }
         // No glass: the launcher is a solid picture, laid out for one size.
         .windowStyle(.plain)

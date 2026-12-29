@@ -139,7 +139,7 @@ struct CardFace: View {
             .padding(.bottom, small ? 9 : 13)
             .frame(width: width, height: height, alignment: .bottomLeading)
             Text("\(card.cost)")
-                .font(Look.logo((small ? 16 : 22) * type))
+                .font(Look.digits((small ? 20 : 28) * type))
                 .foregroundStyle(Menu.ink)
                 .frame(width: (small ? 32 : 46) * type, height: (small ? 30 : 42) * type)
                 .background { (level > 0 && short == 0 ? Look.cyan : Color(white: 0.6)).clipShape(Cut(corner: corner * 0.72)) }
@@ -239,7 +239,7 @@ private struct CardDetail: View {
                             Text(short > 0 ? "\(short) SHORT" : "UPGRADE")
                             HStack(spacing: 6) {
                                 ScrapIcon(color: short > 0 ? Menu.scrap : Menu.ink).font(.system(size: 17))
-                                Text("\(cost)").font(Look.digits(18))
+                                Text("\(cost)").font(Look.digits(21))
                             }
                         }
                     }
@@ -247,7 +247,7 @@ private struct CardDetail: View {
                     .disabled(short > 0)
                     .overlay(alignment: .topTrailing) {
                         if let spent {
-                            Text("-\(spent)").font(Look.digits(22)).foregroundStyle(Look.gold)
+                            Text("-\(spent)").font(Look.digits(25)).foregroundStyle(Look.gold)
                                 .offset(x: -24, y: risen ? -54 : -8).opacity(risen ? 0 : 1).allowsHitTesting(false)
                         }
                     }

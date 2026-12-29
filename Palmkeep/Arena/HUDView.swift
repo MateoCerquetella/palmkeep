@@ -45,8 +45,8 @@ enum Look {
         }
     }
 
-    // Type: Chakra Petch (squared, techno) for everything you read, Orbitron (wide, all-caps
-    // display) for titles and numbers. Both SIL OFL, in Resources/Fonts.
+    // Type: Chakra Petch (squared, techno) for everything you read or count, Orbitron (wide, all-caps display) for titles.
+    // Both SIL OFL, in Resources/Fonts.
 
     /// The Chakra Petch face for a weight (it has four).
     static func face(_ weight: Font.Weight) -> String {
@@ -60,28 +60,17 @@ enum Look {
 
     /// Chakra Petch at a fixed size (attachments don't follow Dynamic Type's window sizes).
     static func font(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .custom(face(weight), fixedSize: size) }
-    /// Scoreboard and counter digits: Orbitron Bold. Pair with `.monospacedDigit()`.
-    static func digits(_ size: CGFloat) -> Font { .custom("Orbitron-Bold", fixedSize: size) }
+    /// Every number you count with. Pair with `.monospacedDigit()` where it runs.
+    static func digits(_ size: CGFloat) -> Font { font(size, .bold) }
     /// The logo and the biggest headings: Orbitron Black.
     static func logo(_ size: CGFloat) -> Font { .custom("Orbitron-Black", fixedSize: size) }
-
-    /// A window's text style in the game's type: Chakra Petch, a touch bigger than SF (it sets
-    /// small), following Dynamic Type. Titles are Orbitron.
-    static func text(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
-        switch style {
-        case .extraLargeTitle: return .custom("Orbitron-Black", size: 50, relativeTo: style)
-        case .largeTitle: return .custom("Orbitron-Black", size: 40, relativeTo: style)
-        case .title: return .custom("Orbitron-Bold", size: 30, relativeTo: style)
-        case .title2: return .custom("Orbitron-Bold", size: 24, relativeTo: style)
-        case .title3: return .custom(face(weight == .regular ? .semibold : weight), size: 23, relativeTo: style)
-        case .headline: return .custom(face(weight == .regular ? .bold : weight), size: 19, relativeTo: style)
-        case .body: return .custom(face(weight), size: 19, relativeTo: style)
-        case .callout: return .custom(face(weight), size: 17, relativeTo: style)
-        case .subheadline: return .custom(face(weight), size: 16, relativeTo: style)
-        case .footnote: return .custom(face(weight), size: 14, relativeTo: style)
-        case .caption: return .custom(face(weight == .regular ? .medium : weight), size: 13, relativeTo: style)
-        default: return .custom(face(weight == .regular ? .medium : weight), size: 12, relativeTo: style)
+    /// A heading that may have a number in it. Orbitron's zero reads as a crossed-out box, so the number is Chakra Petch.
+    static func title(_ text: String, _ size: CGFloat) -> Text {
+        var runs: [(text: String, number: Bool)] = []
+        for c in text {
+            if runs.last?.number == c.isNumber { runs[runs.count - 1].text.append(c) } else { runs.append((String(c), c.isNumber)) }
         }
+        return runs.reduce(Text("")) { $0 + Text($1.text).font($1.number ? digits(size) : logo(size)) }
     }
 
     /// Panels in: a small settle. Out: quick.
@@ -159,8 +148,7 @@ struct PopupView: View {
             .fixedSize()
         case .banner:
             VStack(spacing: 4) {
-                Text(popup.text.uppercased())
-                    .font(Look.logo(84))
+                Look.title(popup.text.uppercased(), 84)
                     .foregroundStyle(color)
                 if let detail = popup.detail {
                     Text(detail.sentenceCased).font(Look.font(30, .semibold)).foregroundStyle(.white)
@@ -243,7 +231,7 @@ struct Scoreboard: View {
         let lost = game.siege == nil && !game.overtime && game.challengeState == false
         return VStack(spacing: 3) {
             Text(big)
-                .font(Look.digits(game.siege == nil ? 58 : 42))
+                .font(Look.digits(game.siege == nil ? 66 : 46))
                 .monospacedDigit()
                 .contentTransition(.numericText(countsDown: true))
                 .foregroundStyle(.white)
@@ -271,7 +259,7 @@ struct BossBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            EnemyChip(card: .titan, size: 58)
+            FoeChip(foe: CardKind.titan.foe, size: 58)
             VStack(alignment: .leading, spacing: 8) {
                 Text(CardKind.titan.title(for: .enemy)).font(Look.font(21, .bold)).foregroundStyle(.white)
                 Meter(value: share, color: Look.red).frame(width: 420, height: 14)
@@ -322,7 +310,7 @@ struct TrayBar: View {
             HStack(spacing: 5) {
                 Image(systemName: "bolt.fill").font(.system(size: 21, weight: .bold))
                 Text("\(energy)")
-                    .font(Look.logo(34))
+                    .font(Look.digits(38))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(.spring(duration: 0.25, bounce: 0), value: energy)
@@ -331,7 +319,7 @@ struct TrayBar: View {
             .frame(width: 108, height: 60)
             .background { (energy >= 10 ? Color.white : Look.cyan).clipShape(Cut(corner: 15)) }
             EnergyBar(energy: game.energyShown).frame(width: 330, height: 34)
-            if game.overtime { Text("2x").font(Look.logo(24)).foregroundStyle(Look.gold).accessibilityHidden(true) }
+            if game.overtime { Text("2x").font(Look.digits(26)).foregroundStyle(Look.gold).accessibilityHidden(true) }
             FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill, jammed: game.handJammed)
                 .padding(.leading, 10)
         }

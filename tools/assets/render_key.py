@@ -23,6 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 
 import render_cards as rc  # noqa: E402
+import model_kit  # noqa: E402
+import own_props  # noqa: E402
 import robots_squad  # noqa: E402
 from model_kit import Shape, code  # noqa: E402
 from render_cards import CYAN, ICE, K, RED, Actor, Lens, ball, eased, embers, glint, haze, hot, lamp, link, material, nudge, soft, sparks, wardrobe  # noqa: E402
@@ -207,130 +209,175 @@ def portal(at, r, look):
 
 
 def swirl(s):
+    """Fire going round: white where it comes from, embers at the rim."""
     x, y, _ = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Object")}, out=0).node.outputs
     r = s.math("SQRT", s.math("ADD", s.math("MULTIPLY", x, x), s.math("MULTIPLY", y, y)))
-    turn = s.math("ADD", s.math("ARCTAN2", y, x), s.math("MULTIPLY", s.math("LOGARITHM", s.math("ADD", r, 0.06), 2.718), 2.1))
-    at = s.add("CombineXYZ", {0: s.math("MULTIPLY", s.math("COSINE", turn), 1.6), 1: s.math("MULTIPLY", s.math("SINE", turn), 1.6), 2: s.math("MULTIPLY", r, 0.8)})
-    arms = s.add("TexNoise", {"Vector": at, "Scale": 1.7, "Detail": 5.0, "Roughness": 0.55, "Distortion": 0.4}, noise_dimensions="3D")
-    heat = s.math("ADD", s.span(arms, 0.30, 0.74), s.span(r, 0.70, 0.0, 0.0, 0.75), clamp=True)
-    col = s.mix(s.span(heat, 0.35, 1.0), s.mix(s.span(heat, 0.0, 0.5), (0.10, 0.004, 0.020), (0.95, 0.030, 0.060)), (1.0, 0.44, 0.26))
-    return s.add("Emission", {"Color": col, "Strength": s.math("ADD", 0.5, s.math("MULTIPLY", s.math("POWER", heat, 2.2), 5.0))})
+    turn = s.math("ADD", s.math("ARCTAN2", y, x), s.math("MULTIPLY", s.math("LOGARITHM", s.math("ADD", r, 0.10), 2.718), 1.5))
+    at = s.add("CombineXYZ", {0: s.math("MULTIPLY", s.math("COSINE", turn), 1.5), 1: s.math("MULTIPLY", s.math("SINE", turn), 1.5), 2: s.math("MULTIPLY", r, 1.4)})
+    arms = s.add("TexNoise", {"Vector": at, "Scale": 1.9, "Detail": 7.0, "Roughness": 0.62, "Distortion": 0.7}, noise_dimensions="3D")
+    heat = s.math("SUBTRACT", s.math("ADD", s.math("MULTIPLY", s.span(arms, 0.28, 0.76), 0.62), s.math("MULTIPLY", s.math("POWER", s.span(r, 1.0, 0.0), 1.3), 0.78)), 0.14, clamp=True)
+    col = s.mix(s.span(heat, 0.45, 0.80), s.mix(s.span(heat, 0.0, 0.45), (0.10, 0.001, 0.003), (0.90, 0.020, 0.014)), (1.0, 0.17, 0.035))
+    col = s.mix(s.span(heat, 0.78, 1.0), col, (1.0, 0.62, 0.30))
+    return s.add("Emission", {"Color": col, "Strength": s.math("ADD", 0.10, s.math("MULTIPLY", s.math("POWER", heat, 2.6), 9.0))})
 
 
 def siege(v):
     """Ours is the only light left."""
-    rc.set_air(stops=((0.0, (0.003, 0.002, 0.008)), (0.40, (0.030, 0.006, 0.030)), (0.70, (0.022, 0.006, 0.040)), (1.0, (0.006, 0.004, 0.022))),
-               glows=((0.50, 0.62, 0.62, 0.36, (0.36, 0.020, 0.055), 0.6),), density=0.030, start=9.0, seed=3.0)
+    rc.set_air(stops=((0.0, (0.0016, 0.0009, 0.003)), (0.44, (0.030, 0.0022, 0.0040)), (0.62, (0.014, 0.0012, 0.0042)), (1.0, (0.0016, 0.0008, 0.0042))),
+               glows=((0.50, 0.62, 0.34, 0.20, (0.22, 0.0090, 0.0080), 0.6),), density=0.034, start=10.0, seed=3.0, fill=(0.14, 0.10, 0.26), light=0.08)
     size, gate = 4.2, Vector((0, 13.0, -1.5))
     hub, r = gate + Vector((0, 11.0 * K * size, 58.0 * K * size)), 55.9 * K * size
-    foes = wardrobe(side=RED, dim=0.30, glow=1.4)
-    Actor("GateFrame", gate, size=size, cuts=2, look=wardrobe(side=RED, size=size, dim=0.8, glow=1.2))
+    iron = Actor("GateFrame", gate, size=size, cuts=2, look=wardrobe(side=RED, size=size, dim=0.55, glow=0.55))
+    me = iron.objects["root"].data
+    for f in me.polygons:                  # its lip stays dark: only its eyes are lit
+        if f.material_index == 2 and math.hypot(f.center.x, f.center.z - 58.0) < 62:
+            f.material_index = 0
     portal(hub + Vector((0, 0.1, 0)), r * 1.03, material("Portal", swirl))
-    core = Actor("Core", (0, 0, 0), yaw=180, glow=1.4)
+    core = Actor("Core", (0, 0, 0), yaw=180, glow=2.4)
 
     rng = random.Random(5)
     spots, taken = [], []
-    for _ in range(4000):
-        y = 2.6 + 10.6 * rng.random() ** 0.8
-        wide = 5.2 - 1.6 * (y - 2.6) / 10.6
-        x = rng.uniform(-wide, wide)
-        if y < 5 and abs(x) < 1.15:
-            continue
-        name = rng.choices(("Scrapper", "Trooper", "Gunbot", "Hazmat", "Gunner", "Crusher", "Mech"), (8, 5, 3, 2, 2, 1, 1))[0]
+    for name, x, y, clip, t in (("Crusher", -2.15, 1.7, "walk", 0.10), ("Mech", 2.30, 2.3, "walk", 0.60), ("Scrapper", 1.42, 2.5, "walk", 0.35), ("Scrapper", -1.30, 3.4, "walk", 0.80), ("Trooper", -2.95, 3.2, "attack", 0.10),
+                                ("Gunner", 3.05, 3.7, "walk", 0.20), ("Trooper", 1.75, 3.9, "walk", 0.55), ("Hazmat", -2.10, 4.3, "walk", 0.30)):       # the ones you can count
+        big = {"Scrapper": 1.15, "Crusher": 1.5, "Mech": 1.3}.get(name, 1.0)
+        taken.append((x, y, {1.5: 0.8, 1.3: 0.7}.get(big, 0.45)))
+        spots.append((name, x, y, 0.0, -7 * x + rng.uniform(-8, 8), big, clip, t))
+    for _ in range(4000):                  # and the rest
+        y = 4.2 + 9.2 * rng.random() ** 0.85
+        x = rng.uniform(-4.6, 4.6)
+        name = rng.choices(("Scrapper", "Trooper", "Gunbot", "Hazmat", "Gunner", "Crusher", "Mech"), (7, 6, 2, 2, 3, 1, 1))[0]
         big = {"Scrapper": 1.15, "Crusher": 1.5, "Mech": 1.3}.get(name, 1.0)
         need = {1.5: 0.75, 1.3: 0.65}.get(big, 0.42)
         if any(math.hypot(x - a, y - b) < need + c for a, b, c in taken):
             continue
         taken.append((x, y, need))
-        spots.append((name, x, y, 0.0, math.degrees(math.atan2(x, y)) * -0.6 + rng.uniform(-14, 14), big, rng.choice(("walk", "walk", "walk", "attack")), rng.random()))
-        if len(spots) == 92:
+        spots.append((name, x, y, 0.0, -4 * x + rng.uniform(-14, 14), big, rng.choice(("walk", "walk", "walk", "attack")), rng.random()))
+        if len(spots) == 84:
             break
-    for i in range(8):
-        a = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(0.2, 0.85) * r
-        spots.append(("Drone", hub.x + d * math.cos(a) * 1.2, rng.uniform(5, 12), max(1.6, hub.z + d * math.sin(a)), rng.uniform(-20, 20), 1.0, "fly", rng.random()))
-    crowd(spots, foes)
+    for x, y, z, yaw in ((-1.75, 5.0, 2.55, 14), (2.15, 6.5, 3.05, -16), (-3.1, 9.0, 4.3, 10), (1.0, 10.5, 4.6, -6), (3.6, 10.0, 2.6, -14)):
+        spots.append(("Drone", x, y, z, yaw, 1.0, "fly", rng.random()))
+    crowd(spots, wardrobe(side=RED, dim=0.30, glow=1.0))
     rc.deck(wet=0.85, seed=31, x=(-9, 9), y=(-9, 13))
-    haze(0.014, colour=(1.0, 0.76, 0.80), forward=0.55, low=(-9, -8, -0.4), high=(9, 15, 10))
-    lamp(hub - Vector((0, 0.8, 0)), hub - Vector((0, 10, 2.6)), r * 1.7, 5200, (1.0, 0.09, 0.10), haze=True)
-    glint(core.spot("CoreSpin", (0, 0, 45)), 240, (0.10, 0.68, 1.0), 0.16)
-    lamp((-3.0, -4.6, 4.4), (0, 0, 0.6), 2.0, 190, (0.42, 0.60, 1.0))
-    lamp((3.4, -3.0, 2.2), (0, 0, 0.7), 1.0, 90, (0.10, 0.62, 1.0))
-    embers((-3.2, -2.6, 0.1), (3.2, 8.0, 4.6), 90, seed=9, size=0.012)
+    haze(0.0035, colour=(1.0, 0.70, 0.70), forward=0.55, low=(-9, -8, -0.4), high=(9, 15, 10))
+    lamp(hub - Vector((0, 0.8, 0)), hub - Vector((0, 10, 2.6)), r * 1.7, 5200, (1.0, 0.13, 0.07), haze=True)
+    glint(core.spot("CoreSpin", (0, 0, 45)), 420, (0.10, 0.68, 1.0), 0.16)
+    glint((0.0, -1.35, 0.30), 9, (0.10, 0.62, 1.0), 0.25)
+    lamp((-3.0, -4.6, 4.4), (0, 0, 0.6), 2.0, 70, (0.36, 0.56, 1.0), floor=False)
+    for m in (-1, 1):                      # rims: the gate's light, round its edges
+        lamp((3.4 * m, 4.4, 3.4), (0, 0, 1.0), 0.8, 190, (1.0, 0.14, 0.07), tall=2.0, floor=False)
+    embers((-3.2, -2.6, 0.1), (3.2, 8.0, 4.6), 46, seed=9, size=0.008)
     eye = Vector((0.0, -7.4, 0.95))
     Lens(eye, eye + Vector((0, 10, 0.0)), 38).focus((0, 0, 0.9), 0.9)
 
 
 def lab(v):
-    """Hold still, this may tickle."""
-    rc.set_air(stops=((0.0, (0.004, 0.004, 0.008)), (0.45, (0.012, 0.013, 0.026)), (1.0, (0.006, 0.006, 0.014))), density=0.06, start=5.0, fill=(0.10, 0.12, 0.22), light=0.10)
+    """Hold on, this may tickle."""
+    rc.set_air(stops=((0.0, (0.003, 0.003, 0.006)), (0.42, (0.008, 0.010, 0.020)), (0.72, (0.012, 0.014, 0.028)), (1.0, (0.004, 0.005, 0.012))),
+               glows=((0.84, 0.90, 0.42, 0.30, (0.115, 0.060, 0.020), 0.5), (0.24, 0.60, 0.34, 0.20, (0.006, 0.030, 0.070), 0.5)), density=0.055, start=4.6, seed=8.0, fill=(0.10, 0.12, 0.22), light=0.10)
 
-    def strung(b, p):
+    def clinging(b, p):
         b.loose(p, arms=False)
-        p.move("root", z=0)
-        p.turn("Hips", pitch=5, roll=-5)
-        p.turn("Chest", pitch=-4, roll=3)
-        b.head(p, pitch=10, yaw=-34, roll=-12)
-        p.turn("ThighL", pitch=-16, roll=-8)
-        p.turn("ShinL", pitch=26)
-        p.turn("FootL", pitch=22)
-        b.free(p, "L", (15.5, -6.0, 15.5), thumb=(-0.2, -1, 0), bend=(1, 0.8, 0.2))
-        b.free(p, "R", (-17.0, -2.0, 17.0), thumb=(0.2, -1, 0), bend=(1, 0.8, 0.2))
-        b.eyes(p, 0.9)
-    also(robots_squad, "trooper_clips", strung=strung)
-    at, tilt = Vector((0.0, 0.0, 1.30)), dict(yaw=12, pitch=0, roll=4)
-    gone = ("ArmR", "ForearmR", "HandR", "PadR", "ThighR", "ShinR", "FootR", "Gun")
-    body = Actor("Trooper", at, clip="strung", skip=gone, pivot=(0, 0, 22), **tilt)
-    Actor("Trooper", at + Vector((-0.36, 0.0, 0.05)), clip="strung", skip=only("Trooper", "ArmR", "ForearmR", "HandR", "PadR"), pivot=(0, 0, 22), yaw=12, roll=12)
-    Actor("Trooper", at + Vector((-0.10, 0.02, -0.34)), clip="strung", skip=only("Trooper", "ThighR", "ShinR", "FootR"), pivot=(0, 0, 22), yaw=20, roll=2)
+        p.turn("Chest", pitch=2, roll=4, yaw=-4)
+        b.head(p, pitch=15, yaw=-14, roll=-9)
+        for side, m in (("L", 1), ("R", -1)):
+            b.free(p, side, (21.6 * m, -5.4, 42.0), thumb=(0, 0.15, 1), bend=(1, -0.2, -0.5))
+        b.eyes(p, 1.10)
 
-    # What holds it: claws on cables.
-    steel = wardrobe(side=(1.0, 0.42, 0.06), glow=0.5)
-    for x, y, z, roll in ((0.30, 0.05, 2.10, -8), (-0.74, 0.02, 2.02, 6)):
-        Actor("ClimbHook", (x, y, z), yaw=20, pitch=180, roll=roll, size=2.6, look=steel)
-        s = Shape(1)
-        s.tube([(0, 0, 0), (0, 0, 120)], 0.9, "rubber", sides=8, smooth=1)
-        put(mesh_of(s, steel, 1), (x, y, z - 0.03), roll=-roll * 0.3)
+    def waiting(b, p):
+        b.foot(p, "L", x=1.6, y=-2.6, yaw=10)
+        b.foot(p, "R", x=-1.0, y=0.6, yaw=-6)
+        p.move("Hips", x=-1.0, z=-0.8)
+        p.turn("Hips", yaw=-8, roll=-4)
+    also(robots_squad, "trooper_clips", clinging=clinging, waiting=waiting)
+    below = [t for t in rc.load("Trooper")[0] if t[:4] in ("Hips", "Thig", "Shin", "Foot")]
+    gap = 0.34
+    top = Actor("Trooper", (0.0, 0.0, gap), yaw=10, clip="clinging", skip=[*below, "Gun"], glow=1.15)
+    legs = Actor("Trooper", (0.0, 0.0, 0.0), yaw=-4, clip="waiting", skip=only("Trooper", *below))
+    upper, lower = top.matrix @ top.pose.world("Chest"), legs.matrix @ legs.pose.world("Hips")
+
+    # Where it comes apart: a plug above, a socket below, what still runs between them.
+    gear = wardrobe(side=(1.0, 0.42, 0.06), glow=0.6)
+    s = Shape(1)
+    s.lathe([(0, 24.6), (6.6, 24.6), (6.6, 23.0), (5.6, 22.2), (3.8, 21.9), (3.8, 20.6), (3.0, 20.0), (0, 20.0)][::-1], 24, "steel", bevel=0)
+    for _ in s.around(8, start=22):
+        with s.at(4.9, 0, 21.0):
+            s.prism(8, 0.62, 1.6, "copper", bevel=0)
+    link("Plug", mesh_of(s, gear, 2, "Plug"), upper)
     s = Shape(2)
-    for k in range(5):
-        s.tube([(0, 0, 0), (-3 - k, 1.0 * k - 2, -1 - k), (-7, 2 - k, -3.5 + 1.2 * k), (-12, 0.6 * k - 1, 0.5 * k)], 0.45, ("copper", "rubber", "accent", "hazard", "dark")[k], sides=8, smooth=5)
-    put(mesh_of(s, steel, 1), body.spot("ArmR") + Vector((0.08, 0, 0)), yaw=12)
+    s.lathe([(0, 21.0), (6.6, 21.0), (6.8, 22.4), (6.8, 23.6), (5.8, 24.1), (5.0, 23.4), (0, 23.4)], 24, "steel", bevel=0)
+    with s.at(z=23.2):
+        s.lathe([(2.3, 0), (2.3, 3.4), (1.5, 3.6), (1.5, 6.4), (0.9, 6.9), (0, 6.9)], 16, ["dark", "dark", "steel", "steel", "copper", "copper"], bevel=0)
+    link("Socket", mesh_of(s, gear, 2, "Socket"), lower)
+    s, rng = Shape(3), random.Random(12)
+    for k, paint in enumerate(("copper", "rubber", "accent", "hazard", "dark", "copper", "rubber")):
+        a = math.radians(20 + 360 / 7 * k)
+        p, q = upper @ Vector((4.4 * math.cos(a), 0.3 + 4.4 * math.sin(a), 21.6)), lower @ Vector((4.0 * math.cos(a + 0.5), 0.3 + 4.0 * math.sin(a + 0.5), 23.8))
+        out = Vector((math.cos(a + 0.25), math.sin(a + 0.25), 0)) * K * rng.uniform(3.5, 8.0)
+        s.tube([v / K for v in (p, p.lerp(q, 0.25) + out * 0.7, p.lerp(q, 0.62) + out, q + Vector((0, 0, 0.02)))], rng.uniform(0.40, 0.62), paint, sides=8, smooth=6)
+    put(mesh_of(s, gear, 2, "Wires"))
 
-    # A rack of others who came before, and the lamp.
-    rack = wardrobe(dim=0.35, glow=0.0)
-    for i, (name, bones, x) in enumerate((("Scrapper", ("Chest", "Jaw"), -1.55), ("Gunbot", ("Head", "Eye", "LidT", "LidB"), -0.75), ("Hazmat", ("Head", "Eyes"), 0.85), ("Gunner", ("Head",), 1.55))):
-        parts, bones_, _, box = rc.load(name, 2)
-        mid = bones_.pivot[bones[0]]
-        Actor(name, (x, 2.5, 1.62 + 0.06 * (i % 2)), yaw=(-1) ** i * 18, pitch=10, size=1.0, pivot=tuple(mid), skip=only(name, *bones, cuts=2), look=rack, cuts=2)
+    # The claw it hangs from, and holds on to.
     s = Shape(4)
-    s.bar((-150, 125, 104), (150, 125, 104), 5, 5, "grey", bevel=0.8, foot=True)
-    for x in (-78, -38, 42, 78):
-        s.bar((x, 125, 104), (x, 125, 92), 2, 2, "steel", up=(0, 1, 0), bevel=0.3, foot=True)
-    put(mesh_of(s, rack))
+    with s.at(0, 1.5, 62.0):
+        s.lathe([(0, -3.0), (4.6, -3.0), (6.6, -1.0), (6.6, 3.4), (5.4, 4.6), (3.4, 5.2), (3.4, 9.0), (2.4, 9.6), (2.4, 90), (0, 90)], 20, ["dark", "steel", "hazard", "hazard", "dark", "dark", "steel", "steel", "steel"], bevel=0)
+    for m in (1, -1):
+        with s.at(0, 1.5, 62.0, scale=(m, 1, 1)), s.frame((1, 0, 0), (0, 0, 1), (0, -1, 0)):
+            own_props.talon(s, [(3.0, 1.0, 5.0, 7.0), (11.5, 1.6, 6.2, 8.0), (20.0, -4.6, 6.4, 8.4), (24.0, -14.0, 5.8, 8.0), (23.4, -24.0, 5.0, 7.0), (19.4, -32.0, 3.8, 5.4), (14.6, -36.4, 1.0, 1.6)], "dark")
+            own_props.talon(s, [(12.4, 3.2, 6.4, 6.0), (21.0, -3.4, 6.6, 6.4), (25.4, -13.4, 5.6, 6.0)], "hazard")
+        with s.at(0, 1.5, 62.0, scale=(m, 1, 1)):
+            s.tube([(4.6, -5.0, 6.4), (18.0, -5.0, -1.2)], 1.5, "dark", sides=12, smooth=1)
+            s.tube([(12.0, -5.0, 2.2), (21.6, -5.0, -3.2)], 0.9, "steel", sides=12, smooth=1)
+            for x, z in ((4.6, 6.4), (21.4, -3.6)):
+                with s.at(x, -3.4, z), s.frame(*model_kit.FRONT):
+                    s.prism(16, 2.1, 3.4, "steel", bevel=0.4)
+    link("Claw", mesh_of(s, gear, 3, "Claw"), upper)
+
+    # The welder, busy.
+    arc = (upper @ Vector((0, 0, 20.0))).lerp(lower @ Vector((0, 0, 30.0)), 0.5) + Vector((-0.07, -0.12, 0.0))
     s = Shape(5)
-    s.lathe([(6, 10), (7, 9), (8, 4), (19, -4), (20, -6), (19.4, -6), (7.4, 3.0), (0, 3.4)], 28, ["dark", "hazard", "hazard", "hazard", "steel", "hull", "hull"], bevel=0.4)
-    s.tube([(0, 0, 9), (0, 0, 120)], 1.0, "rubber", sides=8, smooth=1)
-    with s.at(z=-3.0):
-        s.pod(4.4, 4.4, 4.4, "light", n=16, rings=8)
-    lamp_at = Vector((0.34, -0.10, 2.26))
-    put(mesh_of(s, wardrobe(side=(1.0, 0.72, 0.40), glow=2.0), 3), lamp_at, roll=8)
-    rc.deck(wet=0.35, seed=8, x=(-5, 5), y=(-4, 6))
-    haze(0.030, colour=(0.95, 0.92, 0.88), forward=0.3, low=(-4, -3, -0.2), high=(4, 5, 5))
-    d = lamp(lamp_at + Vector((0, 0, -0.10)), at + Vector((-0.05, 0.0, -0.6)), 0.36, 210, (1.0, 0.76, 0.50), haze=True)
-    d.data.shape, d.data.spread = "DISK", math.radians(100)
-    lamp((-2.2, 1.4, 1.8), (0, 0, 1.3), 0.5, 60, (0.16, 0.52, 1.0), tall=2.0)
-    lamp((2.2, 1.2, 1.2), (0, 0, 1.2), 0.5, 26, (0.55, 0.22, 1.0), tall=2.0)
-    lamp((-1.4, -3.0, 1.0), (0, 0, 1.2), 1.4, 8, (0.62, 0.72, 1.0))
-    torch = body.spot("ArmR") + Vector((-0.10, -0.12, 0.02))
+    base, elbow, wrist, tip = (v / K for v in (Vector((-1.30, 0.30, 0.10)), Vector((-0.66, 0.02, 0.86)), Vector((-0.36, -0.10, 0.72)), arc + Vector((-0.012, -0.006, 0.006))))
+    s.bar(base, elbow, 9.0, 8.0, "hazard", up=(0, -1, 0.2), sink=4.0, bevel=1.2, foot=True)
+    s.bar(elbow, wrist, 6.6, 6.4, "hazard", up=(0, -1, 0.2), sink=3.2, bevel=1.0, foot=True)
+    for at, r in ((elbow, 6.4), (wrist, 4.2)):
+        with s.at(at.x, at.y + 1.4 * r / 2, at.z), s.frame(*model_kit.FRONT):
+            s.lathe([(0, 0), (r, 0), (r, 1.7 * r), (r * 0.7, 1.9 * r), (r * 0.62, 1.7 * r), (0, 1.7 * r)], 20, ["dark", "dark", "steel", "steel", "dark"], bevel=0)
+    with robots_squad.limb(s, tip, wrist, (0, 0, 1)) as l:
+        s.lathe([(0.0, 0.2), (0.55, 0), (1.0, 3.6), (1.9, 4.2), (1.9, 9.6), (2.5, 10.0), (2.5, l), (0, l)], 16, ["copper", "copper", "copper", "dark", "dark", "hazard", "dark"], bevel=0)
+    s.tube([wrist + Vector((-4, 0, 5)), wrist.lerp(elbow, 0.5) + Vector((2, 0, 9)), elbow + Vector((2, -1, 9)), elbow + Vector((-9, 0, 3)), base.lerp(elbow, 0.4) + Vector((-8, 0, 4))], 1.1, "rubber", sides=10, smooth=6)
+    put(mesh_of(s, gear, 3, "Welder"))
+    ball(arc, 0.036, soft("Arc", (0.75, 0.90, 1.0), 300.0, 1.2))
+    ball(arc, 0.20, soft("Halo", (0.16, 0.48, 1.0), 1.6, 3.0))
+    glint(arc, 26, (0.50, 0.75, 1.0), 0.03)
+    sparks(arc, (-0.10, -0.45, 0.10), 85, 90, 1.7, seed=5, age=(0.03, 0.60), trail=0.045, width=0.0030)
+
+    # Those who came before, on their shelf, and the lamp.
+    rack = wardrobe(dim=0.40, glow=0.0)
+    for i, (name, bones, x) in enumerate((("Scrapper", ("Chest", "Jaw"), -1.12), ("Gunbot", ("Head", "Eye", "LidT", "LidB"), -0.46), ("Hazmat", ("Head", "Eyes"), 0.42), ("Gunner", ("Head",), 1.02))):
+        mid = rc.load(name, 2)[1].pivot[bones[0]]
+        Actor(name, (x, 2.6, 1.36 + 0.04 * (i % 2)), yaw=(-1) ** i * 20, pitch=8, pivot=tuple(mid), skip=only(name, *bones, cuts=2), look=rack, cuts=2)
     s = Shape(6)
-    s.lathe([(0.0, 0), (0.7, 0.4), (1.1, 5), (2.1, 6), (2.1, 14), (2.6, 14.6), (2.6, 24), (1.6, 25), (1.6, 60)], 14, ["steel", "steel", "copper", "dark", "dark", "hazard", "dark", "dark"], bevel=0.3)
-    put(mesh_of(s, steel, 3), torch + Vector((-0.02, -0.02, 0.01)), pitch=36, roll=-52)
-    ball(torch, 0.050, soft("Arc", (0.72, 0.88, 1.0), 260.0, 1.2))
-    ball(torch, 0.30, soft("Halo", (0.20, 0.52, 1.0), 2.4, 2.6))
-    glint(torch, 20, (0.55, 0.78, 1.0), 0.03)
-    sparks(torch, (-0.15, -0.35, 0.25), 80, 130, 1.5, seed=5, age=(0.03, 0.85), trail=0.04, width=0.0042)
-    eye = Vector((0.0, -2.75, 1.0))
-    Lens(eye, eye + Vector((0, 10, 0.55)), 45).focus(body.spot("Head", (0, -8, 42)), 0.8)
+    s.bar((-150, 130, 62), (150, 130, 62), 16, 3.4, "grey", bevel=0.8, foot=True)
+    for x in (-84, -28, 28, 84):
+        s.bar((x, 137, 0), (x, 137, 120), 4, 4, "dark", up=(0, 1, 0), bevel=0.5, foot=True)
+    put(mesh_of(s, rack, 1, "Shelf"))
+    s = Shape(7)
+    s.lathe([(6, 10), (7, 9), (8, 4), (19, -4), (20, -6), (19.4, -6), (7.4, 3.0), (0, 3.4)], 32, ["dark", "hazard", "hazard", "hazard", "steel", "hull", "hull"], bevel=0.4)
+    s.tube([(0, 0, 9), (0, 0, 160)], 1.0, "rubber", sides=8, smooth=1)
+    with s.at(z=-3.0):
+        s.pod(4.4, 4.4, 4.4, "light", n=16, rings=8, bevel=0)
+    bulb = Vector((0.70, 0.62, 1.48))
+    put(mesh_of(s, wardrobe(side=(1.0, 0.62, 0.28), glow=1.0), 2, "Shade"), bulb, roll=12, size=0.52)
+    rc.deck(wet=0.45, seed=8, x=(-5, 5), y=(-4, 6))
+    haze(0.030, colour=(0.95, 0.92, 0.88), forward=0.3, low=(-4, -2.5, -0.2), high=(4, 5, 5))
+    o = lamp(bulb + Vector((0, 0, -0.06)), (0.0, 0.0, 0.55), 0.18, 150, (1.0, 0.70, 0.40), haze=True)
+    o.data.spread = math.radians(105)
+    lamp((-1.5, -2.6, 2.3), (0, 0, 0.9), 1.2, 34, (0.74, 0.82, 1.0), floor=False)          # so its face can be read
+    lamp((-1.6, 1.6, 1.7), (0, 0, 0.8), 0.5, 60, (0.14, 0.50, 1.0), tall=1.8, floor=False)
+    lamp((1.7, 1.3, 0.9), (0, 0, 0.7), 0.5, 40, (1.0, 0.42, 0.14), tall=1.8, floor=False)
+    eye = Vector((0.0, -4.2, 0.80))
+    lens = Lens(eye, eye + Vector((0, 10, 0)), 50)
+    lens.wide = POSTER[0] / POSTER[1]
+    lens.frame([top, legs], 0.355, 0.845, 0.515).focus(top.spot("Head", (0, -8, 42)), 0.9)
 
 
 # MARK: Stages
@@ -810,7 +857,7 @@ def heights(v):
     def on(t, side=0.0):
         return a + way * (t * 57 * n * K) + Vector((-way.y, way.x, 0)) * side + Vector((0, 0, 0.021))
     chest = seen(0.755, 0.425, 5.2)
-    for name, t, side, turn, moment, shots in (("Gunner", 0.236, -0.10, 42, 0.02, ((0.16, 0.27), (0.44, 0.56), (0.74, 0.86))), ("Trooper", 0.150, 0.14, 36, 0.50, ((0.10, 0.20), (0.50, 0.62)))):
+    for name, t, side, turn, moment, shots in (("Gunner", 0.236, -0.10, 42, 0.02, ((0.16, 0.27), (0.44, 0.56), (0.74, 0.86))), ("Trooper", 0.150, 0.14, 36, 0.50, ((0.27, 0.37), (0.62, 0.74)))):
         one = Actor(name, on(t, side), yaw=turn, clip="attack", t=moment, cuts=3, look=ours)
         end = muzzle(one, "Barrels" if name == "Gunner" else "Gun")
         aim, path = (end - one.spot("Gun")).normalized(), chest - end
@@ -903,6 +950,8 @@ def hall(across, glows=(), clear=behind, ribs=5200, spit=260):
     s.bar((0, 0, 0), (0, 0, 240), 30, 44, "dark", up=(0, 1, 0), sink=22, bevel=3.0, foot=True)
     s.bar((0, 0, 232), (0, -80, 420), 28, 40, "dark", up=(0, 1, 0.4), sink=20, bevel=3.0, foot=True)
     s.bar((0, -76, 414), (0, -260, 560), 26, 36, "dark", up=(0, 1, 1), sink=18, bevel=3.0, foot=True)
+    for f in s.bm.faces:
+        f[s.wear] = 0.0
     rib = mesh_of(s, wardrobe(side=RED, dim=0.8, glow=0.8), 1, "Rib")
     row = []
     for k in range(-5, 6):
@@ -953,10 +1002,10 @@ def core(v):
     """The shaft from its rim. Whoever stands on the spot stands in its light; the court waits in two ranks, all eyes on you."""
     pit, centre = hall(0.740, glows=((0.740, 0.66, 0.135, 0.34, (0.46, 0.100, 0.014), 0.40), (0.740, 0.50, 0.34, 0.060, (0.46, 0.100, 0.012), 0.35)), ribs=1500, spit=130)
     rng, rank = random.Random(4), []
-    for k, (left, right) in enumerate((("Scrapper", "Crusher"), ("Trooper", "Trooper"), ("Gunner", "Hazmat"), ("Trooper", "Trooper"), ("Trooper", "Gunbot"))):
+    for k, (left, right) in enumerate((("Scrapper", "Trooper"), ("Trooper", "Scrapper"), ("Gunner", "Trooper"), ("Mech", "Crusher"))):
         for side, name in ((-1, left), (1, right)):
-            far = 12.6 + 1.9 * k + (0.9 if name == "Crusher" else 0)
-            rank.append((name, 0.740 + side * 2.92 / far, far, {"Scrapper": 1.15, "Crusher": 1.5}.get(name, 1.0), rng.random()))
+            far = 12.6 + 2.1 * k
+            rank.append((name, 0.740 + side * 3.0 / far, far, {"Scrapper": 1.15, "Mech": 1.4, "Crusher": 1.6}.get(name, 1.0), rng.random()))
     them = court(rank, embered(dim=0.10), Vector((0.95, 5.0, 0.55)))
     for x in (-4.0, 7.0):
         only_on(lamp((x, 24, 5.0), (1.6, 15.5, 0.7), 1.0, 1100, (1.0, 0.16, 0.04), tall=3.0), *them)
@@ -1023,11 +1072,11 @@ def near_docks():
     """A crate somebody left there, and what was plugged into it."""
     rc.set_air(fill=(0.10, 0.26, 0.32), light=0.10)
     dark = wardrobe(dim=0.30, wet=0.4, glow=0.0)
-    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.40, wet=0.4, glow=0.15)), 0.884, 0.600)
+    tucked(Actor("SupplyCrate", (0.62, 1.15, 0.0), yaw=-28, size=0.74, look=wardrobe(dim=0.55, wet=0.5, glow=0.25)), 0.884, 0.600)
     cables([([(1.02, 0.300, 1.1), (0.972, 0.420, 1.1), (0.950, 0.520, 1.08), (0.944, 0.600, 1.08), (0.965, 0.650, 1.12)], 0.36), ([(1.02, 0.215, 1.1), (0.985, 0.330, 1.1), (0.976, 0.500, 1.1), (1.02, 0.660, 1.1)], 0.26)], dark)
     post(0.003, 1.0, 1.5, dark)
-    lamp((-0.6, 5.5, 1.9), (0.5, 1.1, 0.25), 0.5, 120, SODIUM)
-    lamp((0.2, 0.2, 1.6), (0.5, 1.1, 0.2), 0.6, 2.0, (0.20, 0.70, 0.85))
+    lamp((-1.2, 2.6, 1.3), (0.5, 1.1, 0.30), 0.5, 60, SODIUM)
+    lamp((0.0, 0.1, 1.3), (0.5, 1.1, 0.25), 0.6, 7.0, (0.24, 0.66, 0.80))
 
 
 def near_heights():
@@ -1045,7 +1094,7 @@ def near_core():
     """The last one of ours who came this far."""
     rc.set_air(fill=(0.40, 0.14, 0.10), light=0.05)
     dark = wardrobe(dim=0.26, glow=0.0)
-    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-30, pitch=-12, roll=64, size=0.42, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.05)), 0.888, 0.590)
+    tucked(Actor("Trooper", (0.6, 1.2, 0.2), yaw=-30, pitch=-12, roll=64, size=0.42, skip=only("Trooper", "Head", "Eyes"), pivot=(0, 0, 41), look=wardrobe(dim=0.42, glow=0.018)), 0.888, 0.590)
     cables([([(0.980, -0.02, 1.1), (0.974, 0.160, 1.1), (0.982, 0.300, 1.1), (0.970, 0.400, 1.1), (0.978, 0.440, 1.1)], 0.34), ([(0.998, -0.02, 1.15), (0.988, 0.240, 1.15), (0.994, 0.460, 1.15), (0.982, 0.540, 1.15)], 0.24)], dark)
     post(0.003, 1.0, 1.5, dark)
     lamp((-0.5, 5.0, 0.35), (0.5, 1.2, 0.25), 0.6, 130, (1.0, 0.42, 0.10))
@@ -1177,16 +1226,20 @@ def grin():
     square_lens().frame([face], 0.123, 0.905, 0.494)
 
 
-def splinters():
-    """The front layer: two sparks from its saw, off the face and off the edge."""
+def loose():
+    """The front layer: it has a screw loose. Two, in fact."""
     studio()
+    s = Shape(8)
+    with s.at(z=1.0):
+        s.prism(6, 4.9, 3.6, "hazard", bevel=0.7)
+        with s.at(z=3.5):
+            s.lathe([(3.7, 0), (3.7, 0.3), (2.9, 0.7), (0, 0.7)], 24, "hazard", bevel=0)
+    s.lathe([(0, -0.1), (5.7, -0.1), (5.9, 0.2), (5.9, 0.9), (5.5, 1.2)], 24, "steel", bevel=0)
+    s.lathe([(2.5, 0)] + [(r, -0.45 - 1.5 * i - z) for i in range(7) for r, z in ((2.0, 0.0), (2.7, 0.55), (2.7, 0.85), (2.0, 1.35))][:-1] + [(1.4, -11.6), (0, -11.6)], 24, "steel", bevel=0)
+    me = mesh_of(s, wardrobe(), 3, "Screw")
     lens = square_lens()
-    for name, wide, k, look in (("Glow", 1.0, 0.86, hot(((0.9, 0.05, 0.0), (1.0, 0.20, 0.01), (1.0, 0.36, 0.04)), 1.5, "Edge")), ("Heart", 0.50, 1.0, hot(((1.0, 0.30, 0.04), (1.0, 0.50, 0.12), (1.0, 0.80, 0.42)), 5.0, "Heart"))):
-        items = []
-        for x, y, dx, dy, w in ((0.800, 0.200, 0.066, 0.050, 0.0150), (0.176, 0.760, -0.036, 0.040, 0.0100)):
-            far = 0.80 - 0.02 * (name == "Heart")
-            items.append(([lens.point(x + dx * q * (0.6 + 0.4 * wide), y + dy * q * (0.6 + 0.4 * wide), far) for q in [i / 6 - 1 for i in range(13)]], w * wide, k))
-        rc.ribbons(name, items, look)
+    for x, y, pitch, roll, yaw, size in ((0.768, 0.232, 38, 128, 0, 0.27), (0.222, 0.782, 30, -38, 0, 0.17)):
+        put(me, lens.point(x, y, 0.80), yaw=yaw, pitch=pitch, roll=roll, size=size)
 
 
 def glow_back(n):
@@ -1235,7 +1288,7 @@ def over(low, high):
 def icon(folder, shot):
     n, small, samples = {"draft": (512, 1, 32), "half": (1024, 1, 48)}.get(shot, (2048, 2, 160))
     layers = {}
-    for name, build in (("middle", grin), ("front", splinters)):
+    for name, build in (("middle", grin), ("front", loose)):
         fresh((1024, 1024))
         bpy.context.scene["cutout"] = True
         build()

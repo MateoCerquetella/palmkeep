@@ -195,7 +195,7 @@ struct MenuBar: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     if ready > 0 {
-                        Text("\(ready)").font(Look.digits(12)).foregroundStyle(Menu.ink)
+                        Text("\(ready)").font(Look.digits(14)).foregroundStyle(Menu.ink)
                             .frame(width: 22, height: 20)
                             .background { Look.gold.clipShape(Cut(corner: 5)) }
                             .offset(x: 2, y: 6)
@@ -219,12 +219,12 @@ struct Wallet: View {
         HStack(spacing: 24) {
             HStack(spacing: 8) {
                 Image(systemName: "star.fill").foregroundStyle(Look.gold)
-                Text("\(progress.totalStars)").font(Look.digits(18)).foregroundStyle(.white)
+                Text("\(progress.totalStars)").font(Look.digits(21)).foregroundStyle(.white)
                 Text("/ \(Campaign.levels.count * 3)").font(Look.font(16)).foregroundStyle(Menu.soft)
             }
             HStack(spacing: 8) {
                 ScrapIcon()
-                Text("\(progress.scrap)").font(Look.digits(18)).foregroundStyle(.white)
+                Text("\(progress.scrap)").font(Look.digits(21)).foregroundStyle(.white)
                     .contentTransition(.numericText())
                     .animation(.easeOut(duration: 0.5), value: progress.scrap)
             }

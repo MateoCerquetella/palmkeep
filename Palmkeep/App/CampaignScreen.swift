@@ -135,46 +135,45 @@ private struct MissionText: View {
                     .padding(.top, 10)
                 facts.padding(.top, 22)
             }
-            .frame(width: 600, alignment: .leading)
+            .frame(width: 720, alignment: .leading)
             .id(level.id)
             .transition(.asymmetric(insertion: .offset(x: 26).combined(with: .opacity), removal: .opacity))
             controls.padding(.top, 28)
         }
     }
 
+    /// Who, what for and what you get. Always as tall as a tile, so FIGHT stays where it is from mission to mission.
     private var facts: some View {
-        HStack(alignment: .top, spacing: 40) {
+        let prize = level.unlocks.flatMap { game.progress.unlocked.contains($0) ? nil : $0 }
+        return HStack(alignment: .top, spacing: 40) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("You're up against").font(Look.font(15)).foregroundStyle(Menu.soft)
-                HStack(spacing: 8) {
-                    ForEach(level.enemyDeck) { EnemyChip(card: $0) }
-                    if level.isBoss && !level.enemyDeck.contains(.titan) { EnemyChip(card: .titan) }
-                }
+                FoeRow(level: level, room: prize == nil ? 510 : 370)
             }
             VStack(alignment: .leading, spacing: 8) {
-                let done = game.progress.challenges.contains(level.id)
-                Text("Bonus").font(Look.font(15)).foregroundStyle(Menu.soft)
-                Text(level.challenge.text).font(Look.font(18, .semibold)).foregroundStyle(.white)
-                HStack(spacing: 6) {
-                    if done {
-                        Image(systemName: "checkmark")
-                        Text("Done")
+                HStack(spacing: 8) {
+                    Text("Bonus").foregroundStyle(Menu.soft)
+                    if game.progress.challenges.contains(level.id) {
+                        Image(systemName: "checkmark").foregroundStyle(Look.gold).accessibilityLabel("Done")
                     } else {
                         ScrapIcon()
-                        Text("+\(Challenge.reward)").accessibilityLabel("\(Challenge.reward) scrap")
+                        Text("+\(Challenge.reward)").foregroundStyle(Menu.scrap).accessibilityLabel("\(Challenge.reward) scrap")
                     }
                 }
-                .font(Look.font(16, .semibold))
-                .foregroundStyle(done ? Look.gold : Menu.scrap)
+                .font(Look.font(15))
+                Text(level.challenge.text).font(Look.font(18, .semibold)).foregroundStyle(.white).lineLimit(2).frame(width: 160, alignment: .leading)
             }
-            if let card = level.unlocks, !game.progress.unlocked.contains(card) {
+            if let prize {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Win and get").font(Look.font(15)).foregroundStyle(Menu.soft)
-                    Text(card.title()).font(Look.font(18, .semibold)).foregroundStyle(Look.rarity(card))
+                    HStack(spacing: 10) {
+                        Picture(name: "card-" + prize.rawValue).frame(width: 43, height: 60).clipShape(Cut(corner: 8))
+                        Text(prize.title()).font(Look.font(18, .semibold)).foregroundStyle(Look.rarity(prize))
+                    }
                 }
+                .fixedSize()
             }
         }
-        .fixedSize()
     }
 
     @ViewBuilder private var controls: some View {
@@ -260,7 +259,7 @@ private struct MissionTile: View {
         Button { pick(level.id) } label: {
             VStack(spacing: 8) {
                 if open {
-                    Text("\(level.id)").font(Look.digits(25)).foregroundStyle(picked ? Menu.ink : Color.white)
+                    Text("\(level.id)").font(Look.digits(28)).foregroundStyle(picked ? Menu.ink : Color.white)
                     Stars(count: stars, off: picked ? Color.black.opacity(0.18) : Color.white.opacity(0.2),
                           on: picked ? Color(red: 0.88, green: 0.58, blue: 0) : Look.gold)
                 } else {

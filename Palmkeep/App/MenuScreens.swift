@@ -89,7 +89,7 @@ struct FeatsScreen: View {
             QuietBackdrop()
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(done) OF \(Feat.allCases.count) DONE").font(Look.logo(32)).foregroundStyle(.white)
+                    Look.title("\(done) OF \(Feat.allCases.count) DONE", 32).foregroundStyle(.white)
                     Spacer()
                     Text("Each one pays scrap once, whatever you're playing").font(Look.font(17)).foregroundStyle(Menu.soft)
                 }

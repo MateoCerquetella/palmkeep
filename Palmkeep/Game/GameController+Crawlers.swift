@@ -45,6 +45,11 @@ extension Tuning {
     static let crawlerCost: Float = 2
 }
 
+extension Level {
+    /// Crawlers come after your hands from the third mission on.
+    var hasCrawlers: Bool { id >= 3 }
+}
+
 /// What makes a robot a crawler: what it's doing about your hands.
 @MainActor
 final class Crawler {
@@ -215,7 +220,7 @@ extension GameController {
     /// They come after hands, so only when the game can see yours; never in the tutorial or the first two levels.
     var crawlersCome: Bool {
         guard tracking.handTrackingAvailable, tutorialStep == nil else { return false }
-        return lab || siege != nil || gauntlet != nil || level.id >= 3
+        return lab || siege != nil || gauntlet != nil || level.hasCrawlers
     }
 
     func tickCrawlers() {

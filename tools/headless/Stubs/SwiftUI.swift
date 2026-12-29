@@ -322,6 +322,7 @@ extension View {
     public func alert(_ title: String, isPresented: Binding<Bool>, @ViewBuilder actions: () -> AnyView, @ViewBuilder message: () -> AnyView) -> AnyView { AnyView(self) }
     public func hoverEffect<C: HoverEffectContent>(isEnabled: Bool = true, body: @escaping @Sendable (EmptyHoverEffectContent, Bool, GeometryProxy) -> C) -> AnyView { AnyView(self) }
     public func saturation(_ s: Double) -> AnyView { AnyView(self) }
+    public func colorMultiply(_ c: Color) -> AnyView { AnyView(self) }
     public func opacity(_ o: Double) -> AnyView { AnyView(self) }
     public func persistentSystemOverlays(_ v: Visibility) -> AnyView { AnyView(self) }
     public func preferredSurroundingsEffect(_ e: SurroundingsEffect?) -> AnyView { AnyView(self) }

@@ -50,8 +50,8 @@ struct BriefView: View {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Look.cyan)
                 if level.isBoss { BossFlag(size: 15) }
             }
-            Text((game.siege == nil ? level.name : "Last Stand").uppercased())
-                .font(Look.logo(46)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
+            Look.title((game.siege == nil ? level.name : "Last Stand").uppercased(), 46)
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.top, 4)
             Text(game.lab ? level.brief : game.mapLayout.note)
                 .font(Look.font(21)).foregroundStyle(Color.white.opacity(0.86))
@@ -86,10 +86,7 @@ struct BriefView: View {
         let level = game.level, progress = game.progress
         return HStack(alignment: .top, spacing: 38) {
             Fact(title: "You're up against") {
-                HStack(spacing: 8) {
-                    ForEach(level.enemyDeck) { EnemyChip(card: $0, size: 56) }
-                    if level.isBoss && !level.enemyDeck.contains(.titan) { EnemyChip(card: .titan, size: 56) }
-                }
+                FoeRow(level: level, room: 400, powers: false)
             }
             if game.siege != nil {
                 Fact(title: "Your best") { Text(progress.siegeBest >= Siege.waves ? "All \(Siege.waves) waves" : waves(progress.siegeBest)) }
