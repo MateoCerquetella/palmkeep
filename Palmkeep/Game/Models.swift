@@ -255,17 +255,18 @@ enum Models {
         // Deploy zones, lit while you carry a card.
         let zone = Entity()
         zone.name = "deployZone"
-        let depth = Layout.deployBack - Layout.deployFront
-        add(zone, box(w - 0.004, 0.0006, depth), glow(Palette.cyan, opacity: 0.14),
-            at: SIMD3<Float>(0, 0.0016, (Layout.deployBack + Layout.deployFront) / 2))
+        // It fades out across the line you may not cross, and where a push zone takes over there they add up to one.
+        let fade: Float = 0.03
+        let front = Layout.deployFront - fade / 2
+        zone.addChild(patch(Palette.cyan, size: SIMD2<Float>(w, Layout.halfDepth - front), fade: fade, strength: 0.25,
+                            at: SIMD3<Float>(0, 0.0016, (Layout.halfDepth + front) / 2)))
         zone.isEnabled = false
         board.addChild(zone)
         for lane in [0, 2] {
             let push = Entity()
             push.name = "pushZone\(lane)"
-            let pd = Layout.deployFront - Layout.pushFront
-            add(push, box(0.11, 0.0006, pd), glow(Palette.cyan, opacity: 0.14),
-                at: SIMD3<Float>(Layout.lanes[lane], 0.0016, (Layout.deployFront + Layout.pushFront) / 2))
+            push.addChild(patch(Palette.cyan, size: SIMD2<Float>(0.11 + fade, Layout.deployFront - Layout.pushFront + fade), fade: fade,
+                                strength: 0.25, at: SIMD3<Float>(Layout.lanes[lane], 0.0016, (Layout.deployFront + Layout.pushFront) / 2)))
             push.isEnabled = false
             board.addChild(push)
         }
@@ -539,6 +540,25 @@ enum Models {
             add(root, Sprites.card(.glow, frame: 0), light, at: SIMD3<Float>(0, 0.0007, 0), scale: SIMD3<Float>(radius * 2, radius * 2, 1),
                 rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
         }
+        return root
+    }
+
+    /// Light lying on the deck, even in the middle and fading out over `fade` at its edges.
+    static func patch(_ color: UIColor, size: SIMD2<Float>, fade: Float, strength: Float, at p: SIMD3<Float>) -> Entity {
+        let root = Entity()
+        guard let light = Sprites.material(.glow, tint: color, step: Sprites.step(strength)) else { return root }
+        // Nine pieces of the glow's picture: its corners, its edges, and its brightest point stretched over the middle.
+        func cuts(_ length: Float) -> [Float] { [-length / 2, fade - length / 2, length / 2 - fade, length / 2] }
+        let picture: [Float] = [0, 0.5, 0.5, 1]
+        var d = MeshDescriptor(name: "patch")
+        d.positions = MeshBuffers.Positions(cuts(size.y).flatMap { z in cuts(size.x).map { SIMD3<Float>($0, 0, z) } })
+        d.normals = MeshBuffers.Normals(Array(repeating: SIMD3<Float>(0, 1, 0), count: 16))
+        d.textureCoordinates = MeshBuffers.TextureCoordinates(picture.flatMap { v in picture.map { SIMD2<Float>($0, v) } })
+        d.primitives = .triangles((0..<9).flatMap { k -> [UInt32] in
+            let a = UInt32(k / 3 * 4 + k % 3)
+            return [a, a + 4, a + 1, a + 1, a + 4, a + 5]
+        })
+        if let mesh = try? MeshResource.generate(from: [d]) { add(root, mesh, light, at: p) }
         return root
     }
 

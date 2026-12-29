@@ -76,10 +76,10 @@ class Mix:
         for k in range(2):
             ring = reverb_wet(self.wet[k], size=0.82 + 0.05 * k, decay=0.86, damp=0.35)
             out.append([a + b for a, b in zip(self.dry[k], ring)])
-        # Gentle glue, then to -1 dBFS, both sides alike.
+        # Gentle glue, then to -2 dBFS, both sides alike: the film's AAC adds up to 1 dB.
         out = [drive(mul(svf(c, 26, 0.707, "hp"), 0.62), 1.25) for c in out]
         top = max(max(abs(v) for v in c) for c in out)
-        out = [mul(c, 0.89 / top) for c in out]
+        out = [mul(c, 0.79 / top) for c in out]
         tail = seg([(0, 1), (LENGTH - 0.35, 1), (LENGTH, 0)], LENGTH)
         return [mul(c, tail) for c in out]
 
