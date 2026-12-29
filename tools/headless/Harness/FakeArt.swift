@@ -7,9 +7,6 @@ import simd
 /// including the axis conversion, without a USDZ loader.
 @MainActor
 enum FakeArt {
-    /// Rest pose of every joint, per asset, so snapshots can export how far each joint moved.
-    static var rest: [String: [String: (rotation: simd_quatf, position: SIMD3<Float>)]] = [:]
-
     static func install() {
         // The characters are skinned (tools/assets/own_robots.py): one mesh, one animation
         // timeline carrying every clip, which the game trims per ArtClips.
@@ -62,7 +59,6 @@ enum FakeArt {
                 * simd_quatf(angle: euler.y, axis: SIMD3(0, 1, 0))
                 * simd_quatf(angle: euler.x, axis: SIMD3(1, 0, 0))
             (parentName.flatMap { made[$0] } ?? top).addChild(joint)
-            rest[name, default: [:]][jointName] = (joint.orientation, joint.position)
             joint.addChild(mesh(jointName + "Mesh"))
             made[jointName] = joint
         }

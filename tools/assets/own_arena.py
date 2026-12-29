@@ -1064,7 +1064,8 @@ class Board:
 
     # The room it's in
 
-    def room(self, table="walnut"):
+    def room(self, table="walnut", lamps=0.0):
+        """lamps: how strong the board's own two are next to the room's light (1: about as strong)."""
         scene = self.scene
         w = bpy.data.worlds.new("Room")
         scene.world = w
@@ -1089,6 +1090,12 @@ class Board:
         lamp("Ceiling", (0.55, 0.75, 1.65), (0, 0, 0), (0.7, 0.7), 13, (1.0, 0.94, 0.86))
         lamp("Lamp", (1.45, 1.5, 0.62), (0, 0, 0.1), (0.24, 0.30), 6, (1.0, 0.74, 0.46))
         lamp("Behind", (0.6, -2.2, 1.3), (0, 0, 0), (1.8, 1.2), 9, (1.0, 0.97, 0.93))
+        for at, colour, lux in (((-0.7, -0.8, 1.2), (1, 0.93, 0.84), 1500), ((0.6, 1.2, 0.7), (0.66, 0.82, 1), 2600)) if lamps else ():
+            sun = bpy.data.lights.new("Sun", "SUN")  # the board's own (Models.lamps)
+            sun.energy, sun.color, sun.angle = lamps * lux / 2000, linear(colour), math.radians(1)
+            o = bpy.data.objects.new("Sun", sun)
+            o.rotation_euler = (-Vector(at)).to_track_quat("-Z", "Y").to_euler()
+            self.home.objects.link(o)
 
         m = bpy.data.materials.new("Table")
         m.use_nodes = True
@@ -1158,7 +1165,7 @@ def pictures(skins, tex, look):
             board.made = made
             board.lay()
             board.people([f for f in FIGHT if os.environ.get("CAST", "all") != "none"])
-            board.room(os.environ.get("TABLE", "walnut"))
+            board.room(os.environ.get("TABLE", "walnut"), float(os.environ.get("LAMPS", "0")))
             for view, w in shots:
                 if int(w) == width:
                     board.picture(os.path.join(look, f"{skin}-{view}-{width}.jpg"), view, size, samples)

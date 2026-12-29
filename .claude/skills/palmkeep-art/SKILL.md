@@ -1,84 +1,79 @@
 ---
 name: palmkeep-art
-description: Add or change a 3D model, character or animation in Palmkeep (visionOS). Use whenever a task touches Palmkeep/Resources/Models, tools/assets, Art.swift, Puppet clips or ArtClips.swift, or someone asks for a new unit, building, prop or animation. Keeps the art bar: our own models built in Blender or hand-made CC0 ones, never primitive placeholders.
+description: Add or change a 3D model, character, animation, arena, card picture, poster, explosion or the opening film in Palmkeep (visionOS). Use whenever a task touches Palmkeep/Resources/Models or Textures, tools/assets, Art.swift, Puppet clips or ArtClips.swift, or someone asks for a new unit, building, prop or picture. Everything is our own, built in Blender by a script; nothing is downloaded.
 ---
 
 # Palmkeep art
 
-The bar: every visible model looks hand-made, up close. There are two sources:
+Everything you see is ours, built by a Python script in `tools/assets` and rebuilt by running it again. No packs, no
+downloaded meshes, no picture made by hand. Only the music and the typefaces are other people's (CREDITS.md).
 
-- **Ours**, modelled in Blender: both cores, both gun towers and their wreck, both gunships, the turret, the
-  rocks and their bin, the arm gauntlet, the hatch rims, the supply crate. The player wants more of these. Take
-  this road for buildings, vehicles, props and gear.
-- **CC0 packs**: Quaternius (cyberpunk robots, street punks with sci-fi guns, the Toon Shooter hazmat,
-  sci-fi and cyberpunk street props, from poly.pizza), Kenney's City Kit towers (the skyline)
-  and Space Kit speeder, plus a few KayKit pieces. Take this road for characters: they need a rig and ten clips.
+## Which script makes what
 
-The look is cyberpunk: no medieval or skeleton art. Bare primitives, in Blender or Swift, are only
-acceptable for effects (puffs, rings, text) and tiny props with no better match (the kite).
+| Script | Makes |
+|---|---|
+| `own_models.py` | Rocks, crate; and runs `own_buildings`, `own_ships`, `own_props`, `own_city`, `own_depths` by name. Saves `palmkeep_models.blend` |
+| `own_robots.py` | The robots: `robots_swarm` (Scrapper, Gunbot, Crawler, Drone), `robots_squad` (Trooper, Hazmat, Gunner), `robots_heavy` (Overlord, Crusher, Mech). Writes `Palmkeep/Game/ArtClips.swift` |
+| `own_arena.py` | The boards: `deck_*.jpg` for each floor, `BoardRim.usdz` |
+| `own_depths.py` | What's under the Heights and the Core. Lit once, in the bake, and drawn unlit |
+| `render_cards.py` | `card-*.jpg` and `portrait-*.png` |
+| `render_key.py` | The menu's pictures and their front layers, the posters, the app icon |
+| `render_film.py` | The opening film's frames |
+| `render_fx.py` | Fire, smoke, lightning, flashes: the `fx_*` sheets `Sprites.swift` plays |
 
-## Our own models
+Kits: `model_kit.py` (Shape, bake, export) and `rig_kit.py` (bones, clips). Each script's docstring has its commands.
 
-`tools/assets/own_models.py` builds them from code and saves the scene as `tools/assets/palmkeep_models.blend`.
-Its docstring has the conventions and every command.
+## Run Blender on GitHub
 
-1. Work in the running Blender through its MCP server (`blender` in `claude mcp list`; Blender must be open
-   with the MCP add-on on): load the script as a module, call `build(["Core"], "/tmp/out")`, render, look, fix.
-   Operators that need a window want `bpy.context.temp_override(window=...)`.
-2. Match the robots they stand beside: chunky off-white armour panels with worn edges over dark joints (the
-   Rogue AI's own things are black), one baked JPEG per model, bevels everywhere (a bare cube reads as a
-   placeholder).
-3. The game recolours flat materials only: base colour with saturation over 0.6 becomes the team's, pure red
-   becomes its strong light. Keep those apart from the baked body. Parts the game moves are child objects
-   (`CoreSpin`, `TurretHead`, `FanL`, `BinLight0`). Their axes stay Blender's, Z up: turn them through `Models.hang`,
-   or they tip over.
-4. Compare it with its neighbours from the player's view (about 40 cm up, 60 cm away), in both teams' colours.
-   Under 7,000 triangles for the biggest; under 1,500 for a prop.
-5. Rebuild them all and copy them in:
-   `blender -b --factory-startup -noaudio --python tools/assets/own_models.py -- /tmp/out && cp /tmp/out/*.usdz Palmkeep/Resources/Models/`,
-   then steps 5 and 6 below.
+    gh workflow run blender.yml --ref <branch> -f script=tools/assets/own_models.py -f vars="ONLY=Core" -f args="@OUT@"
+    gh run download <run id> -n out -D <folder>
 
-## CC0 packs
+`ONLY` is needed: without any `vars` the workflow builds one rock. The machine has 4 cores and no graphics card, so a
+round takes minutes: change several things at once, and run several jobs side by side. GitHub takes 5000 requests an
+hour from one account, so ask how a run is doing every 30 seconds at most, once for everybody.
 
-1. Sources: `git clone --depth 1` the KayKit repos listed at the top of
-   `tools/assets/import_kaykit.py` into one scratch folder outside the repo, and save the
-   Quaternius GLBs as `<folder>/quaternius/<Name>.glb` (CREDITS.md lists each; poly.pizza model
-   pages link a static .glb and show the licence: use only CC0; Kenney GLBs go in `<folder>/kenney/`).
-   Quaternius' Google Drive links
-   are often rate-limited; poly.pizza isn't.
-2. Add the model to `CHARACTERS` (skinned, with clips) or `PROPS` (static: options for recoloured
-   and glowing materials) in
-   `tools/assets/import_kaykit.py`. Characters get every clip key in `RAIDER_CLIPS`; override
-   per character. Heights: raiders 0.048 m, allies 0.05 m (the game scales brutes and bosses).
-3. Run:
-   `KAYKIT=<folder> ~/Developer/tools/blender/blender -b --factory-startup -noaudio --python tools/assets/import_kaykit.py -- /tmp/kk-out`
-   (ONLY=Name,Name for a subset, which updates just those rows of `Palmkeep/Game/ArtClips.swift`; a
-   full run rewrites it).
-4. Look at it before shipping: `blender -b --factory-startup -noaudio --python tools/assets/audit_clips.py --
-   /tmp/kk-out /tmp/audit Palmkeep/Game/ArtClips.swift Name ...` re-imports the USDZ, prints the lowest
-   vertex of each clip (must be >= 0, airborne clips above) and writes a contact sheet per character
-   (/tmp/audit/<Name>_sheet.png). Check the weapon sits in the hand, no T-pose arms, it faces RealityKit
-   +Z, and the clips don't pop. The importer grounds and centres characters itself (`ground()`, which
-   prints `GROUND` / `MINY` lines) and keys every bone in every clip from the file's still pose (FBX2glTF
-   files drop channels that hold still; left alone those bones snap to the bind T-pose).
-   Ranged units take a shooting clip for `attack` (Digger, KiteRaider, Soldier, Mech, Archer).
-5. Copy the USDZ into `Palmkeep/Resources/Models`, add new names to `Art.names` (board dressing in
-   `Art.propNames`, skyline towers in `Art.skylineNames`) and `tools/headless/Harness/FakeArt.swift`, then
-   `tools/headless/build.sh` (all checks must pass).
-6. Push. CI's simulator run prints `Palmkeep: <Name> clips N/10` per character; all must be
-   10/10. The showcase step's App Store screenshots show the models in the real renderer.
+## Conventions the game depends on
 
-## Runtime
+- Metres in the file, millimetres in the toolkit. Up is Blender +Z, the front faces Blender -Y (RealityKit +Z).
+  The origin is at the base's centre, on the ground.
+- One baked JPEG per model (512, 1024 for the biggest). Beside it at most three flat materials: `accent` and `light`
+  take the side's colour (cyan yours, red theirs), `gold` never does. The game finds them by colour (saturation over
+  0.6), so no other flat colour may be that strong, and no side's colour goes into the bake.
+- Parts the game moves are child objects it looks up by name (`CoreSpin`, `TurretHead`, `FanL`). Their axes stay
+  Blender's: turn them through `Models.hang`.
+- A robot is one skinned mesh with ten clips on one timeline: idle, walk, attack, held, fly, hit, die, rise, taunt,
+  cheer. A bone scaled to exactly 0 breaks the export.
+- Every random number is seeded: a rebuild gives the same file.
+- Budgets: robots 1.5-5k triangles, the boss 9k, props 300-1500, towers 800-3000. Under 400 KB a model.
+- The repo is public: no names, no paths of your machine in a file. Look with `strings`, and unzip a USDZ first.
 
-- `Puppet` (Art.swift) trims the one-timeline animation into clips with `AnimationView` and
-  plays them; `loop` for state clips, `once` for one-shots (hit, die, rise, taunt).
-- Enemy clips follow state in `Enemy.animatePuppet`; gait speed comes from `EnemyKind.gaitSpeed`.
-- A killed raider's visual is handed to `Effects.corpse`, which lets the death clip play out.
-- Textures: the simulator loses one that nothing in view has drawn for a few seconds, and it comes back
-  black. `Models.textureKeeper()` draws them all, too small to see (one on the board, one in the launcher),
-  and picks up new textured models by itself: one texture per model file. It didn't save the board floor's
-  textures, so those are loaded again for every slab (`Slab.loadTextures`), just before it's drawn.
-- Fallbacks: a missing USDZ falls back to `Models` primitives so the game never breaks; that's
-  a safety net, not an art option.
+## The look
 
-Credit new packs, and list our own models, in `CREDITS.md`.
+- Chunky, confident shapes that read at 5 cm from half a metre: a silhouette first, then two or three big forms, then a
+  few crisp details where the eye goes. Bevels that catch light. No greebles for their own sake.
+- Light armour, mid-grey structure, near-black joints and glass. Accent on 10-15% of the surface, light on 2-4%, where
+  it tells you something: eyes, weapon, chest.
+- Black glass faces with lit eyes run in the family. They're characters, not machines.
+- Never: medieval, military brown, neon outlines, circles or lines nobody can explain, signs.
+- Hold it next to a finished commercial game. If it looks like boxes stuck together, it isn't done.
+
+## Adding one
+
+1. Write the function in the script its neighbours are in and add it to that file's `MODELS` or `ROBOTS`.
+2. Build it, look at it from the front, the side, behind, and at the size it has in the game (about 200 px tall), in
+   both sides' colours. Fix what's weak. Then look again.
+3. Copy the file into `Palmkeep/Resources/Models` and add the name to `Art.names` or `Art.propNames`. Pieces the game
+   takes out of one file go into `FakeArt.pieces` too.
+4. `ONLY=art tools/headless/build.sh`: every model and clip the game asks for is there.
+5. Look at it in the real renderer: `gh workflow run preview.yml --ref <branch> -f stage=fight` (or `menu`, `blasts`,
+   `arenas`). Blender's pictures don't show what RealityKit does with it. The log says how many clips each robot has.
+
+## In the app
+
+- `Art.swift` loads and tints; `Puppet` cuts the timeline into clips. `Combatant` picks the clip, and a melee hit lands
+  at the time in `Combatant.blows`.
+- `Pictures.image(name)` finds a picture by name anywhere in `Palmkeep/Resources`, and the screen does without it if
+  it's missing.
+- `Sprites.swift` plays the `fx_*` sheets. Fire, flashes and arcs add their light to what's behind them, smoke covers it.
+- The simulator drops textures nothing has drawn for a few seconds, and they come back black. `Models.textureKeeper()`
+  keeps drawing all of them, too small to see.

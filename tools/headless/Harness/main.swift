@@ -2085,7 +2085,7 @@ enum Style: String, CaseIterable { case idle, casual, skilled }
 @MainActor var lastResult: BattleResult?
 
 @MainActor
-func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil, siege: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
+func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
     let w = World()
     w.setUp(level: level)
     let g = w.game
@@ -2105,7 +2105,6 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
     w.fight()
     var think: Float = 0
     var lane = Int.random(in: 0...2)
-    var shotsTaken = Set<String>()
     /// Their robots within a rock's blast of `c`: worth one of your three when it's a crowd or a big one.
     func crowd(_ c: Combatant) -> Int { w.enemies.filter { simd_distance($0.flat, c.flat) < Tuning.rockBlastRadius }.count }
     // Last Stand's eight waves run longer than a battle's clock.
@@ -2148,7 +2147,6 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
                 let side: Float = r.position.x >= 0 ? 1 : -1
                 let tip = w.world(r.aimPoint + SIMD3(-side * 0.01, 0, 0))
                 g.fingerFlick(at: tip, velocity: w.board.convert(direction: SIMD3(side, 0, -0.3), to: nil) * 2)
-                if shots && !shotsTaken.contains("flick") { shotsTaken.insert("flick"); Snapshot.queue("03-flick", w, after: 0.3) }
             }
             // One of the three rocks for a crowd, or a big one closing in.
             if let r = w.enemies.filter({ $0.position.z > -0.15 && $0.isTargetable }).max(by: { crowd($0) < crowd($1) }),
@@ -2185,12 +2183,9 @@ func play(level: Int, style: Style, shots: Bool = false, run: GauntletRun? = nil
                     w.drag(i, to: SIMD3(Layout.lanes[lane], 0, 0.2))
                 }
                 if Float.random(in: 0...1) < 0.3 { lane = Int.random(in: 0...2) }
-                if shots && !shotsTaken.contains("push") && w.mine.count > 6 { shotsTaken.insert("push"); Snapshot.queue("02-battle", w, after: 3) }
             }
         }
-        Snapshot.tick(w)
     }
-    if shots { Snapshot.take("06-results", w) }
     if ProcessInfo.processInfo.environment["BATTLE_LOG"] == "1" {
         let bases = g.combatants.filter(\.isBaseBuilding).map { "\($0.team == .player ? "P" : "E")\($0.role):\(Int(max(0, $0.hp)))" }
         print("    L\(level) \(style): won=\(g.result?.won ?? false) t=\(Int(g.battleTime)) bases=[\(bases.joined(separator: " "))] " +
@@ -2352,8 +2347,6 @@ func main() {
         balanceReport(runs: runs)
         gauntletReport(runs: runs)
         siegeReport(runs: runs)
-    } else if env["SHOTS"] == "1" {
-        if env["SHOT_SET"] == "room" { Snapshot.room() } else { Snapshot.staged() }
     } else {
         // ONLY=placement,float runs just those.
         let only = (env["ONLY"] ?? "").split(separator: ",").map(String.init)

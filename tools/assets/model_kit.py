@@ -703,7 +703,7 @@ def plain_names(objects):
 
 
 def export(name, out):
-    """<out>/<name>.usdz, with the options import_kaykit.py uses (just this model's objects)."""
+    """<out>/<name>.usdz (just this model's objects)."""
     path = os.path.join(out, f"{name}.usdz")
     home = bpy.data.collections[name]
     select_only(list(home.objects))

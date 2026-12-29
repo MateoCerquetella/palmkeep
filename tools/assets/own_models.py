@@ -1,15 +1,19 @@
 """Palmkeep's own models: every one is built here, in Blender, from nothing.
 
-Each model is a function (rock1, ..., the buildings in own_buildings.py and the ships in
-own_ships.py) that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py). build() then
+Each model is a function that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py): the
+rocks and the crate here, the buildings in own_buildings.py, the ships in own_ships.py, the city round the menu in
+own_city.py, what stands on and round the board in own_props.py. build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
   3. gives the accents and the lights flat materials of their own (Art.tint recolours those per team),
-  4. exports <Name>.usdz with the same options as import_kaykit.py,
+  4. exports <Name>.usdz,
   5. saves palmkeep_models.blend with all of them on a lit floor.
+The robots have a script of their own (own_robots.py: they're rigged and animated), and so has the board (own_arena.py).
+What lies under two of the boards is lit once and for all in own_depths.py; build() does those too, by name.
 
 Build all:      blender -b --factory-startup -noaudio --python tools/assets/own_models.py -- <out_dir>
-                ONLY=Core,Rock1 builds a subset (and leaves the .blend alone).
+                ONLY=Core,Rock1 builds a subset (and leaves the .blend alone); BLEND=<path> saves it somewhere else.
+                On GitHub's machines instead of yours: .github/workflows/blender.yml.
 Edit by hand:   change palmkeep_models.blend in Blender, save it, then export what's in it:
                 blender -b tools/assets/palmkeep_models.blend -noaudio --python tools/assets/own_models.py -- <out_dir>
 Blender MCP:    in the running Blender, put this folder on sys.path, import own_models and call
@@ -32,6 +36,9 @@ from mathutils import Matrix, Vector
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
 sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 
+import own_city  # noqa: E402
+import own_depths  # noqa: E402
+import own_props  # noqa: E402
 from own_buildings import core, enemy_core, enemy_tower, gun_tower, sling, sling_pouch, turret, wreck  # noqa: E402
 from own_ships import gunship, raider  # noqa: E402
 from model_kit import FRONT, LIGHT, MM, PAINTS, SIDE, Shape, export, facing, finish, flat_material, select_only  # noqa: E402
@@ -196,23 +203,7 @@ def rock3():
                  [((-0.25, -0.23, -0.11), 0.54), ((-0.19, -0.23, -0.05), 0.58)]), ROCK
 
 
-# MARK: Board pieces
-
-def hatch_rim():
-    """The frame round a floor shaft: painted segments between an inner steel lip and four clamps. Flat
-    enough to walk over. The lip stands clear of the game's black disc (top at 1.3 in these units) and
-    under the shutters that close over it (1.9)."""
-    s = Shape(6)
-    s.ring(24, 24.0, 25.6, 1.6, "steel", top1=25.2, bevel=0)
-    for i in range(12):
-        s.ring(2, 25.4, 30.4, 1.4, "hazard" if i % 2 else "dark", start=30 * i + 1.2, sweep=27.6, bevel=0.3)
-    s.ring(24, 25.0, 31.0, 0.7, "grey", bevel=0)
-    for _ in s.around(4, start=45):
-        with s.at(27.9):
-            s.box(6.0, 4.4, 1.7, "grey", bevel=0.4)
-            s.bolt(0, 0, 1.6, r=1.1, h=0.4)
-    return s, dict(texture=512, ao=6.0, roughness=0.5, metallic=0.2)
-
+# MARK: Supplies
 
 def supply_crate():
     """A drop crate: a ribbed cargo body between eight armoured corners, a painted band round its middle
@@ -264,32 +255,40 @@ def supply_crate():
 
 # MARK: Build
 
-MODELS = {"Rock1": rock1, "Rock2": rock2, "Rock3": rock3, "Core": core, "Sling": sling, "SlingPouch": sling_pouch, "EnemyCore": enemy_core,
-          "GunTower": gun_tower, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
-          "ShipPlayer": gunship, "ShipEnemy": raider,
-          "HatchRim": hatch_rim, "SupplyCrate": supply_crate}
-
-
-# Where each one stands in the .blend, mm (a stone's origin is its middle, and a ship's: lifted off the floor).
-STANDS = {"Core": (0, 0, 0), "GunTower": (90, 0, 0), "Sling": (0, -95, -79), "SlingPouch": (40, -95, 13), "Rock1": (-60, -95, 9.6), "Rock2": (-86, -95, 9.7),
-          "Rock3": (-112, -95, 7.4), "HatchRim": (-95, 0, 0), "SupplyCrate": (72, -95, 0),
-          "EnemyCore": (0, 125, 0), "EnemyTower": (-90, 125, 0), "Turret": (90, 80, 0),
-          "Wreck": (-150, 60, 0), "ShipPlayer": (155, 20, 12), "ShipEnemy": (155, 110, 12)}
+MODELS = {"Core": core, "GunTower": gun_tower, "Sling": sling, "SlingPouch": sling_pouch, "Rock1": rock1, "Rock2": rock2, "Rock3": rock3,
+          "EnemyCore": enemy_core, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
+          "ShipPlayer": gunship, "ShipEnemy": raider, "SupplyCrate": supply_crate, **own_props.MODELS, **own_city.MODELS}
 
 
 def build(names, out):
     os.makedirs(out, exist_ok=True)
     for name in names:
-        shape, look = MODELS[name]()
-        finish(name, shape, **look)
+        if name in own_depths.MODELS:
+            own_depths.MODELS[name]()
+        else:
+            shape, look = MODELS[name]()
+            (own_city.finish if name in own_props.MODELS or name in own_city.MODELS else finish)(name, shape, **look)
         export(name, out)
 
 
+def stand(names, wide=0.62, gap=0.02):
+    """Rows of models on the floor, in order, each with its foot on it."""
+    x, y, deep = 0.0, 0.0, 0.0
+    bpy.context.view_layer.update()
+    for name in names:
+        things = bpy.data.collections[name].objects
+        root = next(o for o in things if not o.parent)
+        points = [o.matrix_world @ Vector(c) for o in things if o.type == "MESH" for c in o.bound_box]
+        lo, hi = (Vector(f(p[i] for p in points) for i in range(3)) for f in (min, max))
+        if x > 0 and x + hi.x - lo.x > wide:
+            x, y, deep = 0.0, y + deep + gap, 0.0
+        root.location += Vector((x - lo.x - wide / 2, y - lo.y, -lo.z))
+        x, deep = x + hi.x - lo.x + gap, max(deep, hi.y - lo.y)
+
+
 def save_blend(path=os.path.join(HERE, "palmkeep_models.blend")):
-    """Stands the models side by side on a lit floor, with a camera, and saves the file."""
-    for name, stand in STANDS.items():
-        root = next(o for o in bpy.data.collections[name].objects if not o.parent)
-        root.location = Vector(stand) * MM
+    """Stands the models in rows on a lit floor, with a camera, and saves the file."""
+    stand([n for n in MODELS if n in bpy.data.collections])
     scene = bpy.context.scene
     stage = bpy.data.collections.get("Stage")
     if not stage:
@@ -299,8 +298,8 @@ def save_blend(path=os.path.join(HERE, "palmkeep_models.blend")):
         floor.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
         floor.materials.append(flat_material("Floor", (0.06, 0.063, 0.068), roughness=0.55))
         stage.objects.link(bpy.data.objects.new("Floor", floor))
-        aim = Vector((0, -0.07, 0.02))
-        for name, at, size, power, colour in (("Key", (-0.5, -0.65, 0.8), 0.5, 12, (1, 0.96, 0.9)), ("Rim", (0.6, 0.5, 0.5), 0.4, 8, (0.7, 0.85, 1))):
+        aim = Vector((0, 0.18, 0.03))
+        for name, at, size, power, colour in (("Key", (-0.7, -0.75, 1.0), 0.6, 24, (1, 0.96, 0.9)), ("Rim", (0.8, 0.9, 0.7), 0.5, 16, (0.7, 0.85, 1))):
             lamp = bpy.data.lights.new(name, "AREA")
             lamp.size, lamp.energy, lamp.color = size, power, colour
             o = bpy.data.objects.new(name, lamp)
@@ -310,7 +309,7 @@ def save_blend(path=os.path.join(HERE, "palmkeep_models.blend")):
         camera = bpy.data.cameras.new("Camera")
         camera.lens, camera.clip_start = 50, 0.01
         o = bpy.data.objects.new("Camera", camera)
-        o.location = (0, -0.62, 0.42)
+        o.location = (0, -0.85, 0.62)
         o.rotation_euler = (aim - o.location).to_track_quat("-Z", "Y").to_euler()
         stage.objects.link(o)
         scene.camera = o
@@ -334,7 +333,8 @@ def save_blend(path=os.path.join(HERE, "palmkeep_models.blend")):
 def main():
     out = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "/tmp/palmkeep-own"
     only = os.environ.get("ONLY")
-    names = [n for n in MODELS if not only or n in only.split(",")]
+    every = {**MODELS, **own_depths.MODELS}
+    names = [n for n in every if n in only.split(",")] if only else list(MODELS)
     if all(n in bpy.data.collections for n in names):  # palmkeep_models.blend is open: export it as it stands
         os.makedirs(out, exist_ok=True)
         for name in names:
@@ -344,7 +344,7 @@ def main():
             bpy.data.objects.remove(o, do_unlink=True)
         build(names, out)
         if not only:
-            save_blend()
+            save_blend(*filter(None, [os.environ.get("BLEND")]))
     print("OWN_MODELS_DONE")
 
 
