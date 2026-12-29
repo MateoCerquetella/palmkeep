@@ -169,7 +169,7 @@ extension GameController {
                 }
             }
         }
-        separate(dt: dt)
+        separate()
         combatants.removeAll { c in
             if c.state == .dead && c.role == .unit { return true }
             return false
@@ -313,12 +313,12 @@ extension GameController {
     }
 
     /// Pushes friends apart so squads spread out instead of stacking.
-    private func separate(dt: Float) {
+    private func separate() {
         let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying && !$0.inRoom }
         // Worked on a copy of the positions and written back once per robot: an entity's position
         // goes through RealityKit on every read and write, and this loop touches every pair.
         var pos = units.map(\.position)
-        let solid = solids
+        walls = solids
         for i in units.indices {
             let a = units[i]
             for j in units.indices where j > i {
@@ -337,7 +337,7 @@ extension GameController {
                 pos[j] += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
             }
             // Don't walk through buildings.
-            for s in solid {
+            for s in walls {
                 let d = SIMD2<Float>(pos[i].x - s.at.x, pos[i].z - s.at.y)
                 let gap = a.stats.radius + s.radius
                 let length = simd_length(d)

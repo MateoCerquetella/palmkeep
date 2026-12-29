@@ -57,9 +57,27 @@ extension GameController {
     /// Where a robot on its way from `p` to `goal` heads right now: over the nearest bridge, or round the shaft.
     /// `lean` (±1) is the way it goes when both are as short.
     func way(from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
-        if mapLayout == .heights { return wayAcross(from: p, to: goal, radius: radius, lean: lean) }
-        if let shaft = mapLayout.shaft { return wayRound(shaft, from: p, to: goal, radius: radius, lean: lean) }
-        return goal
+        var next = goal
+        if mapLayout == .heights {
+            next = wayAcross(from: p, to: goal, radius: radius, lean: lean)
+        } else if let shaft = mapLayout.shaft {
+            next = round(shaft.xz, clear: Tuning.shaftRadius + radius + 0.003, from: p, to: goal, lean: lean)
+        }
+        return wayPast(walls, from: p, to: next, radius: radius, lean: lean)
+    }
+
+    /// Buildings don't move over, and a robot right behind one would push at it for ever: past the nearest one in its way.
+    private func wayPast(_ walls: [(at: SIMD2<Float>, radius: Float)], from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
+        var next = goal, nearest: Float = 0.05
+        for wall in walls {
+            let clear = wall.radius + radius + 0.002
+            let gap = simd_distance(wall.at, p.xz) - clear
+            // (Not the one it's after.)
+            guard gap < nearest, simd_distance(wall.at, goal.xz) > clear else { continue }
+            let past = round(wall.at, clear: clear, from: p, to: goal, lean: lean)
+            if past != goal { (next, nearest) = (past, gap) }
+        }
+        return next
     }
 
     private func wayAcross(from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
@@ -87,10 +105,9 @@ extension GameController {
         return mine == other ? a.id > b.id : mine > other
     }
 
-    /// Along the line that just clears the hole, on the side the straight way passes it.
-    private func wayRound(_ shaft: SIMD3<Float>, from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
-        let clear = Tuning.shaftRadius + radius + 0.003
-        let path = goal.xz - p.xz, to = shaft.xz - p.xz
+    /// Along the line that just clears a circle on the deck, on the side the straight way passes its middle.
+    private func round(_ middle: SIMD2<Float>, clear: Float, from p: SIMD3<Float>, to goal: SIMD3<Float>, lean: Float) -> SIMD3<Float> {
+        let path = goal.xz - p.xz, to = middle - p.xz
         let length = simd_length(path), d = simd_length(to)
         guard length > 1e-4, d > 1e-4 else { return goal }
         let dir = path / length

@@ -233,7 +233,8 @@ func gapChecks() {
     for c in g.combatants where c.team == .enemy && c.role == .tower(lane: 0) { g.damage(c, c.hp + 1, from: nil, team: .player) }
     w.idle(0.5)
     check(g.isPushOpen(lane: 0) && g.canDeploy(.troopers, at: edge, team: .player) && !g.canDeploy(.turret, at: edge, team: .player)
-          && g.canDeploy(.turret, at: edge + SIMD3(0, 0, -0.08), team: .player), "with that side open you can play robots on the bridge, but not a turret")
+          && !g.canDeploy(.turret, at: SIMD3(bridge, 0, -0.09), team: .player) && g.canDeploy(.turret, at: SIMD3(bridge, 0, -0.12), team: .player),
+          "with that side open you can play robots on the bridge, but not a turret, there or at its foot")
 
     // A saw leaps it.
     g.launchSaw(team: .player, at: SIMD3(0.02, 0, 0.12), cardLevel: 1)
