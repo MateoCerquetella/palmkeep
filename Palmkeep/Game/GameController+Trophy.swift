@@ -64,14 +64,15 @@ extension GameController {
 
     /// Sits on the results panel's top edge, a little in front of it.
     func placeTrophy() {
-        guard let trophy, let board, let panel = mounted["panel"] else { return }
-        let box = panel.visualBounds(relativeTo: board)
-        let top = box.max.y > box.min.y ? box.max.y : panel.position.y + 0.16
+        guard let trophy, let panel = mounted["panel"] else { return }
+        let box = panel.visualBounds(relativeTo: panel)
+        let top = box.max.y > box.min.y ? box.max.y : 0.16
         // Sized to the panel: the row spans about two fifths of it.
         let width = box.max.x - box.min.x
         let size = width > 0.01 ? min(max(width / 0.5, 0.6), 1.6) : 1
         trophy.root.scale = SIMD3<Float>(repeating: size)
-        trophy.root.position = SIMD3<Float>(panel.position.x, top + 0.006 * size, panel.position.z + 0.03)
+        trophy.root.position = panel.position + panel.orientation.act(SIMD3<Float>(0, top + 0.006 * size, 0.03))
+        trophy.root.orientation = panel.orientation
         trophy.root.isEnabled = phase == .results
     }
 
@@ -94,7 +95,7 @@ extension GameController {
                 #if DEBUG
                 print("Palmkeep: star \(i + 1) of \(t.earned) landed")
                 #endif
-                let at = t.root.position + slot.position * t.root.scale
+                let at = t.root.position + t.root.orientation.act(slot.position * t.root.scale)
                 effects.sparks(at: at, color: Palette.gold, count: 14, speed: 0.22, size: 0.002)
                 // Three stars: the last lands with a white flash on top.
                 if i == 2 { effects.sparks(at: at, color: .white, count: 10, speed: 0.3, size: 0.0016) }

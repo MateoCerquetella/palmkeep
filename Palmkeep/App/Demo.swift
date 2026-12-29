@@ -50,7 +50,7 @@ enum Demo {
         if stage == "fight" { return await fight(game) }
         if stage == "blasts" { return await blasts(game) }
         try? await Task.sleep(for: .seconds(6))
-        game.startBattle()
+        begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         for _ in 0..<22 {
             try? await Task.sleep(for: .seconds(5))
@@ -69,13 +69,28 @@ enum Demo {
         game.choose(level: 8)
         game.placeInFront()
         guard let board = game.board else { return }
-        // The simulator camera can't look down at a table: tip the board toward it.
+        // The simulator camera can't look down at a table: tip the board toward it, and its panels back up straight.
         // The simulator has a head pose, so the board landed 0.55 m below eye level and close: lift it to eye level and push it
-        // out, so that at this size everything from the scoreboard to the tray fills the camera's 54 degrees and none is cut.
-        board.position += board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.59, 0)
-        board.orientation = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0)) * board.orientation
-        game.posedForCamera = (board.position, board.orientation, SIMD3<Float>(repeating: 1.4))
+        // out.
+        let tip = simd_quatf(angle: 0.62, axis: SIMD3<Float>(1, 0, 0))
+        spot = (board.position + board.convert(direction: SIMD3<Float>(0, 0, -0.65), to: board.parent) + SIMD3<Float>(0, 0.59, 0),
+                tip * board.orientation)
+        game.panelTurn = tip.inverse
+        frame(game, panel: true)
+    }
+    private static var spot = (position: SIMD3<Float>.zero, orientation: simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)))
+
+    /// Fills the camera's 54 degrees: with a fight, from the scoreboard to the tray; with a panel (a brief, a pause, the results), which
+    /// stands taller than the scoreboard, on a smaller board further down.
+    private static func frame(_ game: GameController, panel: Bool) {
+        game.posedForCamera = (spot.position - SIMD3<Float>(0, panel ? 0.24 : 0, 0), spot.orientation, SIMD3<Float>(repeating: panel ? 1.05 : 1.4))
         game.poseBoard()
+        game.layoutPanels()
+    }
+
+    private static func begin(_ game: GameController) {
+        frame(game, panel: false)
+        game.startBattle()
     }
 
     /// Another fight after a visit to the menu: every model has left the scene and come back by now.
@@ -83,7 +98,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(2))
         placeForCamera(game)
         try? await Task.sleep(for: .seconds(3))
-        game.startBattle()
+        begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(16))
         await shot("11-second-fight", game)
@@ -279,7 +294,7 @@ enum Demo {
 
     /// Just the arenas, with a fight going on, and a boss.
     private static func arenas(_ game: GameController) async {
-        game.startBattle()
+        begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(14))
         await arenaShots(game)
@@ -295,7 +310,7 @@ enum Demo {
     private static func fight(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
-        game.startBattle()
+        begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(14))
         pilot.cancel()
@@ -315,8 +330,10 @@ enum Demo {
             game.cancelDrag()
         }
         game.pause()
+        frame(game, panel: true)
         try? await Task.sleep(for: .seconds(0.8))
         await shot("2c-pause", game)
+        frame(game, panel: false)
         game.resume()
         game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
         try? await Task.sleep(for: .seconds(5))
@@ -331,7 +348,7 @@ enum Demo {
         game.prepareLevel(game.levelID)
         try? await Task.sleep(for: .seconds(2))
         await shot("8-gauntlet", game)
-        game.startBattle()
+        begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
         await win(game)
         await shot("9-augments", game)
@@ -341,7 +358,7 @@ enum Demo {
     /// Every blast and burst, with the world stopped at just the right moment.
     private static func blasts(_ game: GameController) async {
         game.ai.enabled = false
-        game.startBattle()
+        begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
         func still(_ name: String, _ steps: [(after: Float, act: () -> Void)], then rest: Float) async {
             // What the last picture set off comes to its end first: a tower's wreck, say.
@@ -405,13 +422,15 @@ enum Demo {
         if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
             game.damage(core, core.hp + 1, from: nil, team: .player)
         }
-        try? await Task.sleep(for: .seconds(7))
+        try? await Task.sleep(for: .seconds(3))
+        frame(game, panel: true)
+        try? await Task.sleep(for: .seconds(4))
     }
 
     private static func showcase(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
-        game.startBattle()
+        begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(16))
         // A ship for each side, so the battle shot shows the air war too.
@@ -561,7 +580,7 @@ enum Demo {
         try? await Task.sleep(for: .seconds(2))
         await shot("8-gauntlet", game)
         // Win the round for the augment draft.
-        game.startBattle()
+        begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
         await win(game)
         await shot("9-augments", game)
@@ -569,7 +588,7 @@ enum Demo {
         game.startSiege()
         try? await Task.sleep(for: .seconds(2))
         await shot("10-last-stand", game)
-        game.startBattle()
+        begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
         game.siege?.wave = 5
         game.siege?.cleared = 4

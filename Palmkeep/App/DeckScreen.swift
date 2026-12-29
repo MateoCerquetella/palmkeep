@@ -130,7 +130,8 @@ struct CardFace: View {
                 Menu.ink.opacity(0.5).frame(height: height * short)
                 LinearGradient(colors: [Menu.ink.opacity(0.5), Menu.ink.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: short > 0 ? 30 : 0)
             }
-            .frame(width: width)
+            // Held to the card: with no energy the shade is taller than it, and would push the price off the top.
+            .frame(width: width, height: height, alignment: .top)
             LinearGradient(stops: [.init(color: Menu.ink.opacity(0), location: 0.52), .init(color: Menu.ink.opacity(0.86), location: 0.8),
                                    .init(color: Menu.ink.opacity(0.97), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: (small ? 4 : 6) * type) {

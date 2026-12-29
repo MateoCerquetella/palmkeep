@@ -314,6 +314,8 @@ final class GameController {
     /// The simulator's camera can't look down at a table: the demo stands the board up in front of it, and there it stays.
     @ObservationIgnored var posedForCamera: (SIMD3<Float>, simd_quatf, SIMD3<Float>)?
     #endif
+    /// Which way the scoreboard and the big panel face, on the board: straight up. The demo, which tips the board, turns them back.
+    @ObservationIgnored var panelTurn = simd_quatf(angle: 0, axis: SIMD3<Float>(1, 0, 0))
 
     init(tracking: TrackingService) {
         self.tracking = tracking
@@ -566,6 +568,7 @@ final class GameController {
             case "scoreboard":
                 // High enough to clear their core and its health bar; hidden under the pause panel.
                 entity.position = SIMD3<Float>(0, 0.21, -Layout.halfDepth - 0.03)
+                entity.orientation = panelTurn
                 entity.isEnabled = phase == .battle && !paused
             case "panel":
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
@@ -573,6 +576,7 @@ final class GameController {
                 let draft = phase == .results && gauntlet != nil && result?.won == true
                 // Centred high enough that their core hides nothing of the tallest (a Gauntlet brief, ~0.5 m).
                 entity.position = SIMD3<Float>(0, draft ? 0.36 : 0.335, -Layout.halfDepth - 0.04)
+                entity.orientation = panelTurn
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":
                 if let spot = armTrayPose {

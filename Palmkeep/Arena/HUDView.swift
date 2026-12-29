@@ -229,10 +229,12 @@ struct Scoreboard: View {
     private func middle(_ big: String, line: String) -> some View {
         let done = game.siege == nil && !game.overtime && game.challengeState == true
         let lost = game.siege == nil && !game.overtime && game.challengeState == false
-        return VStack(spacing: 3) {
+        return VStack(spacing: 5) {
             Text(big)
                 .font(Look.digits(game.siege == nil ? 66 : 46))
                 .monospacedDigit()
+                // As high as the digits, not their line: that would push the line under them onto the box's edge.
+                .frame(height: 56)
                 .contentTransition(.numericText(countsDown: true))
                 .foregroundStyle(.white)
                 .animation(.spring(duration: 0.3, bounce: 0), value: big)
