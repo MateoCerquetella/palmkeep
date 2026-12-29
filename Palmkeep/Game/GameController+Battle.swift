@@ -378,6 +378,7 @@ extension GameController {
         Profile.measure("flicks") {
             trackHands(dt: dt)
             fightCrawlers()
+            carryCards(dt: dt)
             updateFlicks(dt: dt)
             updateSling(dt: dt)
         }

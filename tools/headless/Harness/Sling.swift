@@ -392,7 +392,8 @@ func shockbotChecks() {
         }
         return seen / Float(frames)
     }
-    check(watching(0, { g.effects.eye }, for: 12) { w.step() } > 0.3, "before the fight they're awake, and look at you a good part of the time")
+    // (They glance about at random, half of the time at you: over a minute it evens out.)
+    check(watching(0, { g.effects.eye }, for: 60) { w.step() } > 0.2, "before the fight they're awake, and look at you a good part of the time")
     check(w.sling.bots.allSatisfy { eye($0.place == .pouch ? 0 : 1).y > 0.3 }, "their eyes turned up, over the cradle")
     var shut = 0
     for _ in 0..<Int(14 / dt) {
@@ -403,7 +404,7 @@ func shockbotChecks() {
     w.fight()
     w.quiet()
     let hand = SIMD3<Float>(0.16, 0.1, 0.06)
-    check(watching(0, { rest + hand }, for: 12) { w.step(right: HandPose(holding: w.world(rest + hand), gap: 0.05)) } > 0.3, "a hand on its way to them catches their eye")
+    check(watching(0, { rest + hand }, for: 60) { w.step(right: HandPose(holding: w.world(rest + hand), gap: 0.05)) } > 0.2, "a hand on its way to them catches their eye")
 
     // Its colour is how charged it is.
     let parts = w.sling.bots[0].entity

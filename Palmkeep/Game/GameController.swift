@@ -294,6 +294,9 @@ final class GameController {
     /// this pinch was made with a jammed hand, and when it last said so.
     @ObservationIgnored var nextCrawlers = Tuning.firstCrawlers
     @ObservationIgnored var carryingHand: Int?
+    /// A card taken off your arm (GameController+Forearm), and when the last one was let go.
+    @ObservationIgnored var carry: CardCarry?
+    @ObservationIgnored var carryEnded: Double = -10
     @ObservationIgnored var pinchRefused = false
     @ObservationIgnored var lastJamHint: Double = -10
     /// Where the buildings stood at the last step (`solids`): robots steer round them.

@@ -184,10 +184,17 @@ final class TrackingService {
         ceilings = ceiling.map { [UUID(): $0] } ?? [:]
         self.perches = Dictionary(uniqueKeysWithValues: perches.map { (UUID(), $0) })
     }
+
+    /// Test hook: where your head is.
+    func injectHead(_ pose: simd_float4x4?) { lentHead = pose }
+    @ObservationIgnored private var lentHead: simd_float4x4?
     #endif
 
     /// Head pose in world space, if world tracking is running.
     func devicePose() -> simd_float4x4? {
+        #if DEBUG
+        if let lentHead { return lentHead }
+        #endif
         guard let worldTracking, worldTracking.state == .running,
               let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime())
         else { return nil }

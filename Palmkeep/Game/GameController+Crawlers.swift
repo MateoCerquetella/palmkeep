@@ -4,20 +4,24 @@ import UIKit
 import simd
 
 /// Crawlers: small spider robots that don't want your base, they want your hands. They come over the
-/// edge of the board in twos and threes, run at a hand that's near, crouch and leap. While one is on
+/// edge of the board in twos and threes, run for the nearest hand wherever it is, crouch and leap: right
+/// off the board if they have to. With no hand in sight they wait for one at your edge. While one is on
 /// a hand that hand does nothing: no flick, no slingshot, no cards. Shake it off, or use your other
 /// hand: swat it, crush it between two fingers, or flick it away. Left alone, it burns out.
 extension Tuning {
     /// Board units a second: on the march, and after a hand.
     static let crawlerSpeed: Float = 0.11
     static let crawlerChase: Float = 0.155
-    /// A hand this near draws them, this near they leap at, and this far off by then they miss (metres of your room).
-    static let crawlerSense: Float = 0.22
+    /// The leap (metres of your room): at a hand this near straight away, and this much further for every second they've
+    /// been after one, as far as this. Pull your hand this far from where it was as they left, and they miss.
     static let crawlerPounce: Float = 0.13
-    static let crawlerMiss: Float = 0.24
-    /// Crouched before the leap (time to pull your hand away, or flick it), and the leap (seconds).
+    static let crawlerEager: Float = 0.12
+    static let crawlerRange: Float = 0.8
+    static let crawlerDodge: Float = 0.25
+    /// Crouched before the leap (time to pull your hand away, or flick it), the leap, and what a metre adds to them (seconds).
     static let crawlerCrouch: Float = 0.3
     static let crawlerLeap: Float = 0.3
+    static let crawlerFar: Float = 0.6
     /// On your hand: how fast it walks (m/s), how long it digs in at each stop, and when it burns out.
     static let crawlerWalk: Float = 0.07
     static let crawlerBite: ClosedRange<Float> = 0.9...1.6
@@ -59,9 +63,13 @@ final class Crawler {
     private(set) var phase = Phase.loose
     /// Seconds in that phase.
     var time: Float = 0
-    /// Where it leapt from, and how it stood (world).
+    /// Seconds it's been after a hand.
+    var hunt: Float = 0
+    /// Where it leapt from and how it stood, where the hand was, and how long it's in the air (world).
     var from = SIMD3<Float>.zero
     var stance = yawRotation(0)
+    var aim = SIMD3<Float>.zero
+    var flight = Tuning.crawlerLeap
     /// Its spot on the hand: whose finger's line (0 index ... 3 little), and how far past the wrist
     /// toward that fingertip (metres; below 0 it's on the forearm). Where it's walking to on it.
     var finger = 0
@@ -279,51 +287,62 @@ extension GameController {
     /// One of them is on that hand: it can't do anything else.
     func isJammed(_ hand: Int) -> Bool { combatants.contains { $0.state == .latched && $0.crawler?.phase == .on(hand) } }
 
-    /// The nearest hand it could go for: close by, with room on it, and not one that just got rid of some.
-    private func prey(of c: Combatant) -> (hand: Int, at: SIMD3<Float>, off: Float)? {
+    /// The part of that hand nearest to it (world), and how far off that is. Nil out of ARKit's sight.
+    private func nearest(of hand: Int, to c: Combatant) -> (at: SIMD3<Float>, off: Float)? {
+        guard let pose = handPose(hand) else { return nil }
         let p = c.entity.position(relativeTo: nil)
-        var best: (hand: Int, at: SIMD3<Float>, off: Float)?
-        for i in 0..<2 {
-            guard let pose = handPose(i), hands[i].rest <= 0,
-                  combatants.filter({ $0.state == .latched && $0.crawler?.hand == i }).count < Tuning.crawlersPerHand else { continue }
-            for point in pose.touchPoints {
-                let off = simd_distance(point, p)
-                if off < best?.off ?? Tuning.crawlerSense { best = (i, point, off) }
-            }
-        }
-        return best
+        return pose.touchPoints.map { (at: $0, off: simd_distance($0, p)) }.min { $0.off < $1.off }
     }
 
-    /// Loose on the board with a hand in reach: it runs at it, crouches and leaps. False with none
-    /// about; then it goes for your base like the rest of them.
+    /// The nearest hand it could go for: with room on it, and not one that just got rid of some.
+    private func prey(of c: Combatant) -> (hand: Int, at: SIMD3<Float>, off: Float)? {
+        (0..<2).compactMap { i in
+            guard hands[i].rest <= 0, combatants.filter({ $0.state == .latched && $0.crawler?.hand == i }).count < Tuning.crawlersPerHand,
+                  let near = nearest(of: i, to: c) else { return nil }
+            return (i, near.at, near.off)
+        }.min { $0.off < $1.off }
+    }
+
+    /// Loose on the board: it runs to the spot nearest your hand, crouches and leaps. False for one you've hacked, which
+    /// fights like any other robot of yours; theirs never go for anything but your hands.
     func stalk(_ c: Combatant, _ crawler: Crawler, dt: Float) -> Bool {
-        guard c.team == .enemy, endTimer == nil, let prey = prey(of: c) else {
-            if crawler.phase != .loose { crawler.enter(.loose) }
-            c.stats.speed = Tuning.crawlerSpeed
-            return false
-        }
-        crawler.time += dt
+        guard c.team == .enemy else { return false }
         c.target = nil
         setState(c, .moving)
-        if case .crouch(let i) = crawler.phase, i == prey.hand, prey.off < Tuning.crawlerPounce * 1.4 {
+        guard endTimer == nil else {
+            c.guarding = true
+            return true
+        }
+        crawler.time += dt
+        if case .crouch(let i) = crawler.phase {
             // Down low, facing you, before it goes.
+            guard let near = nearest(of: i, to: c), hands[i].rest <= 0, near.off < Tuning.crawlerRange * 1.2 else {
+                crawler.enter(.loose)
+                return true
+            }
             c.guarding = true
             c.squash = Combatant.squashTime * 0.8
-            face(c, toward: local(prey.at), rate: 14 * dt)
-            if crawler.time >= Tuning.crawlerCrouch { leap(c, crawler, at: i) }
+            face(c, toward: local(near.at), rate: 14 * dt)
+            if crawler.time >= Tuning.crawlerCrouch * (1 + near.off) { leap(c, crawler, at: i) }
             return true
         }
-        if prey.off < Tuning.crawlerPounce {
+        let prey = prey(of: c)
+        // With no hand to go for: your edge of the board, one side of the core or the other.
+        let to = prey.map { local($0.at) } ?? SIMD3<Float>(c.id % 2 == 0 ? 0.09 : -0.09, 0, Layout.halfDepth)
+        let edge: Float = 0.014
+        let spot = avoidPits(SIMD3<Float>(min(max(to.x, edge - Layout.halfWidth), Layout.halfWidth - edge), 0,
+                                          min(max(to.z, edge - Layout.halfDepth), Layout.halfDepth - edge)), radius: c.stats.radius)
+        let there = simd_distance(c.flat, spot.xz) < 0.012
+        c.stats.speed = prey == nil ? Tuning.crawlerSpeed : Tuning.crawlerChase
+        c.guarding = there
+        if there { face(c, toward: prey == nil ? local(viewer().eye) : to, rate: 8 * dt) } else { walk(c, toward: spot, dt: dt) }
+        guard let prey else { return true }
+        crawler.hunt += dt
+        // As near as it'll get, it goes for it from there.
+        if prey.off < (there ? Tuning.crawlerRange : min(Tuning.crawlerPounce + Tuning.crawlerEager * crawler.hunt, Tuning.crawlerRange)) {
             crawler.enter(.crouch(prey.hand))
             play(.crawlerSkitter, at: c.position)
-            return true
         }
-        if crawler.phase != .loose { crawler.enter(.loose) }
-        c.stats.speed = Tuning.crawlerChase
-        let to = local(prey.at)
-        // Under a hand that's too high for it, it waits.
-        c.guarding = simd_distance(c.flat, to.xz) < 0.012
-        if !c.guarding { walk(c, toward: to, dt: dt) }
         return true
     }
 
@@ -345,6 +364,9 @@ extension GameController {
         crawler.heading = Bool.random() ? 0 : .pi
         crawler.lean = Float.random(in: -0.5...0.5)
         crawler.round = (pose.roundFacing(viewer().eye, crawler.finger, crawler.reach) ?? 0) + crawler.lean
+        crawler.aim = pose.footing(crawler.finger, crawler.reach, round: crawler.round).at
+        crawler.flight = Tuning.crawlerLeap + Tuning.crawlerFar * simd_distance(crawler.aim, crawler.from)
+        crawler.hunt = 0
         crawler.enter(.leap(i))
         c.guarding = false
         setState(c, .latched)
@@ -357,11 +379,11 @@ extension GameController {
         crawler.time += dt
         let pose = handPose(i)
         guard crawler.isOn else {
-            guard let pose, simd_distance(pose.footing(crawler.finger, crawler.reach, round: crawler.round).at, crawler.from) < Tuning.crawlerMiss else {
+            guard let pose, simd_distance(pose.footing(crawler.finger, crawler.reach, round: crawler.round).at, crawler.aim) < Tuning.crawlerDodge else {
                 miss(c)
                 return
             }
-            if crawler.time >= Tuning.crawlerLeap { latch(c, crawler, on: i) }
+            if crawler.time >= crawler.flight { latch(c, crawler, on: i) }
             return
         }
         guard crawler.time < Tuning.crawlerHold else {
@@ -449,8 +471,8 @@ extension GameController {
             var stance = basisRotation(x: simd_cross(foot.up, ahead), y: foot.up, z: ahead)
             var k: Float = 1
             if !crawler.isOn {
-                k = min(crawler.time / Tuning.crawlerLeap, 1)
-                at = lerp(crawler.from, foot.at, k) + SIMD3<Float>(0, sin(k * .pi) * 0.03, 0)
+                k = min(crawler.time / crawler.flight, 1)
+                at = lerp(crawler.from, foot.at, k) + SIMD3<Float>(0, sin(k * .pi) * (0.03 + 0.2 * simd_distance(crawler.from, crawler.aim)), 0)
                 stance = simd_slerp(crawler.stance, stance, k * k)
             }
             c.position = board.convert(position: at, from: nil)
@@ -576,7 +598,7 @@ extension GameController {
     // MARK: - What a jammed hand can't do
 
     /// The hand behind the system's pinch: whichever closed last, just now. Nil if neither did.
-    private var pinchingHand: Int? {
+    var pinchingHand: Int? {
         [0, 1].filter { handPose($0) != nil && clock - hands[$0].closedAt < 1 }.max { hands[$0].closedAt < hands[$1].closedAt }
     }
 

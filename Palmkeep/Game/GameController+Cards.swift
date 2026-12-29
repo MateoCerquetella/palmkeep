@@ -10,8 +10,9 @@ final class CardSlot {
     let root: Entity
     let face: Entity
     var home: SIMD3<Float>
-    /// Set while carried: where the card hovers (board space).
+    /// Set while carried: where the card hovers (board space), and whether it came off your arm.
     var carried: SIMD3<Float>?
+    var offArm = false
     var pop: Float = 0
     /// You had the energy for it last frame.
     var affordable = false
@@ -146,16 +147,19 @@ extension GameController {
             slot.pop = min(1, slot.pop + dt * 4)
             if let carried = slot.carried {
                 slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
-                slot.root.orientation = simd_slerp(slot.root.orientation, simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), min(1, dt * 12))
-                // Over the board it's the robots that count: the card shrinks out of their way.
-                let size: Float = carried.z < Layout.halfDepth ? 0.5 : 0.85
+                // Flat over the board. Off your arm it's at eye height, where a flat card is just an edge: it faces you until it's down there.
+                let high = slot.offArm ? min(max((carried.y * boardScale - 0.08) / 0.12, 0), 1) : 0
+                let turn = simd_slerp(simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), cardFacing(from: carried, eye: local(viewer().eye)), high)
+                slot.root.orientation = simd_slerp(slot.root.orientation, turn, min(1, dt * 12))
+                // Over the board it's the robots that count: the card shrinks out of their way. (On your arm its size is its own, not the board's.)
+                let size = (isOut(slot, at: carried) ? 0.5 : 0.85) * (slot.offArm ? Tuning.armCardScale / max(boardScale, 0.01) : 1)
                 slot.root.scale += (SIMD3<Float>(repeating: size) - slot.root.scale) * min(1, dt * 12)
             } else {
-                let selected = activeSlot == i
+                let selected = activeSlot == i || armDeck.near == i
                 let pose = cardPose(i)
                 slot.home = pose.position
                 let lift: Float = (selected ? 0.014 : 0) + (affordable ? 0.005 : 0)
-                let bob = sin(Float(clock) * 2 + Float(i) * 1.3) * 0.0015
+                let bob = armDeck.raised ? 0 : sin(Float(clock) * 2 + Float(i) * 1.3) * 0.0015
                 let target = slot.home + SIMD3<Float>(0, (bob + lift) * pose.scale, 0)
                 slot.root.position = lerp(slot.root.position, target, quick)
                 slot.root.orientation = simd_slerp(slot.root.orientation, pose.orientation, min(1, dt * 12))
@@ -184,28 +188,35 @@ extension GameController {
             play(.cardLift, at: slot.home)
             showZones(true)
         }
+        if slot.carried == nil { slot.offArm = armDeck.raised }
         let p = local(world)
-        slot.carried = SIMD3<Float>(p.x, max(p.y, 0.035), p.z)
+        let at = SIMD3<Float>(p.x, max(p.y, 0.035), p.z)
+        slot.carried = at
         let drop = deployPoint(below: p)
-        showGhost(for: slot.kind, at: drop, valid: canDeploy(slot.kind, at: drop, team: .player))
+        showGhost(for: slot.kind, at: drop, valid: canDeploy(slot.kind, at: drop, team: .player), shown: isOut(slot, at: at))
+    }
+
+    /// Over the board, and not still by the place on your arm it was taken from.
+    private func isOut(_ slot: CardSlot, at p: SIMD3<Float>) -> Bool {
+        p.z < Layout.halfDepth && !(slot.offArm && simd_distance(p, slot.home) * boardScale < Tuning.armReturn)
     }
 
     func dropCard(_ i: Int) {
-        guard let slot = cards[i], slot.carried != nil else { return }
-        let drop = deployPoint(below: slot.carried!)
+        guard let slot = cards[i], let at = slot.carried else { return }
         slot.carried = nil
         carryingHand = nil
         hideGhost()
         showZones(false)
         activeSlot = nil
-        // A drop back on the tray just puts it back.
-        guard drop.z < Layout.halfDepth else { return }
-        tryDeploy(slot: i, at: drop)
+        // A drop back on the tray, or on your arm, just puts it back.
+        guard isOut(slot, at: at) else { return }
+        tryDeploy(slot: i, at: deployPoint(below: at))
     }
 
     /// Lets go of whatever is carried (a card, the slingshot) without playing it.
     func cancelDrag() {
         dropSling()
+        carry = nil
         carryingHand = nil
         for slot in cards { slot?.carried = nil }
         activeSlot = nil
@@ -300,7 +311,7 @@ extension GameController {
         }
     }
 
-    private func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool) {
+    private func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool, shown: Bool) {
         guard let board else { return }
         let modded = progress.level(of: kind) >= CardKind.modLevel
         if ghost?.kind != kind || ghost?.root.parent !== board {
@@ -309,8 +320,8 @@ extension GameController {
             board.addChild(ghost!.root)
         }
         guard let ghost else { return }
-        // Not while the card is still over the tray.
-        ghost.root.isEnabled = p.z < Layout.halfDepth
+        // Not while the card is still over the tray, or by your arm.
+        ghost.root.isEnabled = shown
         ghost.root.position = p.flat
         ghost.show(valid)
         for (k, robot) in ghost.robots.enumerated() {

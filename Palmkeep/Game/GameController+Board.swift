@@ -343,10 +343,12 @@ extension GameController {
     /// Something heavy lands: the whole board takes a knock, `hard` from 0 to 1. Not for someone who has asked for less motion.
     func rattle(_ hard: Float) { if !UIAccessibility.isReduceMotionEnabled { jolt = max(jolt, hard) } }
 
-    /// A knock moves it by a couple of millimetres, and has died out in a quarter of a second.
+    /// A knock moves it by a couple of millimetres, and has died out in a quarter of a second. (Not while your cards are on
+    /// your arm: they'd shake with it.)
     func shakeBoard(dt: Float) {
         guard jolt > 0, let board else { return }
         jolt = max(0, jolt - dt / 0.28)
+        guard !armDeck.raised else { return }
         let by = 0.0024 * jolt * jolt * boardPose.scale, t = Float(clock.truncatingRemainder(dividingBy: 60)) * 2 * .pi
         board.position += SIMD3<Float>(sin(t * 23), sin(t * 31 + 1), sin(t * 19 + 2)) * by
     }

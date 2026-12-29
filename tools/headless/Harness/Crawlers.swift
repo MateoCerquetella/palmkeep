@@ -105,17 +105,51 @@ func crawlerChecks() {
     }
     g.difficulty = .normal
 
-    // With no hand in sight they march on your base.
+    // With no hand in sight they come to your edge and wait for one. Your base is nothing to them.
     w.quiet()
+    let base = g.combatants.filter { $0.team == .player && $0.isStructure }
+    let whole = base.map(\.hp)
     let pair = g.sendCrawlers(2)
     check(pair.count == 2 && pair.allSatisfy { abs($0.inbound?.from.x ?? 0) > Layout.halfWidth },
           "they come up over the side of the board")
     check(ProcessInfo.processInfo.environment["NO_ART"] == "1"
           || pair.allSatisfy { $0.visual.findEntity(named: "asset:Crawler") != nil && $0.stats.scale == 1 }, "they're their own model, full size")
-    w.idle(1)
-    let marched = pair.map(\.position.z)
-    w.idle(1.5)
-    check(zip(pair, marched).allSatisfy { $0.position.z > $1 + 0.1 }, "with no hand in sight they march on your base")
+    for c in pair { (c.maxHP, c.hp) = (1e6, 1e6) }
+    var swung = false
+    for _ in 0..<Int(15 / dt) {
+        w.step()
+        swung = swung || pair.contains { $0.state == .attacking || $0.target != nil }
+    }
+    check(pair.allSatisfy { $0.isAlive && $0.position.z > Layout.halfDepth - 0.05 && $0.guarding }, "with no hand in sight they wait at your edge")
+    check(!swung && base.map(\.hp) == whole, "and never touch your base")
+    // One out of reach: they stay on the board, at the spot nearest it.
+    let far = w.open(SIMD3(-1.25, 0.3, 0.2))
+    w.keep(right: far, for: 4)
+    check(!g.isJammed(1) && pair.allSatisfy { $0.isAlive && $0.position.x < 0.08 - Layout.halfWidth && $0.guarding }, "a hand out of reach has them waiting at the edge nearest it")
+    // One in your lap, off the board altogether.
+    let lap = w.open(SIMD3(0.05, -0.12, Layout.halfDepth + 0.36))
+    var waited: Float = 0
+    while waited < 8 && g.clinging(to: 1).count < 2 {
+        w.step(right: lap)
+        waited += dt
+    }
+    check(g.clinging(to: 1).count == 2 && waited < 5, "a hand in your lap they leap at from the edge (after \(waited) s)")
+    check(pair.allSatisfy { ($0.crawler?.flight ?? 0) > 0.45 }, "a long leap takes longer, so you see it coming (\(pair.map { $0.crawler?.flight ?? 0 }) s)")
+    check(base.map(\.hp) == whole, "still not a scratch on your base")
+
+    // High over the middle of the board.
+    w.quiet()
+    let above = w.open(SIMD3(0, 0.4, 0))
+    let jumper = w.crawlers(1, by: SIMD3(0.15, 0, -0.2), right: above)[0]
+    w.keep(right: above, for: 6) { g.isJammed(1) }
+    check(g.isJammed(1) && jumper.state == .latched, "a hand high over the board they get to as well")
+    // Pulled away while one's in the air.
+    w.quiet()
+    let still = w.crawlers(1, by: SIMD3(0, 0, 0.3), right: lap)[0]
+    w.keep(right: lap, for: 6) { if case .leap? = still.crawler?.phase { true } else { false } }
+    w.keep(right: lap, for: 0.15)
+    w.keep(right: lap.moved(SIMD3(0.3, 0.05, 0.05)), for: 1.5)
+    check(!g.isJammed(1) && (still.state == .falling || !still.isAlive), "pull it away from a long leap and it ends on your floor")
 
     // After a hand.
     w.quiet()

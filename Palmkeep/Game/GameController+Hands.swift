@@ -329,6 +329,8 @@ extension GameController {
         }
         guard phase == .battle, !refusesTap() else { return }
         if let slot = cardIndex(of: entity) {
+            // (A quick pinch on your arm has already taken it.)
+            if carry != nil { cancelDrag() }
             tapCard(slot)
             return
         }
@@ -386,7 +388,7 @@ extension GameController {
     /// Routes a drag from the view: cards and the board's handles.
     func handleDrag(on entity: Entity, to world: SIMD3<Float>) {
         if let slot = cardIndex(of: entity) {
-            if activeSlot != slot && refusesPinch() { return }
+            if activeSlot != slot && refusesPinch() || takesDrag(on: slot) { return }
             dragCard(slot, to: world)
             return
         }
@@ -403,7 +405,12 @@ extension GameController {
     func handleDragEnded(on entity: Entity) {
         pinchRefused = false
         if let slot = cardIndex(of: entity) {
-            dropCard(slot)
+            // Off your arm it's your fingers that say so. (The system is quicker to notice them open.)
+            if let carry {
+                if hands[carry.hand].pinch.isOpening { letGoOfCard() }
+            } else {
+                dropCard(slot)
+            }
             return
         }
         endHandleDrag()

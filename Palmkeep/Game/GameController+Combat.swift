@@ -159,7 +159,7 @@ extension GameController {
                 } else if c.perched {
                     thinkSniper(c, dt: dt)
                 } else if !(c.crawler.map { stalk(c, $0, dt: dt) } ?? false) {
-                    // (A crawler with a hand in reach goes for that instead.)
+                    // (Their crawlers only want your hands.)
                     thinkUnit(c, dt: dt)
                 }
                 if c.bomb { tickBomb(c) }
