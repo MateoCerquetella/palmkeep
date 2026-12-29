@@ -156,6 +156,14 @@ struct LauncherView: View {
             appModel.launcherTab = .campaign
             appModel.mission = nil
             if Demo.menuOnly {
+                // Too few stars for the next district; and a mode that's looking for your table.
+                appModel.game.progress.stars = [1: 1, 2: 1, 3: 1, 4: 1]
+                try? await Task.sleep(for: .seconds(4))
+                await Demo.shot("0-campaign-shut", appModel.game)
+                appModel.launcherTab = .modes
+                appModel.immersiveState = .open
+                try? await Task.sleep(for: .seconds(2))
+                await Demo.shot("0-modes-setup", appModel.game)
                 print("PALMKEEP_SHOT done")
                 return
             }

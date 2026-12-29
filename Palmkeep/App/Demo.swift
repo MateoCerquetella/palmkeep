@@ -184,9 +184,10 @@ enum Demo {
 
     /// Lends the game a hand, or both (the simulator has none), and stands a dark gloved one in their
     /// place so the pictures have something to show. Nil takes them away again.
-    private static func lend(left: HandPose? = nil, right: HandPose? = nil, to game: GameController) {
+    private static func lend(left: HandPose? = nil, right: HandPose? = nil, seen: Bool = true, to game: GameController) {
         game.tracking.injectHands(left: left, right: right)
         stand?.removeFromParent()
+        guard seen else { return }
         let made = Entity()
         for pose in [left, right].compactMap({ $0 }) { made.addChild(dummy(pose)) }
         game.root.addChild(made)
@@ -260,7 +261,8 @@ enum Demo {
         game.tracking.injectHandsAuthorized(false)
     }
 
-    /// The slingshot drawn back between finger and thumb, on a robot, then its rock landing.
+    /// The slingshot drawn back between finger and thumb (nobody's: a hand that size would hide it), on a robot, then its rock
+    /// landing.
     private static func slingShots(_ game: GameController) async {
         guard let board = game.board,
               let target = game.spawn(.crusher, team: .enemy, at: SIMD3<Float>(0.05, 0, -0.02), cardLevel: 1).first else { return }
@@ -268,7 +270,7 @@ enum Demo {
         game.buildSling()
         try? await Task.sleep(for: .seconds(0.8))
         func hold(_ p: SIMD3<Float>, closed: Bool, for seconds: Double) async {
-            lend(right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed), to: game)
+            lend(right: HandPose(demoPinchAt: board.convert(position: p, to: nil), closed: closed), seen: false, to: game)
             try? await Task.sleep(for: .seconds(seconds))
         }
         let rest = Layout.slingRest, back = game.slingDraw(for: target.position)
@@ -358,6 +360,15 @@ enum Demo {
         game.progress.unlocked.removeAll { $0 == game.level.unlocks }
         await win(game)
         await shot("7-victory", game)
+        // The same on the last mission that's open, short of stars for the next district.
+        let progress = game.progress
+        game.progress.stars = [1: 1, 2: 1, 3: 1]
+        placeForCamera(game, level: 4)
+        begin(game)
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.5))
+        await win(game)
+        await shot("7b-shut", game)
+        game.progress = progress
         game.startGauntlet()
         game.gauntlet?.advance()
         game.gauntlet?.advance()
@@ -477,6 +488,7 @@ enum Demo {
 
     /// What your hands do. The simulator has none, so it's lent some.
     private static func handShots(_ game: GameController) async {
+        await slingShots(game)
         frame(game, .hands)
         defer { frame(game, .fight) }
         // The gloves: a hand loaded and charged, over your half.
@@ -487,7 +499,6 @@ enum Demo {
             game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
-            await slingShots(game)
             await crawlerShot(game)
             // Your cards on your arm (an option): lend it a left forearm, raised in front of you.
             game.cardsOnArm = true
