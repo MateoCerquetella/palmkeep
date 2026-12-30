@@ -877,6 +877,23 @@ def s_cityRise():
     return finish(reverb(x, wet=0.3, size=0.9, decay=0.88, tail=0.4), D, sat=1.5, loud=-13, fade=0.7)
 
 
+def s_powerOut():
+    """A core has gone, and all that ran on it goes with it: a base's turbines run down while the fight hangs in slow motion, and its
+    breakers let go one after the other. Then nothing for a breath, before the last blast at 1.4 s (topple in GameController+Combat)."""
+    D = 1.5
+    f = vibrato(seg([(0, 310), (0.14, 300), (1.3, 27), (D, 25)], D, "exp"), D, 7, 0.006)
+    hum = mix((osc(f, D, "saw"), 1.0), (osc([v * 1.009 for v in f], D, "saw"), 0.8), (osc([v * 2.01 for v in f], D), 0.6))
+    hum = svf(hum, seg([(0, 2800), (0.5, 1100), (1.3, 130), (D, 110)], D, "exp"), 1.3)
+    whine = osc([v * 6.03 for v in f], D)
+    amp = seg([(0, 0), (0.1, 1), (0.85, 0.8), (1.3, 0), (D, 0)], D)
+    x = mix((mul(norm(hum), amp), 0.9), (mul(whine, [v * v for v in amp]), 0.13))
+    for k, at in enumerate((0.40, 0.63, 0.83, 1.00, 1.14)):
+        let_go = mix((burst(0.018, 700, 5200, 0.0002, 0.004), 0.7), (thump(180 - 14 * k, 60 - 3 * k, 0.26, decay=0.055), 1.0),
+                     (metal(265 - 17 * k, 0.3, decay=0.05), 0.4))
+        x = mix((x, 1.0), (norm(let_go), 1.5 * 0.88 ** k, at))
+    return finish(reverb(x, wet=0.22, size=0.75, decay=0.8, tail=0.2), D, sat=1.4, loud=-9, fade=0.18)
+
+
 def s_tyrantFalls():
     """Their tyrant goes up on the skyline, on the other side of the city: explosions (Tyrant.finale has the same times), then
     the power runs down in something as tall as a hill, and its steel settles."""
@@ -897,6 +914,7 @@ def s_tyrantFalls():
 
 SOUNDS = {
     "cityRain": s_cityRain, "cityAir": s_cityAir, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
+    "powerOut": s_powerOut,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,
     "orbitalBoom": s_orbitalBoom, "explode": s_explode, "bigExplode": s_bigExplode, "hit": s_hit,

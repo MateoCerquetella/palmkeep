@@ -6,7 +6,7 @@ enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
     case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
-    case cityRise, tyrantFalls
+    case cityRise, tyrantFalls, powerOut
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
     /// The robots' voices: landing (yours, a big one of yours, theirs), thrown in the air, and losing power.
     case botReady, botHeavy, foeReady, botYelp1, botYelp2, botYelp3, botDown
@@ -20,7 +20,7 @@ enum Sound: String, CaseIterable {
         case .shockCrackle: return -12
         case .botHeavy, .botDown: return -10
         case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3: return -7
-        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom, .shockHit: return -3
+        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom, .shockHit, .powerOut: return -3
         default: return -5
         }
     }

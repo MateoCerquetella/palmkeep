@@ -544,7 +544,7 @@ extension GameController {
             if scorer == .player { playerStars = 3 } else { enemyStars = 3 }
             popup(scorer == .player ? "CORE DESTROYED" : "CORE LOST", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: tone, life: 2.5)
             slowMo = (1.4, 0.2)
-            finish(won: scorer == .player)
+            finish(won: scorer == .player, byCore: true)
         } else {
             if scorer == .player { playerStars += 1 } else { enemyStars += 1 }
             popup(scorer == .player ? "TURRET DOWN" : "TURRET LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
@@ -564,17 +564,18 @@ extension GameController {
         siege == nil && !combatants.contains { $0.team == .enemy && $0.role == .tower(lane: lane) && $0.isAlive }
     }
 
-    /// Ends the battle; the results panel follows after a beat of slow motion.
-    func finish(won: Bool) {
+    /// Ends the battle; the results panel follows after a beat. `byCore`: one just blew up, which has a banner of its own. The fanfare
+    /// waits for its last blast then, and ends on the first star.
+    func finish(won: Bool, byCore: Bool = false) {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
         clearHands()
         endTimer = 2.2
-        play(won ? .victory : .defeat, at: .zero)
-        if won {
-            popup("VICTORY", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .gold, life: 2.6)
+        if byCore {
+            effects.later(Self.coreEnd) { [weak self] in self?.play(won ? .victory : .defeat, at: .zero) }
         } else {
-            popup("DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: .red, life: 2.6)
+            play(won ? .victory : .defeat, at: .zero)
+            popup(won ? "VICTORY" : "DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: won ? .gold : .red, life: 2.6)
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts, shockKills: stats.shockKills)

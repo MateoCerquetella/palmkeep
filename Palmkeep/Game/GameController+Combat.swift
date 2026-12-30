@@ -674,8 +674,9 @@ extension GameController {
             self?.board?.addChild(wreck)
         }
         guard core else { return }
-        // The core has one more in it, as the slow motion lets go.
-        effects.later(0.3) { [weak self] in
+        play(.powerOut, at: at)
+        // The core has one more in it.
+        effects.later(Self.coreEnd) { [weak self] in
             guard let self else { return }
             effects.explosion(at: at + SIMD3<Float>(0, 0.05, 0), size: 0.06, color: c.team.color)
             effects.shockwave(at: at, radius: 0.24, color: c.team.color, life: 0.6)
@@ -702,6 +703,8 @@ extension GameController {
         if c.isBaseBuilding { c.puppet?.once(.die) } else { kill(c, by: nil, spent: true) }
     }
 
+    /// When a core's last blast comes, in the effects' time: just as the slow motion lets go.
+    static let coreEnd: Float = 0.3
     /// How long a boss takes to go, in the effects' time: slow motion stretches the first moments.
     private static let bossEnd: Float = 0.8
 
