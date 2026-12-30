@@ -398,6 +398,8 @@ final class GameController {
         switch phase {
         case .placing: return nil
         case .ready, .results: return m.menus[fightsPlayed % m.menus.count]
+        // (Decided: the last of it is heard on its own.)
+        case .battle where endTimer != nil: return nil
         case .battle: return overtime ? m.overtimes[fightsPlayed % m.overtimes.count]
                                       : m.battles[fightsPlayed % m.battles.count]
         }

@@ -85,8 +85,8 @@ func blastChecks() {
         let dead = towers.allSatisfy { !$0.isAlive && $0.entity.isEnabled }
         last.game.damage(mine, mine.hp + 1, from: nil, team: .enemy)
         last.idle(2)
-        check(last.game.popups.contains { $0.text == "CORE DESTROYED" } && !last.game.popups.contains { $0.text == "VICTORY" },
-              "the banner says what fell; the results say you've won")
+        check(last.game.popups.contains { $0.text == "CORE DESTROYED" } && !last.game.popups.contains { $0.text == "VICTORY" }
+              && last.game.musicForPhase == nil, "the music stops, and the banner says what fell; the results say you've won")
         let wrecks = last.board.children.filter { $0.name == "wreck" }.count
         check(towers.count == 2 && dead && last.game.phase == .battle && towers.allSatisfy { !$0.entity.isEnabled } && wrecks == 3,
               "a fallen core takes both its towers with it, before the results come up (\(wrecks) wrecks)")
