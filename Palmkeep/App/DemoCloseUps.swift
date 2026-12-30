@@ -4,10 +4,9 @@ import RealityKit
 import simd
 import UIKit
 
-/// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard (and
-/// `-demo closeups-flick` only that one of them). For the
-/// App Store page and the README. `-demo rooftop`: a fight out in Neon City, from your seat, from the side and from as close.
-/// `-demo bosses`: what each of the three does, as close, and how they look from your seat.
+/// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard. For the
+/// App Store page and the README. (`-demo closeups-flick`: only that one of them.) `-demo rooftop`: a fight out in Neon City, from
+/// your seat, from the side and from as close. `-demo bosses`: what each of the three does, as close, and how they look from your seat.
 extension Demo {
     static func closeUps(_ game: GameController) async {
         game.ai.enabled = false

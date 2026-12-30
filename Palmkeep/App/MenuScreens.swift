@@ -352,21 +352,26 @@ private struct TipPage: View {
                 Spacer()
                 Button("Back", action: back).buttonStyle(MenuButtonStyle())
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
-                ForEach(tips) { tip in
-                    HStack(alignment: .top, spacing: 16) {
-                        Image(systemName: tip.symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Look.cyan).frame(width: 34)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(tip.title).font(Look.font(20, .bold)).foregroundStyle(.white)
-                            Text(tip.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).lineLimit(5, reservesSpace: true)
-                        }
-                    }
-                    .padding(20)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .menuPanel()
-                    .accessibilityElement(children: .combine)
+            VStack(spacing: 14) {
+                ForEach(0..<(tips.count + 2) / 3, id: \.self) { row in
+                    // As tall as the tallest of the three.
+                    HStack(spacing: 14) { ForEach(tips.dropFirst(row * 3).prefix(3)) { panel($0) } }.fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+    }
+
+    private func panel(_ tip: Tip) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: tip.symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(Look.cyan).frame(width: 34)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tip.title).font(Look.font(20, .bold)).foregroundStyle(.white)
+                Text(tip.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).lineLimit(5, reservesSpace: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .menuPanel()
+        .accessibilityElement(children: .combine)
     }
 }
