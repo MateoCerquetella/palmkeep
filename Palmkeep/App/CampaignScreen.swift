@@ -59,7 +59,8 @@ struct CampaignScreen: View {
             if let near = Pictures.image(name + "-front") {
                 Image(uiImage: near).resizable().scaledToFill()
                     .frame(width: Menu.width, height: Menu.height)
-                    .clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
+                    // Gone before the window's edge: that far in front of it, it would stick out past it and end in a straight cut.
+                    .mask { RoundedRectangle(cornerRadius: 44, style: .continuous).padding(40).blur(radius: 18) }
                     .offset(z: 46)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
