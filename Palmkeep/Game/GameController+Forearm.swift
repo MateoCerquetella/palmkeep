@@ -272,6 +272,13 @@ extension GameController {
         return CardPose(position: p, orientation: turnToward(from: p, eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
     }
 
+    /// Energy you've won: yours at once, and a dart for each point flies to your bar.
+    func winEnergy(_ points: Float, from p: SIMD3<Float>) {
+        energy = min(Tuning.maxEnergy, energy + points)
+        energyShown = Double(energy)
+        effects.darts(Int(points), from: p, to: armTrayPose?.position ?? Layout.energyBar, color: Palette.cyan)
+    }
+
     /// The turn that shows a card (its face is +y, its top edge -z) to `eye`, top edge up.
     func cardFacing(from p: SIMD3<Float>, eye: SIMD3<Float>) -> simd_quatf {
         var y = eye - p

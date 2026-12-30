@@ -147,7 +147,12 @@ final class Effects {
     /// Turns a card to you and puts on it what it shows at `k` (0 to 1) of its life.
     private func play(_ i: Int, _ k: Float) {
         guard let picture = live[i].picture, let card = live[i].entity as? ModelEntity else { return }
-        if picture.stance != .flat { card.orientation = turn(picture.stance, at: card.position, roll: picture.roll) }
+        if picture.stance != .flat {
+            var stance = picture.stance
+            // What flies points the way it's going now.
+            if case .along = stance, live[i].velocity != .zero { stance = .along(simd_normalize(live[i].velocity)) }
+            card.orientation = turn(stance, at: card.position, roll: picture.roll)
+        }
         let count = picture.frames.count
         // 7 shares no factor with a sheet's 16 or 64: the frames jump about without repeating at once.
         let at = picture.flicker > 0 ? (Int(live[i].age * picture.flicker) * 7) % count : min(Int(k * Float(count)), count - 1)
@@ -536,12 +541,17 @@ final class Effects {
                  scaleTo: SIMD3<Float>(0.1, 0.1, length)), at: (a + b) / 2)
     }
 
-    /// Energy flowing from a point toward another (reward feedback).
-    func orbs(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, count: Int = 5) {
+    /// Darts of light that arc over from one place to another, one after the other, and go in with a flash.
+    func darts(_ count: Int, from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor) {
+        let fall: Float = 2.4
         for k in 0..<count {
-            let life: Float = 0.55 + Float(k) * 0.05
-            let jitter = SIMD3<Float>(Float.random(in: -0.02...0.02), Float.random(in: 0.02...0.05), Float.random(in: -0.02...0.02))
-            show(.glow, color, at: a + jitter, from: 0.018, to: 0.01, life: life, hold: 0.7, velocity: (b - a - jitter) / life)
+            let start = a + SIMD3<Float>(Float.random(in: -0.02...0.02), Float.random(in: 0.02...0.05), Float.random(in: -0.02...0.02))
+            let time = 0.5 + 0.1 * Float(k)
+            let velocity = (b - start) / time + SIMD3<Float>(0, fall * time / 2, 0)
+            show(.streak, color, at: start, .along(simd_normalize(velocity)), from: SIMD2(0.014, 0.04), to: SIMD2(0.014, 0.08), life: time,
+                 hold: 1, velocity: velocity, gravity: fall)
+            show(.glow, color, at: start, from: 0.024, to: 0.024, life: time, hold: 1, velocity: velocity, gravity: fall)
+            later(time) { [weak self] in self?.show(.glow, color, at: b, from: 0.03, to: 0.07, life: 0.25) }
         }
     }
 }

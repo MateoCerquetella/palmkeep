@@ -137,11 +137,9 @@ extension GameController {
         guard let crate = supply else { return }
         let top = crate.spot + SIMD3<Float>(0, 0.03, 0)
         if team == .player {
-            energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
-            energyShown = Double(energy)
+            winEnergy(Tuning.supplyEnergy, from: top)
             stats.supplies += 1
             popup("SUPPLY", at: top, style: .callout, tone: .cyan, detail: "+\(Int(Tuning.supplyEnergy)) energy")
-            effects.orbs(from: top, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.cyan, count: 6)
             play(.coin, at: crate.spot)
         } else {
             ai.energy = min(Tuning.maxEnergy, ai.energy + Tuning.supplyEnergy)
@@ -173,8 +171,7 @@ extension GameController {
             damage(other, other.isStructure ? Tuning.supplyBlast * 0.4 : Tuning.supplyBlast, from: nil, team: .player)
         }
         stats.crateBombs += 1
-        energy = min(Tuning.maxEnergy, energy + Tuning.supplyEnergy)
-        energyShown = Double(energy)
+        winEnergy(Tuning.supplyEnergy, from: at)
         popup("CRATE BOMB!", at: at + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.supplyEnergy)) energy")
         removeSupply()
     }

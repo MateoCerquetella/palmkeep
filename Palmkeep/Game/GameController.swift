@@ -652,8 +652,7 @@ final class GameController {
                     entity.orientation = spot.orientation
                     entity.scale = SIMD3<Float>(repeating: spot.scale)
                 } else {
-                    // Toward you, so the cards' names show over it.
-                    entity.position = SIMD3<Float>(0, Layout.trayY - 0.023, Layout.trayZ + 0.087)
+                    entity.position = Layout.energyBar
                     entity.orientation = tilt
                     if entity.scale.x != 1 { entity.scale = .one }
                 }

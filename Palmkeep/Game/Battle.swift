@@ -102,6 +102,8 @@ enum Layout {
     /// The card tray floats just past your edge of the board.
     static let trayZ: Float = halfDepth + 0.075
     static let trayY: Float = 0.035
+    /// Your energy bar, toward you from the cards, so their names show over it.
+    static let energyBar = SIMD3<Float>(0, trayY - 0.023, trayZ + 0.087)
     static let cardSpacing: Float = 0.072
 
     static func inBounds(_ p: SIMD3<Float>, margin: Float = 0) -> Bool {

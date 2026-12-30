@@ -68,6 +68,25 @@ func blastChecks() {
         w.idle(1.6)
         check(there && boss.entity.parent == nil, "a dying boss goes down, and is gone in its last blast")
     }
+    // Energy you win flies to your bar, wherever that is.
+    w.idle(4)
+    fx.clear()
+    func darts() -> [Entity] { fx.root.children.filter { $0.isEnabled && ($0 as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-streak") == true } }
+    g.winEnergy(3, from: SIMD3(-0.2, 0.02, -0.1))
+    let sent = darts().count
+    var nearest: [ObjectIdentifier: Float] = [:], ahead = true
+    var was: [ObjectIdentifier: SIMD3<Float>] = [:]
+    for _ in 0..<Int(0.9 / dt) {
+        w.step()
+        for dart in darts() {
+            let id = ObjectIdentifier(dart)
+            nearest[id] = min(nearest[id] ?? 1, simd_distance(dart.position, Layout.energyBar))
+            if let was = was[id], simd_dot(simd_normalize(dart.position - was), dart.orientation.act(SIMD3(0, 1, 0))) < 0.99 { ahead = false }
+            was[id] = dart.position
+        }
+    }
+    check(sent == 3 && nearest.count == 3 && nearest.values.allSatisfy { $0 < 0.03 } && ahead && darts().isEmpty,
+          "energy you win flies to your bar, a dart for each point (\(sent), \(nearest.values.map { Int($0 * 1000) }.sorted()) mm off at the end)")
     w.idle(8)
     let shown = fx.root.children.filter { $0.isEnabled }.count
     check(fx.count < 20 && shown == fx.count, "and it all clears away (\(fx.count) left)")

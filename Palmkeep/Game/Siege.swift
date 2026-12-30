@@ -156,10 +156,9 @@ extension GameController {
             siege = run
             siegeClock.resting = true
             siegeClock.timer = Siege.rest
-            energy = min(Tuning.maxEnergy, energy + Siege.waveBonus)
             popup("WAVE \(run.cleared) HELD", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .lime,
                   detail: "+\(Int(Siege.waveBonus)) energy", life: 2)
-            effects.orbs(from: Siege.gateSpot, to: SIMD3<Float>(0, Layout.trayY, Layout.trayZ), color: Palette.cyan, count: 6)
+            winEnergy(Siege.waveBonus, from: Siege.gateSpot)
             play(.star, at: .zero)
         }
         if run != siege { siege = run }
