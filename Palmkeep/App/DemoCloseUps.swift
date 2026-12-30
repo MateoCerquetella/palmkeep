@@ -31,6 +31,7 @@ extension Demo {
         await boss(game)
         // From your seat: out of its pod, then at its trick.
         game.bareForCamera = false
+        game.tray?.isEnabled = true
         for (who, arena) in [(Boss.foreman, MapLayout.docks), (.architect, .heights), (.overlord, .core)] {
             frame(game, .fight)
             await stage(arena, game)
