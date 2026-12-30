@@ -102,17 +102,19 @@ extension Demo {
     /// A finger wound up beside a robot, which has seen it coming.
     private static func flinch(_ game: GameController) async {
         await stage(.docks, game)
-        let spot = SIMD3<Float>(0.12, 0, 0.06)
-        let robots = send(.troopers, .enemy, at: spot, game, count: 1) + send(.scrappers, .enemy, at: SIMD3<Float>(0.02, 0, 0), game)
+        let spot = SIMD3<Float>(0.05, 0, 0.0)
+        let robots = send(.troopers, .enemy, at: spot, game, count: 1) + send(.scrappers, .enemy, at: SIMD3<Float>(-0.06, 0, -0.05), game)
         for c in robots { c.stats.speed = 0 }
         await wait(1, game)
-        let on = spot + SIMD3<Float>(0.01, 0.035, 0)
-        lean(game, on: on, away: 0.4, down: 0.34, round: 0.5)
+        let on = spot + SIMD3<Float>(0.012, 0.035, 0)
+        lean(game, on: on, away: 0.36, down: 0.34, round: 0.45)
         guard let board = game.board, let robot = robots.first else { return }
-        let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.035, 0.004, 0.012), to: game.root)
+        let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.034, 0.002, 0.004), to: game.root)
         lend(right: .flicking.at(tip, \.middleTip, turn: board.orientation(relativeTo: game.root) * yawRotation(0.5)), to: game)
+        // (The pose is a hair too open for the game to call it held.)
+        game.hands[1].middle.loaded = true
         await wait(0.6, game)
-        await still("c-flinch", game, on: on, away: 0.4, down: 0.34, round: 0.5)
+        await still("c-flinch", game, on: on, away: 0.36, down: 0.34, round: 0.45)
         lend(to: game)
     }
 

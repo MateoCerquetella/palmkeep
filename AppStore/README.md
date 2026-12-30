@@ -81,9 +81,11 @@ App Store Connect asks which accessibility features the app supports. Answering 
 
 ## Screenshots and preview
 
-Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video. CI takes them in the Apple Vision Pro simulator on every push (`-demo showcase`). They are in the run's `build-logs-and-screenshots` artifact under `shots/appstore/`; the chosen ten are in `AppStore/screenshots/`.
+Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video. The ten in `AppStore/screenshots/` are straight from the Apple Vision Pro simulator, numbered in the order to upload them.
 
-The simulator has no hands, so the flick, the slingshot and the crawlers look better captured on the headset: **Settings › Developer › Capture**, or in Xcode **Debug › Capture visionOS Screenshot**. Apple wants a real, tidy room behind the app.
+To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `closeups` for the fights from close up, `hands` for the gloves, the crawlers and the cards on your arm, `city` for the menu in Neon City, `menu` for the deck.
+
+The simulator has no hands, so those in the pictures are posed by the demo. Your own look better: **Settings › Developer › Capture** on the headset, or in Xcode **Debug › Capture visionOS Screenshot**. Apple wants a real, tidy room behind the app.
 
 ## Submission checklist
 
@@ -96,7 +98,7 @@ The simulator has no hands, so the flick, the slingshot and the crawlers look be
 - [ ] Pause works: take the headset off in a fight, put it back on, resume
 - [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen
 - [ ] Icon looks right in the Home View (its layers float apart as you look at it)
-- [ ] Ten screenshots chosen, optional preview video
+- [ ] Ten screenshots uploaded (`AppStore/screenshots/`), optional preview video
 - [ ] The privacy policy and support pages are online (above)
 - [ ] Privacy and motion answers entered (above)
 - [ ] Uploaded: `gh workflow run TestFlight` once the Apple secrets are set (see the README), or Xcode **Product › Archive**

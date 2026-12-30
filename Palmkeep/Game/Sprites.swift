@@ -84,7 +84,12 @@ enum Sprites {
             print("Palmkeep: \(file) missing")
             return nil
         }
-        return try? await TextureResource(image: image, withName: file, options: .init(semantic: semantic))
+        do {
+            return try await TextureResource(image: image, withName: file, options: .init(semantic: semantic))
+        } catch {
+            print("Palmkeep: \(file) didn't load: \(error)")
+            return nil
+        }
     }
 
     /// `step`: from `step(_:)`.
