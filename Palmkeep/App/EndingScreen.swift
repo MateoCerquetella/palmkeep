@@ -20,9 +20,11 @@ struct EndingScreen: View {
         ZStack(alignment: .leading) {
             Menu.ink
             #if canImport(AVFoundation)
-            if let film = Film.url("ending"), !still {
-                FilmView(url: film, sound: sound)
-            } else {
+            if let film = Film.url("ending") {
+                // (With Reduce Motion it's the credits' music, behind a still picture.)
+                FilmView(url: film, from: still ? Self.film : 0, sound: sound)
+            }
+            if still || Film.url("ending") == nil {
                 Picture(name: "key-ending").frame(width: Menu.width, height: Menu.height)
             }
             #endif

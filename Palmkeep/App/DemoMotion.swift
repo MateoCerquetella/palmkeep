@@ -8,24 +8,21 @@ import simd
 /// which pictures are of what.
 extension Demo {
     static func motion(_ game: GameController) async {
-        game.ai.enabled = false
         begin(game)
-        game.bareForCamera = true
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
-        await bossesMove(game)
-        await handsMove(game)
         // A fight, from your seat.
-        game.bareForCamera = false
         frame(game, .fight)
         await stage(.docks, game)
-        game.ai.enabled = true
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(15))
         pilot.cancel()
         await film("fight", 5, game)
-        // Their core goes up, and then all that ran on it.
         game.ai.enabled = false
+        // (From here on without the panels: they don't come back.)
         game.bareForCamera = true
+        await bossesMove(game)
+        await handsMove(game)
+        // Their core goes up, and then all that ran on it.
         await stage(.docks, game)
         let mine = send(.crusher, .player, at: SIMD3<Float>(0.06, 0, -0.2), game) + send(.troopers, .player, at: SIMD3<Float>(-0.06, 0, -0.19), game)
         let theirs = send(.scrappers, .enemy, at: SIMD3<Float>(0.09, 0, -0.1), game) + send(.troopers, .enemy, at: SIMD3<Float>(-0.03, 0, -0.07), game, count: 2)

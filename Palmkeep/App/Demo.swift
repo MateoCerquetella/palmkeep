@@ -707,7 +707,7 @@ extension HandPose {
     /// Thumb and index finger round something small, or just open over it.
     static func pinching(closed: Bool) -> HandPose {
         closed ? HandPose(but: [0: SIMD3<Float>(46, 50, 30)], thumb: SIMD3<Float>(-0.025, -0.052, -0.121))
-            : HandPose(but: [0: SIMD3<Float>(30, 38, 22)], thumb: SIMD3<Float>(-0.040, -0.062, -0.110))
+            : HandPose(but: [0: SIMD3<Float>(22, 28, 16)], thumb: SIMD3<Float>(-0.048, -0.056, -0.101))
     }
 
     /// The other hand.

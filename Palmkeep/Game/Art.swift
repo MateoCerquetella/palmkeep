@@ -325,7 +325,7 @@ final class Puppet {
         guard let built = clips[clip] else { return }
         busy = 0
         current = clip
-        let playing = target.playAnimation(built.resource, transitionDuration: blend / Double(Self.pace), startsPaused: paused)
+        let playing = target.playAnimation(built.resource, transitionDuration: Self.pace == 1 ? blend : 0, startsPaused: paused)
         playing.speed = speed * tempo * Self.pace
         self.speed = speed
         controller = playing
