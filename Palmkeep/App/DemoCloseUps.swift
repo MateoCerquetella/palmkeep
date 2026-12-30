@@ -4,7 +4,8 @@ import RealityKit
 import simd
 import UIKit
 
-/// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard. For the
+/// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard (and
+/// `-demo closeups-flick` only that one of them). For the
 /// App Store page and the README. `-demo rooftop`: a fight out in Neon City, from your seat, from the side and from as close.
 /// `-demo bosses`: what each of the three does, as close, and how they look from your seat.
 extension Demo {
@@ -13,17 +14,11 @@ extension Demo {
         begin(game)
         game.bareForCamera = true
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
-        await boss(game)
-        await bridge(game)
-        await shells(game)
-        await slingshot(game)
-        await strike(game)
-        await saw(game)
-        await flinch(game)
-        await flick(game)
-        await hole(game)
-        await gate(game)
-        await lastBlow(game)
+        let scenes: [(name: String, play: (GameController) async -> Void)] = [
+            ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
+            ("flinch", flinch), ("flick", flick), ("hole", hole), ("gate", gate), ("lastBlow", lastBlow),
+        ]
+        for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
     }
 

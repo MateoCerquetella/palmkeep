@@ -397,8 +397,8 @@ final class Projectile {
     var age: Float = 0
     let duration: Float
     let source: CardKind?
-    /// A shell's glow and its tail (`Models.shell`).
-    let halo: Entity?, tail: Entity?
+    /// A shell's tail (`Models.shell`).
+    let tail: Entity?
 
     init(kind: Kind, team: Team, entity: Entity, from: SIMD3<Float>, to: SIMD3<Float>, target: Combatant?,
          damage: Float, splash: Float, targetsAir: Bool, speed: Float, source: CardKind?) {
@@ -413,7 +413,6 @@ final class Projectile {
         self.targetsAir = targetsAir
         self.duration = max(0.04, simd_distance(from, to) / speed)
         self.source = source
-        halo = entity.findEntity(named: "halo")
         tail = entity.findEntity(named: "tail")
     }
 }

@@ -23,7 +23,7 @@ enum Demo {
     static var finishInCity: (() -> Void)?
     static var cityPending = false
     static var launcherShotsTaken = false
-    private static var stage: String {
+    static var stage: String {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
         return args[i + 1]
@@ -59,7 +59,7 @@ enum Demo {
         if stage == "hands" { return await handsOnly(game) }
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
-        if stage == "closeups" { return await closeUps(game) }
+        if stage.hasPrefix("closeups") { return await closeUps(game) }
         if stage == "rooftop" { return await rooftop(game) }
         if stage == "bosses" { return await bosses(game) }
         if stage == "motion" { return await motion(game) }
