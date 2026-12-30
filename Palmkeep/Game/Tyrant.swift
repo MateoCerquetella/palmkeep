@@ -39,6 +39,10 @@ final class Tyrant {
     /// His lights take this long (s) to catch again.
     private static let waking: Float = 1.2
     private static let pace: Float = 0.42
+    /// How long his core burns (s).
+    private static let burning: Float = 25
+    /// Smoke with the city's light on it. Plain grey looks green against that sky.
+    private static let smoke = UIColor(red: 0.55, green: 0.32, blue: 0.55, alpha: 1)
 
     init() {
         root.name = "tyrant"
@@ -128,8 +132,10 @@ final class Tyrant {
         }
         if down, since > Self.blackout, age > nextPuff {
             nextPuff = age + 0.8
-            let hole = Self.finale[Int.random(in: 0...1)].at
-            blasts.puff(at: SIMD3<Float>(hole.x, hole.y, 0.01), color: Palette.smoke, count: 3, size: 0.007, speed: 0.06, life: 3)
+            // Where his core was. It burns for a while, and smokes for as long as he's down.
+            let hole = SIMD3<Float>(Self.finale[0].at.x + Float.random(in: -0.02...0.02), Self.finale[0].at.y, 0.01)
+            blasts.billow(at: hole + SIMD3<Float>(0, 0.02, 0), color: Self.smoke, size: 0.3, rising: 0.075, life: 3.6)
+            if since < Self.burning { blasts.fire(at: hole - SIMD3<Float>(0, 0.01, 0), size: 0.06) }
         }
         blasts.update(dt: dt * Self.pace)
     }

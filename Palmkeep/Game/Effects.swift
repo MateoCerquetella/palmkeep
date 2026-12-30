@@ -479,9 +479,16 @@ final class Effects {
         show(.smoke, Palette.smoke, at: p, from: 0.022, to: 0.05, life: 2.2, strength: SIMD2(0.75, 0.75), velocity: drift)
     }
 
-    /// A lick of fire on something that's burning.
-    func fire(at p: SIMD3<Float>) {
-        show(.blast, at: p, from: 0.018, to: 0.03, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, 0.025, 0))
+    /// Smoke pouring off something huge, `size` across once it has risen for `life` seconds. (The smoke's first frames are a tight
+    /// ball, right for a puff and wrong for this.)
+    func billow(at p: SIMD3<Float>, color: UIColor, size: Float, rising: Float, life: Float) {
+        show(.smoke, color, at: p, from: size * 0.3, to: size, life: life, strength: SIMD2(0.75, 0.75), frames: 5...14,
+             velocity: SIMD3<Float>(-rising * Float.random(in: 0.15...0.35), rising, 0))
+    }
+
+    /// A lick of fire on something that's burning, `size` across.
+    func fire(at p: SIMD3<Float>, size: Float = 0.03) {
+        show(.blast, at: p, from: size * 0.6, to: size, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, size * 0.83, 0))
     }
 
     /// A streak left behind a flicked robot.
