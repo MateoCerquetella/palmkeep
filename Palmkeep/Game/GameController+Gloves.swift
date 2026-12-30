@@ -247,7 +247,7 @@ extension GameController {
         guard glove.pipsLit != flickCharges else { return }
         glove.pipsLit = flickCharges
         for (k, pip) in glove.pips.enumerated() {
-            pip.model?.materials = [Models.glow(Art.paint(k < flickCharges ? Palette.cyan : Palette.steel))]
+            pip.model?.materials = [Models.glow(Art.paint(k < flickCharges ? Palette.gold : Palette.steel))]
         }
     }
 

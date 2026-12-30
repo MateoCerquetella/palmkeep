@@ -302,7 +302,7 @@ extension GameController {
         c.shield = true
         // Round the whole robot: its picture's edge is a little inside the picture.
         let r = 0.027 * c.stats.scale + 0.003
-        let bubble = Models.facing(.bubble, Palette.cyan, across: r * 2 / 0.94)
+        let bubble = Models.facing(.bubble, c.team.color, across: r * 2 / 0.94)
         bubble.name = "shield"
         bubble.position.y = r * 0.92 + (c.stats.flying ? c.aimPoint.y - c.position.y - r * 0.92 : 0)
         c.entity.addChild(bubble)
@@ -314,8 +314,8 @@ extension GameController {
         c.shield = false
         c.shieldBubble?.removeFromParent()
         c.shieldBubble = nil
-        effects.sparks(at: c.aimPoint, color: Palette.cyan, count: 10, speed: 0.14)
-        effects.shockwave(at: c.position + SIMD3<Float>(0, 0.002, 0), radius: c.stats.radius * 2.5, color: Palette.cyan, life: 0.3)
+        effects.sparks(at: c.aimPoint, color: c.team.color, count: 10, speed: 0.14)
+        effects.shockwave(at: c.position + SIMD3<Float>(0, 0.002, 0), radius: c.stats.radius * 2.5, color: c.team.color, life: 0.3)
         play(.zap, at: c.position)
     }
 

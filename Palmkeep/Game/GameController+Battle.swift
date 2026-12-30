@@ -446,7 +446,7 @@ extension GameController {
             boss.stats.damage *= who.build.damage
             boss.stats.speed *= who.build.speed
             boss.hp = boss.maxHP
-            boss.stats.scale *= 1.15
+            boss.stats.scale *= who.size
         }
         play(who.voice, at: spot)
         return boss

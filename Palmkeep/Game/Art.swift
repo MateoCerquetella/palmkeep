@@ -98,14 +98,14 @@ enum Art {
         }
         guard let base = instance(name, shadows: false) else { return nil }
         tint(base, to: team.color)
-        if ArtClips.table[name] != nil { armour(base, of: team) }
+        if ArtClips.table[name] != nil || name == "Turret" { armour(base, of: team) }
         tinted[key] = base
         let copy = base.clone(recursive: true)
         if shadows { castShadows(copy) }
         return copy
     }
 
-    /// Their robots' armour: gunmetal, like their towers. Yours is as white as the file has it.
+    /// The armour of their robots and turrets: gunmetal, like their towers. Yours is as white as the file has it.
     static let enemyArmour = UIColor(red: 0.42, green: 0.4, blue: 0.43, alpha: 1)
 
     /// Puts a robot in its side's armour. Their lamps alone, a few pixels from your seat, don't tell the two apart.

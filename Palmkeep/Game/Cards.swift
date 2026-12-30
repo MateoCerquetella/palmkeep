@@ -156,7 +156,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
             return UnitStats(hp: 560, damage: 34, interval: 1.0, range: 0.07, sight: 0.12, speed: 0.03,
                              flying: true, targetsAir: true, splash: 0.02, heavy: true, scale: 1.05, radius: 0.016)
         case .crusher:
-            return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.008, sight: 0.12, speed: 0.024,
+            return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.016, sight: 0.12, speed: 0.024,
                              buildingsOnly: true, heavy: true, scale: 1.5, radius: 0.017)
         case .mech:
             return UnitStats(hp: 620, damage: 48, interval: 1.3, range: 0.07, sight: 0.11, speed: 0.026,

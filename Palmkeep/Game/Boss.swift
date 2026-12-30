@@ -59,6 +59,9 @@ enum Boss: String, CaseIterable {
         }
     }
 
+    /// Next to a Titan of yours. The last one has the Titan's body, and towers over it.
+    var size: Float { self == .overlord ? 1.32 : 1.15 }
+
     /// From the blow that fells it to the blast it goes up in, in the effects' time: slow motion stretches the first moments.
     var end: Float {
         switch self {

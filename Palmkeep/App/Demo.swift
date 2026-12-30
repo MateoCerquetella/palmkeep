@@ -193,6 +193,10 @@ enum Demo {
     static func shot(_ name: String, _ game: GameController, timeout: Double = 150) async {
         game.photoFreeze = true
         print("PALMKEEP_SHOT \(name)")
+        // A black card in a picture: was it never given its face, or did the simulator not draw it?
+        for (id, face) in game.mounted.sorted(by: { $0.key < $1.key }) where id.hasPrefix("face-") && game.phase == .battle {
+            print("Palmkeep: \(id) \(face.parent?.name == "cardFace" ? "is on its card" : "is missing"), \(face.visualBounds(relativeTo: nil).extents)")
+        }
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let ack = docs.appendingPathComponent("ack-\(name)")
         let start = Date()

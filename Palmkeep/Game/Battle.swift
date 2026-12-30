@@ -155,6 +155,10 @@ enum Tuning {
     static let blownShare: Float = 0.6
     /// A robot in a fight takes this much more distance (metres) before it walks after its target again.
     static let holdOn: Float = 0.006
+    /// What robots leave between them on top of their radii, and the big ones. (Less than the shortest arm reaches: 8 mm, and a big
+    /// one's 14.)
+    static let elbowRoom: Float = 0.005
+    static let elbowRoomHeavy: Float = 0.012
 
     static let boardScaleRange: ClosedRange<Float> = 0.5...2.2
 

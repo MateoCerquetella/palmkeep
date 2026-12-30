@@ -56,6 +56,8 @@ struct RobotStage: View {
         private let lamp = Entity()
         private let rim = Entity()
         private let turner = Entity()
+        /// The floor under it: only its own light, and the dark where it stands.
+        private var floor: Entity?
         private var puppet: Puppet?
         private var fans: [Entity] = []
         private var visual: Entity?
@@ -69,15 +71,14 @@ struct RobotStage: View {
         private static var hall: EnvironmentResource?
 
         init() {
-            root.addChild(turner)
-            root.addChild(lamp)
-            root.addChild(rim)
-            // The key light, high on the left; the side's colour from behind on the right.
-            let key = Entity()
+            // The key light, high on the left. From behind, the warm light every one of the pictures has, and on the right its side's colour.
+            let key = Entity(), warm = Entity()
             key.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.95, blue: 0.9, alpha: 1), intensity: 2600))
             key.look(at: .zero, from: SIMD3<Float>(-0.7, 0.9, 0.9), relativeTo: nil)
-            root.addChild(key)
-            rim.look(at: .zero, from: SIMD3<Float>(0.8, 0.5, -0.9), relativeTo: nil)
+            warm.components.set(DirectionalLightComponent(color: UIColor(red: 1, green: 0.6, blue: 0.32, alpha: 1), intensity: 12000))
+            warm.look(at: .zero, from: SIMD3<Float>(-0.9, 0.5, -0.7), relativeTo: nil)
+            rim.look(at: .zero, from: SIMD3<Float>(0.9, 0.5, -0.6), relativeTo: nil)
+            for part in [turner, lamp, key, warm, rim] { root.addChild(part) }
         }
 
         func show(_ view: RobotStage) {
@@ -105,7 +106,16 @@ struct RobotStage: View {
             fans = unit.visual.children.filter { $0.name == "fan" }
             age = 0
             restless = 4
-            rim.components.set(DirectionalLightComponent(color: Art.paint(view.team.color), intensity: 9000))
+            rim.components.set(DirectionalLightComponent(color: Art.paint(view.team.color), intensity: 16000))
+            floor?.removeFromParent()
+            floor = nil
+            if !flies {
+                let reach = 0.7 * max(extent.x, extent.z) * size, made = Models.stand(view.team.color, radius: reach)
+                made.addChild(Models.pool(view.team.color, radius: reach * 1.2, strength: 0.7))
+                made.position.y = foot
+                root.addChild(made)
+                floor = made
+            }
             lit(unit.root)
             puppet?.once(.rise, blend: 0)
         }
@@ -139,7 +149,8 @@ struct RobotStage: View {
             restless = 5
         }
 
-        /// The hall it stands in, whatever your own room looks like: dark, with four soft lamps up high.
+        /// The hall it stands in, whatever your own room looks like: dark, with four soft lamps up high and the city's light low on
+        /// either side.
         func light() async {
             if Stage.hall == nil, let image = Stage.hallImage() {
                 Stage.hall = try? await EnvironmentResource(equirectangular: image, withName: "menuHall")
@@ -158,16 +169,25 @@ struct RobotStage: View {
         private static func hallImage() -> CGImage? {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
+            // Metal shows it as it is: nothing in it has a hard edge.
+            func light(_ u: CGFloat, _ v: CGFloat, at x: CGFloat, _ y: CGFloat, _ wide: CGFloat, _ high: CGFloat) -> CGFloat {
+                exp(-pow((u - x) / wide, 2) - pow((v - y) / high, 2))
+            }
             return UIGraphicsImageRenderer(size: CGSize(width: 512, height: 256), format: format).image { picture in
-                // Light grey overhead down to nearly black underfoot.
-                for row in 0..<32 {
-                    let t = CGFloat(row) / 31, dim = pow(1 - t, 1.6)
-                    UIColor(red: 0.04 + 0.38 * dim, green: 0.035 + 0.415 * dim, blue: 0.08 + 0.48 * dim, alpha: 1).setFill()
-                    picture.fill(CGRect(x: 0, y: CGFloat(row) * 8, width: 512, height: 8))
-                }
-                for k in 0..<4 {
-                    UIColor(white: k % 2 == 0 ? 1 : 0.75, alpha: 1).setFill()
-                    picture.fill(CGRect(x: 34 + CGFloat(k) * 128, y: 46, width: 60, height: 34))
+                for row in 0..<64 {
+                    for column in 0..<128 {
+                        let u = (CGFloat(column) + 0.5) / 128, v = (CGFloat(row) + 0.5) / 64
+                        // Light grey overhead down to nearly black underfoot.
+                        let sky = pow(1 - v, 1.6)
+                        var lamps: CGFloat = 0
+                        for k in 0..<4 { lamps += light(u, v, at: 0.125 + 0.25 * CGFloat(k), 0.25, 0.06, 0.08) * (k % 2 == 0 ? 1 : 0.7) }
+                        let warm = light(u, v, at: 0.25, 0.54, 0.13, 0.06), cool = light(u, v, at: 0.75, 0.54, 0.13, 0.06)
+                        let red = 0.04 + 0.34 * sky + lamps + 0.8 * warm + 0.1 * cool
+                        let green = 0.035 + 0.37 * sky + lamps + 0.4 * warm + 0.5 * cool
+                        let blue = 0.08 + 0.42 * sky + lamps + 0.2 * warm + 0.8 * cool
+                        UIColor(red: min(red, 1), green: min(green, 1), blue: min(blue, 1), alpha: 1).setFill()
+                        picture.fill(CGRect(x: column * 4, y: row * 4, width: 4, height: 4))
+                    }
                 }
             }.cgImage
         }

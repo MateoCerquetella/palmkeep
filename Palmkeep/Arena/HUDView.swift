@@ -365,7 +365,8 @@ struct EnergyBar: View {
     }
 }
 
-/// Flicks ready; the next one fills up from below. With a crawler on your hand, what to do about it.
+/// Flicks ready, in gold like the light between your fingers; the next one fills up from below. With a crawler on your hand, what to do
+/// about it.
 struct FlickGauge: View {
     let charges: Int
     let total: Int
@@ -384,7 +385,7 @@ struct FlickGauge: View {
             HStack(spacing: 5) {
                 Image(systemName: "hand.point.up.left.fill")
                     .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(charges > 0 ? Color.white : Color.white.opacity(0.4))
+                    .foregroundStyle(charges > 0 ? Look.gold : Color.white.opacity(0.4))
                     .padding(.trailing, 5)
                 ForEach(0..<total, id: \.self) { flick($0) }
             }
@@ -395,7 +396,7 @@ struct FlickGauge: View {
     private func flick(_ i: Int) -> some View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.14)
-            Color.white.opacity(i < charges ? 1 : 0.5)
+            Look.gold.opacity(i < charges ? 1 : 0.5)
                 .frame(height: 34 * (i < charges ? 1 : i == charges ? refill : 0))
         }
         .frame(width: 24, height: 34)

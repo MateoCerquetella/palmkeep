@@ -372,7 +372,7 @@ extension Models {
         vortex.name = "portalRim"
         vortex.scale = SIMD3<Float>(repeating: 0.001)
         for (name, color, z, strength) in [("portalSwirlOuter", UIColor(red: 0.62, green: 0.16, blue: 1, alpha: 1), Float(0.0016), Float(1)),
-                                           ("portalSwirlInner", UIColor(red: 1, green: 0.5, blue: 0.86, alpha: 1), 0.002, 0.75)] {
+                                           ("portalSwirlInner", UIColor(red: 1, green: 0.5, blue: 0.86, alpha: 1), 0.0024, 0.75)] {
             let spin = Entity()
             spin.name = name
             hang(.vortex, color, on: spin, across: r * 4, z: z, strength: strength)

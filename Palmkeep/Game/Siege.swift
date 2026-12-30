@@ -218,6 +218,8 @@ extension GameController {
         if let frame = Art.instance("GateFrame", team: .enemy) {
             frame.position.y = -Siege.gateSpot.y
             gate.addChild(frame)
+            // The storm's light comes from behind it: in the middle of it, it would lie over the back half of every piece.
+            gate.findEntity(named: "portalRim")?.position.z = -0.0155
         }
         // Light spilling onto the deck in front of it.
         let spill = Entity()

@@ -371,8 +371,8 @@ extension GameController {
             for j in units.indices where j > i {
                 let b = units[j]
                 var d = SIMD2<Float>(pos[j].x - pos[i].x, pos[j].z - pos[i].z)
-                // A boss's arms hang wider than its feet.
-                let gap = a.stats.radius + b.stats.radius + (a.isBoss || b.isBoss ? 0.006 : 0)
+                // Their arms hang wider than their feet.
+                let gap = a.stats.radius + b.stats.radius + (a.stats.heavy && b.stats.heavy ? Tuning.elbowRoomHeavy : Tuning.elbowRoom)
                 let length = simd_length(d)
                 guard length < gap else { continue }
                 if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }

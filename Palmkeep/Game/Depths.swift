@@ -108,6 +108,8 @@ final class Depths {
             var t = age * car.speed / (2 * Self.street) + car.offset
             t -= t.rounded(.down)
             car.entity.position = car.lane + car.along * ((t - 0.5) * 2 * Self.street)
+            // Small in the distance, at either end: the city goes on past where they turn back.
+            car.entity.scale = SIMD3<Float>(repeating: max(0.001, min(1, (0.5 - abs(t - 0.5)) * 8)))
         }
     }
 
@@ -143,6 +145,13 @@ final class Depths {
         heart.position = SIMD3<Float>(0, -0.06, 0)
         world.addChild(heart)
         reactor = heart
+        // White-hot, and the well full of its light.
+        for (color, across) in [(UIColor(red: 1, green: 0.5, blue: 0.16, alpha: 1), Float(0.17)), (UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), 0.075)] {
+            let bloom = Models.facing(.glow, color, across: across, strength: 0.9)
+            bloom.children.first?.position.z = 0.03
+            bloom.position = heart.position
+            world.addChild(bloom)
+        }
         light(at: SIMD3<Float>(0, -0.06, 0), color: UIColor(red: 1, green: 0.6, blue: 0.25, alpha: 1), intensity: 120, reach: 0.5)
     }
 
