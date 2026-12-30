@@ -52,11 +52,10 @@ struct BriefView: View {
             }
             Look.title((game.siege == nil ? level.name : "Last Stand").uppercased(), 46)
                 .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.top, 4)
+                .padding(.top, 12)
             Text(game.lab ? level.brief : game.mapLayout.note)
                 .font(Look.font(21)).foregroundStyle(Color.white.opacity(0.86))
                 .lineLimit(2)
-                .padding(.top, 8)
             if let twist = game.gauntlet?.twist { TwistLine(twist: twist).padding(.top, 18) }
             facts.padding(.top, 22)
             HStack(spacing: 14) {
