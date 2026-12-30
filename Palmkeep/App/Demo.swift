@@ -25,7 +25,6 @@ enum Demo {
         guard let i = args.firstIndex(of: "-demo"), i + 1 < args.count else { return "battle" }
         return args[i + 1]
     }
-    static var loadsOnly: Bool { stage == "loads" }
     private static var started = false
 
     static func run(_ game: GameController) async {
@@ -55,6 +54,9 @@ enum Demo {
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
         if stage == "closeups" { return await closeUps(game) }
+        #if targetEnvironment(simulator)
+        if stage == "loads" { return await loads(game) }
+        #endif
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -70,7 +72,7 @@ enum Demo {
     }
 
     /// A mission on a board the simulator's camera can see all of.
-    private static func placeForCamera(_ game: GameController, level: Int = 8) {
+    static func placeForCamera(_ game: GameController, level: Int = 8) {
         game.posedForCamera = nil
         game.choose(level: level)
         game.placeInFront()
@@ -144,7 +146,7 @@ enum Demo {
     }
 
     /// Plays your cards and flicks robots, like a decent player would: always something left, so most cards in the pictures are lit.
-    private static func autopilot(_ game: GameController) async {
+    static func autopilot(_ game: GameController) async {
         var lane = 0
         while !Task.isCancelled && game.phase == .battle {
             try? await Task.sleep(for: .seconds(1.2))
@@ -464,7 +466,6 @@ enum Demo {
             game.hands[1].middle.heldTime = Tuning.flickChargeTime + 0.1
             try? await Task.sleep(for: .seconds(0.3))
             await shot("3b-gloves", game)
-            await crawlerShot(game)
             // Your cards on your arm (an option): lend it a left forearm, raised in front of you.
             game.cardsOnArm = true
             game.tracking.injectHandsAuthorized(true)
@@ -484,6 +485,8 @@ enum Demo {
             lend(to: game)
             game.tracking.injectHandsAuthorized(false)
             game.cardsOnArm = false
+            // Last: they leave smoke round the hand.
+            await crawlerShot(game)
         }
     }
 

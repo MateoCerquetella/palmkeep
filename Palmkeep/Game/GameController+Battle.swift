@@ -50,11 +50,11 @@ extension GameController {
         nextCard = nil
         tutorialStep = nil
         // Last Stand has no enemy base: they come through a gate instead.
-        for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) }
-        buildSling()
+        Profile.measure("bases") { for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) } }
+        Profile.measure("sling") { buildSling() }
         applyBulwark()
         rollMap(seed: nextMapSeed)
-        buildArena()
+        Profile.measure("arena") { buildArena() }
         ai = EnemyAI(level: level)
         siegeGate = nil
         if lab { setUpLab() }
@@ -83,7 +83,7 @@ extension GameController {
         rack.position = SIMD3<Float>(0, -0.05, 0)
         rack.scale = SIMD3<Float>(repeating: 0.001)
         Profile.measure("warmUp") {
-            sounds.preloadAll()
+            Profile.measure("sounds") { sounds.preloadAll() }
             // A few of each robot, built now and kept for the first deploys (up to a card's
             // squad, at most three); they sit in the rack so RealityKit prepares them too.
             @MainActor func keep(_ n: Int, _ card: CardKind, _ team: Team, art: String? = nil) {
@@ -93,7 +93,7 @@ extension GameController {
                 for model in stock { rack.addChild(model.root) }
                 unitStock[key] = stock
             }
-            for (card, team) in cards where card.role == .unit { keep(min(max(card.stats.count, 1), 3), card, team) }
+            for (card, team) in cards where card.role == .unit { Profile.measure("stock \(card.rawValue)") { keep(min(max(card.stats.count, 1), 3), card, team) } }
             if crawlersCome { keep(3, .scrappers, .enemy, art: "Crawler") }
             if (level.isBoss || podsOn), let pod = Art.instance("PropPod") {
                 Art.tint(pod, to: Palette.red)
@@ -109,7 +109,7 @@ extension GameController {
             // fight opens with it instead of building one in that frame.
             if breachesOn {
                 let r = Tuning.breachSize / 2 / max(boardScale, 0.01)
-                let portal = Models.breachPortal(radius: r)
+                let portal = Profile.measure("portal") { Models.breachPortal(radius: r) }
                 sparePortal = (portal, r, portal.name)
                 portal.name = "warmPortal"
                 rack.addChild(portal)
@@ -126,9 +126,9 @@ extension GameController {
             for mesh in [Models.box(1, 1, 3), Models.box(0.0008, 0.0008, 1)] + scrap {
                 Models.add(rack, mesh, Models.glow(Palette.orange), at: .zero)
             }
-            for sample in Sprites.samples() { Models.add(rack, sample.mesh, sample.material, at: .zero) }
+            Profile.measure("sprites") { for sample in Sprites.samples() { Models.add(rack, sample.mesh, sample.material, at: .zero) } }
             // And the pieces themselves, ready in the pool: cards, sparks, streaks of lightning and scrap.
-            effects.stock(cards: 50, [(Models.box(1, 1, 3), 32), (Models.box(0.0008, 0.0008, 1), 24)] + scrap.map { ($0, 7) })
+            Profile.measure("effects pool") { effects.stock(cards: 50, [(Models.box(1, 1, 3), 32), (Models.box(0.0008, 0.0008, 1), 24)] + scrap.map { ($0, 7) }) }
             for team in [Team.player, .enemy] {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))

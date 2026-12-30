@@ -381,7 +381,7 @@ extension GameController {
         floating = boardFloats ? 1 : 0
         boardMoved = false
         sincePlaced = 0
-        buildBoard()
+        Profile.measure("board") { buildBoard() }
         play(.build, at: .zero)
         effects.shockwave(at: .zero, radius: 0.35, color: Palette.cyan, life: 0.6)
         prepareLevel(levelID)

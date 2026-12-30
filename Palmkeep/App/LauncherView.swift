@@ -144,9 +144,6 @@ struct LauncherView: View {
 
     private func enterForDemo() async {
         guard Demo.enabled else { return }
-        #if targetEnvironment(simulator)
-        if Demo.loadsOnly { return await Demo.loads() }
-        #endif
         if Demo.cityOnly {
             appModel.introDone = true
             await openCity()

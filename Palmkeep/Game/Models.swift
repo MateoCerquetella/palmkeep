@@ -149,7 +149,7 @@ enum Models {
 
         // The deck, a half each, the arena's own picture across both.
         let half = Layout.halfDepth - trench / 2
-        let skin = Slab.loadTextures(arena.skin)
+        let skin = Profile.measure("deck pictures") { Slab.loadTextures(arena.skin) }
         for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
             let middle = sign * (trench / 2 + half / 2)
             if let skin {
