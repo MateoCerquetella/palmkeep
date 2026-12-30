@@ -408,7 +408,11 @@ public struct OpenWindowAction {
 public struct DismissWindowAction {
     @MainActor public func callAsFunction(id: String) {}
 }
+public struct OpenURLAction {
+    @MainActor public func callAsFunction(_ url: URL) {}
+}
 public struct EnvironmentValues {
+    public var openURL: OpenURLAction { OpenURLAction() }
     public var openWindow: OpenWindowAction { OpenWindowAction() }
     public var dismissWindow: DismissWindowAction { DismissWindowAction() }
     public var openImmersiveSpace: OpenImmersiveSpaceAction { OpenImmersiveSpaceAction() }

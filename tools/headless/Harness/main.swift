@@ -2456,6 +2456,8 @@ Task { @MainActor in
     await Sprites.load()
     await City.load()
     await fetchChecks()
+    let only = ProcessInfo.processInfo.environment["ONLY"] ?? ""
+    if only.isEmpty || only.contains("tracking") { await trackingChecks() }
     main()
 }
 RunLoop.main.run()

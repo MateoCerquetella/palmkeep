@@ -1,6 +1,7 @@
 import Foundation
 // Headless ARKit stand-in: compiles TrackingService/HandPose. Providers never deliver
-// anchors; the harness injects hand poses directly through TrackingService's DEBUG hook.
+// anchors; the harness injects hand poses directly through TrackingService's DEBUG hook,
+// and tells a session what the system would (Harness/Tracking.swift).
 @_exported import RealityKit
 
 public protocol DataProvider: AnyObject {}
@@ -17,10 +18,28 @@ public struct AnchorUpdate<A> {
 public final class ARKitSession {
     public enum AuthorizationType: Hashable { case handTracking, worldSensing }
     public enum AuthorizationStatus { case notDetermined, allowed, denied }
-    public init() {}
-    public func requestAuthorization(for types: [AuthorizationType]) async -> [AuthorizationType: AuthorizationStatus] { [:] }
-    public func run(_ providers: [any DataProvider]) async throws {}
+    public struct Error: Swift.Error { public init() {} }
+    public enum Event {
+        case dataProviderStateChanged(dataProviders: [any DataProvider], newState: DataProviderState, error: Error?)
+        case authorizationChanged(type: AuthorizationType, status: AuthorizationStatus)
+    }
+    public let events: AsyncStream<Event>
+    private let sender: AsyncStream<Event>.Continuation
+    public init() {
+        (events, sender) = AsyncStream.makeStream()
+        Self.latest = self
+    }
+    public func requestAuthorization(for types: [AuthorizationType]) async -> [AuthorizationType: AuthorizationStatus] {
+        Self.answers.filter { types.contains($0.key) }
+    }
+    public func run(_ providers: [any DataProvider]) async throws { if Self.fails { throw Error() } }
     public func stop() {}
+
+    // For the harness: what you say when you're asked, whether it runs at all, the last session made, and what the system tells it.
+    nonisolated(unsafe) public static var answers: [AuthorizationType: AuthorizationStatus] = [:]
+    nonisolated(unsafe) public static var fails = false
+    nonisolated(unsafe) public static var latest: ARKitSession?
+    public func send(_ event: Event) { sender.yield(event) }
 }
 
 public struct HandSkeleton {

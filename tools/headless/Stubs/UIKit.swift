@@ -28,6 +28,7 @@ public final class UIFont {
 }
 
 /// The headset's accessibility settings. A check turns them on.
+@MainActor public enum UIApplication { public static let openSettingsURLString = "app-settings:" }
 @MainActor public enum UIAccessibility { public static var isReduceMotionEnabled = false }
 
 public enum CTTextAlignment { case left, right, center, justified, natural }

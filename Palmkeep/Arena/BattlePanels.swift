@@ -66,6 +66,7 @@ struct BriefView: View {
                          selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
             }
             .padding(.top, 26)
+            if game.tracking.handsRefused { HandsOff().padding(.top, 18) }
             BoardControls(game: game).padding(.top, 28)
         }
         .padding(38)
@@ -113,6 +114,25 @@ struct BriefView: View {
                 }
             }
         }
+    }
+}
+
+/// You said no to hand tracking: what works instead, and the way back.
+private struct HandsOff: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "hand.raised.slash.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(Look.gold).frame(width: 34)
+            Text("Hand tracking is off. Look at a robot and pinch to flick it, or allow your hands in Settings.")
+                .font(Look.font(18)).foregroundStyle(Color.white.opacity(0.86)).lineLimit(3)
+            Spacer(minLength: 0)
+            Button("Settings") { if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) } }
+                .buttonStyle(MenuButtonStyle(size: 18))
+        }
+        .padding(.leading, 18)
+        .padding([.vertical, .trailing], 12)
+        .menuPanel(corner: 14, fill: Look.gold.opacity(0.13))
     }
 }
 

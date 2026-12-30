@@ -53,10 +53,10 @@ final class TrackingService {
     @ObservationIgnored private(set) var ceilings: [UUID: Float] = [:]
     @ObservationIgnored private(set) var perches: [UUID: TableSurface] = [:]
 
-    private(set) var tableCount = 0
-    private(set) var status = "Idle"
     private(set) var isRunning = false
     private(set) var handsAuthorized = false
+    /// You said no to it: robots are flicked by looking and pinching until you allow it.
+    private(set) var handsRefused = false
 
     /// False in the simulator or if the person declined hand tracking.
     var handTrackingAvailable: Bool { lentHands || (HandTrackingProvider.isSupported && handsAuthorized) }
@@ -69,22 +69,26 @@ final class TrackingService {
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Changes on every start/stop, so a start() that resumes after stop() knows to bail.
     @ObservationIgnored private var generation = 0
+    /// What you allowed when it started, of what it asked for.
+    @ObservationIgnored private var granted: [ARKitSession.AuthorizationType: ARKitSession.AuthorizationStatus] = [:]
+    @ObservationIgnored private var startedAt: TimeInterval = 0
+    /// How many times in a row it has had to start again.
+    @ObservationIgnored private var goes = 0
 
     func start() async {
         guard !isRunning else { return }
         generation += 1
         let myGeneration = generation
-        status = "Starting tracking…"
+        startedAt = CACurrentMediaTime()
         let session = ARKitSession()
 
         var wanted: [ARKitSession.AuthorizationType] = []
         if HandTrackingProvider.isSupported { wanted.append(.handTracking) }
         if PlaneDetectionProvider.isSupported { wanted.append(.worldSensing) }
-        var granted: [ARKitSession.AuthorizationType: ARKitSession.AuthorizationStatus] = [:]
-        if !wanted.isEmpty {
-            granted = await session.requestAuthorization(for: wanted)
-        }
+        let answers = wanted.isEmpty ? [:] : await session.requestAuthorization(for: wanted)
         guard generation == myGeneration else { return }
+        granted = answers
+        handsRefused = granted[.handTracking] == .denied
 
         var providers: [any DataProvider] = []
         var hands: HandTrackingProvider?
@@ -105,17 +109,12 @@ final class TrackingService {
         // Hands count as available only once the session is actually running (set below): if
         // `run` fails, the look-and-pinch fallback controls must stay on.
         handsAuthorized = false
-        guard !providers.isEmpty else {
-            status = "No tracking available here. Use “Place it in front of me”."
-            return
-        }
+        guard !providers.isEmpty else { return }
 
         do {
             try await session.run(providers)
         } catch {
-            if generation == myGeneration {
-                status = "Couldn't start tracking: \(error.localizedDescription)"
-            }
+            if generation == myGeneration { startAgain() }
             return
         }
         guard generation == myGeneration else {
@@ -128,10 +127,8 @@ final class TrackingService {
         handTracking = hands
         handsAuthorized = hands != nil
         isRunning = true
-        status = planes == nil
-            ? "Table detection is off. Use “Place it in front of me”."
-            : "Scanning for tables…"
 
+        tasks.append(Task { [weak self] in await self?.watch(session) })
         if let hands {
             tasks.append(Task { [weak self] in await self?.consume(hands) })
         }
@@ -157,9 +154,36 @@ final class TrackingService {
         floors.removeAll()
         ceilings.removeAll()
         perches.removeAll()
-        tableCount = 0
         isRunning = false
-        status = "Idle"
+    }
+
+    /// The system can stop tracking under a fight, and you can change your mind about your hands in Settings. What's been stopped
+    /// never runs again, so then it all begins again from the top.
+    private func watch(_ session: ARKitSession) async {
+        let mine = generation
+        for await event in session.events {
+            guard generation == mine else { return }
+            let again: Bool
+            switch event {
+            case .dataProviderStateChanged(_, let state, _): again = state == .stopped
+            case .authorizationChanged(let type, let status): again = granted[type].map { $0 != status } ?? false
+            @unknown default: again = false
+            }
+            if again { return startAgain() }
+        }
+    }
+
+    /// Five goes in a row at most, each a second later than the last.
+    private func startAgain() {
+        goes = CACurrentMediaTime() - startedAt > 20 ? 1 : goes + 1
+        stop()
+        guard goes <= 5 else { return }
+        let mine = generation, wait = Double(goes)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, self.generation == mine else { return }
+            await self.start()
+        }
     }
 
     #if DEBUG
@@ -174,6 +198,9 @@ final class TrackingService {
         handsAuthorized = on
         lentHands = on
     }
+
+    /// Test hook: as if you'd said no to hand tracking.
+    func injectHandsRefused(_ on: Bool) { handsRefused = on }
 
     /// Test hook: a table as if ARKit had found it.
     func injectTable(_ table: TableSurface?, id: UUID = UUID()) {
@@ -241,10 +268,6 @@ final class TrackingService {
                 perches[anchor.id] = nil
             } else {
                 record(anchor)
-            }
-            if tableCount != tables.count {
-                tableCount = tables.count
-                status = tableCount == 0 ? "Scanning for tables…" : "Table found. Look at it and pinch."
             }
         }
     }

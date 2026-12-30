@@ -150,6 +150,8 @@ struct ArenaView: View {
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center pauses the battle.
             if newPhase != .active { appModel.game.pause() }
+            // What only paused goes on by itself. What was stopped meanwhile doesn't.
+            if newPhase == .active { Task { await appModel.tracking.start() } }
         }
     }
 

@@ -311,6 +311,10 @@ enum Demo {
     private static func fight(_ game: GameController) async {
         try? await Task.sleep(for: .seconds(3))
         await shot("1-brief", game)
+        game.tracking.injectHandsRefused(true)
+        try? await Task.sleep(for: .seconds(1))
+        await shot("1b-no-hands", game)
+        game.tracking.injectHandsRefused(false)
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(14))
