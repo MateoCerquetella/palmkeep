@@ -85,7 +85,28 @@ Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video.
 
 To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `rooftop` for 1, 3 and 9, `closeups` for 2, 4 and 7, `hands` for 5 and 8, `bosses` for 6, `city` for 10.
 
-The simulator has no hands, so those in the pictures are posed by the demo. Your own look better: **Settings › Developer › Capture** on the headset, or in Xcode **Debug › Capture visionOS Screenshot**. Apple wants a real, tidy room behind the app.
+The simulator has no hands, so those in the pictures are posed by the demo. Your own look better: press the Digital Crown and the top button together. Apple wants a real, tidy room behind the app.
+
+### The preview video **(you)**
+
+It has to be recorded on a headset (Apple: "footage captured on device"), so nobody else can make this one. 15 to 30 seconds, 3840 × 2160, no more than 30 frames a second, up to 500 MB.
+
+1. **Settings › General › Captures & Recordings › High Quality**, and turn it on.
+2. Start a fight, open Control Center and tap **Record My View**. Keep your head still, the board in the middle, and each take short.
+3. Cut these together, straight cuts, one of the game's own tracks under them all (each is CC0 or ours: `CREDITS.md`).
+
+| Seconds | What |
+| --- | --- |
+| 0-3 | Your empty table, and the board landing on it |
+| 3-7 | A card dragged out of the tray, and its robots marching into theirs on the bridge |
+| 7-10 | A flick, from the side: the robot goes off the board and onto your floor |
+| 10-14 | The slingshot drawn back, let go, and the lightning jumping between them |
+| 14-17 | Crawlers climbing over the edge onto your hand, and you shaking them off |
+| 17-21 | A boss through the ceiling (mission 4 is the Foreman, who throws your robots) |
+| 21-26 | The rooftop in Neon City, and their core going up |
+| 26-28 | The title |
+
+The poster frame is the third shot: a finger and a robot in the air says it all.
 
 ## Submission checklist
 
@@ -98,7 +119,7 @@ The simulator has no hands, so those in the pictures are posed by the demo. Your
 - [ ] Pause works: take the headset off in a fight, put it back on, resume
 - [ ] Instruments: steady frame rate in overtime on level 12 with the boss on screen
 - [ ] Icon looks right in the Home View (its layers float apart as you look at it)
-- [ ] Ten screenshots uploaded (`AppStore/screenshots/`), optional preview video
+- [ ] Ten screenshots uploaded (`AppStore/screenshots/`), and the preview video if you made one (above)
 - [ ] The privacy policy and support pages are online (above)
 - [ ] Privacy and motion answers entered (above)
 - [ ] Uploaded: `gh workflow run TestFlight` once the Apple secrets are set (see the README), or Xcode **Product › Archive**
