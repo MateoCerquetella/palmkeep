@@ -392,8 +392,8 @@ public struct OpacityComponent: Component {
 }
 public enum HeadlessAssetError: Error { case unavailable(String) }
 public struct GroundingShadowComponent: Component {
-    public var castsShadow: Bool
-    public init(castsShadow: Bool) { self.castsShadow = castsShadow }
+    public var castsShadow: Bool, receivesShadow: Bool
+    public init(castsShadow: Bool, receivesShadow: Bool = true) { (self.castsShadow, self.receivesShadow) = (castsShadow, receivesShadow) }
 }
 public struct ModelComponent: Component {
     public var mesh: MeshResource
