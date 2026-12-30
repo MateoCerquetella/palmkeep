@@ -5,7 +5,7 @@ import RealityKit
 enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
-    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
+    case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, cityRise, crawlerSkitter, crawlerLatch, crawlerBite
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
     /// The robots' voices: landing (yours, a big one of yours, theirs), thrown in the air, and losing power.
     case botReady, botHeavy, foeReady, botYelp1, botYelp2, botYelp3, botDown

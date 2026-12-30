@@ -139,10 +139,14 @@ struct ArenaView: View {
             if new == .placing { showLauncher() }
         }
         .onChange(of: game.inCity) { _, out in style = out ? .full : .mixed }
+        .onChange(of: game.inCity && game.soundEffectsOn) { _, blowing in UISounds.wind(blowing) }
         .onChange(of: appModel.launcherOpen) { _, open in
             if !open && game.phase == .placing && appModel.immersiveState == .open { showLauncher() }
         }
-        .onDisappear { showLauncher() }
+        .onDisappear {
+            UISounds.wind(false)
+            showLauncher()
+        }
         .onChange(of: scenePhase) { _, newPhase in
             // Taking the headset off or opening Control Center pauses the battle.
             if newPhase != .active { appModel.game.pause() }

@@ -1917,6 +1917,7 @@ func cityChecks() {
     }
     check(showedOff, "now and then one of them shows off")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
+    check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)
     check(models < 60, "it stays light: \(models) models")
     city.build()

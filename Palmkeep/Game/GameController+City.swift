@@ -15,6 +15,7 @@ extension GameController {
     /// The switch: out to the city or back to your own room, now.
     func fight(inCity on: Bool) {
         guard on != (roomLight == .city) else { return }
+        if inCity { play(.whoosh) }
         roomLight = on ? .city : homeLight
         cityCalled = on
     }
@@ -22,6 +23,7 @@ extension GameController {
     /// Every frame, after `update`. The city is the one round the menu.
     func tickCity(_ city: City, dt: Float) {
         guard let board, roomLight == .city, city.built, inCity || cityCalled || phase == .battle else { return comeHome() }
+        if cityTime == 0 { play(.cityRise) }
         cityTime += dt
         guard cityTime >= Tuning.cityWait else { return }
         if !inCity { goOut(to: city) }

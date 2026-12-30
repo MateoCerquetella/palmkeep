@@ -800,6 +800,34 @@ def s_roar():
     return finish(reverb(mul(x, env), wet=0.22, size=0.7, decay=0.82, tail=0.3), D, sat=1.4, fade=0.08)
 
 
+def low_city(x, L):
+    """The streets far below your rooftop, and the mains in everything up here."""
+    low = norm(svf(svf(noise(L, R), 170, 0.6), 240, 0.6))
+    place(x, mul(low, [0.8 + 0.2 * g for g in slow_random(L, 0.3, R)]), 0, 0.42)
+    for f, g in ((55.0, 0.030), (82.7, 0.020), (110.6, 0.011)):
+        place(x, osc(f, L), 0, g)
+
+
+def hover_cars(x, passes):
+    """Going by, each (from when, for how long, its motor's pitch)."""
+    for at, long, f in passes:
+        pass_by = [math.exp(-((i / RATE - long / 2) / (long * 0.17)) ** 2) for i in range(n(long))]
+        glide = seg([(0, f * 1.07), (long * 0.42, f * 1.06), (long * 0.58, f * 0.95), (long, f * 0.94)], long)
+        motor = svf(mix((osc(glide, long, "saw"), 1.0), (osc([v * 1.503 for v in glide], long, "saw"), 0.5)), 420, 0.8)
+        air = svf(noise(long, R), 700, 0.9, "bp")
+        place(x, mul(mix((norm(motor), 0.10), (norm(air), 0.16)), pass_by), n(at))
+
+
+def looped(x, D, loud):
+    """The first `D` seconds of `x`, round and round: what comes after them runs into their start."""
+    out, k = x[:n(D)], len(x) - n(D)
+    for i in range(k):
+        w = math.pi / 2 * i / k
+        out[i] = out[i] * math.sin(w) + x[n(D) + i] * math.cos(w)
+    g = 10 ** ((loud - loudness(out)) / 20)
+    return [v * g for v in out]
+
+
 def s_cityRain():
     """Your rooftop in Neon City, round and round: rain, the drops that ring on the steel near you, two hover cars going by
     and the streets far below. Its end runs into its start."""
@@ -808,32 +836,49 @@ def s_cityRain():
     gusts = slow_random(L, 0.5, R)
     x = mul(norm(band(noise(L, R), 1100, 7000)), [0.75 + 0.25 * g for g in gusts])
     x = [v * 0.30 for v in x]
-    low = norm(svf(svf(noise(L, R), 170, 0.6), 240, 0.6))
-    place(x, mul(low, [0.8 + 0.2 * g for g in slow_random(L, 0.3, R)]), 0, 0.42)
-    for f, g in ((55.0, 0.030), (82.7, 0.020), (110.6, 0.011)):
-        place(x, osc(f, L), 0, g)
+    low_city(x, L)
     t = 0.0
     while t < L - 0.1:                      # most of them small and far, a few right beside you
         near, f = R.random() ** 7, R.uniform(1100, 3900)
         ping = modal([(f, 1.0, R.uniform(0.004, 0.011)), (f * 1.58, 0.45, 0.004), (f * 0.52, 0.5 * near, 0.014)], 0.09)
         place(x, mix((ping, 1.0), (burst(0.006, 2500, 11000, 0.0001, 0.0009), 0.5)), n(t), 0.035 + 0.30 * near)
         t += R.expovariate(17)
-    for at, long, f in ((1.2, 5.2, 104), (8.1, 5.6, 78)):
-        pass_by = [math.exp(-((i / RATE - long / 2) / (long * 0.17)) ** 2) for i in range(n(long))]
-        glide = seg([(0, f * 1.07), (long * 0.42, f * 1.06), (long * 0.58, f * 0.95), (long, f * 0.94)], long)
-        motor = svf(mix((osc(glide, long, "saw"), 1.0), (osc([v * 1.503 for v in glide], long, "saw"), 0.5)), 420, 0.8)
-        air = svf(noise(long, R), 700, 0.9, "bp")
-        place(x, mul(mix((norm(motor), 0.10), (norm(air), 0.16)), pass_by), n(at))
-    out, k = x[:n(D)], n(X)
-    for i in range(k):
-        w = math.pi / 2 * i / k
-        out[i] = out[i] * math.sin(w) + x[n(D) + i] * math.cos(w)
-    g = 10 ** ((-24 - loudness(out)) / 20)
-    return [v * g for v in out]
+    hover_cars(x, ((1.2, 5.2, 104), (8.1, 5.6, 78)))
+    return looped(x, D, -24)
+
+
+def s_cityAir():
+    """The same rooftop while you fight on it: no rain, but wind across the deck, that finds the masts when it gusts."""
+    D, X = 20.0, 1.5
+    L = D + X
+    gusts = [0.5 + 0.5 * g for g in slow_random(L, 0.35, R)]
+    x = mul(norm(svf(noise(L, R), [170 + 430 * g for g in gusts], 0.7)), [0.45 * (0.35 + 0.65 * g) for g in gusts])
+    masts = norm(svf(noise(L, R), [560 + 240 * g for g in gusts], 7.0, "bp"))
+    place(x, mul(masts, [g ** 3 for g in gusts]), 0, 0.045)
+    low_city(x, L)
+    hover_cars(x, ((1.6, 5.4, 92), (8.2, 4.6, 118), (14.0, 5.8, 74)))
+    return looped(x, D, -26)
+
+
+def s_cityRise():
+    """Your room goes dark and Neon City comes up round you: the lights go out, the air opens up, and there's a deck under you,
+    where the neon catches. (The picture's times: Tuning.cityWait and cityRise.)"""
+    D, there = 3.1, 1.25
+    relay = mix((burst(0.02, 900, 6500, 0.0002, 0.004), 0.8), (thump(150, 50, 0.3, decay=0.06), 1.0))
+    mains = svf(osc(seg([(0, 196), (0.6, 38)], 0.65, "exp"), 0.65, "saw"), seg([(0, 2400), (0.6, 140)], 0.65, "exp"), 1.2)
+    mains = mul(norm(mains), seg([(0, 0.9), (0.4, 0.4), (0.65, 0)], 0.65))
+    opening = mul(sweep_noise(there - 0.25, [(0, 220), (there - 0.25, 3600)], q=0.9), [v ** 2.4 for v in seg([(0, 0), (there - 0.27, 1), (there - 0.25, 0)], there - 0.25)])
+    under = mul(mix((osc(55.0, D), 1.0), (osc(82.5, D), 0.6), (svf(osc(110.0, D, "saw"), 420, 0.8), 0.35)),
+                [v ** 1.5 for v in seg([(0, 0), (0.4, 0), (there, 1), (there + 0.5, 0.6), (D, 0)], D)])
+    x = mix((relay, 0.7), (mains, 0.55), (opening, 0.8, 0.25), (norm(under), 0.5), (blast(1.6, scale=1.5, sub=(78, 28), lp=(2400, 130)), 0.9, there))
+    for at, long, f in ((0.02, 0.07, 1650), (0.13, 0.05, 2300), (0.21, 0.16, 1480), (0.52, 0.05, 2900), (0.61, 0.12, 2050)):   # tubes
+        glass = modal([(f, 1.0, 0.03), (f * 2.76, 0.4, 0.018)], 0.2)
+        x = mix((x, 1.0), (mul(arcing(long, rate=0.7), perc(long, 0.001, long)), 0.16, there + at), (norm(glass), 0.07, there + at))
+    return finish(reverb(x, wet=0.3, size=0.9, decay=0.88, tail=0.4), D, sat=1.5, loud=-13, fade=0.7)
 
 
 SOUNDS = {
-    "cityRain": s_cityRain,
+    "cityRain": s_cityRain, "cityAir": s_cityAir, "cityRise": s_cityRise,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,
     "orbitalBoom": s_orbitalBoom, "explode": s_explode, "bigExplode": s_bigExplode, "hit": s_hit,

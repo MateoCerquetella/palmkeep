@@ -18,6 +18,9 @@ enum UISounds {
     /// Rain on your rooftop, and the city far below it.
     static func rain(_ on: Bool) { loop("rain", on, file: "cityRain.wav", volume: 0.3) }
 
+    /// Wind up there instead, for a fight.
+    static func wind(_ on: Bool) { loop("wind", on, file: "cityAir.wav", volume: 0.3) }
+
     /// Round and round, faded in and out. Whatever you were already listening to keeps playing under it.
     private static func loop(_ name: String, _ on: Bool, file: String, volume: Float) {
         #if canImport(AVFoundation)
