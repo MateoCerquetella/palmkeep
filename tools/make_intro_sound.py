@@ -47,9 +47,10 @@ def at(frame):
 class Mix:
     """Two channels and a hall they both ring in."""
 
-    def __init__(self):
-        self.dry = [[0.0] * n(LENGTH) for _ in range(2)]
-        self.wet = [[0.0] * n(LENGTH) for _ in range(2)]
+    def __init__(self, length=LENGTH):
+        self.length = length
+        self.dry = [[0.0] * n(length) for _ in range(2)]
+        self.wet = [[0.0] * n(length) for _ in range(2)]
 
     def add(self, sound, t, gain=1.0, pan=0.0, hall=0.15):
         """pan: -1 left ... 1 right."""
@@ -61,13 +62,13 @@ class Mix:
 
     def duck(self, start, end, to, fade=0.03):
         """Everything so far goes quiet between two moments."""
-        env = seg([(0, 1), (max(0, start - fade), 1), (start, to), (end, to), (min(end + fade, LENGTH), 1), (LENGTH, 1)], LENGTH)
+        env = seg([(0, 1), (max(0, start - fade), 1), (start, to), (end, to), (min(end + fade, self.length), 1), (self.length, 1)], self.length)
         self.dry = [mul(c, env) for c in self.dry]
         self.wet = [mul(c, env) for c in self.wet]
 
     def cut(self, t, fade=0.02):
         """Everything so far stops, its ringing too."""
-        env = seg([(0, 1), (t, 1), (t + fade, 0), (LENGTH, 0)], LENGTH)
+        env = seg([(0, 1), (t, 1), (t + fade, 0), (self.length, 0)], self.length)
         self.duck_all(env)
 
     def duck_all(self, env):
@@ -83,7 +84,7 @@ class Mix:
         out = [drive(mul(svf(c, 26, 0.707, "hp"), 0.62), 1.25) for c in out]
         top = max(max(abs(v) for v in c) for c in out)
         out = [mul(c, 0.79 / top) for c in out]
-        tail = seg([(0, 1), (LENGTH - 0.8, 1), (LENGTH, 0)], LENGTH)
+        tail = seg([(0, 1), (self.length - 0.8, 1), (self.length, 0)], self.length)
         return [mul(c, tail) for c in out]
 
 
