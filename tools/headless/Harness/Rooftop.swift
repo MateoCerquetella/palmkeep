@@ -173,4 +173,55 @@ func rooftopChecks() {
     }
     w.tracking.injectTable(nil)
     w.tracking.injectRoom()
+    strainChecks()
+}
+
+/// A headset that can't keep up, or is hot, gets less to draw.
+@MainActor
+private func strainChecks() {
+    print("A headset under strain")
+    let w = World(), g = w.game, city = City()
+    let was = g.roomLight
+    defer { g.roomLight = was }
+    city.build()
+    w.city = city
+    g.roomLight = .city
+    w.setUp(level: 8)
+    w.fight()
+    w.idle(Tuning.cityWait + Tuning.cityRise)
+    func cars() -> Bool { city.traffic.contains { $0.ring.isEnabled } }
+    func run(_ seconds: Float, at hertz: Float) {
+        for _ in 0..<Int(seconds * hertz) {
+            g.update(dt: 1 / hertz)
+            g.tickCity(city, dt: 1 / hertz)
+        }
+    }
+    check(g.inCity && cars() && !g.sparing && g.effects.budget == Tuning.effectsAtOnce, "at 90 frames a second you get everything")
+    run(2, at: 45)
+    w.idle(3)
+    run(3, at: 45)
+    check(!g.sparing, "a slow moment changes nothing")
+    run(3, at: 45)
+    check(g.sparing && g.effects.budget == Tuning.effectsSparing && !cars(), "after four slow seconds in a row there's less: smaller bursts, no cars")
+    for i in 0..<60 { g.effects.explosion(at: SIMD3(Float(i % 5) * 0.03 - 0.06, 0.02, 0), size: 0.02) }
+    let before = g.effects.count
+    check(before <= Tuning.effectsSparing + 5, "and a lot of blasts at once stay few pieces (\(before))")
+    w.idle(3)
+    check(g.sparing, "until the end of the fight, so nothing comes and goes")
+    g.prepareLevel(8)
+    w.step()
+    w.fight()
+    check(!g.sparing && cars() && g.effects.budget == Tuning.effectsAtOnce, "the next one has everything again")
+    let cool = g.isHot
+    g.isHot = { true }
+    w.idle(1.2)
+    check(g.sparing && !cars(), "a hot headset is spared within a second")
+    g.prepareLevel(8)
+    w.step()
+    w.fight()
+    check(g.sparing && !cars(), "and from the start of the next one, if it's still hot")
+    g.isHot = cool
+    g.fight(inCity: false)
+    w.idle(1)
+    check(!g.inCity && cars(), "the city round the menu keeps its cars")
 }

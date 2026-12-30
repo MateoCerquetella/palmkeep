@@ -26,6 +26,10 @@ final class City {
     private(set) var near = Entity()
     /// The rings of traffic: each turns about you, at its own speed (rad/s).
     private(set) var traffic: [(ring: Entity, speed: Float)] = []
+    /// No cars: the headset has enough to do.
+    var sparing = false {
+        didSet { if sparing != oldValue { for lane in traffic { lane.ring.isEnabled = !sparing } } }
+    }
     /// The painted city's red lamps, in sets that flash in turn, and how strong each is now (`Sprites.step`).
     private(set) var lamps: [(set: ModelEntity, step: Int)] = []
     let tyrant = Tyrant()

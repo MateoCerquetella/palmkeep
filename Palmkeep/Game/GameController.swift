@@ -425,6 +425,21 @@ final class GameController {
         }
     }
     @ObservationIgnored var frameStats = FrameStats()
+    /// The headset can't keep up, or is hot (GameController+Strain).
+    @ObservationIgnored var strain = Strain()
+    @ObservationIgnored var sparing = false {
+        didSet {
+            effects.budget = sparing ? Tuning.effectsSparing : Tuning.effectsAtOnce
+            cityOut?.sparing = sparing
+        }
+    }
+    @ObservationIgnored var isHot: () -> Bool = {
+        #if os(visionOS)
+        return ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        #else
+        return false
+        #endif
+    }
 
     func update(dt rawDT: Float) {
         let started = DispatchTime.now().uptimeNanoseconds
@@ -436,6 +451,7 @@ final class GameController {
             if rawDT > 1.5 / 90 { frameStats.late += 1 }
             Profile.endFrame(ms, since: rawDT)
         }
+        watchStrain(rawDT)
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
         leanIn()

@@ -229,6 +229,7 @@ extension GameController {
         warmRack?.removeFromParent()
         warmRack = nil
         phase = .battle
+        resetStrain()
         fightsPlayed += 1
         handles?.isEnabled = false
         // ARKit may have found more of the room since the board went down.

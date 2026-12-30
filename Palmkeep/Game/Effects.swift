@@ -60,7 +60,7 @@ final class Effects {
     private var pooled: Set<ObjectIdentifier> = []
     private var parked = 0
     /// Keeps the scene light when a lot happens at once.
-    var budget = 130
+    var budget = Tuning.effectsAtOnce
     /// How high whatever is under a point is: the deck, unless you know better.
     var ground: (SIMD3<Float>) -> Float = { _ in 0 }
     /// The colour an explosion takes from the air you see it through.

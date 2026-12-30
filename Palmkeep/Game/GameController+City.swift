@@ -62,6 +62,7 @@ extension GameController {
         let eye = viewer().eye
         city.open(in: root, at: SIMD3<Float>(eye.x, floor, eye.z), yaw: boardPose.yaw)
         cityOut = city
+        city.sparing = sparing
         inCity = true
         cityCalled = false
         surroundingsChanged()
@@ -80,6 +81,7 @@ extension GameController {
         // (The menu may have it back by now.)
         if let city = cityOut, city.root.parent === root { city.root.removeFromParent() }
         root.components.remove(ImageBasedLightReceiverComponent.self)
+        cityOut?.sparing = false
         cityOut = nil
         inCity = false
         surroundingsChanged()
