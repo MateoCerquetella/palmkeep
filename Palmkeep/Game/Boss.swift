@@ -30,6 +30,15 @@ enum Boss: String, CaseIterable {
         }
     }
 
+    /// And what to do about it, before the fight.
+    var advice: String {
+        switch self {
+        case .foreman: return "The Foreman throws your robots at your towers. Flick it before it lets go."
+        case .architect: return "The Architect builds turrets as it fights. Flick it before one is finished."
+        case .overlord: return "The Overlord's hammer hits everything around it. Flick it while it's raised."
+        }
+    }
+
     /// At half health it goes into Overdrive. What's new.
     var overdrive: String {
         switch self {
