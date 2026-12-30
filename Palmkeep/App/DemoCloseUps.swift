@@ -144,6 +144,8 @@ extension Demo {
     private static func gate(_ game: GameController) async {
         clear(game)
         game.startSiege()
+        // (It leaves a fight that's on alone.)
+        game.prepareLevel(game.levelID)
         try? await Task.sleep(for: .seconds(2))
         begin(game)
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
