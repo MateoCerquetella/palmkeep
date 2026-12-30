@@ -118,6 +118,9 @@ struct GauntletRun {
         (level, twist) = Gauntlet.round(round, seed: seed, after: twist)
     }
 
+    /// What this round's arena is rolled from.
+    var mapSeed: UInt64 { seed &+ UInt64(round) &* 0x9E37_79B9 }
+
     var symbol: String { twist?.symbol ?? "flag.checkered" }
 
     func count(_ a: Augment) -> Int { augments.filter { $0 == a }.count }

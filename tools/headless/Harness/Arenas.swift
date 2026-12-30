@@ -60,6 +60,40 @@ func arenaChecks() {
     var rolled = Set<String>()
     for seed in 0..<40 { g.rollMap(seed: UInt64(seed) &* 0x9E37_79B9); rolled.insert(g.mapLayout.rawValue) }
     check(rolled == Set(MapLayout.districts.map(\.rawValue)), "and all three come up (\(rolled.sorted()))")
+
+    // The next board's pictures are read while the results are up, so by then it's known which they are.
+    for id in Campaign.levels.map(\.id) { g.progress.stars[id] = 3 }
+    func win() {
+        w.fight()
+        g.finish(won: true)
+        w.idle(3)
+    }
+    for id in [1, 4, 8, 12] {
+        g.choose(level: id)
+        win()
+        let told = g.nextArena
+        g.playNext()
+        check(g.mapLayout == told, "after mission \(id) the next arena is known ahead (\(told))")
+    }
+    g.startGauntlet()
+    for round in 1...4 {
+        win()
+        let told = g.nextArena
+        g.nextGauntletRound()
+        check(g.gauntlet?.round == round + 1 && g.mapLayout == told, "and after round \(round) of a Gauntlet (\(told))")
+    }
+}
+
+/// An arena's pictures read ahead of its board (async, so it's run on its own before the others).
+@MainActor
+func fetchChecks() async {
+    for arena in MapLayout.allCases {
+        await Slab.fetch(arena)
+        let read = TextureResource.made
+        let board = Slab.loadTextures(arena.skin)
+        if arena == .docks { _ = Slab.loadTextures("edge") }
+        check(board != nil && TextureResource.made == read, "\(arena): its pictures were read ahead, its board reads none")
+    }
 }
 
 /// Every ground robot there is, from five places across the board, over to the other side, in the time a walk like that takes.

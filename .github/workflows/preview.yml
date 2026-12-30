@@ -41,6 +41,11 @@ jobs:
       - name: Take the pictures
         run: |
           mkdir -p shots
+          # What the Mac has left, and what the system threw out to get there.
+          echo "$(sysctl -n hw.memsize hw.ncpu | tr '\n' ' ')" > shots/memory.log
+          (while sleep 5; do
+            echo "$(date +%T) $(vm_stat | awk -F: '/^Pages (free|purgeable|purged|occupied by compressor)|^Swapouts/ {gsub(/[ .]/, "", $2); printf "%s %d MB, ", $1, $2 / 64}')" >> shots/memory.log
+          done) > /dev/null 2>&1 &
           runtime() { xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if ("visionOS" in x.get("name","") or "xrOS" in x.get("identifier","")) and x.get("isAvailable")]; print(r[-1]["identifier"] if r else "")'; }
           rt=$(runtime)
           if [ -z "$rt" ]; then xcodebuild -downloadPlatform visionOS; rt=$(runtime); fi
@@ -54,7 +59,7 @@ jobs:
               sleep 1
               grep -q "PALMKEEP_SHOT" shots/warm.log && break
             done
-            echo "warm after $i s"
+            echo "$(date +%T) warm after $i s" | tee -a shots/memory.log
             sleep 20
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
           }
@@ -98,6 +103,7 @@ jobs:
               [ "$name" = "done" ] && break
               case " $taken " in *" $name "*) touch "$docs/ack-$name"; continue;; esac
               sleep 0.6
+              echo "$(date +%T) $name" >> shots/memory.log
               xcrun simctl io "$dev" screenshot "shots/$name.png" || true
               taken="$taken $name"
               touch "$docs/ack-$name"

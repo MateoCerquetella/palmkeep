@@ -42,24 +42,33 @@ enum MapLayout: String, CaseIterable, Equatable {
 
     /// The middle of the shaft, if there is one.
     var shaft: SIMD3<Float>? { self == .core || self == .gate ? .zero : nil }
+
+    /// A mission's.
+    static func of(_ level: Level) -> MapLayout { districts[min(max(level.district, 0), districts.count - 1)] }
+
+    static func rolled(_ seed: UInt64) -> MapLayout {
+        var rng = SplitMix(seed: seed)
+        return districts.randomElement(using: &rng)!
+    }
 }
 
 extension GameController {
     /// Sets this battle's arena: its district's, or for a Gauntlet round one rolled from `seed`.
     func rollMap(seed: UInt64) {
-        if siege != nil {
-            mapLayout = .gate
-        } else if gauntlet != nil {
-            var rng = SplitMix(seed: seed)
-            mapLayout = MapLayout.districts.randomElement(using: &rng)!
-        } else {
-            mapLayout = MapLayout.districts[min(max(level.district, 0), MapLayout.districts.count - 1)]
-        }
+        mapLayout = siege != nil ? .gate : gauntlet != nil ? .rolled(seed) : .of(level)
     }
 
     /// The seed for this battle's arena: the run's for a Gauntlet round, otherwise fresh.
-    var nextMapSeed: UInt64 {
-        if let run = gauntlet { return run.seed &+ UInt64(run.round) &* 0x9E37_79B9 }
-        return UInt64.random(in: 0...UInt64.max)
+    var nextMapSeed: UInt64 { gauntlet?.mapSeed ?? .random(in: 0...UInt64.max) }
+
+    /// Where you fight next: after a win the next mission or round, otherwise this one (again).
+    var nextArena: MapLayout {
+        let won = phase == .results && result?.won == true
+        if siege != nil { return .gate }
+        if var run = gauntlet {
+            if won { run.advance() }
+            return .rolled(run.mapSeed)
+        }
+        return .of(won && !lab ? Campaign.level(nextMission) : level)
     }
 }

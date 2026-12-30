@@ -499,7 +499,8 @@ extension GameController {
 
     /// A robot's model: one built during the brief if any are left, else a fresh one.
     func takeUnitModel(_ card: CardKind, team: Team, art: String? = nil) -> (root: Entity, visual: Entity, puppet: Puppet?) {
-        unitStock[art ?? Self.stockKey(card, team)]?.popLast() ?? Models.unit(card, team: team, art: art)
+        unitStock[art ?? Self.stockKey(card, team)]?.popLast()
+            ?? Profile.measure("build \(art ?? card.rawValue)") { Models.unit(card, team: team, art: art) }
     }
 
     /// A bolt or shell in its side's colour, from the spares if one is free.
@@ -590,6 +591,10 @@ extension GameController {
 
     /// `blown`: something big enough to leave only pieces. Otherwise a robot goes down its own way.
     func kill(_ c: Combatant, by source: Combatant?, blown: Bool = false) {
+        Profile.measure("kill \(c.card?.rawValue ?? "a building")") { finishOff(c, blown: blown) }
+    }
+
+    private func finishOff(_ c: Combatant, blown: Bool) {
         guard c.isAlive || c.state == .falling else { return }
         let wasFalling = c.state == .falling
         let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .spawning

@@ -106,9 +106,25 @@ enum Slab {
 
     typealias Textures = (albedo: TextureResource, normal: TextureResource, roughness: TextureResource, glow: TextureResource?)
 
-    /// What the board on the table wears. Loading takes long enough to be noticed when you let go of a corner or start the next
-    /// mission, and two arenas at once would take too much memory.
+    /// What the board on the table wears, or the next one will: loading takes long enough to be noticed when you let go of a corner,
+    /// and two arenas at once would take too much memory.
     @MainActor private static var worn: [String: Textures] = [:]
+
+    /// Reads an arena's pictures while there's time. Its board then goes up without stopping the game for them (0.2 to 0.5 s).
+    @MainActor static func fetch(_ arena: MapLayout) async {
+        #if !targetEnvironment(simulator)
+        for skin in [arena.skin] + (arena == .docks ? ["edge"] : []) where worn[skin] == nil {
+            func load(_ part: String, _ semantic: TextureResource.Semantic) async -> TextureResource? {
+                guard let image = picture(skin, part) else { return nil }
+                return try? await TextureResource(image: image, options: .init(semantic: semantic))
+            }
+            guard let albedo = await load("albedo", .color), let normal = await load("normal", .normal), let roughness = await load("rough", .raw) else { return }
+            let made = (albedo, normal, roughness, await load("glow", .color))
+            // Its board couldn't wait, and has read its own.
+            if worn[skin] == nil { keep(made, as: skin) }
+        }
+        #endif
+    }
 
     /// An arena's floor (tools/assets/own_arena.py), or the docks' painted edge.
     @MainActor static func loadTextures(_ skin: String) -> Textures? {
@@ -117,16 +133,21 @@ enum Slab {
         if let ready = worn[skin] { return ready }
         #endif
         func load(_ part: String, _ semantic: TextureResource.Semantic) -> TextureResource? {
-            guard let image = UIImage(named: "deck_\(skin)_\(part).jpg")?.cgImage else { return nil }
-            return try? TextureResource(image: image, options: .init(semantic: semantic))
+            picture(skin, part).flatMap { try? TextureResource(image: $0, options: .init(semantic: semantic)) }
         }
         guard let albedo = load("albedo", .color), let normal = load("normal", .normal), let roughness = load("rough", .raw) else {
             print("Palmkeep: deck \(skin) missing, using a flat one")
             return nil
         }
-        if skin != "edge" { worn = [:] }
         let made = (albedo, normal, roughness, load("glow", .color))
-        worn[skin] = made
+        keep(made, as: skin)
         return made
+    }
+
+    @MainActor private static func picture(_ skin: String, _ part: String) -> CGImage? { UIImage(named: "deck_\(skin)_\(part).jpg")?.cgImage }
+
+    @MainActor private static func keep(_ made: Textures, as skin: String) {
+        if skin != "edge" { worn = [:] }
+        worn[skin] = made
     }
 }

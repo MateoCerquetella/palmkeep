@@ -372,7 +372,7 @@ final class GameController {
 
     /// Plays a spatial sound at a board-local position.
     func play(_ sound: Sound, at local: SIMD3<Float> = .zero) {
-        sounds.play(sound, at: local, in: board)
+        Profile.measure("sound \(sound)") { sounds.play(sound, at: local, in: board) }
     }
 
     /// Fights started this session: each one gets the next battle track, and the menu and
@@ -413,6 +413,7 @@ final class GameController {
             frameStats.totalMS += ms
             frameStats.worstMS = max(frameStats.worstMS, ms)
             if rawDT > 1.5 / 90 { frameStats.late += 1 }
+            Profile.endFrame(ms, since: rawDT)
         }
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)

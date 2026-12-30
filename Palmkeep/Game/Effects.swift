@@ -85,7 +85,7 @@ final class Effects {
             for i in waiting.indices { waiting[i].left -= dt }
             let due = waiting.filter { $0.left <= 0 }
             waiting.removeAll { $0.left <= 0 }
-            due.forEach { $0.act() }
+            Profile.measure("what was due") { due.forEach { $0.act() } }
         }
         if flash.left > 0 {
             flash.left -= dt

@@ -29,7 +29,13 @@ struct LauncherView: View {
         }
         .onDisappear { appModel.launcherOpen = false }
         // While the film plays, so the city is there when it ends.
-        .task { if appModel.cityOn { await City.load() } }
+        .task {
+            #if DEBUG
+            // (CI's Macs are short of memory: a demo reads it when it shows it.)
+            if Demo.enabled { return }
+            #endif
+            if appModel.cityOn { await City.load() }
+        }
         .onChange(of: appModel.introDone) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
         .onChange(of: rainWanted, initial: true) { _, wanted in UISounds.rain(wanted) }
@@ -125,6 +131,7 @@ struct LauncherView: View {
     private func play() async {
         guard appModel.immersiveState == .closed else { return }
         appModel.immersiveState = .inTransition
+        Task { await Slab.fetch(appModel.game.nextArena) }
         // One space at a time: the city goes (once it has finished opening, if it was), then your
         // room comes back with the board.
         for _ in 0..<40 where appModel.cityOpening { try? await Task.sleep(for: .seconds(0.1)) }
@@ -165,7 +172,7 @@ struct LauncherView: View {
         }
         if Demo.cityPending {
             // Back from the last fight: Neon City behind the launcher, then into another (Demo.secondFight).
-            for _ in 0..<100 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }
+            for _ in 0..<600 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }
             await openCity()
             try? await Task.sleep(for: .seconds(6))
             await Demo.shot("0-city", appModel.game)

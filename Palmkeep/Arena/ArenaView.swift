@@ -112,7 +112,14 @@ struct ArenaView: View {
         }
         #if DEBUG
         .task {
-            Demo.finishInCity = { quitToLevels() }
+            Demo.finishInCity = {
+                // The launcher first, for a while: the simulator drops the pictures nothing draws (TextureKeeper).
+                showLauncher()
+                Task {
+                    try? await Task.sleep(for: .seconds(10))
+                    quitToLevels()
+                }
+            }
             await Demo.run(game)
         }
         #endif

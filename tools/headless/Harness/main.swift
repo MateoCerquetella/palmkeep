@@ -2402,6 +2402,7 @@ func main() {
 // The pictures for the effects load the way the app loads them.
 Task { @MainActor in
     await Sprites.load()
+    await fetchChecks()
     main()
 }
 RunLoop.main.run()

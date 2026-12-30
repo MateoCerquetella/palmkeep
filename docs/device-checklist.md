@@ -11,7 +11,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Opening | Start the app | A 15 second film that ends on your squad in a steel hand, the name lands with the last chord, then the menu. A tap skips it |
 | Opening again | Quit it and start it once more | Only the last shot: the hand opens, the squad drops in, the name |
 | Menu | Look at Campaign, Modes, Deck, Feats, Settings | One big button per screen, text you can read from your seat, a robot standing in front of the window |
-| The city | Settings > City behind the menu > All round you. Turn the Digital Crown, look behind you, take a step | A skyline all the way round with a robot the size of a hill over it, a steel roof under your feet, cars passing, three of your robots standing beside the menu. No seam and no hole anywhere |
+| The city | Settings > City behind the menu > All round you. Turn the Digital Crown, look behind you, take a step | A skyline all the way round with a robot the size of a hill over it, a wet steel roof under your feet, rain you can also hear, red lamps flashing on the masts, cars passing, three of your robots standing beside the menu. No seam and no hole anywhere |
 | Placing | Start a mission and look at your table | The board lands on it by itself, square to it, your side nearest you |
 | Resizing | Drag a corner | The corner follows your fingers, the opposite corner stays where it is, nothing jumps when you let go |
 | Moving and turning | Drag the bar, then the knob, then pinch with both hands | The board goes with your hands; both hands resize, turn and slide it at once |

@@ -271,9 +271,12 @@ extension GameController {
         prepareLevel(levelID)
     }
 
-    func playNext() {
+    func playNext() { prepareLevel(nextMission) }
+
+    /// The one after this, or this one while that's shut.
+    var nextMission: Int {
         let next = min(levelID + 1, Campaign.levels.count)
-        prepareLevel(progress.isOpen(Campaign.level(next)) ? next : levelID)
+        return progress.isOpen(Campaign.level(next)) ? next : levelID
     }
 
     func choose(level id: Int) {
@@ -660,6 +663,7 @@ extension GameController {
         handles?.isEnabled = true
         layoutPanels()
         if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.won { showTrophy(stars: outcome.stars) }
+        Task { await Slab.fetch(nextArena) }
     }
 
     /// Nothing hangs in the air behind the results: a robot in mid-flick comes down where it is, and one

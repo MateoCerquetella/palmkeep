@@ -233,7 +233,12 @@ public final class TextureResource {
     public struct CreateOptions { public var semantic: Semantic?; public init(semantic: Semantic?) { self.semantic = semantic } }
     /// The image file it came from (headless only).
     public let path: String
-    public init(image: CGImage, withName resourceName: String? = nil, options: CreateOptions) throws { path = image.path }
+    /// How many have been read (headless only).
+    nonisolated(unsafe) public static var made = 0
+    public init(image: CGImage, withName resourceName: String? = nil, options: CreateOptions) throws {
+        path = image.path
+        Self.made += 1
+    }
 }
 
 public struct UnlitMaterial: Material {
