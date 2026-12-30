@@ -24,6 +24,7 @@ extension GameController {
         } else if flickRefill != 0 {
             flickRefill = 0
         }
+        for c in combatants where c.flinch != .zero { c.flinch = .zero }
         let poses = [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
             // A hand on the slingshot is busy, and one with a crawler on it is no use.
@@ -38,7 +39,18 @@ extension GameController {
                !flickOff(hand: 1 - i, from: pose.thumbTip, to: pose.middleTip, velocity: snap.velocity) {
                 fingerFlick(at: pose.middleTip, velocity: snap.velocity, charge: snap.charge)
             }
+            if hands[i].middle.loaded { scare(from: local(pose.middleTip)) }
         }
+    }
+
+    /// The robot that finger would flick sees it coming and leans away: you can tell which one you'd hit. (A boss fears
+    /// nobody, and a crawler wants your hand.)
+    private func scare(from p: SIMD3<Float>) {
+        guard phase == .battle, countdown == nil, endTimer == nil, flickCharges > 0 || zeroG,
+              let c = flickVictim(at: p), !c.isBoss, c.crawler == nil else { return }
+        let away = (c.aimPoint - p).flat
+        let way = simd_length(away) > 0.002 ? simd_normalize(away) : c.entity.orientation.act(SIMD3<Float>(0, 0, -1))
+        c.flinch = way * (c.stats.heavy ? 0.12 : 0.3)
     }
 
     /// How fast a fingertip has to go to count as a snap (Settings > Flick sensitivity).
@@ -59,15 +71,7 @@ extension GameController {
         var dir = board.convert(direction: velocity, from: root) / scale
         let speed = simd_length(velocity)
         dir = simd_length(dir.flat) > 1e-4 ? simd_normalize(dir.flat) : SIMD3<Float>(0, 0, -1)
-        let ahead = p + dir * Tuning.flickReach * 0.5
-        let reach = Tuning.flickReach * (0.85 + 0.3 * flickSensitivity)
-        let victims = combatants.filter { c in
-            guard c.team == .enemy, c.role == .unit, c.isTargetable else { return false }
-            let center = c.aimPoint
-            return min(simd_distance(center, p), simd_distance(center, ahead)) < reach + c.stats.radius
-                && abs(center.y - p.y) < 0.08
-        }
-        guard !victims.isEmpty else { return 0 }
+        guard let victim = flickVictim(at: p, ahead: dir * Tuning.flickReach * 0.5) else { return 0 }
         guard flickCharges > 0 || zeroG else {
             popup("RECHARGING", at: p + SIMD3<Float>(0, 0.02, 0), style: .callout, tone: .magenta, life: 0.8)
             play(.nope, at: p)
@@ -76,7 +80,6 @@ extension GameController {
         if !zeroG { flickCharges -= 1 }
         stats.flicks += 1
         let charged = charge >= 1
-        let victim = victims.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }!
         let power = GameController.flickPower(speed: speed, charged: charged) * (zeroG ? Tuning.zeroGPower : 1)
         launch(victim, along: dir, power: power, charged: charged)
         hitStop(charged ? 0.1 : 0.06)
@@ -85,6 +88,17 @@ extension GameController {
         play(.flick, at: p)
         if charged { play(.zap, at: p) }
         return 1
+    }
+
+    /// The one a flick from `p` hits: the nearest in reach of the finger, or of where it's going.
+    private func flickVictim(at p: SIMD3<Float>, ahead: SIMD3<Float> = .zero) -> Combatant? {
+        let reach = Tuning.flickReach * (0.85 + 0.3 * flickSensitivity)
+        return combatants.filter { c in
+            guard c.team == .enemy, c.role == .unit, c.isTargetable else { return false }
+            let center = c.aimPoint
+            return min(simd_distance(center, p), simd_distance(center, p + ahead)) < reach + c.stats.radius
+                && abs(center.y - p.y) < 0.08
+        }.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }
     }
 
     /// Without hand tracking: look at a robot and pinch to flick it away from you.

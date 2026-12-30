@@ -17,6 +17,7 @@ extension Demo {
         await slingshot(game)
         await strike(game)
         await saw(game)
+        await flinch(game)
         await flick(game)
         await hole(game)
         await gate(game)
@@ -96,6 +97,23 @@ extension Demo {
         game.cast(.buzzsaw, team: .player, at: SIMD3<Float>(0, 0, 0.12), cardLevel: 3)
         await wait(0.42, game)
         await still("c-buzzsaw", game, on: SIMD3<Float>(0, 0.02, 0.02), away: 0.36, down: 0.36, round: 0.6)
+    }
+
+    /// A finger wound up beside a robot, which has seen it coming.
+    private static func flinch(_ game: GameController) async {
+        await stage(.docks, game)
+        let spot = SIMD3<Float>(0.12, 0, 0.06)
+        let robots = send(.troopers, .enemy, at: spot, game, count: 1) + send(.scrappers, .enemy, at: SIMD3<Float>(0.02, 0, 0), game)
+        for c in robots { c.stats.speed = 0 }
+        await wait(1, game)
+        let on = spot + SIMD3<Float>(0.01, 0.035, 0)
+        lean(game, on: on, away: 0.4, down: 0.34, round: 0.5)
+        guard let board = game.board, let robot = robots.first else { return }
+        let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.035, 0.004, 0.012), to: game.root)
+        lend(right: .flicking.at(tip, \.middleTip, turn: board.orientation(relativeTo: game.root) * yawRotation(0.5)), to: game)
+        await wait(0.6, game)
+        await still("c-flinch", game, on: on, away: 0.4, down: 0.34, round: 0.5)
+        lend(to: game)
     }
 
     /// A robot that's just been flicked, on its way off the board.

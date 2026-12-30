@@ -88,6 +88,10 @@ final class Combatant {
     var enraged = false
     /// Flicked by the player's finger (feats, tutorial).
     var flicked = false
+    /// A finger's wound up to flick it: which way on the board it leans to get away from that, and how far (radians).
+    var flinch = SIMD3<Float>.zero
+    /// How much of a lean there is now (0...1): it leans on its feet, but tumbles about its middle.
+    private var leaning: Float = 0
     /// An energy shield that takes the first flick (later districts' robots).
     var shield = false
     var shieldBubble: Entity?
@@ -297,12 +301,21 @@ final class Combatant {
                 way = simd_quatf(angle: sin(age * 1.7 + walkPhase) * 0.12, axis: SIMD3<Float>(0, 0, 1))
                     * simd_quatf(angle: state == .moving ? 0.1 : 0.03 * sin(age * 2.3), axis: SIMD3<Float>(1, 0, 0))
             }
+            let lean = simd_length(flinch)
+            if lean > 0 {
+                // Away from the finger, shaking.
+                let away = entity.orientation.inverse.act(flinch / lean)
+                way = simd_quatf(angle: lean + 0.08 * sin(age * 45), axis: simd_cross(SIMD3<Float>(0, 1, 0), away)) * way
+            }
             // Not at once: a robot that lands rolls back onto its feet.
             let left = simd_slerp(visual.orientation, way, 1 - exp(-20 * dt))
             if abs((left.inverse * way).real) < 0.99999 { way = left }
         }
+        leaning += ((flinch == .zero ? 0 : 1) - leaning) * (1 - exp(-20 * dt))
+        if flinch == .zero && leaning < 0.01 { leaning = 0 }
         // It turns about its middle, not its feet. (Most stand still most of the time: nothing to write.)
-        let at = middle - way.act(middle - hover)
+        let pivot = middle * (1 - leaning)
+        let at = pivot - way.act(pivot - hover)
         if visual.orientation.vector != way.vector { visual.orientation = way }
         if visual.position != at { visual.position = at }
     }

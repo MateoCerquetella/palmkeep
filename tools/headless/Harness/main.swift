@@ -335,6 +335,14 @@ func flickChecks() {
     robot.stats.speed = 0
     // Middle finger on the thumb right beside it, then snap it out to the right (+x).
     let near = w.world(robot.aimPoint + SIMD3(-0.02, 0, 0))
+    /// The way its head points, on the board.
+    func top(_ c: Combatant) -> SIMD3<Float> { (c.entity.orientation * c.visual.orientation).act(SIMD3(0, 1, 0)) }
+    for _ in 0..<30 { w.step(right: HandPose(flickAt: near, loaded: true)) }
+    check(top(robot).x > 0.2, "the robot a wound-up finger would hit leans away from it (\(top(robot)))")
+    check(w.enemies.filter { $0.flinch != .zero }.count == 1, "that one alone")
+    check(simd_length(robot.visual.position) < 0.001, "on its feet, not about its middle (\(robot.visual.position))")
+    w.idle(0.6)
+    check(top(robot).y > 0.999, "and stands up straight once the finger's gone (\(top(robot)))")
     for _ in 0..<12 { w.step(right: HandPose(flickAt: near, loaded: true)) }
     let energy0 = g.energy
     for k in 1...6 {
