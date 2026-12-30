@@ -81,6 +81,7 @@ func crawlerChecks() {
     w.tracking.injectHandsAuthorized(true)
     let levels = (1...4).filter { w.setUp(level: $0); return g.crawlersCome }
     check(levels == [3, 4], "they start at level 3 (\(levels))")
+    w.idle(2)
     check(g.unitStock["Crawler"]?.count == 3, "a pack is built during the brief")
     g.tutorialStep = 0
     check(!g.crawlersCome, "never in the tutorial")

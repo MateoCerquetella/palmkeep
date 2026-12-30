@@ -49,9 +49,27 @@ enum Art {
                 }
                 await Sprites.load()
                 ready = true
+                // Nobody has to wait for this: a robot that's wanted before its turn is made then.
+                Task { await prepare() }
             }
         }
         await loading?.value
+    }
+
+    /// Both sides' colours on every robot, its clips cut, and the cards effects are played on: a bit at a time, while the film
+    /// plays. The first board used to stop for them.
+    private static func prepare() async {
+        for name in ArtClips.table.keys.sorted() {
+            for team in [Team.player, .enemy] {
+                guard let robot = instance(name, team: team, shadows: false) else { continue }
+                if !Puppet.isBuilt(name) { _ = Puppet(robot, name: name) }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        for sprite in Sprite.allCases {
+            _ = Sprites.card(sprite, frame: 0)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     #if DEBUG

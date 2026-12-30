@@ -60,6 +60,7 @@ jobs:
               grep -q "PALMKEEP_SHOT" shots/warm.log && break
             done
             echo "$(date +%T) warm after $i s" | tee -a shots/memory.log
+            ps -axmo rss=,comm= | head -25 | awk '{printf "  %d MB %s\n", $1 / 1024, $2}' >> shots/memory.log
             sleep 20
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
           }

@@ -305,8 +305,6 @@ final class GameController {
     @ObservationIgnored var walls: [(at: SIMD2<Float>, radius: Float)] = []
     /// The warmed-up models, in the scene but tiny and under the table, until the battle starts.
     @ObservationIgnored var warmRack: Entity?
-    /// Robot models built during the brief, a few per card, for the fight's first deploys:
-    /// cloning three or four in the frame a card lands was a hitch (GameController+Combat).
     /// The fight's first breach portal, built during the brief at the size this board needs.
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
     /// Buzzsaws rolling down the board.
@@ -317,7 +315,12 @@ final class GameController {
     @ObservationIgnored var depths: Depths?
     @ObservationIgnored var slabSkin: String?
     @ObservationIgnored var boardDressed = false
+    /// Robot models built ahead for the cards this fight can bring, by `stockKey`.
     @ObservationIgnored var unitStock: [String: [(root: Entity, visual: Entity, puppet: Puppet?)]] = [:]
+    /// How many of each there should be: a squad.
+    @ObservationIgnored var stockPlan: [String: (card: CardKind, team: Team, art: String?, count: Int)] = [:]
+    /// Frames until the next one may be built.
+    @ObservationIgnored var restockIn = 0
     @ObservationIgnored var lastAlarm: Double = -10
     @ObservationIgnored var countdownTimer: Float = 0
     @ObservationIgnored var endTimer: Float?
@@ -468,6 +471,7 @@ final class GameController {
             // Wall time, not the clamped step: a slow frame mustn't hold the stars back.
             tickTrophy(dt: min(max(rawDT, 0), 0.25))
         }
+        if DispatchTime.now().uptimeNanoseconds - started < 4_000_000 { restock() }
     }
 
     // MARK: - Popups

@@ -84,17 +84,18 @@ extension GameController {
         rack.scale = SIMD3<Float>(repeating: 0.001)
         Profile.measure("warmUp") {
             Profile.measure("sounds") { sounds.preloadAll() }
-            // A few of each robot, built now and kept for the first deploys (up to a card's
-            // squad, at most three); they sit in the rack so RealityKit prepares them too.
-            @MainActor func keep(_ n: Int, _ card: CardKind, _ team: Team, art: String? = nil) {
-                let key = art ?? Self.stockKey(card, team)
-                var stock = unitStock[key] ?? []
-                while stock.count < n { stock.append(Models.unit(card, team: team, art: art)) }
-                for model in stock { rack.addChild(model.root) }
-                unitStock[key] = stock
+            // One of each robot now, so RealityKit prepares it too. The rest of a squad comes a robot at a time (`restock`).
+            stockPlan = [:]
+            for (card, team) in cards where card.role == .unit {
+                stockPlan[Self.stockKey(card, team)] = (card, team, nil, Self.squad(card, modded: true))
             }
-            for (card, team) in cards where card.role == .unit { Profile.measure("stock \(card.rawValue)") { keep(min(max(card.stats.count, 1), 3), card, team) } }
-            if crawlersCome { keep(3, .scrappers, .enemy, art: "Crawler") }
+            if crawlersCome { stockPlan["Crawler"] = (.scrappers, .enemy, "Crawler", 3) }
+            for (key, plan) in stockPlan {
+                if unitStock[key, default: []].isEmpty {
+                    unitStock[key] = [Profile.measure("stock \(key)") { Models.unit(plan.card, team: plan.team, art: plan.art) }]
+                }
+                for model in unitStock[key] ?? [] { rack.addChild(model.root) }
+            }
             if (level.isBoss || podsOn), let pod = Art.instance("PropPod") {
                 Art.tint(pod, to: Palette.red)
                 rack.addChild(pod)
@@ -145,6 +146,17 @@ extension GameController {
             let id = popup("Ready", at: SIMD3<Float>(0, -0.2, 0), style: style, detail: "warm-up", life: 0.3)
             popupAnchors[id]?.entity.components.set(OpacityComponent(opacity: 0))
         }
+    }
+
+    /// Builds one of the robots the stock is short of. They used to be built when they were wanted: four at once in the frame a card
+    /// landed, which you could see.
+    func restock() {
+        restockIn -= 1
+        guard restockIn <= 0, let (key, plan) = stockPlan.first(where: { unitStock[$0.key, default: []].count < $0.value.count }) else { return }
+        restockIn = phase == .battle ? 6 : 2
+        let model = Profile.measure("restock \(key)") { Models.unit(plan.card, team: plan.team, art: plan.art) }
+        warmRack?.addChild(model.root)
+        unitStock[key, default: []].append(model)
     }
 
     func buildBase(_ team: Team) {

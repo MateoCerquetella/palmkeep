@@ -775,13 +775,16 @@ func warmUpChecks() {
     check(cold.isEmpty, "the brief builds every model the battle can spawn (cold: \(cold))")
     check(g.warmRack?.parent === g.board && (g.warmRack?.children.count ?? 0) >= 6, "and puts them in the scene, out of sight")
     let key = GameController.stockKey(.troopers, .player)
-    let stocked = g.unitStock[key]?.count ?? 0
-    check(stocked == 3, "and keeps a squad of each robot built for the first deploys (troopers: \(stocked))")
+    w.idle(2)
+    check(!g.stockPlan.isEmpty && g.stockPlan.allSatisfy { g.unitStock[$0.key]?.count == $0.value.count } && g.stockPlan[key]?.count == 4,
+          "and then builds a squad of each for the first deploys (\(g.stockPlan.values.map(\.count).reduce(0, +)) robots)")
     w.fight()
     check(g.warmRack == nil && g.board?.findEntity(named: "warmRack") == nil, "the fight clears them away")
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0, 0, 0.2), cardLevel: 1)
-    check(squad.count == 3 && (g.unitStock[key]?.count ?? 0) == 0 && squad.allSatisfy { $0.entity.parent === g.board },
+    check(squad.count == 3 && g.unitStock[key]?.count == 1 && squad.allSatisfy { $0.entity.parent === g.board },
           "a deploy takes its robots from the stock and puts them on the board")
+    w.idle(1)
+    check(g.unitStock[key]?.count == 4, "and the stock is made up again as the fight goes on")
     if let spare = g.sparePortal?.entity, !g.room.walls.isEmpty {
         g.openBreach()
         check(g.breach?.entity === spare && g.sparePortal == nil && spare.name == "breach" && spare.parent === g.board,
