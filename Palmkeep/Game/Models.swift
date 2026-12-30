@@ -648,12 +648,23 @@ enum Models {
         return root
     }
 
+    /// A shell in the air, flying along +z: a slug so hot it's nearly white, in a glow (`updateProjectiles` turns it to you) and with a
+    /// tail of light behind it.
     static func shell(_ color: UIColor) -> Entity {
         let root = Entity()
-        add(root, sphere(0.0045), glow(color), at: .zero)
-        add(root, sphere(0.0028), glow(.white), at: SIMD3<Float>(0, 0, 0.0025))
+        let slug = add(root, sphere(0.0026), glow(color.hot), at: .zero)
+        slug.scale = SIMD3<Float>(1, 1, 2)
+        if let light = Sprites.material(.glow, tint: color, step: Sprites.step(1)) {
+            let halo = add(root, Sprites.card(.glow, frame: 0), light, at: .zero)
+            halo.name = "halo"
+            halo.scale = SIMD3<Float>(repeating: 0.036)
+        }
+        let tail = wake(color, length: shellTail)
+        tail.name = "tail"
+        root.addChild(tail)
         return root
     }
+    static let shellTail: Float = 0.075
 
     /// A shaft of light 1 m tall and 1 m wide, standing on its origin: scale it. Two crossed cards, so it's there from
     /// every side.
@@ -695,5 +706,12 @@ extension UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         getRed(&r, green: &g, blue: &b, alpha: &a)
         return UIColor(red: r * k, green: g * k, blue: b * k, alpha: 1)
+    }
+
+    /// The same colour, so hot it's nearly white.
+    var hot: UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return UIColor(red: 0.8 + 0.2 * r, green: 0.8 + 0.2 * g, blue: 0.8 + 0.2 * b, alpha: 1)
     }
 }

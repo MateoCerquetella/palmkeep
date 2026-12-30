@@ -540,8 +540,17 @@ extension GameController {
             let previous = shot.entity.position
             shot.entity.position = p
             if simd_distance(previous, p) > 1e-5 {
-                shot.entity.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: simd_normalize(p - previous))
-                if shot.kind == .shell, beats(90, shot.age, dt) { effects.trail(at: previous, color: shot.team.color) }
+                let ahead = SIMD3<Float>(0, 0, 1)
+                shot.entity.orientation = rotation(from: ahead, to: simd_normalize(p - previous))
+                if let tail = shot.tail {
+                    // No longer than the way it's come.
+                    tail.scale.y = min(simd_distance(shot.from, p), Models.shellTail)
+                    shot.halo?.orientation = shot.entity.orientation.inverse * rotation(from: ahead, to: simd_normalize(effects.eye - p))
+                    if beats(15, shot.age, dt) { effects.sparks(at: previous, color: shot.team.color, count: 1, speed: 0.05, size: 0.0012) }
+                } else if shot.kind == .shell, beats(45, shot.age, dt) {
+                    // What the Foreman has sent down.
+                    effects.trail(at: previous, color: shot.team.color)
+                }
             }
             if k >= 1 {
                 land(shot)

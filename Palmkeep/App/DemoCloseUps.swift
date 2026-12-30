@@ -15,6 +15,7 @@ extension Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
         await boss(game)
         await bridge(game)
+        await shells(game)
         await slingshot(game)
         await strike(game)
         await saw(game)
@@ -103,6 +104,17 @@ extension Demo {
     }
 
     // MARK: - The scenes
+
+    /// Shells of both sides in the air.
+    private static func shells(_ game: GameController) async {
+        await stage(.docks, game)
+        let mine = send(.mech, .player, at: SIMD3<Float>(-0.03, 0, 0.09), game), theirs = send(.mech, .enemy, at: SIMD3<Float>(0.05, 0, -0.07), game)
+        for c in mine + theirs { c.stats.speed = 0 }
+        for _ in 0..<100 where (mine + theirs).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+        func isHalfway(_ team: Team) -> Bool { game.projectiles.contains { $0.kind == .shell && $0.team == team && (0.35...0.7).contains($0.age / $0.duration) } }
+        for _ in 0..<800 where !(isHalfway(.player) && isHalfway(.enemy)) { await wait(0.01, game) }
+        await still("c-shells", game, on: SIMD3<Float>(0.01, 0.035, 0.01), away: 0.36, down: 0.3, round: 1.0)
+    }
 
     /// The Overlord, its hammer up, in the middle of your robots.
     private static func boss(_ game: GameController) async {
