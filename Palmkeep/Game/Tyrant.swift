@@ -24,6 +24,7 @@ final class Tyrant {
     /// Since he last went down or got up (s).
     private(set) var since: Float = 100
     private var nextPuff: Float = 0
+    private var nextFlame: Float = 0
 
     /// Degrees to the right of straight ahead, and up, and how many degrees the glow there is across: his core, then his eyes.
     static let emberSpots: [(at: SIMD2<Float>, across: Float)] = [(SIMD2(37.2, 9.1), 13), (SIMD2(38.6, 16.6), 5), (SIMD2(40.5, 15.9), 4)]
@@ -51,6 +52,7 @@ final class Tyrant {
         blasts.root.orientation = facing(-ahead)
         blasts.root.scale = SIMD3<Float>(repeating: off)
         blasts.eye = SIMD3<Float>(0, 0, 1)
+        blasts.air = UIColor(red: 1, green: 0.84, blue: 1, alpha: 1)
         blasts.ground = { _ in -1 }
         root.addChild(blasts.root)
     }
@@ -130,12 +132,17 @@ final class Tyrant {
             let breath = still ? 1 : 1 + deep * sin(age * quick - Float(k) * 0.35)
             ember.glow.scale = SIMD3<Float>(repeating: max(ember.across * breath * (1 - dark), 0.001))
         }
-        if down, since > Self.blackout, age > nextPuff {
-            nextPuff = age + 0.8
+        if down, since > Self.blackout {
             // Where his core was. It burns for a while, and smokes for as long as he's down.
-            let hole = SIMD3<Float>(Self.finale[0].at.x + Float.random(in: -0.02...0.02), Self.finale[0].at.y, 0.01)
-            blasts.billow(at: hole + SIMD3<Float>(0, 0.02, 0), color: Self.smoke, size: 0.3, rising: 0.075, life: 3.6)
-            if since < Self.burning { blasts.fire(at: hole - SIMD3<Float>(0, 0.01, 0), size: 0.06) }
+            let hole = SIMD3<Float>(Self.finale[0].at.x + Float.random(in: -0.025...0.025), Self.finale[0].at.y + Float.random(in: -0.015...0.015), 0.01)
+            if age > nextPuff {
+                nextPuff = age + 0.8
+                blasts.billow(at: hole + SIMD3<Float>(0, 0.02, 0), color: Self.smoke, size: 0.3, rising: 0.075, life: 3.6)
+            }
+            if since < Self.burning, age > nextFlame {
+                nextFlame = age + 0.3
+                blasts.burn(at: hole, size: Float.random(in: 0.045...0.08))
+            }
         }
         blasts.update(dt: dt * Self.pace)
     }

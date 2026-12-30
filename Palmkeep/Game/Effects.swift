@@ -61,6 +61,8 @@ final class Effects {
     var budget = 130
     /// How high whatever is under a point is: the deck, unless you know better.
     var ground: (SIMD3<Float>) -> Float = { _ in 0 }
+    /// The colour an explosion takes from the air you see it through.
+    var air = UIColor.white
 
     /// What's to happen in a moment, in the effects' own time (slow motion slows it too).
     private var waiting: [(left: Float, act: @MainActor () -> Void)] = []
@@ -334,7 +336,7 @@ final class Effects {
     func explosion(at p: SIMD3<Float>, size: Float, color: UIColor = Palette.orange) {
         let side = size * 3.8
         // The fire starts a little below the middle of its frames.
-        show(.blast, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
+        show(.blast, air, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
              strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3))
         show(.glow, color, at: p, from: size * 4, to: size * 6.5, life: 0.3, nearer: size)
         show(.flash, at: p, from: size * 2, to: size * 3.4, life: 0.09, strength: SIMD2(1, 0.5), nearer: size * 1.2)
@@ -486,9 +488,15 @@ final class Effects {
              velocity: SIMD3<Float>(-rising * Float.random(in: 0.15...0.35), rising, 0))
     }
 
-    /// A lick of fire on something that's burning, `size` across.
-    func fire(at p: SIMD3<Float>, size: Float = 0.03) {
-        show(.blast, at: p, from: size * 0.6, to: size, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, size * 0.83, 0))
+    /// Flames without the smoke they would turn into, and their light: for something that goes on burning.
+    func burn(at p: SIMD3<Float>, size: Float) {
+        show(.glow, Palette.orange, at: p, from: size * 2.4, to: size * 3, life: 0.35, strength: SIMD2(0.5, 0))
+        show(.blast, at: p, from: size * 0.8, to: size, life: 0.35, strength: SIMD2(1, 0.4), frames: 2...15, velocity: SIMD3<Float>(0, size * 0.6, 0))
+    }
+
+    /// A lick of fire on something that's burning.
+    func fire(at p: SIMD3<Float>) {
+        show(.blast, at: p, from: 0.018, to: 0.03, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, 0.025, 0))
     }
 
     /// A streak left behind a flicked robot.
