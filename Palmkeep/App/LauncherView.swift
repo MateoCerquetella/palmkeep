@@ -191,6 +191,11 @@ struct LauncherView: View {
             appModel.mission = 4
             try? await Task.sleep(for: .seconds(4))
             await Demo.shot("0-campaign-boss", appModel.game)
+            if Demo.menuOnly {
+                appModel.mission = 8
+                try? await Task.sleep(for: .seconds(4))
+                await Demo.shot("0-campaign-boss2", appModel.game)
+            }
             let shots: [(AppModel.LauncherTab, String)] = [(.modes, "0-modes"), (.deck, "0-deck"), (.feats, "0-feats"), (.settings, "0-settings")]
             for (tab, name) in shots {
                 appModel.launcherTab = tab

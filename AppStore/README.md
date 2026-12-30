@@ -29,7 +29,7 @@ YOUR ROOM IS IN IT. Portals burn open in your walls, snipers set up on your furn
 
 - 12 missions over three arenas: a cargo deck, a rooftop with a drop to the city below, and a reactor with a hole in the middle
 - 13 cards with five levels each, and a deck to build from them
-- Bosses that stomp, until you flick them mid-stomp
+- Three bosses: one throws your robots, one builds turrets, one brings a hammer. A flick in time stops them
 - Gauntlet, a Daily Run that's the same for everyone, and Last Stand: eight waves through one gate
 - Room Lab, to bring in whatever you like and practise on it
 - A board that fits itself to your table, floats above it, or stands on a rooftop out in Neon City

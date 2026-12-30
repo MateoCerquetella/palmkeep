@@ -287,13 +287,17 @@ extension CardKind {
     }
 }
 
+extension Boss {
+    @MainActor var foe: Foe { Foe(id: name, picture: Pictures.image("portrait-" + artName), symbol: "crown.fill") }
+}
+
 extension Level {
     /// Their robots, the crawlers and the boss, then the powers they use.
     @MainActor var foes: [Foe] {
         let cards = enemyDeck.map { $0.foe }
         var all = cards.filter { !$0.isPower }
         if hasCrawlers { all.append(Foe(id: "Crawlers", picture: Pictures.image("portrait-Crawler"), symbol: "ant.fill")) }
-        if isBoss && !enemyDeck.contains(.titan) { all.append(CardKind.titan.foe) }
+        if let boss { all.append(boss.who.foe) }
         return all + cards.filter { $0.isPower }
     }
 }

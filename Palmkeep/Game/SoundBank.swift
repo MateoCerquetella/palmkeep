@@ -7,6 +7,8 @@ enum Sound: String, CaseIterable {
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
     case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
     case cityRise, tyrantFalls, powerOut
+    /// The bosses' own.
+    case foremanHorn, clawGrab, clawThrow, architectVoice, weld
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
     /// The robots' voices: landing (yours, a big one of yours, theirs), thrown in the air, and losing power.
     case botReady, botHeavy, foeReady, botYelp1, botYelp2, botYelp3, botDown
@@ -17,10 +19,10 @@ enum Sound: String, CaseIterable {
         case .laser, .hit: return -14
         case .punch, .flame, .cannon: return -9
         case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite: return -8
-        case .shockCrackle: return -12
+        case .shockCrackle, .weld: return -12
         case .botHeavy, .botDown: return -10
         case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3: return -7
-        case .victory, .defeat, .horn, .bigExplode, .roar, .orbitalBoom, .shockHit, .powerOut: return -3
+        case .victory, .defeat, .horn, .bigExplode, .roar, .foremanHorn, .architectVoice, .clawGrab, .orbitalBoom, .shockHit, .powerOut: return -3
         default: return -5
         }
     }
@@ -38,7 +40,7 @@ enum Sound: String, CaseIterable {
     /// Heard over and over in a fight, so no two are quite alike: how much faster or slower one can be.
     var variety: Double {
         switch self {
-        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter: return 0.07
+        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld: return 0.07
         case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop: return 0.1
         default: return 0
         }

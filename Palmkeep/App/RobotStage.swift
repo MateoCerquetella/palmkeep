@@ -7,6 +7,8 @@ import UIKit
 struct RobotStage: View {
     let card: CardKind
     let team: Team
+    /// One of the bosses, instead of the card's own robot.
+    var boss: Boss?
     /// How tall and how wide it may be, and how far under the middle of the view its feet are: in points.
     let tall: CGFloat
     let wide: CGFloat
@@ -44,7 +46,7 @@ struct RobotStage: View {
         }
         .frame(depth: out * 2)
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { _ in stage.poke() })
-        .accessibilityLabel(card.title(for: team))
+        .accessibilityLabel(boss?.name ?? card.title(for: team))
     }
 
     @MainActor
@@ -57,7 +59,7 @@ struct RobotStage: View {
         private var puppet: Puppet?
         private var fans: [Entity] = []
         private var visual: Entity?
-        private var shown: (card: CardKind, team: Team)?
+        private var shown: (card: CardKind, team: Team, boss: Boss?)?
         private var size: Float = 1
         private var yaw: Float = 0
         private var turns = false
@@ -81,10 +83,10 @@ struct RobotStage: View {
         func show(_ view: RobotStage) {
             yaw = view.yaw
             turns = view.turns
-            guard shown?.card != view.card || shown?.team != view.team, Art.loadedCount > 0 else { return }
-            shown = (view.card, view.team)
+            guard shown?.card != view.card || shown?.team != view.team || shown?.boss != view.boss, Art.loadedCount > 0 else { return }
+            shown = (view.card, view.team, view.boss)
             visual?.removeFromParent()
-            let unit = Models.unit(view.card, team: view.team)
+            let unit = Models.unit(view.card, team: view.team, art: view.boss?.artName)
             let ppm = RobotStage.pointsPerMetre
             let box = unit.root.visualBounds(relativeTo: unit.root)
             let extent = box.max - box.min

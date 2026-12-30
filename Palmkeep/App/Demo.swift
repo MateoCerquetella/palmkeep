@@ -9,8 +9,8 @@ import UIKit
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
-/// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, and `-demo city`
-/// looks round it.
+/// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, `-demo bosses` at
+/// the three bosses, and `-demo city` looks round it.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -59,6 +59,7 @@ enum Demo {
         if stage == "tutorial" { return await lesson(game) }
         if stage == "closeups" { return await closeUps(game) }
         if stage == "rooftop" { return await rooftop(game) }
+        if stage == "bosses" { return await bosses(game) }
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
@@ -286,7 +287,7 @@ enum Demo {
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(14))
         await arenaShots(game)
-        game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
+        game.spawnBoss(.overlord, at: SIMD3<Float>(0, 0, -0.2))
         try? await Task.sleep(for: .seconds(5))
         await shot("6-boss", game)
         pilot.cancel()
@@ -323,7 +324,7 @@ enum Demo {
         await shot("2c-pause", game)
         frame(game, .fight)
         game.resume()
-        game.spawnBoss(at: SIMD3<Float>(0, 0, -0.2))
+        game.spawnBoss(.overlord, at: SIMD3<Float>(0, 0, -0.2))
         try? await Task.sleep(for: .seconds(5))
         await shot("6-boss", game)
         game.progress.unlocked.removeAll { $0 == game.level.unlocks }
@@ -434,7 +435,7 @@ enum Demo {
             await still("fx-tower", [(0, { game.damage(tower, tower.hp + 1, from: nil, team: .player) })], then: 0.14)
             await still("fx-wreck", [(0, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) }), (0.5, { fx.smoke(at: tower.position) })], then: 0.5)
         }
-        if let boss = game.spawnBoss(at: SIMD3<Float>(0, 0, -0.12)) {
+        if let boss = game.spawnBoss(.overlord, at: SIMD3<Float>(0, 0, -0.12)) {
             // On its feet, not still on its way down.
             for _ in 0..<40 where boss.state == .spawning { try? await Task.sleep(for: .seconds(0.25)) }
             await still("fx-boss", [(0, { game.kill(boss, by: nil) })], then: 0.95)

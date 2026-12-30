@@ -31,7 +31,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Breach | Mission 2, or Room Lab | A hole in your wall with robots coming through it. A pinch or a touch seals it |
 | Sniper | Mission 5, or Room Lab, with furniture near | It stands on your furniture, never in the air or across the room |
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
-| Boss | Mission 4 | A red ring grows before it stomps; a flick while it grows stops it |
+| Bosses | Room Lab, the Boss button three times | The Foreman grabs a robot and throws it at a tower, the Architect builds a turret, the Overlord stomps; a flick in time stops each |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
 | Fight in the city | Clear your table, pick Neon City on a mission's brief (from mission 2 on), press Fight | Your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. Your room is back the moment you pick it on the pause panel. You still see your hands. Win, and their giant on the skyline blows up and goes dark. Levels brings you back to the menu |
 | Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | The title picture instead of the film, no board shake, still portals, no cars behind the menu |

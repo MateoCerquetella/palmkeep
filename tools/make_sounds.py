@@ -800,6 +800,87 @@ def s_roar():
     return finish(reverb(mul(x, env), wet=0.22, size=0.7, decay=0.82, tail=0.3), D, sat=1.4, fade=0.08)
 
 
+def s_foremanHorn():
+    """The Foreman: the horn of something that moves ships, one short and one long, and its diesel after it."""
+    D = 1.5
+    def blow(length, sag):
+        notes = []
+        for f0, g in ((116.5, 1.0), (146.8, 0.85), (174.6, 0.6)):         # three trumpets, not quite in tune
+            f = vibrato(seg([(0, f0 * 0.86), (0.05, f0), (length * 0.8, f0), (length, f0 * sag)], length, "exp"), length, 5.5, 0.004)
+            notes.append((mix((osc(f, length, "saw"), 1.0), (osc([v * 1.006 for v in f], length, "square", 0.32), 0.7)), g))
+        x = drive(norm(mix(*notes)), 2.4)
+        x = mix((svf(x, 640, 2.2, "bp"), 1.0), (svf(x, 1500, 2.6, "bp"), 0.7), (svf(x, 3100, 0.8), 0.35))
+        return mul(norm(x), seg([(0, 0), (0.022, 1), (length * 0.82, 0.9), (length, 0)], length))
+    air = mul(band(noise(0.2, R), 1800, 9000), seg([(0, 0), (0.012, 1), (0.2, 0)], 0.2))
+    rev = seg([(0, 31), (0.35, 58), (0.8, 40), (1.0, 36)], 1.0, "exp")
+    diesel = mul(svf(osc(rev, 1.0, "saw"), 420, 1.4), [0.55 + 0.45 * abs(math.sin(math.pi * 19 * i / RATE)) for i in range(n(1.0))])
+    diesel = mul(norm(diesel), seg([(0, 0), (0.12, 1), (0.6, 0.7), (1.0, 0)], 1.0))
+    x = mix((blow(0.19, 0.95), 0.85), (blow(0.82, 0.88), 1.0, 0.27), (norm(air), 0.22), (norm(air), 0.3, 1.06), (diesel, 0.5, 0.45),
+            (thump(90, 38, 0.4, glide=0.05, decay=0.1, click=0.1), 0.5, 0.27))
+    return finish(reverb(x, wet=0.24, size=0.8, decay=0.84, tail=0.3), D, sat=1.4, fade=0.1)
+
+
+def s_architectVoice():
+    """The Architect: its compasses tick open, and it finds your fortress interesting. "Hm. Hm-mm." """
+    D = 1.45
+    def hum(notes, length, open_to):
+        f = vibrato(seg(notes, length, "exp"), length, 4.6, 0.006)
+        src = mix((osc(f, length, "saw"), 1.0), (osc([v * 1.004 for v in f], length, "saw"), 0.7))
+        x = mix((svf(src, 330, 5, "bp"), 1.0), (svf(src, seg([(0, 760), (length * 0.6, open_to), (length, 820)], length, "exp"), 6, "bp"), 0.75), (svf(src, 2600, 6, "bp"), 0.2))
+        # Through a machine: the same voice again, ringing.
+        x = mix((norm(x), 1.0), (mul(norm(x), osc(233.1, length)), 0.5))
+        return mul(norm(x), seg([(0, 0), (0.05, 1), (length * 0.7, 0.85), (length, 0)], length))
+    ticks = [0.0] * n(D)
+    for k in range(6):
+        place(ticks, tick(2100 + 190 * k, 0.05), n(0.01 + 0.036 * k), 0.5 + 0.1 * k)
+    glass = mix((bell(hz(86), 1.0, decay=0.34, ratio=2.76, index=1.1, bright=0.3), 1.0), (bell(hz(92), 1.0, decay=0.4, ratio=2.76, index=0.9, bright=0.3), 0.8, 0.11))
+    x = mix((hum([(0, 118), (0.2, 104)], 0.22, 900), 0.8, 0.24), (hum([(0, 104), (0.16, 156), (0.62, 139)], 0.66, 1450), 1.0, 0.54),
+            (norm(ticks), 0.4), (norm(glass), 0.2, 0.22), (mul(osc(55, 0.9), perc(0.9, 0.05, 0.3)), 0.35, 0.5))
+    return finish(reverb(x, wet=0.3, size=0.75, decay=0.84, tail=0.3), D, sat=1.2, fade=0.1)
+
+
+def s_clawGrab():
+    """A claw as big as a truck snaps shut: the hiss of its ram, the clang, and the magnet humming with something in it."""
+    D = 0.85
+    ram = mul(sweep_noise(0.16, [(0, 900), (0.16, 4200)], q=1.0), [v * v for v in seg([(0, 0.1), (0.15, 1), (0.16, 0)], 0.16)])
+    shut = 0.13
+    clang = mix((thump(230, 52, 0.4, glide=0.03, decay=0.085, click=0.35), 1.0), (metal(196, 0.65, decay=0.14, ratios=(1.0, 1.48, 2.23, 2.94, 4.1, 5.35)), 0.75),
+                (burst(0.02, 1500, 11000, 0.0002, 0.003), 0.7))
+    teeth = mix((metal(1350, 0.09, decay=0.012, ratios=(1.0, 1.71, 2.6)), 1.0), (metal(1720, 0.09, decay=0.012, ratios=(1.0, 1.71, 2.6)), 0.8, 0.028))
+    hum = mul(svf(mix((osc(100, 0.6, "saw"), 1.0), (osc(200.7, 0.6, "square"), 0.4)), 900, 1.0), seg([(0, 0), (0.03, 1), (0.3, 0.6), (0.6, 0)], 0.6))
+    x = mix((ram, 0.4), (norm(clang), 1.0, shut), (norm(teeth), 0.4, shut + 0.018), (norm(hum), 0.32, shut + 0.02))
+    return finish(reverb(x, wet=0.18, size=0.5, decay=0.78, tail=0.12), D, loud=-11, sat=1.7, fade=0.06)
+
+
+def s_clawThrow():
+    """And lets go of it: the arm comes round with all that weight, the valve cracks open, and the chain runs out after it."""
+    D = 0.8
+    swing = mul(sweep_noise(0.5, [(0, 260), (0.16, 1900), (0.5, 380)], q=0.9), seg([(0, 0), (0.05, 0.35), (0.15, 1), (0.5, 0)], 0.5))
+    ram = svf(osc(seg([(0, 62), (0.13, 132), (0.4, 55)], 0.4, "exp"), 0.4, "saw"), 700, 1.8)
+    ram = mul(norm(ram), seg([(0, 0), (0.02, 0.8), (0.13, 1), (0.4, 0)], 0.4))
+    valve = mix((burst(0.05, 2200, 12000, 0.0003, 0.012), 1.0), (thump(260, 58, 0.3, glide=0.03, decay=0.07, click=0.3), 0.9))
+    chain = [0.0] * n(D)
+    t = 0.18
+    while t < 0.56:
+        place(chain, metal(R.uniform(1500, 2500), 0.05, decay=0.007, ratios=(1.0, 1.66, 2.4)), n(t), R.uniform(0.5, 1.0) * (1.1 - t))
+        t += 0.021 + 0.05 * (t - 0.18)
+    x = mix((swing, 0.85), (ram, 0.55), (norm(valve), 0.9, 0.12), (norm(chain), 0.32))
+    return finish(reverb(x, wet=0.14, size=0.45, decay=0.75, tail=0.08), D, loud=-11, sat=1.5, fade=0.05)
+
+
+def s_weld():
+    """Two torches at it: an arc that spits and catches. It's played over and over, so it comes and goes softly."""
+    D = 0.66
+    arc = mix((arcing(D, rate=0.72, lo=1900, shortest=0.001, longest=0.007), 1.0), (arcing(D, rate=0.45, lo=5200, shortest=0.0006, longest=0.003), 0.6))
+    mains = mul(svf(mix((osc(100, D, "square"), 1.0), (osc(300.9, D, "saw"), 0.4)), 1250, 1.3), [0.5 + 0.5 * R.random() for _ in range(n(D) // 220 + 1) for _ in range(220)][:n(D)])
+    spits = [0.0] * n(D)
+    for _ in range(7):
+        t = R.uniform(0.03, 0.55)
+        place(spits, burst(0.02, 2600, 12000, 0.0002, R.uniform(0.002, 0.005)), n(t), R.uniform(0.5, 1.0))
+    x = mul(mix((norm(arc), 1.0), (norm(mains), 0.2), (norm(spits), 0.7)), seg([(0, 0), (0.04, 1), (0.5, 0.85), (D, 0)], D))
+    return finish(reverb(x, wet=0.08, size=0.25, decay=0.6, tail=0.03), D, loud=-17, sat=1.2, fade=0.06)
+
+
 def low_city(x, L):
     """The streets far below your rooftop, and the mains in everything up here."""
     low = norm(svf(svf(noise(L, R), 170, 0.6), 240, 0.6))
@@ -922,6 +1003,7 @@ SOUNDS = {
     "countdown": s_countdown, "overtime": s_overtime, "alarm": s_alarm, "victory": s_victory,
     "defeat": s_defeat, "coin": s_coin, "whoosh": s_whoosh, "click": s_click, "drill": s_drill,
     "build": s_build, "roar": s_roar, "upgrade": s_upgrade,
+    "foremanHorn": s_foremanHorn, "architectVoice": s_architectVoice, "clawGrab": s_clawGrab, "clawThrow": s_clawThrow, "weld": s_weld,
     "shockWake": s_shockWake, "shockGrab": s_shockGrab, "shockHop": s_shockHop, "shockCharge1": s_shockCharge1, "shockCharge2": s_shockCharge2,
     "shockCharge3": s_shockCharge3, "shockCrackle": s_shockCrackle, "shockLaunch": s_shockLaunch, "shockHit": s_shockHit,
     "botReady": s_botReady, "botHeavy": s_botHeavy, "foeReady": s_foeReady, "botYelp1": s_botYelp1, "botYelp2": s_botYelp2,

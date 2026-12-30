@@ -6,6 +6,7 @@ import UIKit
 
 /// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard. For the
 /// App Store page and the README. `-demo rooftop`: a fight out in Neon City, from your seat, from the side and from as close.
+/// `-demo bosses`: what each of the three does, as close, and how they look from your seat.
 extension Demo {
     static func closeUps(_ game: GameController) async {
         game.ai.enabled = false
@@ -22,6 +23,32 @@ extension Demo {
         await hole(game)
         await gate(game)
         await lastBlow(game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    static func bosses(_ game: GameController) async {
+        game.ai.enabled = false
+        begin(game)
+        game.bareForCamera = true
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
+        await foreman(game)
+        await architect(game)
+        await boss(game)
+        // From your seat: out of its pod, then at its trick.
+        game.bareForCamera = false
+        for (who, arena) in [(Boss.foreman, MapLayout.docks), (.architect, .heights), (.overlord, .core)] {
+            frame(game, .fight)
+            await stage(arena, game)
+            _ = send(.troopers, .player, at: SIMD3<Float>(0.06, 0, 0.02), game) + send(.crusher, .player, at: SIMD3<Float>(-0.1, 0, 0.1), game)
+            game.dropPod(at: SIMD3<Float>(0, 0, -0.17), boss: who)
+            await wait(Tuning.podWarning + Tuning.podFall + 1.3, game)
+            await shot("b-seat-\(who.rawValue)", game)
+            guard let boss = game.combatants.first(where: { $0.isBoss && $0.isAlive }) else { continue }
+            boss.hp = boss.maxHP * 0.7
+            for _ in 0..<600 where boss.isAlive && boss.windup == nil { await wait(0.05, game) }
+            await wait(who == .foreman ? Tuning.clawUp : 0.9, game)
+            await shot("b-trick-\(who.rawValue)", game)
+        }
         print("PALMKEEP_SHOT done")
     }
 
@@ -80,14 +107,73 @@ extension Demo {
     /// The Overlord, its hammer up, in the middle of your robots.
     private static func boss(_ game: GameController) async {
         await stage(.core, game)
-        guard let boss = game.spawnBoss(at: SIMD3<Float>(0.09, 0, -0.07)) else { return }
+        guard let boss = game.spawnBoss(.overlord, at: SIMD3<Float>(0.09, 0, -0.07)) else { return }
         // (The Crusher beside it: in front it hides it.)
         let squad = send(.troopers, .player, at: SIMD3<Float>(0.085, 0, 0.06), game) + send(.crusher, .player, at: SIMD3<Float>(0.195, 0, 0.0), game)
         for _ in 0..<100 where ([boss] + squad).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
         await wait(1.2, game)
-        game.windUp(boss)
+        boss.bossClock = 99
+        for _ in 0..<100 where boss.windup == nil { await wait(0.02, game) }
         await wait(Tuning.stompWindup * 0.7, game)
         await still("c-boss", game, on: SIMD3<Float>(0.08, 0.045, -0.02), away: 0.44, down: 0.36, round: 0.5)
+    }
+
+    /// The Foreman gets hold of a trooper, holds it up over its ring, and lets fly at your tower. In Overdrive, cargo.
+    private static func foreman(_ game: GameController) async {
+        await stage(.docks, game)
+        guard let boss = game.spawnBoss(.foreman, at: SIMD3<Float>(-0.09, 0, 0.0)) else { return }
+        let squad = send(.troopers, .player, at: SIMD3<Float>(-0.07, 0, 0.1), game)
+        for c in [boss] + squad { c.stats.speed = 0 }
+        for _ in 0..<100 where ([boss] + squad).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+        await wait(0.6, game)
+        func reach(_ t: Float) async {
+            for _ in 0..<200 where boss.haul == nil { await wait(0.02, game) }
+            for _ in 0..<400 where boss.haul.map({ $0.time < t }) ?? false { await wait(0.02, game) }
+        }
+        boss.bossClock = 99
+        await reach(Tuning.magnetOn + 0.12)
+        await still("b-grab", game, on: SIMD3<Float>(-0.08, 0.05, 0.03), away: 0.46, down: 0.32, round: 0.5)
+        await reach(Tuning.clawUp + 0.5)
+        await still("b-hold", game, on: SIMD3<Float>(-0.1, 0.06, 0.06), away: 0.56, down: 0.36, round: 0.5)
+        for _ in 0..<400 where boss.haul != nil { await wait(0.02, game) }
+        await wait(0.12, game)
+        await still("b-throw", game, on: SIMD3<Float>(-0.12, 0.05, 0.1), away: 0.6, down: 0.4, round: 0.7)
+        boss.hp = boss.maxHP * 0.4
+        for c in game.combatants where c.team == .player && c.role == .unit { game.kill(c, by: nil) }
+        await wait(1.6, game)
+        boss.bossClock = 99
+        await reach(Tuning.clawUp + 0.3)
+        await still("b-cargo", game, on: SIMD3<Float>(-0.09, 0.055, 0.03), away: 0.46, down: 0.3, round: 0.3)
+    }
+
+    /// The Architect welds a turret together, looks it over, and in Overdrive does two.
+    private static func architect(_ game: GameController) async {
+        await stage(.heights, game)
+        guard let boss = game.spawnBoss(.architect, at: SIMD3<Float>(0.05, 0, -0.13)) else { return }
+        boss.stats.speed = 0
+        for _ in 0..<100 where boss.state == .spawning { await wait(0.1, game) }
+        await wait(0.6, game)
+        let on = boss.position + SIMD3<Float>(0, 0.045, 0.02)
+        func work(_ t: Float) async {
+            boss.bossClock = 99
+            for _ in 0..<200 where boss.site == nil { await wait(0.02, game) }
+            for _ in 0..<400 where boss.site.map({ $0.time < t }) ?? false { await wait(0.02, game) }
+        }
+        await work(0.35)
+        await still("b-drawing", game, on: on, away: 0.42, down: 0.32, round: 0.55)
+        await work(1.25)
+        await still("b-welding", game, on: on, away: 0.42, down: 0.32, round: 0.55)
+        for _ in 0..<400 where boss.site != nil { await wait(0.02, game) }
+        await wait(0.7, game)
+        await still("b-built", game, on: on, away: 0.46, down: 0.32, round: 0.3)
+        for c in game.combatants where c.role == .building {
+            c.entity.removeFromParent()
+            game.setState(c, .dead)
+        }
+        boss.hp = boss.maxHP * 0.4
+        await wait(1.6, game)
+        await work(1.2)
+        await still("b-two", game, on: on, away: 0.46, down: 0.3, round: 0.1)
     }
 
     /// Two squads meet on a bridge over the city.

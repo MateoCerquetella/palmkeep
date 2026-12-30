@@ -85,7 +85,8 @@ extension String {
         var s = self
         if contains(where: { $0.isLetter }), !contains(where: { $0.isLowercase }) {
             s = lowercased()
-            for (word, keep) in [("emp", "EMP"), ("zero-g", "Zero-G"), ("ai", "AI"), ("overlord", "Overlord"), ("gauntlet", "Gauntlet")] {
+            for (word, keep) in [("emp", "EMP"), ("zero-g", "Zero-G"), ("ai", "AI"), ("overlord", "Overlord"), ("foreman", "Foreman"), ("architect", "Architect"),
+                                ("gauntlet", "Gauntlet")] {
                 s = s.replacingOccurrences(of: "\\b\(word)\\b", with: keep, options: .regularExpression)
             }
         }
@@ -194,7 +195,7 @@ struct Scoreboard: View {
                     side("Them", stars: game.enemyStars, color: Look.red, mirrored: true)
                 }
             }
-            if let share = game.bossHealth { BossBar(share: share) }
+            if let boss = game.bossUp { BossBar(boss: boss) }
             if let line = game.eventLine {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20, weight: .bold))
@@ -257,23 +258,27 @@ struct Scoreboard: View {
     }
 }
 
-/// The boss under way: who it is, and how much of it is left.
+/// The boss under way: who it is, and how much of it is left. The notch is where it goes into Overdrive.
 struct BossBar: View {
-    let share: Double
+    let boss: BossUp
 
     var body: some View {
         HStack(spacing: 14) {
-            FoeChip(foe: CardKind.titan.foe, size: 58)
+            FoeChip(foe: boss.who.foe, size: 58)
             VStack(alignment: .leading, spacing: 8) {
-                Text(CardKind.titan.title(for: .enemy)).font(Look.font(21, .bold)).foregroundStyle(.white)
-                Meter(value: share, color: Look.red).frame(width: 420, height: 14)
+                Text(boss.who.name).font(Look.font(21, .bold)).foregroundStyle(.white)
+                Meter(value: boss.health, color: Look.red)
+                    .overlay(alignment: .leading) {
+                        Color.black.opacity(0.75).frame(width: 3).offset(x: 420 * CGFloat(Tuning.enrageAt) - 1.5)
+                    }
+                    .frame(width: 420, height: 14)
             }
         }
         .padding(9)
         .padding(.trailing, 14)
         .roomPanel(corner: 18)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Boss health \(Int(share * 100)) percent")
+        .accessibilityLabel("\(boss.who.name), \(Int(boss.health * 100)) percent left")
     }
 }
 
@@ -433,7 +438,7 @@ struct LabPanel: View {
                 Button("Wall breach") { game.labBreach() }
                 Button("Sniper") { game.labSniper() }
                 Button("Drop pod") { game.labPod() }
-                Button("Boss") { game.labBoss() }
+                Button("Boss: \(game.labNextBoss.artName)") { game.labBoss() }
             }
             .buttonStyle(MenuButtonStyle(size: 19, height: 60, wide: true))
             .padding(.top, 18)
