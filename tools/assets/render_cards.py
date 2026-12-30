@@ -234,10 +234,13 @@ def scripts():
     import own_city
     import own_models
     import own_props
+    import robots_architect
+    import robots_foreman
     import robots_heavy
     import robots_squad
     import robots_swarm
-    return {**robots_swarm.ROBOTS, **robots_squad.ROBOTS, **robots_heavy.ROBOTS}, {**own_models.MODELS, **own_props.MODELS, **own_city.MODELS}
+    robots = {k: v for m in (robots_swarm, robots_squad, robots_heavy, robots_foreman, robots_architect) for k, v in m.ROBOTS.items()}
+    return robots, {**own_models.MODELS, **own_props.MODELS, **own_city.MODELS}
 
 
 def load(name, cuts=4):
@@ -1748,6 +1751,7 @@ FACES = {"Gunbot": ((0, -2.0, 35.0), 11.6, "idle", 0.0, shut, 0), "Scrapper": ((
          "Hazmat": ((0, -1.0, 36.0), 14.6, "idle", 0.0, stare, 0), "Drone": ((0, 0, 39.6), 14.6, "idle", 0.0, None, 6),
          "ShipEnemy": ((0, -12.0, 3.0), 21.0, None, 0.0, None, 16), "Crusher": ((0, -9.0, 37.0), 17.5, "idle", 0.0, bay, 0),
          "Mech": ((0, -2.0, 49.5), 17.0, "idle", 0.0, None, 0), "Overlord": ((0, -2.0, 41.5), 15.2, "idle", 0.0, bay, 0),
+         "Foreman": ((0, -4.0, 38.5), 18.0, "idle", 0.0, None, 0), "Architect": ((0, -2.0, 56.0), 14.0, "idle", 0.0, None, 0),
          "Turret": ((0, -6.0, 17.5), 17.5, None, 0.0, None, 0), "Crawler": ((0, -5.0, 5.0), 10.4, "idle", 0.0, None, 8)}
 
 

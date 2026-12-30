@@ -51,7 +51,8 @@ enum Boss: String, CaseIterable {
     /// What it's worth next to a Titan of yours. All big and slow: a race to bring it down before it flattens a turret, not a sure loss.
     var build: (hp: Float, damage: Float, speed: Float) {
         switch self {
-        case .foreman: return (1, 0.7, 0.85)
+        // What it throws hurts more than its fists.
+        case .foreman: return (0.85, 0.55, 0.85)
         // Its turrets do its fighting.
         case .architect: return (0.9, 0.45, 0.75)
         case .overlord: return (1, 0.7, 0.85)
