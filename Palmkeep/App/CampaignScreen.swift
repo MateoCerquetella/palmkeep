@@ -25,7 +25,7 @@ struct CampaignScreen: View {
         .frame(width: Menu.width, height: Menu.height)
         // In front of the window, not in it.
         .overlay(alignment: .topTrailing) {
-            RobotStage(card: level.headline, team: .enemy, tall: level.isBoss ? 370 : 325, wide: 400, floor: 175, out: 300)
+            RobotStage(card: level.headline, team: .enemy, tall: level.isBoss ? 360 : 325, wide: 400, floor: 161, out: 300)
                 .frame(width: 560, height: 570)
                 .padding(.trailing, 78)
                 .padding(.top, 96)
