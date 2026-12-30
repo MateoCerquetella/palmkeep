@@ -28,6 +28,10 @@ func rotateY(_ v: SIMD3<Float>, by angle: Float) -> SIMD3<Float> {
     return SIMD3<Float>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c)
 }
 
+/// Whether `t`, which has just grown by `dt`, passed one of its `n` beats a second. By its own clock and not once a frame: slow motion
+/// would pile up whatever comes with each.
+func beats(_ n: Float, _ t: Float, _ dt: Float) -> Bool { Int(t * n) != Int((t - dt) * n) }
+
 func lerp(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> {
     a + (b - a) * t
 }

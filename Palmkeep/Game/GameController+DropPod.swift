@@ -123,7 +123,7 @@ extension GameController {
             let k = min(1, (pod.age - Tuning.podWarning) / Tuning.podFall)
             // Accelerating all the way down.
             pod.entity.position.y = room.ceilingY * (1 - k * k)
-            if Int(pod.age * 30) % 2 == 0 { effects.trail(at: pod.entity.position + SIMD3<Float>(0, 0.06, 0), color: Palette.orange) }
+            if beats(45, pod.age, dt) { effects.trail(at: pod.entity.position + SIMD3<Float>(0, 0.06, 0), color: Palette.orange) }
             if k >= 1 { land(pod, radius: r) }
             return
         }

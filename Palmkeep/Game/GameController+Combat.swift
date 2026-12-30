@@ -541,7 +541,7 @@ extension GameController {
             shot.entity.position = p
             if simd_distance(previous, p) > 1e-5 {
                 shot.entity.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: simd_normalize(p - previous))
-                if shot.kind == .shell { effects.trail(at: previous, color: shot.team.color) }
+                if shot.kind == .shell, beats(90, shot.age, dt) { effects.trail(at: previous, color: shot.team.color) }
             }
             if k >= 1 {
                 land(shot)

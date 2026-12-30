@@ -100,4 +100,36 @@ func blastChecks() {
         last.idle(0.5)
         check(last.game.result?.stars == 3, "and it's a win with three")
     }
+
+    // The same with your shells still in the air and a robot of theirs flicked: slow motion mustn't let their trails crowd it all out.
+    let busy = quietFight(level: 2)
+    let end = busy.game
+    for x: Float in [-0.12, -0.04, 0.04, 0.12] {
+        for gun in end.spawn(.mech, team: .player, at: SIMD3(x, 0, -0.17), cardLevel: 1) { (gun.stats.speed, gun.stats.range) = (0, 0.4) }
+    }
+    let doomed = end.spawn(.scrappers, team: .enemy, at: SIMD3(0.12, 0, 0.15), cardLevel: 1)
+    busy.idle(0.7)
+    if let core = busy.base(.enemy, .core) {
+        core.maxHP = 1e6
+        core.hp = 1e6
+        for _ in 0..<Int(6 / dt) where end.projectiles.filter({ $0.kind == .shell && $0.team == .player }).count < 3 { busy.step() }
+        let shells = end.projectiles.filter { $0.kind == .shell }.count
+        doomed[0].velocity = SIMD3(0.1, 0.9, 0)
+        end.setState(doomed[0], .airborne)
+        end.damage(core, core.hp + 1, from: nil, team: .player)
+        var most = 0, biggest: Float = 0
+        for _ in 0..<Int(2.2 / dt) {
+            busy.step()
+            most = max(most, end.effects.count)
+            for card in end.effects.root.children where card.isEnabled && (card as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-blast") == true { biggest = max(biggest, card.scale.x) }
+        }
+        check(shells >= 3 && biggest > 0.2 && most < end.effects.budget,
+              "with \(shells) shells in the air there's still room for the core's last blast (\(most) pieces at most, of \(end.effects.budget))")
+        check(doomed.dropFirst().allSatisfy { !$0.isAlive && $0.entity.parent === end.effects.root }, "and their robots lie where they dropped")
+        busy.idle(3)
+        end.effects.budget = 0
+        end.effects.explosion(at: SIMD3(0, 0.02, 0.1), size: 0.02)
+        let left = end.effects.root.children.filter { $0.isEnabled && ($0 as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-blast") == true }.count
+        check(left == 1, "a blast has its fire even when there's no room for the rest (\(left))")
+    }
 }

@@ -51,6 +51,8 @@ final class Effects {
         var picture: Picture?
         /// A fallen robot's clip.
         var clip: Puppet?
+        /// It's there however much else is going on: a robot that's down doesn't just vanish, and a blast has fire in it.
+        var isNeeded: Bool { clip != nil || picture?.sprite == .blast }
     }
 
     private var live: [Live] = []
@@ -59,7 +61,7 @@ final class Effects {
     private var cards: [ModelEntity] = []
     private var pooled: Set<ObjectIdentifier> = []
     private var parked = 0
-    /// Keeps the scene light when a lot happens at once.
+    /// Keeps the scene light when a lot happens at once. Trails only get two thirds of it: there's always room for a blast.
     var budget = Tuning.effectsAtOnce
     /// How high whatever is under a point is: the deck, unless you know better.
     var ground: (SIMD3<Float>) -> Float = { _ in 0 }
@@ -236,7 +238,7 @@ final class Effects {
     }
 
     private func add(_ item: Live, at position: SIMD3<Float>) {
-        guard live.count < budget else { return retire(item) }
+        guard live.count < budget || item.isNeeded else { return retire(item) }
         item.entity.position = position
         item.entity.scale = item.scaleFrom
         if item.entity.parent !== root { root.addChild(item.entity) }
@@ -250,7 +252,7 @@ final class Effects {
                       frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
                       velocity: SIMD3<Float> = .zero, gravity: Float = 0) {
         let step = Sprites.step(strength.x)
-        guard live.count < budget, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
+        guard live.count < budget || sprite == .blast, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
         let sheet = 0...(sprite.frames - 1), one = Int.random(in: sheet)
         // A sheet that isn't a film shows any one of its pictures.
         let frames = frames ?? (sprite.plays || flicker > 0 ? sheet : one...one)
@@ -505,6 +507,7 @@ final class Effects {
 
     /// A streak left behind a flicked robot.
     func trail(at p: SIMD3<Float>, color: UIColor) {
+        guard live.count < budget * 2 / 3 else { return }
         show(.glow, color, at: p, from: 0.016, to: 0.004, life: 0.3)
     }
 

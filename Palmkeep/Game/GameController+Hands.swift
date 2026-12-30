@@ -201,7 +201,7 @@ extension GameController {
     func updateAirborne(_ c: Combatant, dt: Float) {
         c.velocity.y -= Tuning.gravity * dt
         c.position += c.velocity * dt
-        if Int(c.age * 30) % 2 == 0, !c.pitDrop { effects.trail(at: c.aimPoint, color: Palette.gold) }
+        if beats(45, c.age, dt), !c.pitDrop { effects.trail(at: c.aimPoint, color: Palette.gold) }
         if c.state == .falling {
             updateFall(c, dt: dt)
             return
