@@ -60,7 +60,7 @@ func blastChecks() {
     UIAccessibility.isReduceMotionEnabled = false
 
     // A boss goes with blasts all over it, then all at once.
-    if let boss = g.spawnBoss(at: SIMD3(0, 0, -0.1)) {
+    if let boss = g.spawnBoss(.overlord, at: SIMD3(0, 0, -0.1)) {
         w.idle(0.7)
         g.kill(boss, by: nil)
         w.idle(0.5)

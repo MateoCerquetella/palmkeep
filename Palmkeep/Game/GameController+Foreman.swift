@@ -62,9 +62,9 @@ extension GameController {
             guard let next = building(nearest: boss) else { return dropTrick(boss) }
             haul.target = next
         }
-        if haul.cargo == nil, !(haul.prey.map { now < Tuning.magnetOn ? $0.isTargetable && inReach($0, of: boss) : $0.state == .gripped } ?? false) {
+        if haul.cargo == nil, !(haul.prey.map { before < Tuning.magnetOn ? $0.isTargetable && inReach($0, of: boss) : $0.state == .gripped } ?? false) {
             // The robot it was after has gone: someone else, or it was all for nothing.
-            guard now < Tuning.magnetOn, let other = prey(for: boss) else {
+            guard before < Tuning.magnetOn, let other = prey(for: boss) else {
                 dropTrick(boss)
                 boss.puppet?.pace(1, busy: 0)
                 boss.bossClock = Tuning.throwEvery - 1.5
@@ -129,7 +129,8 @@ extension GameController {
 
     /// A robot it can lift: near enough, on the deck, and not one of the big ones.
     private func prey(for boss: Combatant) -> Combatant? {
-        combatants.filter { $0.team != boss.team && $0.role == .unit && $0.isTargetable && !$0.isFlying && !$0.stats.heavy && !$0.inRoom && inReach($0, of: boss) }
+        combatants.filter { $0.team != boss.team && $0.role == .unit && $0.isTargetable && !$0.isFlying && !$0.stats.heavy && !$0.inRoom
+                && $0.hackedFrom == nil && inReach($0, of: boss) }
             .min { boss.distance(to: $0) < boss.distance(to: $1) }
     }
 
@@ -140,8 +141,9 @@ extension GameController {
         guard prey != nil || boss.enraged, let target = building(nearest: boss) else { return }
         var haul = Haul(prey: prey, target: target, hoist: boss.enraged ? Tuning.hoistTimeEnraged : Tuning.hoistTime)
         if prey == nil {
-            let cargo = takeCargo()
-            cargo.position = SIMD3<Float>(boss.position.x, -1, boss.position.z)
+            let cargo = takeCargo(), spot = (boss.point("grab", at: Tuning.clawShuts) ?? boss.position).flat
+            cargo.position = spot + SIMD3<Float>(0, Tuning.cargoDrop, 0)
+            effects.beamIn(at: spot, color: Palette.red)
             haul.cargo = cargo
         }
         boss.haul = haul

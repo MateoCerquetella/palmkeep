@@ -242,7 +242,7 @@ func gapChecks() {
     w.idle(0.5)
     check(inland.isAlive && !inland.pitDrop, "away from the gap nothing does")
     let boss = dummy(.titan, at: edge, in: w)
-    boss.isBoss = true
+    boss.boss = .overlord
     for _ in 0..<4 { g.launch(boss, along: SIMD3(1, 0, 0), power: 1, charged: true); w.idle(0.2) }
     check(boss.isAlive && boss.state != .falling && !g.inPit(boss.position), "a boss keeps its footing")
 

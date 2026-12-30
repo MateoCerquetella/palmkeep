@@ -480,16 +480,18 @@ func aiChecks() {
     _ = g.spawn(.troopers, team: .player, at: SIMD3(0.15, 0, -0.02), cardLevel: 1)
     w.idle(4)
     check(g.ai.played.count > n0, "it defends a push into its half")
-    // Boss levels bring the Overlord.
+    // Each district ends with a boss of its own.
     let b = World()
     b.setUp(level: 4)
     b.fight()
-    b.game.battleTime = Campaign.level(4).bossAt! - 0.1
+    b.game.battleTime = Campaign.level(4).boss!.at - 0.1
     // It comes down in a drop pod (podChecks).
     b.idle(0.5 + Tuning.podWarning + Tuning.podFall)
-    check(b.game.combatants.contains { $0.isBoss }, "the Overlord marches in on boss levels")
+    check(b.game.combatants.contains { $0.boss == .foreman }, "the Foreman comes to its mission")
     b.idle(1)
-    check(b.game.bossHealth != nil, "with a health bar on the scoreboard")
+    check(b.game.bossUp?.who == .foreman && b.game.bossUp!.health > 0.9, "with its name and its health on the scoreboard")
+    check([4, 8, 12].map { Campaign.level($0).boss?.who } == [.foreman, .architect, .overlord] && Campaign.levels.filter(\.isBoss).count == 3,
+          "each district ends with a boss of its own")
 }
 
 @MainActor
@@ -603,7 +605,7 @@ func performanceChecks() {
     w.fight()
     g.battleTime = Tuning.battleLength - 0.2
     w.idle(0.5)
-    g.battleTime = max(g.battleTime, Float(Campaign.level(12).bossAt ?? 0) + 0.1)
+    g.battleTime = max(g.battleTime, (Campaign.level(12).boss?.at ?? 0) + 0.1)
     w.idle(0.3)
     let kinds: [CardKind] = [.scrappers, .troopers, .hazmat, .drones, .crusher, .mech]
     for (i, kind) in (kinds + kinds + kinds).enumerated() {
@@ -777,13 +779,10 @@ func warmUpChecks() {
     w.setUp(level: 8)
     let g = w.game
     var cold: [String] = []
-    let cards = g.progress.activeDeck.map { ($0, Team.player) } + g.level.enemyDeck.map { ($0, Team.enemy) } + [(CardKind.titan, Team.enemy)]
-    for (card, team) in cards where card.role == .unit {
-        let name = card.artName(for: team)
+    let cards = g.progress.activeDeck.map { ($0, Team.player) } + g.level.enemyDeck.map { ($0, Team.enemy) }
+    for (name, team) in cards.filter({ $0.0.role == .unit }).map({ ($0.0.artName(for: $0.1), $0.1) }) + [(g.level.boss!.who.artName, Team.enemy)] {
         guard Art.has(name) else { continue }
-        if !Art.isTinted(name, team: team) || (ArtClips.table[name] != nil && !Puppet.isBuilt(name)) {
-            cold.append("\(card.rawValue)/\(team)")
-        }
+        if !Art.isTinted(name, team: team) || (ArtClips.table[name] != nil && !Puppet.isBuilt(name)) { cold.append("\(name)/\(team)") }
     }
     check(cold.isEmpty, "the brief builds every model the battle can spawn (cold: \(cold))")
     check(g.warmRack?.parent === g.board && (g.warmRack?.children.count ?? 0) >= 6, "and puts them in the scene, out of sight")
@@ -1127,6 +1126,7 @@ func gauntletChecks() {
     check(Set(twists.compactMap { $0 }).count >= 4, "a dozen rounds see most protocols (\(Set(twists.compactMap { $0 }).count))")
     check(zip(tough, tough.dropFirst()).allSatisfy { $0 < $1 }, "each round is tougher (\(tough.first!) -> \(tough.last!))")
     check(a.round == 12 && a.level.isBoss && a.level.id == Gauntlet.idBase + 12, "every \(Gauntlet.bossEvery)th round is a boss")
+    check((1...3).map { Gauntlet.round($0 * Gauntlet.bossEvery, seed: 42, after: nil).0.boss?.who } == Boss.allCases, "the three of them in turn")
 
     let w = World()
     w.setUp(level: 2)
@@ -1284,7 +1284,8 @@ func siegeChecks() {
           "no wave is shorter than the one before")
     check([4, Siege.waves].allSatisfy { n in Siege.wave(n).contains { $0.card == .titan } }
           && (1...Siege.waves).filter { n in Siege.wave(n).contains { $0.card == .titan } }.count == 2,
-          "a Warlord on wave 4 and the last, and only there")
+          "a boss on wave 4 and the last, and only there")
+    check((1...Siege.waves).allSatisfy { n in (Siege.boss(n) != nil) == Siege.wave(n).contains { $0.card == .titan } }, "and it's known who")
 
     let w = World()
     w.setUp(level: 2)
@@ -1401,59 +1402,6 @@ func featChecks() {
           && g.progress.lifetime(.shockKills) == 2 && g.result?.shockKills == 2,
           "a battle adds its ring-outs, strikes, shockbot kills and the win")
     check(g.result?.feats.contains(.firstOut) == true && g.progress.feats.contains(.firstOut), "and the results show the feat it earned")
-}
-
-@MainActor
-func bossChecks() {
-    print("Boss fights")
-    let w = World()
-    w.setUp(level: 8)
-    let g = w.game
-    g.ai.enabled = false
-    w.fight()
-    for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    let boss = g.spawn(.titan, team: .enemy, at: SIMD3(0, 0, -0.05), cardLevel: 1).first!
-    boss.isBoss = true
-    boss.stats.speed = 0
-    boss.stats.damage = 0
-    w.idle(0.8)
-    // Your trooper right next to it, out of its reach to fight back for a moment.
-    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.03, 0, -0.03), cardLevel: 1, count: 1).first!
-    mine.stats.speed = 0
-    mine.stats.damage = 0
-    w.idle(0.7)
-    let hp0 = mine.hp
-    let p0 = mine.position
-    w.idle(Tuning.firstStomp)
-    check(boss.windup != nil && boss.telegraph != nil, "the boss winds up a stomp (a red ring) \(Int(Tuning.firstStomp)) s in")
-    boss.stats.speed = 0.02
-    mine.stats.damage = 0
-    let stand = boss.position
-    w.idle(Tuning.stompWindup - 0.2)
-    check(boss.puppet?.current == .attack && simd_distance(boss.position, stand) < 0.002, "it stands its ground and heaves its hammer up")
-    boss.stats.speed = 0
-    w.idle(0.3)
-    check(boss.windup == nil && boss.telegraph == nil && boss.stompCount == 1, "then stomps")
-    check(mine.hp < hp0 && simd_distance(mine.position, p0) > 0.01, "hurting and knocking back your robots nearby (\(hp0) -> \(mine.hp))")
-
-    // Flick it mid-windup: no stomp, and it reels.
-    boss.bossClock = Tuning.stompEvery
-    w.step()
-    check(boss.windup != nil, "next windup")
-    g.launch(boss, along: SIMD3(1, 0, 0), power: 1)
-    check(boss.windup == nil && boss.state == .stunned && g.stats.interrupts == 1, "a flick mid-windup interrupts it")
-    w.idle(Tuning.stompWindup + 0.2)
-    check(boss.stompCount == 1, "and the stomp never lands")
-
-    // Overdrive at half health.
-    let enemies = g.combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }.count
-    boss.hp = boss.maxHP * 0.45
-    w.step()
-    let now = g.combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }.count
-    check(boss.enraged && now > enemies, "at half health it goes into Overdrive and calls escorts (\(enemies) -> \(now))")
-    g.kill(boss, by: nil)
-    w.step()
-    check(boss.telegraph == nil, "a dead boss leaves no warning ring")
 }
 
 // MARK: - The room
@@ -1767,7 +1715,7 @@ func podChecks() {
     mine.stats.damage = 0
     w.idle(0.7)
     let hp = mine.hp
-    g.battleTime = g.level.bossAt! - 0.05
+    g.battleTime = g.level.boss!.at - 0.05
     w.idle(0.2)
     check(g.pods.count == 1 && !g.combatants.contains { $0.isBoss }, "the boss is announced by a pod in your ceiling, not on the board yet")
     check(g.pods.first.map { $0.entity.position.y > 1 } ?? false, "it starts up at the ceiling")
@@ -1813,7 +1761,7 @@ func labChecks() {
     w.idle(Tuning.podWarning + Tuning.podFall + 0.3)
     check(g.combatants.contains { $0.isBoss && $0.isAlive }, "the boss steps out of its pod")
     g.labBoss()
-    check(g.pods.filter(\.boss).count <= 1, "only one boss at a time")
+    check(g.pods.filter { $0.boss != nil }.count <= 1, "only one boss at a time")
     let n = w.enemies.count
     g.labRobots()
     w.idle(0.7)
@@ -1996,8 +1944,11 @@ func artChecks() {
     for name in Art.names where !Art.propNames.contains(name) {
         check(Art.has(name), "\(name) is loaded")
     }
+    let own: [String: Set<Puppet.Clip>] = ["Foreman": [.grab, .hoist, .hurl], "Architect": [.weld, .twin]]
+    let everyones = Set(Puppet.Clip.allCases).subtracting(own.values.reduce([], { $0.union($1) }))
     for name in ArtClips.table.keys.sorted() {
-        check((ArtClips.table[name]?.count ?? 0) == Puppet.Clip.allCases.count, "\(name) has all \(Puppet.Clip.allCases.count) clips")
+        let clips = everyones.union(own[name] ?? [])
+        check(Set(ArtClips.table[name]!.keys) == Set(clips.map(\.rawValue)), "\(name) has all \(clips.count) of its clips")
     }
     let missing = Art.names.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Models/\($0).usdz") }
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
@@ -2008,6 +1959,7 @@ func artChecks() {
         let face = card.artName(for: .enemy)
         if !face.isEmpty { pictures.append("Pictures/portrait-\(face).png") }
     }
+    for boss in Boss.allCases { pictures.append("Pictures/portrait-\(boss.artName).png") }
     for name in ["poster-gauntlet", "poster-daily", "poster-siege", "poster-lab", "key-title", "key-docks", "key-heights", "key-core"] { pictures.append("Pictures/\(name).jpg") }
     for deck in ["docks", "heights", "core", "edge"] {
         for map in ["albedo", "normal", "rough"] { pictures.append("Textures/deck_\(deck)_\(map).jpg") }
@@ -2406,6 +2358,9 @@ func main() {
             ("siege", siegeChecks),
             ("feat", featChecks),
             ("boss", bossChecks),
+            ("overlord", overlordChecks),
+            ("foreman", foremanChecks),
+            ("architect", architectChecks),
             ("arena", arenaChecks),
             ("gap", gapChecks),
             ("shaft", shaftChecks),
