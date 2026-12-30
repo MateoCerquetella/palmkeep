@@ -637,8 +637,9 @@ extension GameController {
                 c.visual.orientation = Combatant.upright
                 let spot = p + SIMD3<Float>(0, height, 0)
                 if c.isBoss && !spent {
-                    lastBlast(c, at: p)
-                    effects.corpse(c.entity, puppet, at: spot, falling: height, for: Self.bossEnd, blast: true)
+                    let end = c.boss?.end ?? 0.8
+                    lastBlast(c, at: p, after: end)
+                    effects.corpse(c.entity, puppet, at: spot, falling: height, for: end, blast: true)
                 } else {
                     effects.corpse(c.entity, puppet, at: spot, falling: height, for: puppet.length(of: .die) + (spent ? 60 : 0))
                 }
@@ -649,7 +650,7 @@ extension GameController {
                 popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold,
                       detail: c.team == .enemy ? "ITS POWER IS YOURS" : nil, life: 2.4)
                 slowMo = (0.8, 0.25)
-                if c.team == .enemy { takePower(from: c.aimPoint) }
+                if c.team == .enemy { takePower(from: c.aimPoint, after: (c.boss?.end ?? 0.8) + 0.1) }
             }
         case .building:
             effects.explosion(at: c.aimPoint, size: 0.014, color: c.team.color)
@@ -711,11 +712,9 @@ extension GameController {
 
     /// When a core's last blast comes, in the effects' time: just as the slow motion lets go.
     static let coreEnd: Float = 0.3
-    /// How long a boss takes to go, in the effects' time: slow motion stretches the first moments.
-    private static let bossEnd: Float = 0.8
 
     /// A boss goes with blasts all over it on its way down, then all at once.
-    private func lastBlast(_ c: Combatant, at p: SIMD3<Float>) {
+    private func lastBlast(_ c: Combatant, at p: SIMD3<Float>, after end: Float) {
         let middle = c.aimPoint.y
         for (wait, up) in [(Float(0.07), Float(1.5)), (0.17, 0.8), (0.42, 1.1)] {
             effects.later(wait) { [weak self] in
@@ -725,7 +724,7 @@ extension GameController {
                 play(.explode, at: at)
             }
         }
-        effects.later(Self.bossEnd) { [weak self] in
+        effects.later(end) { [weak self] in
             guard let self else { return }
             effects.explosion(at: p + SIMD3<Float>(0, middle * 0.6, 0), size: 0.055, color: c.team.color)
             effects.shockwave(at: p, radius: 0.16, color: c.team.color, life: 0.5)
@@ -737,8 +736,8 @@ extension GameController {
     }
 
     /// What a boss ran on jumps to your core with its last blast: all the energy and all the flicks you can hold.
-    private func takePower(from p: SIMD3<Float>) {
-        effects.later(Self.bossEnd + 0.1) { [weak self] in
+    private func takePower(from p: SIMD3<Float>, after wait: Float) {
+        effects.later(wait) { [weak self] in
             guard let self, endTimer == nil else { return }
             energy = Tuning.maxEnergy
             flickCharges = maxFlickCharges

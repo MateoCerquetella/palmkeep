@@ -378,41 +378,39 @@ def architect():
             blow = ring(x - 0.30, 9, 6)
             act(p, add(c, chest=(4 * blow, 0, 0), head=(7 * ring(x - 0.32, 8, 5.5), 0, 0), halo=5 * ring(x - 0.31, 7, 6), hinge=(0, 0, -0.7 * blow)))
 
-        def jabs(t, hits):
-            """A torch at work: hits [(when, spot, aim, how far off it waits)], round and round. It hangs back, darts in, touches, is gone.
-            Returns its tip, its aim, and how much it's touching."""
-            t %= 1.0
-            i = max((k for k in range(len(hits)) if hits[k][0] <= t + 1e-9), default=len(hits) - 1)
-            (when, spot, aim, off), (then, spot2, aim2, off2) = hits[i], hits[(i + 1) % len(hits)]
-            since, to = (t - when) % 1.0, (then - t) % 1.0 or 1.0
-            k = smooth((since - 0.07) / max(0.05, since + to - 0.15))
-            at, way = (Vector(spot) + Vector(off)).lerp(Vector(spot2) + Vector(off2), k), Vector(aim).lerp(Vector(aim2), k)
-            leaving, coming = 1 - smooth((since - 0.05) / 0.06), max(0.0, 1 - to / 0.075) ** 1.6
-            at, way = at.lerp(Vector(spot), leaving).lerp(Vector(spot2), coming), way.lerp(Vector(aim), leaving).lerp(Vector(aim2), coming)
-            return tuple(at), tuple(way), max(coming, 1 - smooth((since - 0.04) / 0.10))
+        def sew(c, t, x, y, seam):
+            """Both torches at work, the left one on a turret at x, y and the right one on its mirror image (or on the same one, if x is 0): a
+            stitch every fifth of a second, from the foot up to the top edge, then down again for the next seam. One hangs back, darts in,
+            touches, is gone; the other touches a tenth of a second later. The game's sparks fly on that beat (GameController+Architect.swift),
+            the left one's from 0 on, the right one's from 0.1. seam: [(where it touches, from the turret's middle; which way it points)].
+            A boss is drawn 2.415 times as big as its model and a turret isn't: here one is 20 mm across the feet, 10 across the gun, 11 tall."""
+            for side, first in (("L", 0.0), ("R", 0.5)):
+                u = ((t - first) * len(seam)) % len(seam)
+                (at, aim), (at2, aim2) = ([Vector(v) for v in seam[(int(u) + k) % len(seam)]] for k in (0, 1))
+                aim, aim2 = aim.normalized(), aim2.normalized()
+                u %= 1.0
+                k, leaving, coming = smooth((u - 0.28) / 0.6), 1 - smooth((u - 0.25) / 0.3), max(0.0, 1 - (1 - u) / 0.38) ** 1.6
+                c["tip" + side] = tuple(Vector((x, y, 0)) + (at - aim * 3.6).lerp(at2 - aim2 * 3.6, k).lerp(at, leaving).lerp(at2, coming))
+                c["aim" + side] = tuple(aim.lerp(aim2, k).lerp(aim, leaving).lerp(aim2, coming))
+            return c
 
         def weld(p, t):
-            """Bent over its work with its hands still behind its back: one torch, then the other."""
-            flank, top = (3.0, 1.2, 1.4), (2.4, 0.8, 1.9)
-            lefts = [(0.10, (7.5, -32.6, 5.0), (-0.62, -0.30, -0.72), flank), (0.4333, (5.2, -32.2, 17.6), (-0.34, -0.38, -0.86), top), (0.7667, (7.3, -34.6, 11.5), (-0.66, -0.34, -0.66), flank)]
-            rights = [(0.2667, (5.0, -33.6, 17.8), (-0.34, -0.38, -0.86), top), (0.60, (7.5, -34.0, 8.0), (-0.64, -0.32, -0.70), flank), (0.9333, (7.4, -31.8, 3.6), (-0.60, -0.28, -0.74), flank)]
-            c = dict(stand, hinge=(0, 4.2, 27.4), pinL=(8.6, -2.0, 0), pinR=(-8.6, 1.0, 0), chest=(39, 0, 0), **both(hang=0.0, bow=(0.95, 0.35, 0.9)))
-            (c["tipL"], c["aimL"], l), (c["tipR"], c["aimR"], r) = jabs(t, lefts), jabs(t, rights)
-            look = track(t, (0.0, -1), (0.05, -1), (0.09, 1, "back"), (0.215, 1), (0.255, -1, "back"), (0.385, -1), (0.425, 1, "back"), (0.55, 1), (0.59, -1, "back"),
-                         (0.715, -1), (0.755, 1, "back"), (0.885, 1), (0.925, -1, "back"), (1, -1))
-            c.update(head=(4 + 1.5 * wave(t, 6), 13 + 4 * look, 9 * look), lens=0.86 - 0.34 * max(l, r), halo=2 * wave(t, 3))
-            act(p, add(c, chest=(0.9 * wave(t, 6, 0.1), 1.6 * look, 2.2 * look), hinge=(0.5 * look, 0, 0.3 * wave(t, 6))))
+            """Bent over its work with its hands still behind its back, squinting at whichever seam is nearly done."""
+            look = track(t, (0, -1), (0.28, -1), (0.38, 1, "back"), (0.78, 1), (0.88, -1, "back"), (1, -1))
+            climb = track((t - 0.28) % 0.5, (0, 1), (0.12, 0), (0.5, 1))
+            act(p, sew(dict(stand, hinge=(0.7 * look, 4.2, 27.4 + 0.25 * wave(t, 5)), pinL=(8.6, -2.0, 0), pinR=(-8.6, 1.0, 0), chest=(40 + 0.7 * wave(t, 5, 0.1) - 2 * climb, 2.0 * look, 3.0 * look),
+                            head=(6 - 5 * climb, 13 + 4 * look, 9 * look), lens=0.56 + 0.06 * wave(t, 2), halo=2 * wave(t, 3), **both(hang=0.0, bow=(0.95, 0.35, 0.9))), t, 0, -34,
+                       [((6.4, 6.2, 3.5), (-0.55, -0.25, -0.80)), ((7.2, 1.8, 2.75), (-0.62, -0.28, -0.73)), ((4.6, 2.4, 5.6), (-0.64, -0.36, -0.68)),
+                        ((5.35, 0.0, 7.6), (-0.66, -0.36, -0.66)), ((3.9, -1.0, 10.2), (-0.45, -0.38, -0.81))]))
 
         def twin(p, t):
             """Two at once, without looking: arms out like a conductor, nose in the air."""
-            flank, top = (-3.4, 0.6, 1.6), (0.4, 1.0, 2.0)
-            work = [(0.10, (18.6, -13.6, 7.0), (0.62, -0.26, -0.74), flank), (0.40, (22.4, -13.0, 17.8), (0.12, -0.34, -0.93), top), (0.70, (26.0, -6.6, 11.0), (0.10, -0.68, -0.72), (-1.0, 3.6, 1.6))]
-            other = sorted((((when + 0.15) % 1.0, *how) for when, *how in work), key=lambda h: h[0])
             beat = wave(t, 1)
             c = dict(stand, hinge=(0.9 * wave(t, 1, 0.1), 0.6, 32.6), pinL=(8.0, -1.6, 0), pinR=(-8.0, 1.0, 0), chest=(-11 + 1.5 * wave(t, 2), -2.5 * beat, 5 * wave(t, 1, 0.12)),
                      head=(-7 + 2.5 * wave(t, 2, 0.15), 6 * wave(t, 1, 0.05), 16 * wave(t, 1, 0.2)), lens=0.45, halo=3 * wave(t, 1, 0.3),
                      **both(hang=0.0, bow=(0.6, 0.3, 1.0), elbow=(0.5, -0.4, -0.9)))
-            (c["tipL"], c["aimL"], _), (c["tipR"], c["aimR"], _) = jabs(t, work), jabs(t, other)
+            sew(c, t, 26, -14, [((-6.4, -6.2, 3.5), (0.50, -0.34, -0.80)), ((-7.2, -1.6, 2.75), (0.62, -0.26, -0.74)), ((-4.65, -1.4, 5.6), (0.70, -0.27, -0.66)),
+                                ((-5.35, 0.0, 7.6), (0.60, -0.30, -0.74)), ((-3.9, 0.8, 10.2), (0.36, -0.36, -0.86))])
             for side, off in (("L", 0.0), ("R", 0.5)):  # one hand up as the other comes down
                 k = wave(t, 2, off)
                 c["hand" + side] = (15.6 + 1.4 * wave(t, 2, 0.25), -9.0 - 2.0 * k, 53.5 + 4.6 * k)
