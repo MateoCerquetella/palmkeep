@@ -39,4 +39,40 @@ func trackingChecks() async {
     tracking.stop()
     try? await Task.sleep(for: .milliseconds(3500))
     check(ARKitSession.latest === session && !tracking.isRunning, "but not once you've left the fight")
+    await recentred(onTable: true)
+    await recentred(onTable: false)
+}
+
+/// You hold down the Digital Crown, turned to the left and a step further back: the room's origin comes to you.
+@MainActor
+private func recentred(onTable: Bool) async {
+    let w = World(), g = w.game
+    await w.tracking.start()
+    if onTable {
+        g.placeOnTable(TableSurface(center: SIMD3(0.3, 0.72, -0.9), yaw: 0.2, width: 1, depth: 0.6))
+    } else {
+        g.placeInFront()
+    }
+    w.idle(0.1)
+    func settle() async { try? await Task.sleep(for: .milliseconds(100)) }
+    await settle()
+    check(WorldTrackingProvider.latest?.anchors.count == 1, "one spot of your room is kept an eye on")
+    let place = g.boardPose, turn = yawRotation(-0.8), step = SIMD3<Float>(0.4, 0, -0.5)
+    var move = simd_float4x4(SIMD4(turn.act(SIMD3(1, 0, 0)), 0), SIMD4(turn.act(SIMD3(0, 1, 0)), 0), SIMD4(turn.act(SIMD3(0, 0, 1)), 0), SIMD4(step, 1))
+    WorldTrackingProvider.latest?.move(by: move)
+    await settle()
+    w.idle(0.1)
+    let table = turn.act(place.position) + step
+    if onTable {
+        check(simd_distance(g.boardPose.position, table) < 0.001 && abs(g.boardPose.yaw - place.yaw + 0.8) < 0.001 && simd_distance(g.board!.position, table) < 0.03,
+              "view recentred: the board stays on your table")
+        move = .init([1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0.02, 0, 0, 1])
+        WorldTrackingProvider.latest?.move(by: move)
+        await settle()
+        w.idle(0.1)
+        check(simd_distance(g.boardPose.position, table) < 0.001, "and doesn't twitch with every little thing ARKit learns")
+    } else {
+        check(simd_distance(g.boardPose.position, place.position) < 0.001, "with no table under it, it comes round to you with everything else")
+    }
+    w.tracking.stop()
 }

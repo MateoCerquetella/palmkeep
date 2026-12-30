@@ -473,6 +473,7 @@ final class GameController {
             return
         }
         guard board != nil else { return }
+        keepPlace()
         followTable(dt: realDT)
         updateTwoHandGrab(dt: realDT)
         updateFloating(dt: realDT)

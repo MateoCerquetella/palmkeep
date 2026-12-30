@@ -340,6 +340,24 @@ extension GameController {
         if span != boardSpan { boardSpan = span }
     }
 
+    /// Hold down the Digital Crown and everything in the room comes round to you, but your table doesn't: a board that lies on it stays
+    /// there. One that was only put in front of you comes along.
+    func keepPlace() {
+        guard board != nil else { return }
+        tracking.hold(boardPose.position)
+        guard let move = tracking.takeShift(), fittedTable != nil || boardMoved else { return }
+        let turn = atan2(move.columns.2.x, move.columns.2.z)
+        func moved(_ p: SIMD3<Float>) -> SIMD3<Float> { (move * SIMD4<Float>(p, 1)).xyz }
+        boardPose.position = moved(boardPose.position)
+        boardPose.yaw += turn
+        if let table = fittedTable { fittedTable = TableSurface(center: moved(table.center), yaw: table.yaw + turn, width: table.width, depth: table.depth) }
+        // (Where ARKit had your table is news to come: nothing follows it there meanwhile.)
+        boardMoved = true
+        handleDrag = nil
+        boardGrab = nil
+        poseBoard()
+    }
+
     /// Something heavy lands: the whole board takes a knock, `hard` from 0 to 1. Not for someone who has asked for less motion.
     func rattle(_ hard: Float) { if !UIAccessibility.isReduceMotionEnabled { jolt = max(jolt, hard) } }
 

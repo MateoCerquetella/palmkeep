@@ -24,7 +24,17 @@ public struct simd_float4x4 {
         }
         return simd_float4x4(mul(b.columns.0), mul(b.columns.1), mul(b.columns.2), mul(b.columns.3))
     }
+    public static func * (a: simd_float4x4, v: SIMD4<Float>) -> SIMD4<Float> {
+        a.columns.0 * v.x + a.columns.1 * v.y + a.columns.2 * v.z + a.columns.3 * v.w
+    }
+    /// (Of a place: a turn and a move, no scale.)
+    public var inverse: simd_float4x4 {
+        let (x, y, z, t) = columns
+        func along(_ a: SIMD4<Float>) -> Float { -(a * t).sum() }
+        return simd_float4x4([x.x, y.x, z.x, 0], [x.y, y.y, z.y, 0], [x.z, y.z, z.z, 0], [along(x), along(y), along(z), 1])
+    }
 }
+public let matrix_identity_float4x4 = simd_float4x4.identity
 
 public struct simd_quatf: Equatable {
     public var vector: SIMD4<Float> // ix, iy, iz, r

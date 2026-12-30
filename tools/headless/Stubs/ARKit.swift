@@ -102,9 +102,35 @@ public final class PlaneDetectionProvider: DataProvider {
     public var anchorUpdates: AsyncStream<AnchorUpdate<PlaneAnchor>> { AsyncStream { $0.finish() } }
 }
 
+public struct WorldAnchor: Anchor {
+    public let id: UUID
+    public let originFromAnchorTransform: simd_float4x4
+    public let isTracked: Bool
+    public init(originFromAnchorTransform place: simd_float4x4) { (id, originFromAnchorTransform, isTracked) = (UUID(), place, true) }
+    init(id: UUID, place: simd_float4x4, isTracked: Bool) { (self.id, originFromAnchorTransform, self.isTracked) = (id, place, isTracked) }
+}
+
 public final class WorldTrackingProvider: DataProvider {
     public static var isSupported: Bool { true }
-    public init() {}
+    public let anchorUpdates: AsyncStream<AnchorUpdate<WorldAnchor>>
+    private let sender: AsyncStream<AnchorUpdate<WorldAnchor>>.Continuation
+    public init() {
+        (anchorUpdates, sender) = AsyncStream.makeStream()
+        Self.latest = self
+    }
     public var state: DataProviderState { .running }
     public func queryDeviceAnchor(atTimestamp: Double) -> DeviceAnchor? { nil }
+    public func removeAllAnchors() async throws { anchors = [] }
+    public func addAnchor(_ anchor: WorldAnchor) async throws {
+        anchors.append(anchor)
+        sender.yield(AnchorUpdate(event: .added, anchor: anchor))
+    }
+
+    // For the harness: the last one made, the anchors it holds, and the room's origin moving under them.
+    nonisolated(unsafe) public static var latest: WorldTrackingProvider?
+    public private(set) var anchors: [WorldAnchor] = []
+    public func move(by move: simd_float4x4, tracked: Bool = true) {
+        anchors = anchors.map { WorldAnchor(id: $0.id, place: move * $0.originFromAnchorTransform, isTracked: tracked) }
+        anchors.forEach { sender.yield(AnchorUpdate(event: .updated, anchor: $0)) }
+    }
 }

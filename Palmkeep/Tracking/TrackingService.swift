@@ -74,6 +74,9 @@ final class TrackingService {
     @ObservationIgnored private var startedAt: TimeInterval = 0
     /// How many times in a row it has had to start again.
     @ObservationIgnored private var goes = 0
+    /// A spot in your real room that's kept an eye on (`hold`), and where it was last.
+    @ObservationIgnored private var held: (id: UUID, place: simd_float4x4)?
+    @ObservationIgnored private var shift: simd_float4x4?
 
     func start() async {
         guard !isRunning else { return }
@@ -135,6 +138,9 @@ final class TrackingService {
         if let planes {
             tasks.append(Task { [weak self] in await self?.consume(planes) })
         }
+        if let world {
+            tasks.append(Task { [weak self] in await self?.consume(world) })
+        }
     }
 
     func stop() {
@@ -148,6 +154,8 @@ final class TrackingService {
         leftHand = nil
         rightHand = nil
         handsAuthorized = false
+        held = nil
+        shift = nil
         tables.removeAll()
         wallPoints.removeAll()
         walls.removeAll()
@@ -219,6 +227,39 @@ final class TrackingService {
     func injectHead(_ pose: simd_float4x4?) { lentHead = pose }
     @ObservationIgnored private var lentHead: simd_float4x4?
     #endif
+
+    // MARK: - Your room's origin
+
+    /// Keeps an eye on `point`, a real place in your room, to tell when the room's origin moves (`takeShift`).
+    func hold(_ point: SIMD3<Float>) {
+        guard held == nil, let worldTracking, worldTracking.state == .running else { return }
+        var place = matrix_identity_float4x4
+        place.columns.3 = SIMD4<Float>(point, 1)
+        let anchor = WorldAnchor(originFromAnchorTransform: place)
+        held = (anchor.id, place)
+        tasks.append(Task {
+            // (The headset keeps them from one visit to the next: only ever the one.)
+            try? await worldTracking.removeAllAnchors()
+            try? await worldTracking.addAnchor(anchor)
+        })
+    }
+
+    /// Hold down the Digital Crown and the room's origin comes to you: how everything real has moved, seen from it, since you last
+    /// asked. Not the little ARKit learns about a place all the time.
+    func takeShift() -> simd_float4x4? {
+        defer { shift = nil }
+        return shift
+    }
+
+    private func consume(_ provider: WorldTrackingProvider) async {
+        for await update in provider.anchorUpdates {
+            guard let was = held, update.anchor.id == was.id, update.event != .removed, update.anchor.isTracked else { continue }
+            let now = update.anchor.originFromAnchorTransform, move = now * was.place.inverse
+            guard simd_distance(now.translation, was.place.translation) > 0.05 || abs(atan2(move.columns.2.x, move.columns.2.z)) > 0.05 else { continue }
+            held?.place = now
+            shift = move * (shift ?? matrix_identity_float4x4)
+        }
+    }
 
     /// How long after an update its frame is on screen, near enough (seconds).
     private static let drawAhead: TimeInterval = 1.0 / 60
