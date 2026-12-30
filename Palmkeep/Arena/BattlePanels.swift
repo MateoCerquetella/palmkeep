@@ -160,9 +160,13 @@ private struct AugmentRow: View {
     }
 }
 
-/// The board on your table, as buttons (its corners, bar and knob do the same by hand).
+/// The board on your table, as buttons (its corners, bar and knob do the same by hand), and where the fight is.
 struct BoardControls: View {
     let game: GameController
+    private enum Place: String, CaseIterable, Identifiable {
+        case room = "Your room", city = "Neon City"
+        var id: String { rawValue }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -185,6 +189,15 @@ struct BoardControls: View {
                     .accessibilityLabel(game.boardFloats ? "Set the board down" : "Float the board")
             }
             .buttonStyle(MenuButtonStyle(size: 19, height: 60))
+            if game.progress.nextLevel > 1 {
+                HStack(spacing: 16) {
+                    Text("Fight in").font(Look.font(20, .semibold)).foregroundStyle(.white)
+                    Segments(label: "Fight in", options: Place.allCases, title: \.rawValue,
+                             selection: Binding(get: { game.roomLight == .city ? .city : .room }, set: { game.fight(inCity: $0 == .city) }))
+                    Text("The city hides your room: clear your table first").font(Look.font(16)).foregroundStyle(Menu.soft).lineLimit(2)
+                }
+                .padding(.top, 10)
+            }
         }
     }
 

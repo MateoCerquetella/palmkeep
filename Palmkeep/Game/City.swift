@@ -32,8 +32,9 @@ final class City {
     private(set) var embers: [(glow: Entity, across: Float)] = []
     /// Your robots on the roof, and how long each still stands still (s).
     private(set) var squad: [(robot: Entity, puppet: Puppet, patience: Float)] = []
-    /// The city's own light: what the metal on the roof mirrors.
-    private let light = Entity()
+    /// The city's own light: what the metal on the roof mirrors. The same but brighter for a fight out there: robots you command
+    /// have to be seen.
+    private let light = Entity(), fightLight = Entity()
     /// What a board stands on out here: a foot on the deck, a post as long as it takes, four arms under the slab. (The model is a
     /// tenth of its size: tools/assets/own_props.py.)
     private var stand: (foot: Entity, post: Entity, head: Entity)?
@@ -100,7 +101,7 @@ final class City {
         world.findEntity(named: "rain")?.isEnabled = false
         root.transform = Transform(rotation: yawRotation(yaw), translation: seat)
         parent.addChild(root)
-        if Self.air != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light)) }
+        if Self.air != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: fightLight)) }
     }
 
     /// Stands `board` on the deck, its slab's underside `lift` under its own floor (board units). One that floats or tilts, or lies near
@@ -270,10 +271,12 @@ final class City {
         guard !built else { return }
         built = true
         if let air = Self.air {
-            var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: 1.5)
-            sky.inheritsRotation = true
-            light.components.set(sky)
-            world.addChild(light)
+            for (lamp, exponent) in [(light, Float(1.5)), (fightLight, 2.5)] {
+                var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: exponent)
+                sky.inheritsRotation = true
+                lamp.components.set(sky)
+                world.addChild(lamp)
+            }
         }
         for side in Self.sides {
             // Before its picture (or without it): the colour of the haze.

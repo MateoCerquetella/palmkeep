@@ -118,6 +118,32 @@ func rooftopChecks() {
     w.idle(0.2)
     check(city.root.parent === menu && city.root.transform == .identity && !city.root.components.has(OpacityComponent.self) && parts() == nil,
           "the menu that has it back keeps it, without the stand")
+    // The switch on the board's panels.
+    g.roomLight = .dark
+    ready()
+    check(g.board!.findEntity(named: "lamps")?.children.count == 2, "at home the board has a lamp behind it too")
+    g.fight(inCity: true)
+    w.idle(Tuning.cityWait - 0.1)
+    check(g.cityCalled && !g.inCity, "the switch on a brief: your room goes dark")
+    w.idle(Tuning.cityRise + 0.3)
+    check(g.inCity && g.phase == .ready && !g.cityCalled, "and there you are, before the fight")
+    check(g.board!.findEntity(named: "lamps")?.children.count == 1, "where the moon is that lamp")
+    w.fight()
+    g.pause()
+    g.fight(inCity: false)
+    w.step()
+    check(!g.inCity && g.roomLight == .dark && g.room.table != nil, "flipped back in a pause: home at once, to a room as dark as you like it")
+    check(g.board!.findEntity(named: "lamps")?.children.count == 2, "and its lamps")
+    g.resume()
+    g.placeNest()
+    check(g.nest != nil && !Layout.inBounds(g.nest!.props.position), "a sniper sets up on your couch")
+    g.pause()
+    g.fight(inCity: true)
+    w.idle(Tuning.cityWait + 0.2)
+    check(g.inCity && g.nest == nil && !g.combatants.contains { $0.perched }, "it doesn't come along: there's no couch out there")
+    g.resume()
+    g.resetToPlacement()
+    g.roomLight = .city
     // Without the slab drawn at home.
     for look in [BoardLook.lanes, .none] {
         g.boardLook = look

@@ -77,7 +77,7 @@ Eighteen **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
-Difficulty, sound, music, flick and slingshot strength, what becomes of your room in a fight, how much of the board is drawn, its size, and the neon city behind the menu. Your room can stay as it is, dim, go dark, or make way for **the city**: the fight moves out onto the rooftop, the board where your table has it. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Armored gloves** is off as well: armour up to your elbows that moves with your own hands.
+Difficulty, sound, music, flick and slingshot strength, what becomes of your room in a fight, how much of the board is drawn, its size, and the neon city behind the menu. Your room can stay as it is, dim, go dark, or make way for **the city**: the fight moves out onto the rooftop, the board where your table has it. (The brief and the pause panel have a switch for that.) **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Armored gloves** is off as well: armour up to your elbows that moves with your own hands.
 
 If the headset's own **Reduce Motion** is on, you get the title picture instead of the opening film, the board doesn't shake, portals don't swirl, and nothing drifts behind the menus.
 

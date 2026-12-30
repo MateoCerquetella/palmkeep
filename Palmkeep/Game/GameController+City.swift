@@ -8,13 +8,20 @@ extension Tuning {
     static let cityRise: Float = 0.8
 }
 
-/// Fights out in Neon City (Settings > While you fight > City). The board goes down on your own table as ever. When the fight
-/// starts your room goes dark and the rooftop comes up round you, with the board where it was, on a stand. It stays out there,
-/// fight after fight, until you put the board away.
+/// Fights out in Neon City (Settings > While you fight > City, or the switch on the board's panels). The board goes down on your own
+/// table as ever. When the fight starts, or as soon as you flip the switch, your room goes dark and the rooftop comes up round you,
+/// with the board where it was, on a stand. It stays out there, fight after fight, until you flip it back or put the board away.
 extension GameController {
+    /// The switch: out to the city or back to your own room, now.
+    func fight(inCity on: Bool) {
+        guard on != (roomLight == .city) else { return }
+        roomLight = on ? .city : homeLight
+        cityCalled = on
+    }
+
     /// Every frame, after `update`. The city is the one round the menu.
     func tickCity(_ city: City, dt: Float) {
-        guard let board, roomLight == .city, city.built, inCity || phase == .battle else { return comeHome() }
+        guard let board, roomLight == .city, city.built, inCity || cityCalled || phase == .battle else { return comeHome() }
         cityTime += dt
         guard cityTime >= Tuning.cityWait else { return }
         if !inCity { goOut(to: city) }
@@ -37,7 +44,14 @@ extension GameController {
         city.open(in: root, at: SIMD3<Float>(eye.x, floor, eye.z), yaw: boardPose.yaw)
         cityOut = city
         inCity = true
+        cityCalled = false
         surroundingsChanged()
+        // A sniper on your couch, or on crates beside the board, has nothing under it out here.
+        if let nest, !Layout.inBounds(nest.props.position) {
+            nest.sniper.perched = false
+            kill(nest.sniper, by: nil)
+            clearNest()
+        }
     }
 
     /// Back to your own room.
@@ -52,8 +66,14 @@ extension GameController {
         surroundingsChanged()
     }
 
+    func lightBoard() {
+        board?.findEntity(named: "lamps")?.removeFromParent()
+        board?.addChild(Models.lamps(inCity: inCity))
+    }
+
     private func surroundingsChanged() {
         guard board != nil else { return }
+        lightBoard()
         // Out there the board is always the whole board: there's no table for its lanes to be drawn on.
         if boardLook != .board { applyBoardLook() }
         room = scanRoom()

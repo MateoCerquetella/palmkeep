@@ -50,33 +50,48 @@ enum Sprites {
         let step: Int
     }
 
-    private static var colors: [Sprite: TextureResource] = [:]
+    /// Each picture's material, white and at full strength. The looks are copies of it: making one from nothing in the middle of a
+    /// fight costs milliseconds.
+    private static var bases: [Sprite: UnlitMaterial] = [:]
     private static var opacities: [Sprite: TextureResource] = [:]
-    /// Unlit, but added to what's behind it.
-    private static var light: UnlitMaterial?
     private static var materials: [Look: UnlitMaterial] = [:]
     private static var cards: [Sprite: [MeshResource]] = [:]
 
-    static var loadedCount: Int { colors.count + opacities.count }
+    /// The pictures that are here.
+    private(set) static var loadedCount = 0
 
     /// Called by `Art.preload`. A picture that's missing just isn't drawn.
     static func load() async {
         guard loadedCount == 0 else { return }
+        // Unlit, but added to what's behind it.
         var adding = UnlitMaterial.Program.Descriptor()
         adding.blendMode = .add
         adding.applyPostProcessToneMap = false
-        let light = UnlitMaterial(program: await UnlitMaterial.Program(descriptor: adding))
-        var colors: [Sprite: TextureResource] = [:], opacities: [Sprite: TextureResource] = [:]
+        let light = await UnlitMaterial.Program(descriptor: adding)
+        var bases: [Sprite: UnlitMaterial] = [:], opacities: [Sprite: TextureResource] = [:], count = 0
         for sprite in Sprite.allCases {
+            var base: UnlitMaterial
             if sprite.isLight {
-                colors[sprite] = await picture("fx_\(sprite.rawValue).jpg", .color)
+                guard let color = await picture("fx_\(sprite.rawValue).jpg", .color) else { continue }
+                count += 1
+                base = UnlitMaterial(program: light)
+                base.color = .init(tint: .white, texture: .init(color))
+                base.blending = .transparent(opacity: 1.0)
             } else {
-                if sprite.plays { colors[sprite] = await picture("fx_\(sprite.rawValue)_color.jpg", .color) }
-                opacities[sprite] = await picture(sprite.plays ? "fx_\(sprite.rawValue)_alpha.png" : "fx_\(sprite.rawValue).png", .raw)
+                let color = sprite.plays ? await picture("fx_\(sprite.rawValue)_color.jpg", .color) : nil
+                guard let opacity = await picture(sprite.plays ? "fx_\(sprite.rawValue)_alpha.png" : "fx_\(sprite.rawValue).png", .raw) else { continue }
+                count += color == nil ? 1 : 2
+                opacities[sprite] = opacity
+                base = UnlitMaterial(applyPostProcessToneMap: false)
+                base.color = .init(tint: .white, texture: color.map { .init($0) })
+                base.blending = .transparent(opacity: .init(scale: 1, texture: .init(opacity)))
             }
+            base.writesDepth = false
+            base.faceCulling = .none
+            bases[sprite] = base
         }
-        // All at once: a material made from half of them would be kept.
-        (self.light, self.colors, self.opacities) = (light, colors, opacities)
+        // All at once: nobody finds half of them.
+        (self.bases, self.opacities, loadedCount) = (bases, opacities, count)
     }
 
     private static func picture(_ file: String, _ semantic: TextureResource.Semantic) async -> TextureResource? {
@@ -98,22 +113,16 @@ enum Sprites {
         tint.getRed(&r, green: &g, blue: &b, alpha: &a)
         let look = Look(sprite: sprite, tint: UInt32(r * 255) << 16 | UInt32(g * 255) << 8 | UInt32(b * 255), step: step)
         if let known = materials[look] { return known }
+        guard var made = bases[sprite] else { return nil }
         let strength = Float(step) / Float(steps)
-        var made: UnlitMaterial
-        if sprite.isLight, let light, let color = colors[sprite] {
+        if let opacity = opacities[sprite] {
+            made.color.tint = tint
+            made.blending = .transparent(opacity: .init(scale: strength, texture: .init(opacity)))
+        } else {
             // Added to what's behind it, black is nothing already: weaker light is only a darker tint.
             let dim = CGFloat(pow(strength, 1 / 2.2))
-            made = light
-            made.color = .init(tint: UIColor(red: r * dim, green: g * dim, blue: b * dim, alpha: 1), texture: .init(color))
-            made.blending = .transparent(opacity: 1.0)
-        } else {
-            guard let opacity = opacities[sprite] ?? colors[sprite] else { return nil }
-            made = UnlitMaterial(applyPostProcessToneMap: false)
-            made.color = .init(tint: tint, texture: colors[sprite].map { .init($0) })
-            made.blending = .transparent(opacity: .init(scale: strength, texture: .init(opacity)))
+            made.color.tint = UIColor(red: r * dim, green: g * dim, blue: b * dim, alpha: 1)
         }
-        made.writesDepth = false
-        made.faceCulling = .none
         materials[look] = made
         return made
     }

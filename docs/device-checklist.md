@@ -33,7 +33,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
 | Boss | Mission 4 | A red ring grows before it stomps; a flick while it grows stops it |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
-| Fight in the city | Settings > While you fight > City, clear your table, start a mission | The board lands on your own table. Press Fight: your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. You still see your hands. Levels brings you back to the menu |
+| Fight in the city | Clear your table, pick Neon City on a mission's brief (from mission 2 on), press Fight | Your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. Your room is back the moment you pick it on the pause panel. You still see your hands. Levels brings you back to the menu |
 | Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | The title picture instead of the film, no board shake, still portals, no cars behind the menu |
 | Speed | Mission 12 in overtime | No stutter when the boss lands or something new appears |
 

@@ -26,28 +26,30 @@ extension Demo {
     }
 
     static func rooftop(_ game: GameController) async {
-        game.roomLight = .city
+        game.fight(inCity: true)
+        for _ in 0..<600 where !game.inCity { try? await Task.sleep(for: .seconds(0.1)) }
+        try? await Task.sleep(for: .seconds(4))
+        await shot("o-brief", game)
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
-        for _ in 0..<600 where !game.inCity { try? await Task.sleep(for: .seconds(0.1)) }
-        try? await Task.sleep(for: .seconds(14))
+        try? await Task.sleep(for: .seconds(15))
         pilot.cancel()
         await shot("o-fight", game)
-        // The city left out for a moment: what's behind it is black. Any of the room would say the space hasn't changed its style.
-        game.cityOut?.root.isEnabled = false
-        try? await Task.sleep(for: .seconds(0.5))
-        await shot("o-behind", game)
-        game.cityOut?.root.isEnabled = true
-        // Level, and a step away: what the board stands on.
-        let (eye, look) = game.viewer(), ahead = simd_normalize(look.flat)
-        game.posedForCamera = (SIMD3<Float>(eye.x, 0.85, eye.z) + ahead * 1.7, yawRotation(atan2(-ahead.x, -ahead.z) + 0.6), SIMD3<Float>(repeating: 1))
+        guard let city = game.cityOut else { return print("PALMKEEP_SHOT done") }
+        // Level, a few steps away and the roof a little higher (the camera can't look down): what the board stands on.
+        let (eye, look) = game.viewer(), ahead = simd_normalize(look.flat), raised: Float = 0.35
+        game.bareForCamera = true
+        city.root.position.y += raised
+        game.posedForCamera = (SIMD3<Float>(eye.x, city.root.position.y + 0.72, eye.z) + ahead * 2.2, yawRotation(atan2(-ahead.x, -ahead.z) + 0.6),
+                               SIMD3<Float>(repeating: 1))
         game.poseBoard()
         try? await Task.sleep(for: .seconds(0.5))
         await shot("o-stand", game)
-        // Their tyrant behind them, off to the right of the board otherwise.
-        if let city = game.cityOut { city.root.orientation = city.root.orientation * yawRotation(0.55) }
+        city.root.position.y -= raised
+        // Close in: their tyrant behind them, off to the right of the board otherwise, and nobody as big as life beside it.
+        city.root.orientation = city.root.orientation * yawRotation(0.55)
+        for one in city.squad { one.robot.isEnabled = false }
         game.ai.enabled = false
-        game.bareForCamera = true
         await boss(game)
         await strike(game)
         await lastBlow(game)

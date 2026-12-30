@@ -397,7 +397,7 @@ extension GameController {
         // The level that comes next lays its own deck on it (buildArena).
         boardDressed = false
         poseBoard()
-        newBoard.addChild(Models.lamps())
+        lightBoard()
         newBoard.addChild(effects.root)
         let grips = Models.handles()
         newBoard.addChild(grips)
@@ -425,6 +425,7 @@ extension GameController {
         clearBattlefield()
         board?.removeFromParent()
         board = nil
+        cityCalled = false
         comeHome()
         handles = nil
         tray = nil

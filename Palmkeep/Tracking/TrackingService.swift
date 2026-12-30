@@ -205,16 +205,17 @@ final class TrackingService {
                 rightHand.map { now in ahead.rightHand.flatMap { HandPose(anchor: $0) } ?? now }]
     }
 
-    /// Head pose in world space, if world tracking is running.
+    /// Head pose in world space, if world tracking is running. A frame asks for it many times: it's one answer for all of them.
     func devicePose() -> simd_float4x4? {
         #if DEBUG
         if let lentHead { return lentHead }
         #endif
-        guard let worldTracking, worldTracking.state == .running,
-              let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime())
-        else { return nil }
-        return anchor.originFromAnchorTransform
+        guard let worldTracking, worldTracking.state == .running else { return nil }
+        let now = CACurrentMediaTime()
+        if now - head.asked > 0.004 { head = (now, worldTracking.queryDeviceAnchor(atTimestamp: now)?.originFromAnchorTransform) }
+        return head.pose
     }
+    @ObservationIgnored private var head: (asked: TimeInterval, pose: simd_float4x4?) = (0, nil)
 
     private func consume(_ provider: HandTrackingProvider) async {
         for await update in provider.anchorUpdates {

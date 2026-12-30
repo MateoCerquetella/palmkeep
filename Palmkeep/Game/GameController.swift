@@ -174,8 +174,15 @@ final class GameController {
     }
     /// What becomes of your room while you fight.
     var roomLight = RoomLight(rawValue: UserDefaults.standard.string(forKey: Prefs.roomLight) ?? "") ?? .soft {
-        didSet { UserDefaults.standard.set(roomLight.rawValue, forKey: Prefs.roomLight) }
+        didSet {
+            UserDefaults.standard.set(roomLight.rawValue, forKey: Prefs.roomLight)
+            if oldValue != .city { homeLight = oldValue }
+        }
     }
+    /// What became of it before you moved out to the city.
+    @ObservationIgnored private(set) var homeLight = RoomLight.soft
+    /// You've asked for the city before the fight: your room is going dark.
+    var cityCalled = false
     /// The fight is out in Neon City (GameController+City): which one it is, and how long it's been (s) since your room began to go dark.
     var inCity = false
     @ObservationIgnored var cityOut: City?
@@ -608,10 +615,8 @@ final class GameController {
                 entity.isEnabled = phase == .battle && !paused
             case "panel":
                 // Stands behind the far edge like a big screen, its lower edge clear of the board.
-                // The Gauntlet's augment draft makes the results taller: lift it clear of the far rail.
-                let draft = phase == .results && gauntlet != nil && result?.won == true
-                // Centred high enough that their core hides nothing of the tallest (a Gauntlet brief, ~0.5 m).
-                entity.position = SIMD3<Float>(0, draft ? 0.36 : 0.335, -Layout.halfDepth - 0.04)
+                // Centred high enough that their core hides nothing of the tallest (a Gauntlet brief, ~0.55 m).
+                entity.position = SIMD3<Float>(0, 0.36, -Layout.halfDepth - 0.04)
                 entity.orientation = panelTurn
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":

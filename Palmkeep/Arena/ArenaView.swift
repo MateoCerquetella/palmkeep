@@ -150,7 +150,7 @@ struct ArenaView: View {
     }
 
     private var dimming: SurroundingsEffect? {
-        guard appModel.game.phase == .battle else { return nil }
+        guard appModel.game.phase == .battle || appModel.game.cityCalled else { return nil }
         switch appModel.game.roomLight {
         case .off: return nil
         case .soft: return .semiDark
