@@ -4,6 +4,8 @@ extension Tuning {
     /// How many pieces of effects can be out at once, and how many while the game spares the headset.
     static let effectsAtOnce = 130
     static let effectsSparing = 60
+    /// How many more there can be of what makes a blast a blast: the fire in it.
+    static let extraFire = 30
     /// A second in which this share of the updates came late is a slow one. This many of them in a row are too many.
     static let lateShare: Float = 0.25
     static let slowSeconds = 4

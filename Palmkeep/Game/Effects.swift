@@ -354,7 +354,7 @@ final class Effects {
         let side = size * 3.8
         // The fire starts a little below the middle of its frames.
         show(.blast, air, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
-             strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3), isNeeded: true)
+             strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3), isNeeded: live.count < budget + Tuning.extraFire)
         show(.glow, color, at: p, from: size * 4, to: size * 6.5, life: 0.3, nearer: size)
         show(.flash, at: p, from: size * 2, to: size * 3.4, life: 0.09, strength: SIMD2(1, 0.5), nearer: size * 1.2)
         sparks(at: p, color: Palette.gold, count: 4, speed: size * 9)

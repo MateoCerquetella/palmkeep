@@ -205,7 +205,7 @@ private func strainChecks() {
     check(g.sparing && g.effects.budget == Tuning.effectsSparing && !cars(), "after four slow seconds in a row there's less: smaller bursts, no cars")
     for i in 0..<60 { g.effects.explosion(at: SIMD3(Float(i % 5) * 0.03 - 0.06, 0.02, 0), size: 0.02) }
     let before = g.effects.count
-    check(before <= Tuning.effectsSparing + 5, "and a lot of blasts at once stay few pieces (\(before))")
+    check(before <= Tuning.effectsSparing + Tuning.extraFire, "and a lot of blasts at once stay few pieces (\(before))")
     w.idle(3)
     check(g.sparing, "until the end of the fight, so nothing comes and goes")
     g.prepareLevel(8)
