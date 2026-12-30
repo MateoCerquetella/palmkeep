@@ -23,6 +23,8 @@ struct LauncherView: View {
             }
         }
         .frame(width: Menu.width, height: Menu.height)
+        // The lights in your room go down for a film.
+        .preferredSurroundingsEffect(appModel.introDone && !appModel.ending ? nil : .dark)
         #if DEBUG
         .opacity(outOfTheWay ? 0 : 1)
         #endif
