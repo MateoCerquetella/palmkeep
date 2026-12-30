@@ -578,7 +578,8 @@ extension GameController {
     /// Damage numbers are gone: the hit flash, the hit clip and the health bar say it, and every
     /// floating number was a SwiftUI attachment the renderer had to lay out.
     func damage(_ t: Combatant, _ amount: Float, from source: Combatant?, team: Team? = nil) {
-        guard t.isAlive, amount > 0 else { return }
+        // (Once it's decided, only robots still fall: no turret lost after a win.)
+        guard t.isAlive, amount > 0, endTimer == nil || !t.isBaseBuilding else { return }
         t.hp -= amount
         t.hitFlash = t.isStructure ? 0.06 : 0.12
         if !t.isStructure, t.puppet != nil, amount >= t.maxHP * 0.25, t.state != .airborne { t.puppet?.once(.hit, speed: 1.4) }
@@ -673,6 +674,13 @@ extension GameController {
             effects.debris(at: at + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 16, size: 0.008)
             rattle(1)
             play(.orbitalBoom, at: at)
+        }
+        // Its towers ran on its power: dead with it, and they go up after it one by one. Only for show: the stars are in.
+        let standing = combatants.filter { $0.team == c.team && $0.isBaseBuilding && $0.isAlive }
+        for (i, tower) in standing.enumerated() {
+            setState(tower, .dead)
+            tower.target = nil
+            effects.later(0.5 + 0.2 * Float(i)) { [weak self] in self?.topple(tower) }
         }
     }
 

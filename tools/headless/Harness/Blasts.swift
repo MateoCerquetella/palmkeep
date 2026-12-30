@@ -71,4 +71,21 @@ func blastChecks() {
     w.idle(8)
     let shown = fx.root.children.filter { $0.isEnabled }.count
     check(fx.count < 20 && shown == fx.count, "and it all clears away (\(fx.count) left)")
+
+    // Their core takes the rest of its base with it, after the stars are counted. Yours can't be hurt any more.
+    let last = quietFight(level: 2)
+    let towers = last.game.combatants.filter { $0.team == .enemy && $0.role != .core && $0.isBaseBuilding }
+    if let core = last.base(.enemy, .core), let mine = last.base(.player, .core) {
+        last.game.damage(core, core.hp + 1, from: nil, team: .player)
+        last.step()
+        let dead = towers.allSatisfy { !$0.isAlive && $0.entity.isEnabled }
+        last.game.damage(mine, mine.hp + 1, from: nil, team: .enemy)
+        last.idle(2)
+        let wrecks = last.board.children.filter { $0.name == "wreck" }.count
+        check(towers.count == 2 && dead && last.game.phase == .battle && towers.allSatisfy { !$0.entity.isEnabled } && wrecks == 3,
+              "a fallen core takes both its towers with it, before the results come up (\(wrecks) wrecks)")
+        check(last.game.playerStars == 3 && last.game.enemyStars == 0 && mine.isAlive, "they're worth no more stars, and nothing of yours falls after that")
+        last.idle(0.5)
+        check(last.game.result?.stars == 3, "and it's a win with three")
+    }
 }
