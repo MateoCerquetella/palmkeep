@@ -19,6 +19,7 @@ extension Demo {
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         if stage == "closeups-shadows" { await shadows(game) }
+        if stage == "closeups-armour" { await armour(game) }
         print("PALMKEEP_SHOT done")
     }
 
@@ -37,7 +38,7 @@ extension Demo {
             frame(game, .fight)
             await stage(arena, game)
             _ = send(.troopers, .player, at: SIMD3<Float>(0.06, 0, 0.02), game) + send(.crusher, .player, at: SIMD3<Float>(-0.1, 0, 0.1), game)
-            game.dropPod(at: SIMD3<Float>(0, 0, -0.17), boss: who)
+            game.dropPod(at: game.bossSpot, boss: who)
             await wait(Tuning.podWarning + Tuning.podFall + 1.3, game)
             await shot("b-seat-\(who.rawValue)", game)
             guard let boss = game.combatants.first(where: { $0.isBoss && $0.isAlive }) else { continue }
@@ -356,6 +357,34 @@ extension Demo {
         game.dropIntoPit(robot)
         for _ in 0..<100 where robot.position.y > -0.02 && robot.state != .dead { await wait(0.01, game) }
         await still("c-hole", game, on: SIMD3<Float>(0, -0.01, 0), away: 0.34, down: 0.85, round: 0.35)
+    }
+
+    /// Their armour in four shades, from your seat and from close.
+    private static func armour(_ game: GameController) async {
+        for arena in [MapLayout.docks, .heights, .core] {
+            frame(game, .fight)
+            await stage(arena, game)
+            let (left, right) = (Layout.lanes[0], Layout.lanes[2])
+            var theirs = send(.crusher, .enemy, at: SIMD3<Float>(right, 0, -0.06), game) + send(.scrappers, .enemy, at: SIMD3<Float>(right - 0.06, 0, -0.12), game)
+            theirs += send(.troopers, .enemy, at: SIMD3<Float>(left + 0.02, 0, -0.1), game) + send(.mech, .enemy, at: SIMD3<Float>(left + 0.09, 0, -0.16), game)
+            theirs += send(.drones, .enemy, at: SIMD3<Float>(0.06, 0, -0.08), game) + send(.hazmat, .enemy, at: SIMD3<Float>(0.03, 0, -0.18), game)
+            if let boss = game.spawnBoss(.overlord, at: SIMD3<Float>(-0.03, 0, -0.1)) { theirs.append(boss) }
+            let mine = send(.troopers, .player, at: SIMD3<Float>(left, 0, 0.09), game) + send(.crusher, .player, at: SIMD3<Float>(right, 0, 0.1), game)
+            for c in theirs + mine { (c.stats.speed, c.stats.sight, c.stats.range) = (0, 0.001, 0.001) }
+            for c in theirs where c.isBoss { c.bossClock = -99 }
+            for _ in 0..<100 where (theirs + mine).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+            await wait(1.2, game)
+            game.photoFreeze = true
+            for shade in [100, 60, 42, 28] {
+                let k = CGFloat(shade) / 100
+                for c in theirs { Art.armour(c.visual, tint: UIColor(red: k, green: k * 0.95, blue: k * 1.02, alpha: 1)) }
+                frame(game, .fight)
+                try? await Task.sleep(for: .seconds(0.6))
+                await shot("a-\(arena.rawValue)-\(shade)-seat", game)
+                await still("a-\(arena.rawValue)-\(shade)-near", game, on: SIMD3<Float>(0.03, 0.03, -0.08), away: 0.42, down: 0.36, round: 0.4)
+            }
+            game.photoFreeze = false
+        }
     }
 
     /// What keeps the robots' shadows off a deck with a hole in it: the same spot with one thing changed at a time.

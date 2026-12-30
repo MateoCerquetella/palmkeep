@@ -98,10 +98,30 @@ enum Art {
         }
         guard let base = instance(name, shadows: false) else { return nil }
         tint(base, to: team.color)
+        if ArtClips.table[name] != nil { armour(base, of: team) }
         tinted[key] = base
         let copy = base.clone(recursive: true)
         if shadows { castShadows(copy) }
         return copy
+    }
+
+    /// Their robots' armour: gunmetal, like their towers. Yours is as white as the file has it.
+    static let enemyArmour = UIColor(red: 0.42, green: 0.4, blue: 0.43, alpha: 1)
+
+    /// Puts a robot in its side's armour. Their lamps alone, a few pixels from your seat, don't tell the two apart.
+    static func armour(_ entity: Entity, of team: Team) { armour(entity, tint: team == .enemy ? enemyArmour : .white) }
+
+    static func armour(_ entity: Entity, tint: UIColor) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { material in
+                // (The armour is what has a picture on it: the lamps and panels are plain colours.)
+                guard var pbr = material as? PhysicallyBasedMaterial, pbr.baseColor.texture != nil else { return material }
+                pbr.baseColor.tint = tint
+                return pbr
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { armour(child, tint: tint) }
     }
 
     static func tint(_ entity: Entity, to color: UIColor) {

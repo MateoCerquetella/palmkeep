@@ -34,7 +34,7 @@ enum Boss: String, CaseIterable {
     var advice: String {
         switch self {
         case .foreman: return "The Foreman throws your robots at your towers. Flick it before it lets go."
-        case .architect: return "The Architect builds turrets as it fights. Flick it before one is finished."
+        case .architect: return "The Architect builds turrets as it fights. Flick it while it's building to stop it."
         case .overlord: return "The Overlord's hammer hits everything around it. Flick it while it's raised."
         }
     }

@@ -306,10 +306,9 @@ extension Level {
 struct FoeRow: View {
     let level: Level
     let room: CGFloat
-    var powers = true
 
     var body: some View {
-        let foes = level.foes.filter { powers || !$0.isPower }
+        let foes = level.foes
         let tile = min(60, (room - 8 * CGFloat(foes.count - 1)) / CGFloat(foes.count))
         HStack(spacing: 8) { ForEach(foes) { FoeChip(foe: $0, size: tile) } }
             .frame(height: 60, alignment: .top)

@@ -1734,7 +1734,7 @@ func podChecks() {
     g.ai.enabled = false
     w.fight()
     for c in g.combatants where c.isStructure { c.stun = 1000; g.setState(c, .stunned) }
-    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.01, 0, -0.26), cardLevel: 1, count: 1).first!
+    let mine = g.spawn(.troopers, team: .player, at: SIMD3(0.07, 0, -0.19), cardLevel: 1, count: 1).first!
     mine.stats.speed = 0
     mine.stats.damage = 0
     w.idle(0.7)
@@ -1743,11 +1743,14 @@ func podChecks() {
     w.idle(0.2)
     check(g.pods.count == 1 && !g.combatants.contains { $0.isBoss }, "the boss is announced by a pod in your ceiling, not on the board yet")
     check(g.pods.first.map { $0.entity.position.y > 1 } ?? false, "it starts up at the ceiling")
+    let spot = g.pods.first?.spot ?? .zero
+    check(g.combatants.allSatisfy { !$0.isStructure || simd_distance($0.position.flat, spot) > 0.075 }, "coming down clear of its own base")
+    mine.position = spot + SIMD3(0.01, 0, 0.01)
     w.idle(Tuning.podWarning + Tuning.podFall + 0.1)
-    check(g.combatants.contains { $0.isBoss && $0.isAlive }, "it slams down and the boss steps out")
+    check(g.combatants.contains { $0.isBoss && $0.isAlive } && g.pods.first?.entity.isEnabled == false, "it slams down and bursts, and there the boss stands")
     check(mine.hp < hp, "hurting your troops under it (\(hp) -> \(mine.hp))")
     w.idle(Tuning.podLinger + 1.5)
-    check(g.pods.isEmpty && w.board.findEntity(named: "pod") == nil, "then the pod sinks away")
+    check(g.pods.isEmpty && w.board.findEntity(named: "pod") == nil, "then what's left of it is gone")
 
     w.setUp(level: 2)
     check(!w.game.podsOn, "no ordinary pods before the third district")

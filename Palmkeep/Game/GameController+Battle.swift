@@ -425,7 +425,7 @@ extension GameController {
         guard let boss = level.boss, !bossSpawned, battleTime >= boss.at else { return }
         bossSpawned = true
         // It comes through your ceiling in a drop pod (GameController+DropPod).
-        dropPod(at: SIMD3<Float>(0, 0, -0.27), boss: boss.who)
+        dropPod(at: bossSpot, boss: boss.who)
     }
 
     /// The bosses this fight can bring, to have their models ready.

@@ -191,7 +191,7 @@ struct Scoreboard: View {
                     middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
                 } else {
                     side("You", stars: game.playerStars, color: Look.cyan)
-                    middle(clock, line: game.overtime ? "Overtime, double energy" : game.lab ? "Room Lab" : game.challengeLine.sentenceCased)
+                    middle(clock, line: game.overtime ? "Overtime, double energy" : game.lab ? "Room Lab" : goal)
                     side("Them", stars: game.enemyStars, color: Look.red, mirrored: true)
                 }
             }
@@ -251,6 +251,9 @@ struct Scoreboard: View {
         .frame(width: 300, height: 112)
         .roomPanel(corner: 22)
     }
+
+    /// The bonus goal, said to be one: a count under the clock on its own reads like something you're running out of.
+    private var goal: String { game.gauntlet == nil ? "Bonus: " + game.challengeLine.lowercased() : game.challengeLine.sentenceCased }
 
     private var clock: String {
         let s = game.secondsLeft

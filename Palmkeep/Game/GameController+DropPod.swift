@@ -61,6 +61,9 @@ extension GameController {
         pods.removeAll { $0.entity.parent == nil }
     }
 
+    /// Where a boss comes down: beside its core, on the way to yours.
+    var bossSpot: SIMD3<Float> { SIMD3<Float>((Bool.random() ? 1 : -1) * Layout.lanes[2] * 0.47, 0, -0.2) }
+
     /// Starts a pod's drop onto board point `spot`.
     func dropPod(at spot: SIMD3<Float>, boss: Boss?) {
         guard let board else { return }
@@ -149,6 +152,11 @@ extension GameController {
         pod.marker.removeFromParent()
         let at = pod.spot
         effects.explosion(at: at + SIMD3<Float>(0, 0.01, 0), size: pod.boss == nil ? 0.03 : 0.045, color: Palette.orange)
+        if pod.boss != nil {
+            // It bursts, and there it stands in the fire: a boss is too big to share the spot with what it came in.
+            pod.entity.isEnabled = false
+            effects.debris(at: at + SIMD3<Float>(0, 0.04, 0), color: Palette.red, count: 14, size: 0.007)
+        }
         effects.shockwave(at: SIMD3<Float>(at.x, 0.002, at.z), radius: r, color: Palette.red, life: 0.45)
         effects.puff(at: at, color: Palette.smoke, count: 10, size: 0.006, speed: 0.1)
         effects.scorch(at: at, radius: r * 0.7)
@@ -171,7 +179,8 @@ extension GameController {
             stepOut(who, at: at)
             if slowMo.left <= 0 { slowMo = (0.5, 0.3) }
         } else {
-            spawn(.troopers, team: .enemy, at: at + SIMD3<Float>(0, 0, -0.02), cardLevel: 1, toughness: level.toughness, count: 2)
+            // Out in front of it, clear of its shell.
+            spawn(.troopers, team: .enemy, at: at + SIMD3<Float>(0, 0, 0.034), cardLevel: 1, toughness: level.toughness, count: 2)
             if slowMo.left <= 0 { slowMo = (0.2, 0.5) }
         }
     }

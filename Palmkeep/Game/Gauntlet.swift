@@ -23,7 +23,7 @@ enum GauntletProtocol: CaseIterable {
         case .overcharge: return "Three flicks, and they recharge twice as fast."
         case .bombRain: return "Half their robots carry bombs. Toss them back."
         case .blackIce: return "Most of their robots spawn shielded."
-        case .storm: return "A grid event every few seconds."
+        case .storm: return "EMPs, no gravity, hover traffic: one after another."
         case .overclock: return "Energy flows 60% faster, both sides."
         case .zeroG: return "No gravity all round: flicks are free and hit harder."
         }

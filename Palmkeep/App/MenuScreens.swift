@@ -236,8 +236,8 @@ struct SettingsScreen: View {
                         Segments(label: "Your room while you fight", options: RoomLight.allCases, title: \.title,
                                  selection: Binding(get: { game.roomLight }, set: { game.roomLight = $0 }), height: 54)
                     }
-                    SettingsRow("Board") {
-                        Segments(label: "Board", options: BoardLook.allCases, title: \.title,
+                    SettingsRow("On your table") {
+                        Segments(label: "On your table", options: BoardLook.allCases, title: \.title,
                                  selection: Binding(get: { game.boardLook }, set: { game.boardLook = $0 }), height: 54)
                     }
                     SettingsRow("Board size") {

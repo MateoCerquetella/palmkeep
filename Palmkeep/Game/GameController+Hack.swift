@@ -46,6 +46,7 @@ extension GameController {
     func dress(_ c: Combatant, home: Bool = false) {
         let side = home ? c.hackedFrom ?? c.team : c.team
         Art.tint(c.visual, to: c.elite && side == .enemy ? Palette.gold : side.color)
+        Art.armour(c.visual, of: side)
         light(c, home: home)
     }
 

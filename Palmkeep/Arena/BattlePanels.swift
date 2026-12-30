@@ -86,7 +86,7 @@ struct BriefView: View {
         let level = game.level, progress = game.progress
         return HStack(alignment: .top, spacing: 38) {
             Fact(title: "You're up against") {
-                FoeRow(level: level, room: 400, powers: false)
+                FoeRow(level: level, room: 400)
             }
             if game.siege != nil {
                 Fact(title: "Your best") { Text(progress.siegeBest >= Siege.waves ? "All \(Siege.waves) waves" : waves(progress.siegeBest)) }
@@ -336,7 +336,9 @@ struct ResultsView: View {
             }
             if trophy { Button("Replay") { game.retry() }.buttonStyle(MenuButtonStyle(size: 20, height: 76)) }
             if shut == nil {
-                Button("Leave") { quit() }.buttonStyle(MenuButtonStyle(size: 20, height: 76, wide: next == nil))
+                // (With an augment to pick, that's what you're here for.)
+                Button(next == nil && !trophy ? "End the run" : "Leave") { quit() }
+                    .buttonStyle(MenuButtonStyle(size: 20, height: next == nil && !trophy ? 60 : 76))
                     .accessibilityHint("Closes the battle and opens the campaign")
             }
         }
@@ -393,7 +395,7 @@ struct ResultsView: View {
         }
         if !game.lab {
             if let card = game.modReady {
-                all.append(Reward(symbol: "bolt.shield.fill", title: "\(card.title()) can get \(card.mod.name)", value: "Deck", tint: Look.cyan))
+                all.append(Reward(symbol: "bolt.shield.fill", title: "You can afford \(card.mod.name) for your \(card.title())", value: "Deck", tint: Look.cyan))
             } else if !game.upgradesReady.isEmpty {
                 let n = game.upgradesReady.count
                 all.append(Reward(symbol: "arrow.up", title: n == 1 ? "1 upgrade you can afford" : "\(n) upgrades you can afford", value: "Deck", tint: Look.cyan))

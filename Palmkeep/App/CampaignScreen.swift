@@ -189,7 +189,7 @@ private struct MissionText: View {
             SetUpControls(game: game, session: session, leave: leave)
         } else {
             HStack(spacing: 14) {
-                Button("FIGHT", action: play).buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true)).frame(width: 270)
+                Button("PLAY", action: play).buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true)).frame(width: 270)
                 Segments(label: "Difficulty", options: Difficulty.allCases, title: \.title,
                          selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
                 if session == .open { Button("Leave", action: leave).buttonStyle(MenuButtonStyle(height: 76)) }
@@ -198,7 +198,7 @@ private struct MissionText: View {
     }
 }
 
-/// What's going on between FIGHT and the board landing on your table, and the ways out of waiting for it.
+/// What's going on between PLAY and the board landing on your table, and the ways out of waiting for it.
 struct SetUpControls: View {
     let game: GameController
     let session: AppModel.ImmersiveState
@@ -210,14 +210,18 @@ struct SetUpControls: View {
 
     var body: some View {
         if session == .open {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 14) {
-                    Button("PUT IT IN FRONT OF ME") { game.placeInFront() }
-                        .buttonStyle(MenuButtonStyle(kind: .main, size: 20, height: 76))
-                    Button("Leave", action: leave).buttonStyle(MenuButtonStyle(height: 76))
+                    Text("Looking for your table").font(Look.font(28, .bold)).foregroundStyle(.white)
+                    ProgressView()
                 }
-                Text("Looking for a table. The board lands on it by itself, or look at one and pinch.")
-                    .font(Look.font(16)).foregroundStyle(Menu.soft)
+                Text("The board lands on it by itself. Or look at a table and pinch.")
+                    .font(Look.font(18)).foregroundStyle(Color.white.opacity(0.86)).padding(.top, 10)
+                HStack(spacing: 14) {
+                    Button("Put the board in front of me") { game.placeInFront() }.buttonStyle(MenuButtonStyle(height: 64))
+                    Button("Leave", action: leave).buttonStyle(MenuButtonStyle(height: 64))
+                }
+                .padding(.top, 24)
             }
         } else {
             HStack(spacing: 16) {

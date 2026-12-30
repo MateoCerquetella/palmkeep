@@ -107,8 +107,8 @@ enum BoardLook: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .board: return "Board"
-        case .lanes: return "Lanes"
-        case .none: return "None"
+        case .lanes: return "Lines"
+        case .none: return "Nothing"
         }
     }
 }
