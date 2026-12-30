@@ -157,19 +157,33 @@ func crawlerChecks() {
     // After a hand.
     w.quiet()
     let rest = w.open(SIMD3(0.02, 0.035, 0.05))
-    let c = w.crawlers(1, by: SIMD3(-0.16, 0, -0.06))[0]
+    let hunter = w.crawlers(1, by: SIMD3(-0.16, 0, -0.06))[0]
     var phases: [Crawler.Phase] = []
     var chase: Float = 0
     while chase < 6 && !g.isJammed(1) {
         w.step(right: rest)
         chase += dt
-        if let phase = c.crawler?.phase, phase != phases.last { phases.append(phase) }
+        if let phase = hunter.crawler?.phase, phase != phases.last { phases.append(phase) }
     }
     check(phases == [.loose, .crouch(1), .leap(1), .on(1)] && chase > 0.6 && chase < 3,
           "it runs at your hand, crouches, leaps and has it (\(phases), \(chase) s)")
-    check(w.says("HAND JAMMED") && !g.isJammed(0) && !c.isTargetable, "and the game says so")
+    check(w.says("HAND JAMMED") && !g.isJammed(0) && !hunter.isTargetable, "and the game says so")
+
+    // Two packs at once after one hand (Room Lab's button does that): there's room for three.
+    w.quiet()
+    let mob = w.crawlers(5, by: SIMD3(-0.06, 0, 0))
+    for (k, one) in mob.enumerated() { one.position = SIMD3(Float(k) * 0.03 - 0.05, 0, 0.05) }
+    var together = 0
+    w.keep(right: rest, for: 4) {
+        together = max(together, mob.filter { $0.state == .latched }.count)
+        return false
+    }
+    check(together == Tuning.crawlersPerHand, "five after one hand, and only \(Tuning.crawlersPerHand) go for it (\(together))")
 
     // On it, wherever it goes.
+    w.quiet()
+    let c = w.crawlers(1, by: SIMD3(-0.05, 0, 0))[0]
+    w.keep(right: rest, for: 6) { g.isJammed(1) }
     var least = Float.infinity, most: Float = 0, walked: Set<Int> = []
     for k in 0..<Int(6 / dt) {
         let t = Float(k) * dt

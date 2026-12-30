@@ -289,7 +289,7 @@ extension Demo {
         game.bareForCamera = true
     }
 
-    /// A hand that reached in: crawlers holding on to it, one more in mid-leap, and more on the deck.
+    /// A hand that reached in: one crawler digging into the back of it, one round a finger, a third in mid-leap, and more coming.
     private static func crawlers(_ game: GameController) async {
         await stage(.heights, game)
         game.tracking.injectHandsAuthorized(true)
@@ -297,37 +297,46 @@ extension Demo {
             lend(to: game)
             game.tracking.injectHandsAuthorized(false)
         }
-        for c in send(.scrappers, .enemy, at: SIMD3<Float>(-0.1, 0, -0.17), game, count: 3) + send(.crusher, .enemy, at: SIMD3<Float>(0.04, 0, -0.2), game) {
+        for c in send(.scrappers, .enemy, at: SIMD3<Float>(-0.1, 0, -0.17), game, count: 3) + send(.crusher, .enemy, at: SIMD3<Float>(0.05, 0, -0.2), game) {
             c.stats.speed = 0
         }
-        let on = SIMD3<Float>(-0.01, 0.08, 0.08)
-        /// Leans in and puts the hand there, fingers `up` from level and `across` from straight ahead (radians).
-        func reach(away: Float, down: Float, round: Float, up: Float, across: Float) {
-            lean(game, on: on, away: away, down: down, round: round)
-            guard let board = game.board else { return }
-            let turn = board.orientation(relativeTo: game.root) * yawRotation(across) * simd_quatf(angle: up, axis: SIMD3<Float>(1, 0, 0))
-            lend(right: HandPose(bent: SIMD3<Float>(14, 20, 14)).at(board.convert(position: on, to: game.root), \.middleKnuckle, turn: turn), to: game)
-        }
+        let palm = SIMD3<Float>(0.03, 0.075, 0.07), on = palm + SIMD3<Float>(-0.03, -0.01, 0.015)
         let views: [(name: String, away: Float, down: Float, round: Float, up: Float, across: Float)] = [
-            ("c-crawlers", 0.36, 0.55, 0.2, 0.5, 0.75), ("c-crawlers-b", 0.3, 0.75, -0.15, 0.25, 1.0), ("c-crawlers-c", 0.42, 0.45, 0.35, 0.9, 0.35),
+            ("c-crawlers", 0.26, 0.72, -0.15, 0.25, 1.0), ("c-crawlers-b", 0.27, 0.5, 0.1, 0.35, 0.85),
         ]
         for view in views {
-            reach(away: view.away, down: view.down, round: view.round, up: view.up, across: view.across)
+            lean(game, on: on, away: view.away, down: view.down, round: view.round)
+            guard let board = game.board else { return }
+            // Fingers `up` from level and `across` from straight ahead (radians).
+            let turn = board.orientation(relativeTo: game.root) * yawRotation(view.across) * simd_quatf(angle: view.up, axis: SIMD3<Float>(1, 0, 0))
+            let hand = HandPose(bent: SIMD3<Float>(14, 20, 14)).at(board.convert(position: palm, to: game.root), \.middleKnuckle, turn: turn)
+            lend(right: hand, to: game)
+            // (It's just got rid of the last ones.)
+            await wait(Tuning.crawlerRest, game)
             let pack = game.sendCrawlers(3), more = game.sendCrawlers(2)
             for c in pack + more { c.hp = 9999 }
             // Up over the edge first: until they're on the deck, that's where they're going.
             for _ in 0..<400 where (pack + more).contains(where: { $0.inbound != nil }) { await wait(0.02, game) }
             guard pack.count == 3, more.count == 2 else { return }
-            // Two right under it. The third has further to come, and there's no room for the others.
-            for (c, x, z) in [(pack[0], Float(-0.02), Float(0)), (pack[1], 0.02, 0.01), (pack[2], -0.13, -0.05), (more[0], -0.07, -0.02), (more[1], -0.03, -0.09)] {
-                c.position = SIMD3<Float>(on.x + x, 0, on.z + z)
+            for c in more + [pack[2]] { c.position = SIMD3<Float>(-0.16, 0, -Layout.halfDepth + 0.02) }
+            for (c, x) in [(pack[0], Float(-0.02)), (pack[1], 0.02)] { c.position = SIMD3<Float>(palm.x + x, 0, palm.z) }
+            for _ in 0..<900 where game.clinging(to: 1).count < 2 { await wait(0.01, game) }
+            for (c, finger, past) in [(pack[0], 2, Float(-0.045)), (pack[1], 0, 0.026)] {
+                guard let crawler = c.crawler else { continue }
+                crawler.finger = finger
+                crawler.reach = hand.knuckleReach(finger) + past
+                (crawler.goal, crawler.bite, crawler.onFinger) = (crawler.reach, 9, past > 0)
             }
-            func isFlying(_ c: Combatant) -> Bool {
-                guard let crawler = c.crawler, case .leap = crawler.phase else { return false }
-                return crawler.time > 0.5 * crawler.flight
+            pack[2].position = SIMD3<Float>(palm.x - 0.12, 0, palm.z + 0.035)
+            func isFlying() -> Bool {
+                guard let crawler = pack[2].crawler, case .leap = crawler.phase else { return false }
+                return crawler.time > 0.55 * crawler.flight
             }
-            for _ in 0..<900 where game.clinging(to: 1).count < 2 || !isFlying(pack[2]) { await wait(0.01, game) }
-            print("Palmkeep: \(game.clinging(to: 1).count) on the hand, one flying: \(isFlying(pack[2]))")
+            for _ in 0..<900 where !isFlying() {
+                (more[0].position, more[1].position) = (SIMD3<Float>(-0.12, 0, 0), SIMD3<Float>(-0.07, 0, -0.06))
+                await wait(0.01, game)
+            }
+            print("Palmkeep: \(game.clinging(to: 1).count) on the hand, one flying: \(isFlying())")
             await still(view.name, game, on: on, away: view.away, down: view.down, round: view.round)
             for c in pack + more where c.isAlive { game.kill(c, by: nil) }
             lend(to: game)

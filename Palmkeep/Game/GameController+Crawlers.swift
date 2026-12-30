@@ -305,8 +305,9 @@ extension GameController {
     /// The nearest hand it could go for: with room on it, and not one that just got rid of some.
     private func prey(of c: Combatant) -> (hand: Int, at: SIMD3<Float>, off: Float)? {
         (0..<2).compactMap { i in
-            guard hands[i].rest <= 0, combatants.filter({ $0.state == .latched && $0.crawler?.hand == i }).count < Tuning.crawlersPerHand,
-                  let near = nearest(of: i, to: c) else { return nil }
+            // (One that's crouched to go has its place.)
+            let takers = combatants.filter { $0.crawler?.hand == i && ($0.state == .latched || $0.state == .moving) }
+            guard hands[i].rest <= 0, takers.count < Tuning.crawlersPerHand, let near = nearest(of: i, to: c) else { return nil }
             return (i, near.at, near.off)
         }.min { $0.off < $1.off }
     }
