@@ -111,23 +111,29 @@ extension Demo {
         guard let board = game.board, let robot = robots.first else { return }
         let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.034, 0.002, 0.004), to: game.root)
         lend(right: .flicking.at(tip, \.middleTip, turn: board.orientation(relativeTo: game.root) * yawRotation(0.5)), to: game)
-        // (The pose is a hair too open for the game to call it held.)
-        game.hands[1].middle.loaded = true
         await wait(0.6, game)
         await still("c-flinch", game, on: on, away: 0.36, down: 0.34, round: 0.45)
         lend(to: game)
     }
 
-    /// A robot that's just been flicked, on its way off the board.
+    /// A robot that's just been flicked, on its way off the board, and the finger that did it.
     private static func flick(_ game: GameController) async {
         await stage(.docks, game)
-        let squad = send(.troopers, .enemy, at: SIMD3<Float>(0.15, 0, 0.05), game)
-        for c in squad { c.stats.speed = 0 }
+        let robots = send(.scrappers, .enemy, at: SIMD3<Float>(0.08 - Layout.halfWidth, 0, 0), game, count: 1)
+            + send(.scrappers, .enemy, at: SIMD3<Float>(-0.09, 0, -0.12), game, count: 3)
+        for c in robots { c.stats.speed = 0 }
         await wait(1, game)
-        guard let first = squad.max(by: { $0.position.x < $1.position.x }) else { return }
-        game.launch(first, along: simd_normalize(SIMD3<Float>(0.9, 0, -0.3)), power: 1.6)
-        await wait(0.2, game)
-        await still("c-flick", game, on: SIMD3<Float>(0.19, 0.045, 0.04), away: 0.36, down: 0.3, round: 0.5)
+        guard let board = game.board, let robot = robots.first else { return }
+        let on = SIMD3<Float>(0.05 - Layout.halfWidth, 0.045, -0.02)
+        lean(game, on: on, away: 0.42, down: 0.3, round: -0.2)
+        let turn = board.orientation(relativeTo: game.root) * yawRotation(1)
+        let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.034, 0, 0.02), to: game.root)
+        lend(right: .flicked.at(tip, \.middleTip, turn: turn), to: game)
+        game.flickCharges = 3
+        game.fingerFlick(at: tip, velocity: turn.act(SIMD3<Float>(0, 0, -2.2)))
+        for _ in 0..<100 where robot.state == .airborne && robot.position.x > -Layout.halfWidth - 0.02 { await wait(0.01, game) }
+        await still("c-flick", game, on: on, away: 0.42, down: 0.3, round: -0.2)
+        lend(to: game)
     }
 
     /// One of theirs on its way into the reactor.

@@ -688,9 +688,14 @@ extension HandPose {
         outline = [[wrist] + thumbChain, [wrist] + fingers[0], fingers[1], fingers[2], [wrist] + fingers[3], fingers.map { $0[0] }]
     }
 
-    /// The middle finger held back by the thumb.
+    /// The middle finger held back by the thumb, its nail on the thumb's pad.
     static var flicking: HandPose {
-        HandPose(but: [0: SIMD3<Float>(8, 16, 8), 1: SIMD3<Float>(62, 62, 38)], thumb: SIMD3<Float>(-0.007, -0.056, -0.108))
+        HandPose(but: [0: SIMD3<Float>(8, 16, 8), 1: SIMD3<Float>(66, 66, 40)], thumb: SIMD3<Float>(-0.006, -0.077, -0.076))
+    }
+
+    /// And just let go.
+    static var flicked: HandPose {
+        HandPose(but: [0: SIMD3<Float>(8, 16, 8), 1: SIMD3<Float>(6, 8, 5)], thumb: SIMD3<Float>(-0.030, -0.060, -0.090))
     }
 
     /// Thumb and index finger round something small, or just open over it.
