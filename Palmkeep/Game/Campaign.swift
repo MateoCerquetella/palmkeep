@@ -41,7 +41,7 @@ struct Level: Identifiable {
 enum Challenge: Equatable {
     case ringOuts(Int)
     case strikes(Int)
-    /// Win without losing a turret.
+    /// Win without losing a tower.
     case flawless
     /// Win with this many seconds or less on the battle clock.
     case fast(Int)
@@ -52,13 +52,16 @@ enum Challenge: Equatable {
 
     var text: String {
         switch self {
-        case .ringOuts(let n): return "Flick \(n) robots off the table"
+        case .ringOuts(let n): return "Flick \(n) robots off the board"
         case .strikes(let n): return n == 1 ? "Bowl a strike" : "Bowl \(n) strikes"
-        case .flawless: return "Don't lose a turret"
+        case .flawless: return "Don't lose a tower"
         case .fast(let s): return "Win inside \(s / 60):" + String(format: "%02d", s % 60)
         case .thrifty(let n): return "Win playing \(n) cards or fewer"
         }
     }
+
+    /// What to do for it, where its name alone doesn't say.
+    var rule: String? { if case .strikes = self { "Flick one robot into two others" } else { nil } }
 
     var symbol: String {
         switch self {

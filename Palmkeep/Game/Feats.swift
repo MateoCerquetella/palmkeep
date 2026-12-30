@@ -59,12 +59,12 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
     var text: String {
         let n = goal.target
         switch self {
-        case .firstOut: return "Flick a robot off the table."
-        case .sweeper, .gravity: return "Flick \(n) robots off the table."
-        case .bowler: return "Bowl \(n) strikes."
+        case .firstOut: return "Flick a robot off the board."
+        case .sweeper, .gravity: return "Flick \(n) robots off the board."
+        case .bowler: return "Bowl \(n) strikes: one flicked robot into two others."
         case .returnToSender: return "Toss \(n) bomb carriers back at their own side."
         case .netrunner: return "Hack \(n) of their robots."
-        case .bountyHunter: return "Flick \(n) Gauntlet elites off the table."
+        case .bountyHunter: return "Flick \(n) Gauntlet elites off the board."
         case .chain: return "Ring out \(n) in a row."
         case .scavenger: return "Grab \(n) supply drops."
         case .veteran: return "Win \(n) battles."

@@ -486,7 +486,7 @@ extension GameController {
             line = "STRIKES \(min(n, stats.strikes))/\(n)"
             state = stats.strikes >= n ? true : nil
         case .flawless:
-            line = "NO TURRET LOST"
+            line = "NO TOWER LOST"
             state = enemyStars > 0 ? false : nil
         case .fast(let s):
             let left = max(0, s - Int(battleTime))
@@ -559,7 +559,7 @@ extension GameController {
             finish(won: scorer == .player, byCore: true)
         } else {
             if scorer == .player { playerStars += 1 } else { enemyStars += 1 }
-            popup(scorer == .player ? "TURRET DOWN" : "TURRET LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
+            popup(scorer == .player ? "TOWER DOWN" : "TOWER LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
                   detail: scorer == .player ? "+1 star" : nil)
             popup("★", at: at, style: .callout, tone: tone, life: 1.6)
             play(.star, at: c.position)

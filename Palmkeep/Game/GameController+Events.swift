@@ -105,7 +105,7 @@ extension GameController {
         let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {
         case .emp:
-            popup(kind.title, at: at, style: .banner, tone: .cyan, detail: "All turrets offline. Push!", life: 2)
+            popup(kind.title, at: at, style: .banner, tone: .cyan, detail: "Towers and turrets offline. Push!", life: 2)
             effects.shockwave(at: SIMD3<Float>(0, 0.003, 0), radius: Layout.halfDepth, color: Palette.cyan, life: 0.6)
             for c in combatants where c.isAlive && c.isStructure && c.role != .core {
                 c.stun = max(c.stun, Tuning.empLength)

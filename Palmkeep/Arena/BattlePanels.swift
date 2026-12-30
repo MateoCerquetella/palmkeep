@@ -97,6 +97,7 @@ struct BriefView: View {
             } else if !game.lab {
                 Fact(title: "Bonus") {
                     Text(level.challenge.text)
+                    if let rule = level.challenge.rule { Text(rule).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.86)) }
                     if progress.challenges.contains(level.id) {
                         Label("Done", systemImage: "checkmark").foregroundStyle(Look.gold).font(Look.font(18, .semibold))
                     } else {

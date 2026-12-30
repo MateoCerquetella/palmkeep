@@ -79,7 +79,7 @@ enum Look {
 }
 
 extension String {
-    /// Some game strings still arrive in capitals ("TURRET DOWN"): show those in sentence case.
+    /// Some game strings still arrive in capitals ("TOWER DOWN"): show those in sentence case.
     /// Whatever the string, it starts with a capital.
     var sentenceCased: String {
         var s = self
@@ -431,7 +431,7 @@ struct LabPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("ROOM LAB").font(Look.logo(30)).foregroundStyle(.white)
-            Text("Call something in, then practise on it.").font(Look.font(18)).foregroundStyle(Menu.soft).padding(.top, 4)
+            Text("Call something in, then practice on it.").font(Look.font(18)).foregroundStyle(Menu.soft).padding(.top, 4)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 Button("Robots") { game.labRobots() }
                 Button("Crawlers") { game.labCrawlers() }

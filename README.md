@@ -29,7 +29,7 @@ Without hand tracking you can still play: look at a robot and pinch to flick it,
 - **Drop pods** (third district). A hatch opens in your ceiling and a pod comes down on the red target. Bosses always arrive this way.
 - **Bomb carriers** (from the second district). A blinking red light is a bomb. Flick its carrier and it goes off among its own.
 - **Bosses.** The Foreman grabs your robots and throws them at your towers. The Architect builds turrets in the middle of the fight. The Overlord's hammer hurts everything around it. Each shows you what's coming: flick it in time and it doesn't happen. At half health a boss goes into Overdrive, and gets worse.
-- **Grid events** (from level 3). **EMP burst**: every turret on the board is off for 6 s. **Gravity glitch**: flicks are free and throw harder for 7 s. **Hover traffic** (from the second district): a lane lights up, then a car comes through it and knocks off whatever is in the way.
+- **Grid events** (from level 3). **EMP burst**: every tower and turret on the board is off for 6 s. **Gravity glitch**: flicks are free and throw harder for 7 s. **Hover traffic** (from the second district): a lane lights up, then a car comes through it and knocks off whatever is in the way.
 
 Every half minute a **supply crate** drops in the middle. The first robot to reach it gets 3 energy for its side; flick one of theirs into it and it blows up on them.
 
@@ -71,7 +71,7 @@ Cards have five levels, bought with the scrap you win. A deck holds 5 to 8.
 - **Gauntlet** (win mission 4). Round after round, each a bit tougher, with a boss every fourth. From round two each round has a protocol (Overcharge, Zero-G, Bomb Rain, Black Ice, Grid Storm or Overclock), and after each win you pick one of three augments to keep. One loss ends the run.
 - **Daily Run.** A Gauntlet seeded by the date: the same rounds for everyone today.
 - **Last Stand** (win mission 2). No enemy base, only a gate. Eight waves come through it.
-- **Room Lab.** Bring in whatever you like and practise on it. Nothing counts.
+- **Room Lab.** Bring in whatever you like and practice on it. Nothing counts.
 
 Eighteen **feats** count across all of them and pay scrap once each.
 

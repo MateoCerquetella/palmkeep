@@ -11,7 +11,7 @@ struct Popup: Identifiable, Equatable {
     enum Style: Equatable {
         /// A punchy word: "RING OUT", "+1".
         case callout
-        /// A big centred title: "FIGHT!", "TURRET DOWN".
+        /// A big centred title: "FIGHT!", "TOWER DOWN".
         case banner
         /// Tutorial cue, stays until removed.
         case hint

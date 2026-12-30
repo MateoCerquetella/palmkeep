@@ -89,7 +89,7 @@ extension GameController {
                 tutorialProps = []
                 for p in popups where p.style == .hint { removePopup(p.id) }
                 popup("DESTROY THEIR CORE", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .gold,
-                      detail: "each turret is a star", life: 2.6)
+                      detail: "each tower is a star", life: 2.6)
                 ai.enabled = true
                 tutorialStep = nil
             }

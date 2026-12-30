@@ -18,7 +18,7 @@ struct ModesScreen: View {
                        best: "Today: \(rounds(progress.dailyBest(on: Gauntlet.today())))", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
                 Poster(picture: "poster-siege", title: "LAST STAND", text: "\(Siege.waves) waves come through one gate. Hold your core.",
                        best: held ? "All \(Siege.waves) waves held" : "Best: \(waves(progress.siegeBest))", lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
-                Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practise on it.",
+                Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practice on it.",
                        best: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
             }
             .padding(.horizontal, Menu.margin)
@@ -323,14 +323,14 @@ private struct Tip: Identifiable {
     /// Everything your hands can do.
     static let howToPlay = [
         Tip(symbol: "hand.draw.fill", title: "Play a card", text: "Pinch one off the tray and drop it on your half of the board."),
-        Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy."),
+        Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy. One into two others is a strike."),
         Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
         Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick a moment before you snap, or pull the slingshot all the way: it goes through shields."),
         Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it, and your robots can't hit them. Shake them off, or slap them with the other hand."),
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. The big ones only stagger, unless they're at the edge of a hole."),
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
         Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your own furniture and walls. The slingshot reaches them."),
-        Tip(symbol: "star.fill", title: "Win", text: "Every turret you take is a star. Their core is all three."),
+        Tip(symbol: "star.fill", title: "Win", text: "Every tower you take down is a star. Their core is all three."),
     ]
 
     static let credits = Credit.all.map { Tip(symbol: $0.symbol, title: $0.title, text: $0.lines.joined(separator: ", ") + ".") }

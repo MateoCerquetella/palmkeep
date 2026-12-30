@@ -169,6 +169,7 @@ private struct MissionText: View {
                 }
                 .font(Look.font(15))
                 Text(level.challenge.text).font(Look.font(18, .semibold)).foregroundStyle(.white)
+                if let rule = level.challenge.rule { Text(rule).font(Look.font(15)).foregroundStyle(Color.white.opacity(0.86)) }
             }
             if let prize = level.unlocks, !game.progress.unlocked.contains(prize) {
                 VStack(alignment: .leading, spacing: 8) {
