@@ -646,8 +646,10 @@ extension GameController {
                 effects.explosion(at: c.aimPoint, size: 0.017 * c.stats.scale, color: c.team.color)
             }
             if c.isBoss && endTimer == nil {
-                popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 2)
+                popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold,
+                      detail: c.team == .enemy ? "ITS POWER IS YOURS" : nil, life: 2.4)
                 slowMo = (0.8, 0.25)
+                if c.team == .enemy { takePower(from: c.aimPoint) }
             }
         case .building:
             effects.explosion(at: c.aimPoint, size: 0.014, color: c.team.color)
@@ -731,6 +733,20 @@ extension GameController {
             effects.scorch(at: p, radius: 0.06)
             rattle(1)
             play(.bigExplode, at: p)
+        }
+    }
+
+    /// What a boss ran on jumps to your core with its last blast: all the energy and all the flicks you can hold.
+    private func takePower(from p: SIMD3<Float>) {
+        effects.later(Self.bossEnd + 0.1) { [weak self] in
+            guard let self, endTimer == nil else { return }
+            energy = Tuning.maxEnergy
+            flickCharges = maxFlickCharges
+            guard let core = combatants.first(where: { $0.team == .player && $0.role == .core && $0.isAlive }) else { return }
+            effects.bolt(from: p, to: core.aimPoint, color: Palette.cyan)
+            effects.shockwave(at: core.position, radius: 0.09, color: Palette.cyan, life: 0.6)
+            effects.sparks(at: core.aimPoint, color: Palette.cyan, count: 14, speed: 0.2)
+            play(.upgrade, at: core.position)
         }
     }
 

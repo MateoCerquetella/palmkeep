@@ -56,11 +56,14 @@ func bossChecks() {
         // It ends with nothing left over, whatever it was up to.
         ready(boss, in: w)
         w.idle(0.5)
+        g.energy = 1
+        g.flickCharges = 0
         g.kill(boss, by: nil)
         w.step()
         check(boss.windup == nil && boss.telegraph == nil && boss.haul == nil && boss.site == nil && !w.board.children.contains { ["bossMark", "blueprint", "cargo"].contains($0.name) && $0.isEnabled },
               "gone, it leaves nothing behind")
-        w.idle(0.2)
+        w.idle(1.7)
+        check(g.energy > 9.9 && g.flickCharges == g.maxFlickCharges, "its power is yours: your energy and your flicks are full")
         check(g.bossUp == nil && g.musicForPhase.map { SoundBank.Music.battles.contains($0) } ?? false, "and nothing on the scoreboard, and the fight has its music back")
     }
     // The model says where the claw and the torches are, for as long as the clip runs.
