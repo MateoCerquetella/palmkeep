@@ -10,7 +10,13 @@ struct LauncherView: View {
 
     var body: some View {
         Group {
-            if appModel.introDone {
+            if appModel.introDone && appModel.ending {
+                EndingScreen(sound: appModel.game.soundEffectsOn) {
+                    appModel.game.sawEnding()
+                    withAnimation(.easeInOut(duration: 0.6)) { appModel.ending = false }
+                }
+                .transition(.opacity)
+            } else if appModel.introDone {
                 screens.transition(.opacity)
             } else {
                 IntroScreen(sound: appModel.game.soundEffectsOn) { withAnimation(.easeInOut(duration: 0.6)) { appModel.introDone = true } }.transition(.opacity)
@@ -37,6 +43,7 @@ struct LauncherView: View {
             if appModel.cityOn { await City.load() }
         }
         .onChange(of: appModel.introDone) { _, _ in Task { await openCity() } }
+        .onChange(of: appModel.ending) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
         .onChange(of: rainWanted, initial: true) { _, wanted in UISounds.rain(wanted) }
         // Back from a fight (the arena closed): Neon City comes back round the launcher.
@@ -88,9 +95,9 @@ struct LauncherView: View {
         .animation(.easeInOut(duration: 0.22), value: appModel.immersiveState)
     }
 
-    /// The film and the arena have their own.
+    /// The films and the arena have their own.
     private var musicWanted: Bool {
-        appModel.launcherOpen && appModel.introDone && appModel.immersiveState == .closed && appModel.game.musicOn
+        appModel.launcherOpen && appModel.introDone && !appModel.ending && appModel.immersiveState == .closed && appModel.game.musicOn
     }
 
     /// Out on the rooftop it rains. (Behind your walls you don't hear it.)
@@ -105,7 +112,7 @@ struct LauncherView: View {
     private func leave() { Task { await dismissImmersiveSpace() } }
 
     private var cityWanted: Bool {
-        appModel.introDone && appModel.cityOn && !appModel.cityOpen && !appModel.cityOpening && appModel.immersiveState == .closed
+        appModel.introDone && !appModel.ending && appModel.cityOn && !appModel.cityOpen && !appModel.cityOpening && appModel.immersiveState == .closed
     }
 
     /// Neon City round the launcher, if it's on and no fight is open.

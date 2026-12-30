@@ -20,6 +20,8 @@ struct IntroScreen: View {
     /// Where the film's last shot begins, and where the name comes up in it (s): its frames 261 and 306, 24 a second.
     static let palm = 260.0 / 24, name = 305.0 / 24
     private static let seenKey = "introSeen"
+    /// Next time it's the whole film again.
+    static func rewind() { UserDefaults.standard.set(false, forKey: seenKey) }
     #if DEBUG
     /// CI slows it down to photograph it (`-filmPace 0.05`): one picture takes the simulator seconds.
     static let pace = { $0 > 0 ? $0 : 1 }(UserDefaults.standard.double(forKey: "filmPace"))
@@ -31,7 +33,7 @@ struct IntroScreen: View {
         ZStack(alignment: .bottom) {
             Menu.ink
             #if canImport(AVFoundation)
-            if let film = Film.url, !still {
+            if let film = Film.url("intro"), !still {
                 FilmView(url: film, from: UserDefaults.standard.bool(forKey: Self.seenKey) ? Self.palm : 0, sound: sound)
             } else {
                 Picture(name: "key-title").frame(width: Menu.width, height: Menu.height)
@@ -71,7 +73,7 @@ struct IntroScreen: View {
         while !Task.isCancelled && !leaving {
             loaded = Double(Art.loadedCount) / Double(max(Art.names.count, 1))
             if Art.ready { loaded = 1 }
-            let at = Date().timeIntervalSince(start) * Self.pace + (still || !Film.there ? Self.name : seen ? Self.palm : 0)
+            let at = Date().timeIntervalSince(start) * Self.pace + (still || Film.url("intro") == nil ? Self.name : seen ? Self.palm : 0)
             if at > Self.name { title() }
             if at > Self.name + 1.7, loaded >= 1 { return leave() }
             try? await Task.sleep(for: .seconds(0.05))
@@ -91,16 +93,15 @@ struct IntroScreen: View {
     }
 }
 
-private enum Film {
-    static var url: URL? { Bundle.main.url(forResource: "intro", withExtension: "mp4") }
-    static var there: Bool { url != nil }
+enum Film {
+    static func url(_ name: String) -> URL? { Bundle.main.url(forResource: name, withExtension: "mp4") }
 }
 
 #if canImport(AVFoundation)
-/// The film, filling its frame, with no controls on it.
-private struct FilmView: UIViewRepresentable {
+/// A film, filling its frame, with no controls on it.
+struct FilmView: UIViewRepresentable {
     let url: URL
-    let from: Double
+    var from = 0.0
     let sound: Bool
 
     func makeUIView(context: Context) -> Screen {

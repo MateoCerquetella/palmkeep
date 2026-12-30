@@ -511,6 +511,30 @@ func progressChecks() {
           "with too few stars for the next district the menu offers the last open mission, not a shut one (\(p.nextLevel), \(p.starsShort(of: 1)) short)")
     p.stars = Dictionary(uniqueKeysWithValues: Campaign.levels.map { ($0.id, 3) })
     check(p.nextLevel == Campaign.levels.count && p.starsShort(of: 2) == 0, "and with everything won, the last")
+    check(p.campaignWon, "then the campaign is won")
+    p.stars[Campaign.levels.count] = nil
+    check(!p.campaignWon, "and not before the last mission is")
+    // The closing film: when you leave the last fight, won, once.
+    func over(_ level: Int, won: Bool = true, left early: Bool = false) -> Bool {
+        w.setUp(level: level)
+        w.fight()
+        if let core = w.base(won ? .enemy : .player, .core) { g.kill(core, by: nil) }
+        w.idle(early ? 0.5 : 4)
+        return g.endsTheGame
+    }
+    check(!over(Campaign.levels.count - 1), "the mission before the last brings no closing film")
+    check(!over(Campaign.levels.count, won: false), "nor does losing the last")
+    check(over(Campaign.levels.count, left: true), "winning it does, even if you leave before the results are up")
+    check(over(Campaign.levels.count) && g.phase == .results, "or from the results")
+    g.sawEnding()
+    check(!g.endsTheGame, "once")
+    g.resetToPlacement()
+    check(g.progress.campaignWon && !g.endsTheGame, "and your win is saved either way")
+    w.setUp()
+    var saved = Progress()
+    saved.endingSeen = true
+    let kept = (try? JSONEncoder().encode(saved)).flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }
+    check(kept?.endingSeen == true && (try? JSONDecoder().decode(Progress.self, from: Data("{}".utf8)))?.endingSeen == false, "that you've seen it is saved, and an older save still opens")
     p.stars = [1: 3, 2: 3, 3: 1]
     p.stars[4] = 1
     check(p.isOpen(Campaign.level(5)), "with \(Campaign.districtGate[1]) stars it opens")

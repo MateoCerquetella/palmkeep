@@ -329,6 +329,7 @@ struct ResultsView: View {
         guard result.won, !game.lab else { return (title: "TRY AGAIN", act: { game.retry() }) }
         if shut != nil { return (title: "PICK A MISSION", act: quit) }
         if game.levelID < Campaign.levels.count { return (title: "NEXT MISSION", act: { game.playNext() }) }
+        if game.endsTheGame { return (title: "WATCH THE ENDING", act: quit) }
         guard game.progress.gauntletOpen else { return nil }
         return (title: "GAUNTLET", act: { game.startGauntlet() })
     }

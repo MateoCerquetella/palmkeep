@@ -174,7 +174,19 @@ struct SettingsScreen: View {
             Group {
                 switch page {
                 case .howToPlay: TipPage(title: "HOW TO PLAY", tips: Tip.howToPlay) { page = nil }
-                case .credits: TipPage(title: "CREDITS", note: Tip.version, tips: Tip.credits) { page = nil }
+                case .credits:
+                    VStack(alignment: .leading, spacing: 24) {
+                        TipPage(title: "CREDITS", note: Tip.version, tips: Tip.credits) { page = nil }
+                        HStack(spacing: 14) {
+                            Button("Watch the opening") {
+                                IntroScreen.rewind()
+                                appModel.introDone = false
+                            }
+                            // (Not before you've earned it.)
+                            if game.progress.campaignWon { Button("Watch the ending") { appModel.ending = true } }
+                        }
+                        .buttonStyle(MenuButtonStyle())
+                    }
                 case nil: options
                 }
             }
@@ -317,14 +329,7 @@ private struct Tip: Identifiable {
         Tip(symbol: "star.fill", title: "Win", text: "Every turret you take is a star. Their core is all three."),
     ]
 
-    static let credits = [
-        Tip(symbol: "cube.fill", title: "Robots, arenas, pictures", text: "Palmkeep's own, built in Blender."),
-        Tip(symbol: "speaker.wave.2.fill", title: "Sound effects", text: "Palmkeep's own, synthesised from nothing."),
-        Tip(symbol: "textformat", title: "Typefaces", text: "Chakra Petch by Cadson Demak and Orbitron by Matt McInerney, both under the SIL Open Font License."),
-        Tip(symbol: "music.note", title: "Menu music", text: "Electric City and Corrupt Data Stream by Tsorthan Grove."),
-        Tip(symbol: "music.note", title: "Battle music", text: "Electric City by Tsorthan Grove, Neon Hyperdrive by Adiutorium, Open Warfare by Ruskerdax, Net Infiltration by vitalezzz."),
-        Tip(symbol: "music.note", title: "Overtime music", text: "Cyber Runner by Luis Zuno (ansimuz) and The Rush by tebruno99."),
-    ]
+    static let credits = Credit.all.map { Tip(symbol: $0.symbol, title: $0.title, text: $0.lines.joined(separator: ", ") + ".") }
     static var version: String { "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")" }
 }
 

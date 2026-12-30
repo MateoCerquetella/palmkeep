@@ -44,6 +44,8 @@ final class AppModel {
     var launcherOpen = false
     /// The opening film has played (IntroScreen); the launcher shows itself then.
     var introDone = false
+    /// The closing film is on (EndingScreen).
+    var ending = false
     /// The launcher's screen. Leaving a fight brings you back to `.campaign`.
     var launcherTab: LauncherTab = .campaign
     /// The mission you're looking at on the campaign screen, or in; nil is the next one to win.
@@ -60,6 +62,7 @@ final class AppModel {
     }
 
     func teardown() {
+        if game.endsTheGame { ending = true }
         // Back from a fight the menu goes on to your next mission. Never got to one: it stays where you were.
         if game.phase != .placing { mission = nil }
         game.resetToPlacement()

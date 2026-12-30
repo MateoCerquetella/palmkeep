@@ -128,10 +128,10 @@ enum Campaign {
               ai: AIProfile(style: .balanced, income: 1.26, reaction: 1, pushAt: 7), toughness: 1.42,
               unlocks: .hack, brief: "Every trick they have."),
         Level(id: 10, name: "Firewall", district: 2, enemyDeck: [.turret, .crusher, .troopers, .orbital, .emp],
-              ai: AIProfile(style: .turtler, income: 1.3, reaction: 0.9, pushAt: 9), toughness: 1.46,
+              ai: AIProfile(style: .turtler, income: 1.34, reaction: 0.9, pushAt: 9), toughness: 1.5,
               brief: "Break the wall before it breaks you."),
         Level(id: 11, name: "Overclock", district: 2, enemyDeck: [.scrappers, .drones, .crusher, .emp, .gunship, .buzzsaw],
-              ai: AIProfile(style: .rusher, income: 1.42, reaction: 0.85, pushAt: 5), toughness: 1.5,
+              ai: AIProfile(style: .rusher, income: 1.26, reaction: 0.85, pushAt: 5), toughness: 1.42,
               brief: "Everything, faster. Mind their buzzsaw."),
         Level(id: 12, name: "The Overlord", district: 2,
               enemyDeck: [.scrappers, .troopers, .drones, .gunship, .crusher, .orbital, .emp, .turret],
@@ -163,6 +163,8 @@ struct Progress: Codable, Equatable {
     /// Lifetime counters (`Lifetime` raw values) and the feats already paid.
     var counters: [String: Int] = [:]
     var feats: [Feat] = []
+    /// You've seen the closing film.
+    var endingSeen = false
 
     init() {}
 
@@ -183,6 +185,7 @@ struct Progress: Codable, Equatable {
         counters = try c.decodeIfPresent([String: Int].self, forKey: .counters) ?? [:]
         // A feat added later still decodes the rest.
         feats = (try? c.decodeIfPresent([String].self, forKey: .feats))?.compactMap(Feat.init(rawValue:)) ?? []
+        endingSeen = try c.decodeIfPresent(Bool.self, forKey: .endingSeen) ?? false
     }
 
     static let key = "palmkeep.progress.v2"
@@ -215,6 +218,8 @@ struct Progress: Codable, Equatable {
     }
 
     var gauntletOpen: Bool { (stars[Gauntlet.unlockLevel] ?? 0) > 0 }
+    /// The last boss is down.
+    var campaignWon: Bool { (stars[Campaign.levels.count] ?? 0) > 0 }
 
     /// The most rounds cleared on `day`'s Daily Run.
     func dailyBest(on day: String) -> Int { dailyDay == day ? dailyBest : 0 }

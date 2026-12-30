@@ -671,6 +671,17 @@ extension GameController {
         return outcome
     }
 
+    /// The fight you're leaving was the last boss's, you've won it, and you haven't seen the closing film.
+    var endsTheGame: Bool {
+        guard let over = pendingResult ?? result, over.won, over.gauntletRound == nil, over.siegeWaves == nil else { return false }
+        return !lab && levelID == Campaign.levels.count && !progress.endingSeen
+    }
+
+    func sawEnding() {
+        progress.endingSeen = true
+        if GameController.persistsProgress { progress.save() }
+    }
+
     private func showResults() {
         endTimer = nil
         guard let outcome = bankResult() else { return }
