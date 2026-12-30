@@ -343,6 +343,7 @@ extension Demo {
 
     private static func clear(_ game: GameController) {
         for c in game.combatants where c.role == .unit || c.role == .building {
+            if c.isBoss { game.dropTrick(c) }
             c.telegraph?.removeFromParent()
             c.entity.removeFromParent()
             game.setState(c, .dead)

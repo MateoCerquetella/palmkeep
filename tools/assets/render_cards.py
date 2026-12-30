@@ -1751,7 +1751,7 @@ FACES = {"Gunbot": ((0, -2.0, 35.0), 11.6, "idle", 0.0, shut, 0), "Scrapper": ((
          "Hazmat": ((0, -1.0, 36.0), 14.6, "idle", 0.0, stare, 0), "Drone": ((0, 0, 39.6), 14.6, "idle", 0.0, None, 6),
          "ShipEnemy": ((0, -12.0, 3.0), 21.0, None, 0.0, None, 16), "Crusher": ((0, -9.0, 37.0), 17.5, "idle", 0.0, bay, 0),
          "Mech": ((0, -2.0, 49.5), 17.0, "idle", 0.0, None, 0), "Overlord": ((0, -2.0, 41.5), 15.2, "idle", 0.0, bay, 0),
-         "Foreman": ((0, -4.0, 38.5), 18.0, "idle", 0.0, None, 0), "Architect": ((0, -2.0, 56.0), 14.0, "idle", 0.0, None, 0),
+         "Foreman": ((0, -10.0, 37.5), 19.0, "idle", 0.0, None, 0), "Architect": ((0, -2.0, 56.0), 14.0, "idle", 0.0, None, 0),
          "Turret": ((0, -6.0, 17.5), 17.5, None, 0.0, None, 0), "Crawler": ((0, -5.0, 5.0), 10.4, "idle", 0.0, None, 8)}
 
 

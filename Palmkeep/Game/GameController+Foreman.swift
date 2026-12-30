@@ -18,10 +18,11 @@ extension Tuning {
     /// Into its throwing clip, the claw lets go; then it stands there till the clip's over.
     static let clawOpens: Float = 0.4
     static let throwRest: Float = 0.7
-    /// What a throw does to a building, how fast it flies (m/s), and how wide the ring is.
+    /// What a throw does to a building, how fast it flies (m/s), and how wide the ring round the building gets (it starts at over half of
+    /// that, or the building would hide it).
     static let throwDamage: Float = 140
     static let throwSpeed: Float = 0.7
-    static let throwRing: Float = 0.045
+    static let throwRing: Float = 0.062
     /// Cargo comes down to it from this high, in this long.
     static let cargoDrop: Float = 0.25
     static let cargoTime: Float = 0.45
@@ -114,7 +115,7 @@ extension GameController {
         // Whose turn it is to worry: the robot it's after, then the building.
         if haul.isHolding {
             boss.telegraph?.position = haul.target.position.flat
-            growMark(boss, (now - Tuning.clawShuts) / (haul.length - Tuning.clawShuts), to: Tuning.throwRing)
+            growMark(boss, 0.5 + 0.5 * (now - Tuning.clawShuts) / (haul.length - Tuning.clawShuts), to: Tuning.throwRing)
         } else {
             boss.telegraph?.position = (haul.prey?.position ?? shut).flat
             growMark(boss, now / Tuning.clawShuts, to: 0.026)
