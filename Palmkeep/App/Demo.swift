@@ -89,6 +89,8 @@ enum Demo {
         game.posedForCamera = nil
         game.choose(level: level)
         game.placeInFront()
+        // (One that's already down stays where it is: off the last picture's place, back to its own.)
+        game.poseBoard()
         guard let board = game.board else { return }
         // The simulator camera can't look down at a table: tip the board toward it, and its panels back up straight.
         // The simulator has a head pose, so the board landed 0.55 m below eye level and close: lift it to eye level and push it

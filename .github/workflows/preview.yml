@@ -142,7 +142,12 @@ jobs:
               case " $taken " in *" $name "*) touch "$docs/ack-$name"; continue;; esac
               sleep 0.6
               echo "$(date +%T) $name" >> shots/memory.log
-              [ "$STAGE" = soak ] && ps -axmo rss=,comm= | head -8 | awk '{printf "  %d MB %s\n", $1 / 1024, $2}' >> shots/memory.log
+              if [ "$STAGE" = soak ]; then
+                ps -axmo rss=,comm= | head -8 | sed 's|/.*/||' | awk '{printf "  %d MB %s\n", $1 / 1024, $2}' >> shots/memory.log
+                pid=$(pgrep -nx Palmkeep)
+                footprint "$pid" > "shots/$name-footprint.txt" 2>&1 || true
+                heap -s "$pid" 2>/dev/null | head -120 > "shots/$name-heap.txt" || true
+              fi
               xcrun simctl io "$dev" screenshot "shots/$name.png" || true
               taken="$taken $name"
               touch "$docs/ack-$name"
