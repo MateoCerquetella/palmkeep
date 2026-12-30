@@ -518,13 +518,15 @@ final class Effects {
 
     /// The light behind something that flies: one stretch of it, to be laid `streaksPerSecond` times a second. It runs into
     /// the ones before it, and thins out.
-    func streak(at p: SIMD3<Float>, velocity: SIMD3<Float>, color: UIColor, width: Float = 0.02) {
+    func streak(at p: SIMD3<Float>, velocity: SIMD3<Float>, color: UIColor, width: Float = 0.034) {
         let speed = simd_length(velocity)
         guard live.count < budget * 2 / 3, speed > 1e-3 else { return }
-        let length = 2 * speed / Self.streaksPerSecond
-        show(.streak, color, at: p, .along(velocity / speed), from: SIMD2(width, length), to: SIMD2(width / 4, length), life: 0.4)
+        let way = velocity / speed, step = speed / Self.streaksPerSecond
+        // Its middle half a step back, or it would show in front.
+        show(.streak, color, at: p - way * step / 2, .along(way), from: SIMD2(width, 2 * step), to: SIMD2(width / 6, 2 * step), life: 0.4,
+             strength: SIMD2(0.85, 0))
     }
-    static let streaksPerSecond: Float = 30
+    static let streaksPerSecond: Float = 45
 
     /// A glow left where something hot has just been.
     func glow(at p: SIMD3<Float>, color: UIColor) {

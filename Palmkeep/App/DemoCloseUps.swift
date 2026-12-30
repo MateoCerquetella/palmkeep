@@ -109,8 +109,11 @@ extension Demo {
     private static func shells(_ game: GameController) async {
         await stage(.docks, game)
         let mine = send(.mech, .player, at: SIMD3<Float>(-0.03, 0, 0.09), game), theirs = send(.mech, .enemy, at: SIMD3<Float>(0.05, 0, -0.07), game)
-        for c in mine + theirs { c.stats.speed = 0 }
+        for c in mine + theirs { (c.stats.speed, c.stats.range) = (0, 0.25) }
         for _ in 0..<100 where (mine + theirs).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+        // Both at the same moment.
+        await wait(1, game)
+        for c in mine + theirs { c.cooldown = 0 }
         func isHalfway(_ team: Team) -> Bool { game.projectiles.contains { $0.kind == .shell && $0.team == team && (0.35...0.7).contains($0.age / $0.duration) } }
         for _ in 0..<800 where !(isHalfway(.player) && isHalfway(.enemy)) { await wait(0.01, game) }
         await still("c-shells", game, on: SIMD3<Float>(0.01, 0.035, 0.01), away: 0.36, down: 0.3, round: 1.0)
@@ -283,6 +286,13 @@ extension Demo {
         for _ in 0..<100 where robot.state == .airborne && robot.position.x > -Layout.halfWidth - 0.02 { await wait(0.01, game) }
         await still("c-flick", game, on: on, away: 0.52, down: 0.52, round: -0.2)
         lend(to: game)
+        // What that pays, on its way to your bar.
+        let paid = game.stats.ringOuts
+        for _ in 0..<200 where game.stats.ringOuts == paid { await wait(0.01, game) }
+        game.bareForCamera = false
+        await wait(0.3, game)
+        await still("c-reward", game, on: SIMD3<Float>(-0.08, 0.02, 0.24), away: 0.62, down: 0.5, round: 0)
+        game.bareForCamera = true
     }
 
     /// One of theirs on its way into the reactor.

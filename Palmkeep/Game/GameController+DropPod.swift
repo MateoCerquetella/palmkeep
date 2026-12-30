@@ -125,7 +125,7 @@ extension GameController {
             pod.entity.position.y = room.ceilingY * (1 - k * k)
             if beats(Effects.streaksPerSecond, pod.age, dt) {
                 effects.streak(at: pod.entity.position + SIMD3<Float>(0, 0.06, 0), velocity: SIMD3<Float>(0, -2 * k * room.ceilingY / Tuning.podFall, 0),
-                               color: Palette.orange, width: 0.05)
+                               color: Palette.orange, width: 0.08)
             }
             if k >= 1 { land(pod, radius: r) }
             return
