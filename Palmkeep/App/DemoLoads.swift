@@ -7,12 +7,15 @@ extension Demo {
     static func loads(_ game: GameController) async {
         func time(_ name: String, _ work: () -> Void) async {
             _ = Profile.report()
+            game.frameStats = .init()
             let start = Date.now
             work()
             print("PALMKEEP_LOADS \(name): \(Int(Date.now.timeIntervalSince(start) * 1000)) ms: \(Profile.report(top: 14))")
             try? await Task.sleep(for: .seconds(4))
+            print("PALMKEEP_LOADS ... and the 4 s after it: \(game.frameStats.summary); \(Profile.report(top: 6))")
         }
-        game.resetToPlacement()
+        // As it is the first time on a headset: nothing built, but everything in the deck.
+        fillProgress(game)
         for level in Campaign.levels { game.progress.stars[level.id] = 3 }
         game.choose(level: 1)
         await time("the first board, mission 1") { game.placeInFront() }

@@ -30,7 +30,8 @@ extension Demo {
     private static func boss(_ game: GameController) async {
         await stage(.core, game)
         guard let boss = game.spawnBoss(at: SIMD3<Float>(0.09, 0, -0.07)) else { return }
-        let squad = send(.troopers, .player, at: SIMD3<Float>(0.13, 0, 0.055), game) + send(.crusher, .player, at: SIMD3<Float>(0.035, 0, 0.075), game)
+        // (The Crusher beside it: in front it hides it.)
+        let squad = send(.troopers, .player, at: SIMD3<Float>(0.085, 0, 0.06), game) + send(.crusher, .player, at: SIMD3<Float>(0.195, 0, 0.0), game)
         for _ in 0..<100 where ([boss] + squad).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
         await wait(1.2, game)
         game.windUp(boss)
@@ -56,7 +57,8 @@ extension Demo {
         await stage(.docks, game)
         let targets = send(.crusher, .enemy, at: SIMD3<Float>(0.05, 0, 0), game) + send(.troopers, .enemy, at: SIMD3<Float>(-0.07, 0, -0.06), game)
         for c in targets { c.stats.speed = 0 }
-        lean(game, on: SIMD3<Float>(0.01, 0.045, 0.14), away: 0.5, down: 0.42, round: 0.3)
+        let (on, away) = (SIMD3<Float>(0.045, 0.05, 0.12), Float(0.64))
+        lean(game, on: on, away: away, down: 0.42, round: 0.3)
         game.buildSling()
         await wait(0.8, game)
         guard let board = game.board else { return }
@@ -69,7 +71,7 @@ extension Demo {
         await hold(rest, closed: true, for: 0.3)
         for k in 1...8 { await hold(lerp(rest, back, Float(k) / 8), closed: true, for: 0.06) }
         await hold(back, closed: true, for: 0.4)
-        await still("c-slingshot", game, on: SIMD3<Float>(0.01, 0.045, 0.14), away: 0.5, down: 0.42, round: 0.3)
+        await still("c-slingshot", game, on: on, away: away, down: 0.42, round: 0.3)
         lend(to: game)
     }
 

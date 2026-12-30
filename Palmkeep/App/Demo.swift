@@ -41,6 +41,9 @@ enum Demo {
         GameController.autoPlaces = false
         try? await Task.sleep(for: .seconds(3))
         await Art.preload()
+        #if targetEnvironment(simulator)
+        if stage == "loads" { return await loads(game) }
+        #endif
         for name in ArtClips.table.keys.sorted() {
             if let model = Art.instance(name) { _ = Puppet(model, name: name) } else { print("Palmkeep: \(name) missing") }
         }
@@ -54,9 +57,6 @@ enum Demo {
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
         if stage == "closeups" { return await closeUps(game) }
-        #if targetEnvironment(simulator)
-        if stage == "loads" { return await loads(game) }
-        #endif
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
