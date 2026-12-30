@@ -297,8 +297,9 @@ final class GameController {
     @ObservationIgnored var room = Room()
     @ObservationIgnored var roomStats = RoomStats()
     @ObservationIgnored var breach: Breach?
-    /// The results' 3D stars (GameController+Trophy).
+    /// The results' 3D stars (GameController+Trophy), and how many have landed: the panel lights its own as they do.
     @ObservationIgnored var trophy: Trophy?
+    var starsLanded = 0
     @ObservationIgnored var closedBreaches: [ClosedBreach] = []
     @ObservationIgnored var nextBreach = Tuning.firstBreach
     @ObservationIgnored var nest: Nest?

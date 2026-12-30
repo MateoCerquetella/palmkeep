@@ -98,7 +98,11 @@ struct BriefView: View {
             } else if !game.lab {
                 Fact(title: "Bonus") {
                     Text(level.challenge.text)
-                    if let rule = level.challenge.rule { Text(rule).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.86)) }
+                    if let rule = level.challenge.rule {
+                        // (What's left beside a boss mission's faces.)
+                        Text(rule).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.86))
+                            .frame(width: 184, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    }
                     if progress.challenges.contains(level.id) {
                         Label("Done", systemImage: "checkmark").foregroundStyle(Look.gold).font(Look.font(18, .semibold))
                     } else {
@@ -259,7 +263,6 @@ struct ResultsView: View {
     let game: GameController
     let result: BattleResult
     var quit: () -> Void
-    @State private var shownStars = 0
     @State private var rowsIn = false
 
     /// A campaign win: the 3D stars (GameController+Trophy) sit on the panel's top edge.
@@ -274,7 +277,8 @@ struct ResultsView: View {
                     .foregroundStyle(result.won ? Color.white : Look.red)
             }
             if trophy {
-                StarGoals(earned: shownStars)
+                StarGoals(earned: game.starsLanded)
+                    .animation(.spring(duration: 0.4, bounce: 0.35), value: game.starsLanded)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(result.stars) of 3 stars")
             }
@@ -299,7 +303,6 @@ struct ResultsView: View {
         .roomPanel(corner: 34)
         .panelEntrance()
         .onAppear { rowsIn = true }
-        .task { await revealStars() }
     }
 
     private var eyebrow: String {
@@ -415,19 +418,9 @@ struct ResultsView: View {
         if result.elites > 0 { parts.append(result.elites == 1 ? "1 elite" : "\(result.elites) elites") }
         return parts.joined(separator: ", ")
     }
-
-    /// The goals light up in step with the 3D stars landing (their chime plays there).
-    private func revealStars() async {
-        guard trophy else { return }
-        try? await Task.sleep(for: .seconds(Double(GameController.trophyFirst)))
-        for i in 0..<result.stars {
-            if i > 0 { try? await Task.sleep(for: .seconds(Double(GameController.trophyGap))) }
-            withAnimation(.spring(duration: 0.4, bounce: 0.35)) { shownStars = i + 1 }
-        }
-    }
 }
 
-/// The three stars' goals, side by side: each lights gold when its star lands.
+/// The three stars' goals, side by side: each lights gold as its star (GameController+Trophy) lands.
 private struct StarGoals: View {
     let earned: Int
     static let goals = ["Win the battle", "Take both towers", "Destroy their core"]

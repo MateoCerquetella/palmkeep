@@ -9,7 +9,6 @@ struct Trophy {
     let root: Entity
     let earned: Int
     var age: Float = 0
-    var popped = 0
 }
 
 extension GameController {
@@ -19,6 +18,7 @@ extension GameController {
 
     func showTrophy(stars: Int) {
         clearTrophy()
+        starsLanded = 0
         guard let board else { return }
         let root = Entity()
         root.name = "trophy"
@@ -89,8 +89,8 @@ extension GameController {
             slot.position = Self.trophySpot(i) + SIMD3<Float>(0, 0.002 * sin(t.age * 2.2 + Float(i) * 1.3), 0)
             guard i < t.earned, local > 0,
                   let gem = slot.findEntity(named: "trophyGem"), let halo = slot.findEntity(named: "trophyHalo") else { continue }
-            if t.popped <= i {
-                t.popped = i + 1
+            if starsLanded <= i {
+                starsLanded = i + 1
                 play(.star)
                 #if DEBUG
                 print("Palmkeep: star \(i + 1) of \(t.earned) landed")

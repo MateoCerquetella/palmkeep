@@ -284,7 +284,7 @@ func battleChecks() {
         check(g.trophy?.earned == 3 && g.board?.findEntity(named: "trophy") != nil, "the results show three 3D stars")
         w.idle(GameController.trophyFirst + 3 * GameController.trophyGap + 0.5)
         let gems = (0..<3).compactMap { g.trophy?.root.findEntity(named: "trophySlot\($0)")?.findEntity(named: "trophyGem") }
-        check(gems.count == 3 && gems.allSatisfy { abs($0.scale.x - 1) < 0.2 }, "and each star has landed")
+        check(gems.count == 3 && gems.allSatisfy { abs($0.scale.x - 1) < 0.2 } && g.starsLanded == 3, "and each star has landed")
     }
     g.playNext()
     check(g.phase == .ready && g.levelID == 3, "Next goes to level 3")
