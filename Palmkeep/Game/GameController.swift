@@ -402,6 +402,9 @@ final class GameController {
         case .ready, .results: return m.menus[fightsPlayed % m.menus.count]
         // (Decided: the last of it is heard on its own.)
         case .battle where endTimer != nil: return nil
+        // A boss has its own, from the moment it lands. Until then there's only the pod to hear.
+        case .battle where bossUp != nil: return bossUp!.health < Double(Tuning.enrageAt) ? .overdrive : .boss
+        case .battle where pods.contains { $0.boss != nil }: return nil
         case .battle: return overtime ? m.overtimes[fightsPlayed % m.overtimes.count]
                                       : m.battles[fightsPlayed % m.battles.count]
         }

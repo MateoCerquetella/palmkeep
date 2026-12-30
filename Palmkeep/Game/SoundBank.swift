@@ -71,8 +71,12 @@ final class SoundBank {
         case menu = "music_menu", menu2 = "music_menu2"
         case battle = "music_battle", battle2 = "music_battle2", battle3 = "music_battle3", battle4 = "music_battle4"
         case overtime = "music_overtime", overtime2 = "music_overtime2"
+        /// The bosses' own (tools/make_boss_music.py), and what it turns into in Overdrive.
+        case boss = "music_boss", overdrive = "music_boss2"
 
         var gain: Double { self == .menu || self == .menu2 ? -16 : -13 }
+        /// These start on a blow, not from nothing.
+        var cutsIn: Bool { self == .boss || self == .overdrive }
 
         static let menus: [Music] = [.menu, .menu2]
         static let battles: [Music] = [.battle, .battle2, .battle3, .battle4]
@@ -99,8 +103,8 @@ final class SoundBank {
         entity.components.set(AmbientAudioComponent())
         parent.addChild(entity)
         let controller = entity.playAudio(resource)
-        controller.gain = -40
-        controller.fade(to: track.gain, duration: 1.2)
+        controller.gain = track.cutsIn ? track.gain : -40
+        if !track.cutsIn { controller.fade(to: track.gain, duration: 1.2) }
         musicPlayer = (track, entity, controller)
     }
 

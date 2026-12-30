@@ -12,6 +12,9 @@ on:
       runs:
         description: "How often the bots play each level for the balance report"
         default: "1"
+      levels:
+        description: "Only how the bots do on these missions (comma-separated)"
+        default: ""
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -25,6 +28,7 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           RUNS: ${{ inputs.runs || '1' }}
+          LEVELS: ${{ inputs.levels }}
         run: |
           status=0
           tools/headless/build.sh > harness.log 2>&1 || status=$?

@@ -12,7 +12,9 @@ the game. Thank you, all three: the first builds were playable because of you.
 
 ## Music
 
-Every track is [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from
+The bosses' theme, and what it turns into in Overdrive, are Palmkeep's own (`tools/make_boss_music.py`).
+
+Every other track is [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from
 [OpenGameArt](https://opengameart.org). Each fight plays the next battle track; the menu and
 overtime tracks take turns.
 

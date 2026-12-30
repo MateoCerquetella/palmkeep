@@ -112,7 +112,7 @@ final class World {
             if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
                 failures.append("unit outside the board: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) (frame \(frames))")
             }
-            if c.isAlive && c.role == .unit && !c.isFlying && ![.airborne, .falling, .climbing, .latched].contains(c.state) && !c.inRoom
+            if c.isAlive && c.role == .unit && !c.isFlying && ![.airborne, .falling, .climbing, .latched, .gripped].contains(c.state) && !c.inRoom
                 && c.inbound == nil && game.inPit(p) {
                 failures.append("unit standing over a hole: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) in \(game.mapLayout) (frame \(frames))")
             }
@@ -2078,6 +2078,10 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
     // Last Stand's eight waves run longer than a battle's clock.
     while g.phase == .battle && w.time < (siege ? 900 : 400) {
         w.step()
+        if let boss = g.combatants.first(where: { $0.isBoss && $0.isAlive }) {
+            bossTally.seconds += dt
+            bossTally.tricks[ObjectIdentifier(boss.entity)] = boss.tricks
+        }
         think -= dt
         guard think <= 0, g.countdown == nil, g.endTimer == nil, !(g.isJammed(0) && g.isJammed(1)) else { continue }
         switch style {
@@ -2181,6 +2185,31 @@ func handleRoom(_ g: GameController) {
     }
     if g.flickCharges > 0, let breach = g.breach, breach.waves < Tuning.breachWaves - 1 {
         g.sealBreach()
+    }
+}
+
+/// What bosses got done in the fights played so far.
+@MainActor var bossTally = (seconds: Float(0), tricks: [ObjectIdentifier: Int]())
+
+/// LEVELS=4,8 runs only this: how the bots do on those missions, and what their bosses get done.
+@MainActor
+func levelReport(_ ids: [Int], runs: Int) {
+    print("Levels (\(runs) fights per line): won, stars, seconds; for its boss: how often it lands its trick, is stopped, and lasts, a fight")
+    for id in ids {
+        for style in [Style.casual, .skilled] {
+            var (wins, stars, time, stopped) = (0, 0, 0, 0)
+            bossTally = (0, [:])
+            for _ in 0..<runs {
+                let w = World()
+                w.setUp(level: id)
+                let r = play(level: id, style: style, in: w)
+                if r.won { wins += 1 }
+                (stars, time, stopped) = (stars + r.stars, time + r.seconds, stopped + w.game.stats.interrupts)
+            }
+            let n = Float(runs)
+            print(String(format: "  %2d %@: %3.0f%% *%.2f %3.0fs   %.1f landed, %.1f stopped, %.0f s", id, style.rawValue.padding(toLength: 8, withPad: " ", startingAt: 0),
+                         Float(wins) / n * 100, Float(stars) / n, Float(time) / n, Float(bossTally.tricks.values.reduce(0, +)) / n, Float(stopped) / n, bossTally.seconds / n))
+        }
     }
 }
 
@@ -2309,7 +2338,10 @@ func main() {
     if ProcessInfo.processInfo.environment["NO_ART"] != "1" { FakeArt.install() }
     let env = ProcessInfo.processInfo.environment
     let runs = Int(env["RUNS"] ?? "") ?? 4
-    if env["SIEGE_ONLY"] == "1" {
+    let levels = (env["LEVELS"] ?? "").split(separator: ",").compactMap { Int($0) }
+    if !levels.isEmpty {
+        levelReport(levels, runs: runs)
+    } else if env["SIEGE_ONLY"] == "1" {
         siegeReport(runs: runs)
     } else if env["BALANCE_ONLY"] == "1" {
         balanceReport(runs: runs)

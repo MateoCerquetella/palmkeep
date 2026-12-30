@@ -6,11 +6,12 @@
 #   tools/headless/build.sh --typecheck-only   # type-check ALL app code, SwiftUI included
 #   BALANCE_ONLY=1 RUNS=8 tools/headless/build.sh  # just the balance report
 #   ONLY=placement,float tools/headless/build.sh   # just those checks
+#   LEVELS=4,8 RUNS=40 tools/headless/build.sh     # how the bots do on those missions
 #   DOCKER_ARGS="--cpus=4" tools/headless/build.sh  # on part of the machine
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODE="${1:-run}"
-docker run --rm ${DOCKER_ARGS:-} -e BALANCE_ONLY="${BALANCE_ONLY:-0}" -e RUNS="${RUNS:-6}" -e NO_ART="${NO_ART:-0}" -e BATTLE_LOG="${BATTLE_LOG:-0}" -e ONLY="${ONLY:-}" -v "$ROOT":/src -w /src swift:6.1-noble bash -euo pipefail -c '
+docker run --rm ${DOCKER_ARGS:-} -e BALANCE_ONLY="${BALANCE_ONLY:-0}" -e RUNS="${RUNS:-6}" -e NO_ART="${NO_ART:-0}" -e BATTLE_LOG="${BATTLE_LOG:-0}" -e ONLY="${ONLY:-}" -e LEVELS="${LEVELS:-}" -v "$ROOT":/src -w /src swift:6.1-noble bash -euo pipefail -c '
 OUT=/tmp/headless; mkdir -p $OUT/mods; cd /src
 S=tools/headless/Stubs
 FLAGS="-swift-version 5 -O -D DEBUG"

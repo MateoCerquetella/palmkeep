@@ -19,7 +19,7 @@ extension Tuning {
     static let clawOpens: Float = 0.4
     static let throwRest: Float = 0.7
     /// What a throw does to a building, how fast it flies (m/s), and how wide the ring is.
-    static let throwDamage: Float = 170
+    static let throwDamage: Float = 140
     static let throwSpeed: Float = 0.7
     static let throwRing: Float = 0.045
     /// Cargo comes down to it from this high, in this long.

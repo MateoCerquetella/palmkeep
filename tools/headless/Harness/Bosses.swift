@@ -40,10 +40,11 @@ func bossChecks() {
         let w = quietFight(level: 9)
         let g = w.game
         g.dropPod(at: SIMD3(0, 0, -0.2), boss: who)
-        check(g.popups.contains { $0.style == .banner && $0.detail == "LOOK UP" }, "\(who.name): you're told to look up")
-        w.idle(Tuning.podWarning + Tuning.podFall + 0.1)
+        w.idle(0.5)
+        check(g.popups.contains { $0.style == .banner && $0.detail == "LOOK UP" } && g.musicForPhase == nil, "\(who.name): you're told to look up, and the music stops")
+        w.idle(Tuning.podWarning + Tuning.podFall - 0.4)
         let boss = g.combatants.first { $0.isBoss }
-        check(boss?.boss == who && boss?.puppet?.name == who.artName, "it steps out with its own body")
+        check(boss?.boss == who && boss?.puppet?.name == who.artName && g.musicForPhase == .boss, "it steps out with its own body, and music")
         check(g.popups.contains { $0.style == .banner && $0.text == who.name && $0.detail == who.warning }, "and you're told what it does")
         guard let boss else { continue }
         boss.stats.speed = 0
@@ -60,7 +61,7 @@ func bossChecks() {
         check(boss.windup == nil && boss.telegraph == nil && boss.haul == nil && boss.site == nil && !w.board.children.contains { ["bossMark", "blueprint", "cargo"].contains($0.name) && $0.isEnabled },
               "gone, it leaves nothing behind")
         w.idle(0.2)
-        check(g.bossUp == nil, "and nothing on the scoreboard")
+        check(g.bossUp == nil && g.musicForPhase.map { SoundBank.Music.battles.contains($0) } ?? false, "and nothing on the scoreboard, and the fight has its music back")
     }
     // The model says where the claw and the torches are, for as long as the clip runs.
     for (who, clip, labels) in [(Boss.foreman, "grab", ["grab"]), (.foreman, "hoist", ["hoist"]), (.foreman, "hurl", ["hurl"]), (.architect, "weld", ["weldL", "weldR"]), (.architect, "twin", ["twinL", "twinR"])] {
@@ -195,7 +196,7 @@ func foremanChecks() {
     boss.bossClock = 0
     boss.hp = boss.maxHP * 0.45
     w.step()
-    check(boss.enraged && g.popups.contains { $0.detail == Boss.foreman.overdrive }, "at half health it goes into Overdrive")
+    check(boss.enraged && g.popups.contains { $0.detail == Boss.foreman.overdrive } && g.musicForPhase == .overdrive, "at half health it goes into Overdrive, and so does the music")
     ready(boss, in: w)
     check(boss.haul?.cargo != nil && boss.haul?.prey == nil, "and has cargo sent down instead")
     let crate = boss.haul?.cargo
