@@ -15,7 +15,7 @@ extension Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
         let scenes: [(name: String, play: (GameController) async -> Void)] = [
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
-            ("flinch", flinch), ("flick", flick), ("hole", hole), ("gate", gate), ("lastBlow", lastBlow),
+            ("flinch", flinch), ("flick", flick), ("crawlers", crawlers), ("hole", hole), ("gate", gate), ("lastBlow", lastBlow),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -287,6 +287,52 @@ extension Demo {
         await wait(0.3, game)
         await still("c-reward", game, on: SIMD3<Float>(-0.08, 0.02, 0.24), away: 0.62, down: 0.5, round: 0)
         game.bareForCamera = true
+    }
+
+    /// A hand that reached in: crawlers holding on to it, one more in mid-leap, and more on the deck.
+    private static func crawlers(_ game: GameController) async {
+        await stage(.heights, game)
+        game.tracking.injectHandsAuthorized(true)
+        defer {
+            lend(to: game)
+            game.tracking.injectHandsAuthorized(false)
+        }
+        for c in send(.scrappers, .enemy, at: SIMD3<Float>(-0.1, 0, -0.17), game, count: 3) + send(.crusher, .enemy, at: SIMD3<Float>(0.04, 0, -0.2), game) {
+            c.stats.speed = 0
+        }
+        let on = SIMD3<Float>(-0.01, 0.08, 0.08)
+        /// Leans in and puts the hand there, fingers `up` from level and `across` from straight ahead (radians).
+        func reach(away: Float, down: Float, round: Float, up: Float, across: Float) {
+            lean(game, on: on, away: away, down: down, round: round)
+            guard let board = game.board else { return }
+            let turn = board.orientation(relativeTo: game.root) * yawRotation(across) * simd_quatf(angle: up, axis: SIMD3<Float>(1, 0, 0))
+            lend(right: HandPose(bent: SIMD3<Float>(14, 20, 14)).at(board.convert(position: on, to: game.root), \.middleKnuckle, turn: turn), to: game)
+        }
+        let views: [(name: String, away: Float, down: Float, round: Float, up: Float, across: Float)] = [
+            ("c-crawlers", 0.36, 0.55, 0.2, 0.5, 0.75), ("c-crawlers-b", 0.3, 0.75, -0.15, 0.25, 1.0), ("c-crawlers-c", 0.42, 0.45, 0.35, 0.9, 0.35),
+        ]
+        for view in views {
+            reach(away: view.away, down: view.down, round: view.round, up: view.up, across: view.across)
+            let pack = game.sendCrawlers(3), more = game.sendCrawlers(2)
+            for c in pack + more { c.hp = 9999 }
+            // Up over the edge first: until they're on the deck, that's where they're going.
+            for _ in 0..<400 where (pack + more).contains(where: { $0.inbound != nil }) { await wait(0.02, game) }
+            guard pack.count == 3, more.count == 2 else { return }
+            // Two right under it. The third has further to come, and there's no room for the others.
+            for (c, x, z) in [(pack[0], Float(-0.02), Float(0)), (pack[1], 0.02, 0.01), (pack[2], -0.13, -0.05), (more[0], -0.07, -0.02), (more[1], -0.03, -0.09)] {
+                c.position = SIMD3<Float>(on.x + x, 0, on.z + z)
+            }
+            func isFlying(_ c: Combatant) -> Bool {
+                guard let crawler = c.crawler, case .leap = crawler.phase else { return false }
+                return crawler.time > 0.5 * crawler.flight
+            }
+            for _ in 0..<900 where game.clinging(to: 1).count < 2 || !isFlying(pack[2]) { await wait(0.01, game) }
+            print("Palmkeep: \(game.clinging(to: 1).count) on the hand, one flying: \(isFlying(pack[2]))")
+            await still(view.name, game, on: on, away: view.away, down: view.down, round: view.round)
+            for c in pack + more where c.isAlive { game.kill(c, by: nil) }
+            lend(to: game)
+            await wait(1.2, game)
+        }
     }
 
     /// One of theirs on its way into the reactor.
