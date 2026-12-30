@@ -220,8 +220,11 @@ extension Demo {
         game.photoFreeze = true
         game.damage(core, core.hp + 1, from: nil, team: .player)
         pass(0.42, game)
+        // (Clips keep real time, whatever `pass` says: theirs are on the way down, then all the way.)
+        try? await Task.sleep(for: .seconds(0.3))
         await still("c-core", game, on: SIMD3<Float>(0, 0.05, -0.27), away: 0.5, down: 0.3, round: 0.45)
         pass(0.6, game)
+        try? await Task.sleep(for: .seconds(1.2))
         await still("c-dark", game, on: SIMD3<Float>(0.03, 0.02, -0.15), away: 0.42, down: 0.42, round: 0.3)
     }
 

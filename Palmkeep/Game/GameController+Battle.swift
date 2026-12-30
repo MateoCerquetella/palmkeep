@@ -302,6 +302,9 @@ extension GameController {
 
     // MARK: - The battle clock
 
+    /// How fast the fight still runs once it's decided, until the results come up.
+    static let decidedTempo: Float = 0.5
+
     func tickBattle(dt: Float, realDT: Float) {
         updateChallenge()
         if let left = countdown {
@@ -328,7 +331,7 @@ extension GameController {
         }
         if let left = endTimer {
             endTimer = left - realDT
-            updateCombat(dt: dt * 0.5)
+            updateCombat(dt: dt * Self.decidedTempo)
             if left - realDT <= 0 { showResults() }
             return
         }

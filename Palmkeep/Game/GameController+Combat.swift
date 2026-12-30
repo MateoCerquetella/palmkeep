@@ -634,9 +634,9 @@ extension GameController {
                 let spot = p + SIMD3<Float>(0, height, 0)
                 if c.isBoss && !spent {
                     lastBlast(c, at: p)
-                    effects.corpse(c.entity, at: spot, falling: height, for: Self.bossEnd, blast: true)
+                    effects.corpse(c.entity, puppet, at: spot, falling: height, for: Self.bossEnd, blast: true)
                 } else {
-                    effects.corpse(c.entity, at: spot, falling: height, for: puppet.length(of: .die) + (spent ? 60 : 0))
+                    effects.corpse(c.entity, puppet, at: spot, falling: height, for: puppet.length(of: .die) + (spent ? 60 : 0))
                 }
             } else {
                 effects.explosion(at: c.aimPoint, size: 0.017 * c.stats.scale, color: c.team.color)

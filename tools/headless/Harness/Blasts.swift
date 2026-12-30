@@ -84,7 +84,10 @@ func blastChecks() {
         last.step()
         let dead = towers.allSatisfy { !$0.isAlive && $0.entity.isEnabled }
         last.game.damage(mine, mine.hp + 1, from: nil, team: .enemy)
-        last.idle(2)
+        last.idle(1.2)
+        let slow = last.game.slowMo.left > 0 && squad.allSatisfy { !$0.isAlive && abs(clipSpeed($0) - last.game.slowMo.scale) < 1e-3 }
+        last.idle(0.8)
+        check(slow && squad.allSatisfy { clipSpeed($0) == 1 }, "their robots sag in slow motion, like the blast, and drop when it lets go")
         check(last.game.popups.contains { $0.text == "CORE DESTROYED" } && !last.game.popups.contains { $0.text == "VICTORY" }
               && last.game.musicForPhase == nil, "the music stops, and the banner says what fell; the results say you've won")
         let wrecks = last.board.children.filter { $0.name == "wreck" }.count

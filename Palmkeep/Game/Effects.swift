@@ -49,6 +49,8 @@ final class Effects {
         /// The opacity last written, so it's only set again when it visibly changes.
         var opacity: Float = 1
         var picture: Picture?
+        /// A fallen robot's clip.
+        var clip: Puppet?
     }
 
     private var live: [Live] = []
@@ -82,7 +84,8 @@ final class Effects {
 
     var count: Int { live.count }
 
-    func update(dt: Float) {
+    /// `tempo`: how much slower than the clock on the wall `dt` runs.
+    func update(dt: Float, tempo: Float = 1) {
         if !waiting.isEmpty {
             for i in waiting.indices { waiting[i].left -= dt }
             let due = waiting.filter { $0.left <= 0 }
@@ -97,6 +100,7 @@ final class Effects {
         while i >= 0 {
             live[i].age += dt
             let item = live[i]
+            item.clip?.tempo = tempo
             if item.age >= item.life {
                 retire(item)
                 live.remove(at: i)
@@ -287,11 +291,11 @@ final class Effects {
 
     /// A robot that's down: its death plays out where it stood (`length` seconds), it lies there a moment, then fades.
     /// `height` is what it has to fall for that. With `blast` it goes when the clip is over, behind the blast you put there.
-    func corpse(_ body: Entity, at position: SIMD3<Float>, falling height: Float, for length: Float, blast: Bool = false) {
+    func corpse(_ body: Entity, _ clip: Puppet, at position: SIMD3<Float>, falling height: Float, for length: Float, blast: Bool = false) {
         body.components.remove(CollisionComponent.self)
         let life = length + (blast ? 0.08 : 1)
         add(Live(entity: body, life: life, velocity: .zero, gravity: 2 * height / (0.55 * 0.55), scaleFrom: .one, scaleTo: .one,
-                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil), at: position)
+                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil, clip: clip), at: position)
     }
 
     /// Glowing bits that burst out and fall.

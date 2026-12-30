@@ -439,6 +439,7 @@ public final class AnimationResource {
 public final class AnimationPlaybackController {
     public var speed: Float = 1
     public private(set) var isPaused: Bool
+    public var isComplete = false
     public let clip: String
     init(clip: String, paused: Bool) { self.clip = clip; self.isPaused = paused }
     public func pause() { isPaused = true }

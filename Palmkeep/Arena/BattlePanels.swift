@@ -247,7 +247,7 @@ struct ResultsView: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            VStack(spacing: 2) {
+            VStack(spacing: 10) {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Color.white.opacity(0.7))
                 Text(result.won ? "VICTORY" : "DEFEAT")
                     .font(Look.logo(66))
@@ -274,7 +274,7 @@ struct ResultsView: View {
             buttons
         }
         .padding(38)
-        .padding(.top, trophy ? 22 : 0)
+        .padding(.top, trophy ? 14 : 0)
         .frame(width: 700)
         .roomPanel(corner: 34)
         .panelEntrance()

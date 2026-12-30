@@ -231,6 +231,11 @@ final class Puppet {
     /// Time left on a one-shot clip. State clips wait for it, except the ones that must cut in.
     private(set) var busy: Float = 0
     private var paused = false
+    /// The clip's own speed, and how fast the world it's in runs: slow motion slows the robots down with everything else.
+    private var speed: Float = 1
+    var tempo: Float = 1 {
+        didSet { if tempo != oldValue { setSpeed(speed) } }
+    }
     /// The walk's ground speed at 1x (m/s at export size), when the importer measured one.
     let gait: Float?
 
@@ -276,7 +281,7 @@ final class Puppet {
     func loop(_ clip: Clip, speed: Float = 1, cutIn: Bool = false) {
         if busy > 0 && !cutIn { return }
         if current == clip {
-            controller?.speed = speed
+            if speed != self.speed { setSpeed(speed) }
             return
         }
         start(clip, speed: speed, blend: 0.18)
@@ -296,8 +301,14 @@ final class Puppet {
 
     /// Changes the pace of the clip that's playing, and how long it still holds up the next one.
     func pace(_ speed: Float, busy left: Float) {
-        controller?.speed = speed
+        setSpeed(speed)
         busy = left
+    }
+
+    private func setSpeed(_ new: Float) {
+        speed = new
+        // (One that's run out holds its last frame: leave it be.)
+        if let controller, !controller.isComplete { controller.speed = speed * tempo }
     }
 
     private func start(_ clip: Clip, speed: Float, blend: TimeInterval) {
@@ -305,7 +316,8 @@ final class Puppet {
         busy = 0
         current = clip
         let playing = target.playAnimation(built.resource, transitionDuration: blend, startsPaused: paused)
-        playing.speed = speed
+        playing.speed = speed * tempo
+        self.speed = speed
         controller = playing
     }
 

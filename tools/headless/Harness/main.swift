@@ -315,11 +315,13 @@ func overtimeChecks() {
     l.game.ai.enabled = false
     l.fight()
     for c in l.game.combatants where c.team == .player && c.isBaseBuilding && c.role != .core { c.hp *= 0.5 }
+    l.idle(0.2)
+    check(l.game.healthBars.count == 6 && l.game.healthBars.enumerated().allSatisfy { $1.holder.isEnabled == ($0 == 0 || $0 == 2) },
+          "only what's hurt has a health bar")
     if let core = l.base(.player, .core) { l.game.damage(core, core.hp + 1, from: nil, team: .enemy) }
     l.idle(3)
     check(l.game.result?.won == false && l.game.phase == .results, "losing your core loses")
-    check(l.game.healthBars.count == 6 && l.game.healthBars.enumerated().allSatisfy { $1.holder.isEnabled == ($0 == 0 || $0 == 2) },
-          "only what's hurt has a health bar, and a fallen core's goes")
+    check(!l.game.healthBars.contains { $0.holder.isEnabled }, "and there's no bar left over a base that's gone")
     check(l.game.progress.stars[2] == nil, "a loss keeps no stars")
     check(l.game.trophy == nil, "a loss shows no stars")
 }
@@ -2562,7 +2564,10 @@ func feelChecks() {
     w.idle(0.3)
     g.flickCharges = 2
     g.tapFlick(robot)
-    check(g.slowMo.left > 0 && g.slowMo.scale < 0.1, "a flick holds the moment of contact for a beat")
+    w.step()
+    check(g.slowMo.left > 0 && g.slowMo.scale < 0.1 && clipSpeed(robot) < 0.1, "a flick holds the moment of contact for a beat, robots and all")
+    w.idle(0.1)
+    check(g.slowMo.left <= 0 && clipSpeed(robot) > 1, "and lets go")
     var landed = false
     for _ in 0..<Int(2 / dt) {
         w.step()
@@ -2648,6 +2653,13 @@ func landingChecks() {
 }
 
 /// A quiet board for checking one thing: no AI, both bases switched off.
+/// How fast the clip that's on a robot plays.
+@MainActor
+func clipSpeed(_ c: Combatant) -> Float {
+    func find(_ e: Entity) -> AnimationPlaybackController? { e.headlessPlaying ?? e.children.lazy.compactMap(find).first }
+    return find(c.visual)?.speed ?? 0
+}
+
 @MainActor
 func quietFight(level: Int) -> World {
     let w = World()

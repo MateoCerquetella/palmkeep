@@ -465,14 +465,17 @@ final class GameController {
         poseCrawlers(dt: realDT)
         if paused || photoFreeze { return }
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
-        var dt = realDT
+        var tempo: Float = 1
         if slowMo.left > 0 {
             slowMo.left -= realDT
-            dt *= slowMo.scale
+            tempo = slowMo.scale
         }
+        let dt = realDT * tempo
+        for c in combatants { c.puppet?.tempo = tempo * (endTimer == nil ? 1 : Self.decidedTempo) }
+        breach?.marchers.forEach { $0.puppet?.tempo = tempo }
         Profile.measure("effects") {
             effects.eye = local(viewer().eye)
-            effects.update(dt: dt)
+            effects.update(dt: dt, tempo: tempo)
         }
         Profile.measure("depths") { depths?.tick(dt: dt, eye: effects.eye) }
         if phase == .battle {
