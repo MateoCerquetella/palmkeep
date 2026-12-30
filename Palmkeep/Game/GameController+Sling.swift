@@ -83,6 +83,8 @@ final class Sling {
     let root = Entity()
     let pouch: Entity
     let bands: [ModelEntity]
+    /// The light round each band.
+    let rays = [Ray(), Ray()]
     /// The path, the ring where it comes down, and the brackets round what it's going for.
     let dots: [ModelEntity]
     let ring: Entity
@@ -124,14 +126,14 @@ final class Sling {
         pouch = Models.slingPouch()
         root.addChild(pouch)
         bands = (0..<2).map { _ in ModelEntity(mesh: Models.box(1, 1, 1), materials: [Models.glow(Palette.cyan)]) }
-        dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0024), materials: [Models.glow(Palette.gold)]) }
+        dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0014), materials: [Models.glow(.white)]) }
         ring = Models.ring(Palette.gold, fill: 0.5)
         ring.name = "slingRing"
         reticle = Models.slingReticle()
         bots = (0..<Tuning.shockbots).map { i in
             i == 0 ? Shockbot(place: .pouch, at: Layout.slingRest) : Shockbot(place: .cup(i - 1), at: Layout.slingCup(i - 1))
         }
-        (bands + dots).forEach { root.addChild($0) }
+        (bands + rays.map(\.entity) + dots).forEach { root.addChild($0) }
         ([ring, reticle] + bots.map(\.entity)).forEach { root.addChild($0) }
         (dots + [ring, reticle]).forEach { $0.isEnabled = false }
     }
@@ -568,8 +570,9 @@ extension GameController {
             band.position = (a + b) / 2
             band.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / max(length, 1e-5))
             // Stretched, it gets thinner.
-            let thick = 0.0024 * min(1, 0.02 / max(length, 0.02) + 0.55)
+            let thick = 0.0015 * min(1, 0.02 / max(length, 0.02) + 0.55)
             band.scale = SIMD3<Float>(thick, thick, length)
+            sling.rays[side < 0 ? 0 : 1].draw(from: a, to: b, width: 0.016, eye: effects.eye)
         }
         let watched = sling.watched ?? effects.eye
         for bot in sling.bots {
@@ -593,7 +596,14 @@ extension GameController {
         sling.look = look
         let color = ["empty": Palette.smoke, "full": Palette.magenta, "aim": Palette.gold][look] ?? Palette.cyan
         for band in sling.bands { band.model?.materials = [Models.glow(color)] }
-        for dot in sling.dots { dot.model?.materials = [Models.glow(look == "full" ? Palette.magenta : Palette.gold)] }
+        for ray in sling.rays {
+            ray.entity.isEnabled = look != "empty"
+            ray.paint(color, strength: look == "ready" ? 0.6 : 1)
+        }
+        for dot in sling.dots {
+            dot.children.first?.removeFromParent()
+            dot.addChild(Models.facing(.glow, color, across: 0.011))
+        }
     }
 
     /// As charged as it gets: it trembles in your fingers, and sparks jump off it.
@@ -706,7 +716,7 @@ extension Models {
 
     /// Four corners of a square, facing +z.
     private static let reticleMesh: MeshResource = {
-        let arm: Float = 0.45, thick: Float = 0.11
+        let arm: Float = 0.45, thick: Float = 0.07
         var positions: [SIMD3<Float>] = []
         var indices: [UInt32] = []
         func bar(_ a: SIMD2<Float>, _ b: SIMD2<Float>) {

@@ -65,9 +65,8 @@ final class Ghost {
         guard valid != self.valid || !painted else { return }
         self.valid = valid
         painted = true
-        let color = !valid ? Palette.red : kind.role == .spell ? Palette.orange : Palette.cyan
-        for robot in robots { Models.paint(robot, Models.glow(color, opacity: 0.42)) }
-        guard kind.role == .spell else { return }
+        let color = valid ? Palette.cyan : Palette.red
+        for robot in robots { Models.paint(robot, Models.hologram(color)) }
         ring?.removeFromParent()
         let made = Models.ring(color, fill: valid ? 0.6 : 0.3)
         root.addChild(made)
@@ -147,10 +146,7 @@ extension GameController {
             slot.pop = min(1, slot.pop + dt * 4)
             if let carried = slot.carried {
                 slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
-                // Flat over the board. Off your arm it's at eye height, where a flat card is just an edge: it faces you until it's down there.
-                let high = slot.offArm ? min(max((carried.y * boardScale - 0.08) / 0.12, 0), 1) : 0
-                let turn = simd_slerp(simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0)), cardFacing(from: carried, eye: local(viewer().eye)), high)
-                slot.root.orientation = simd_slerp(slot.root.orientation, turn, min(1, dt * 12))
+                slot.root.orientation = simd_slerp(slot.root.orientation, cardFacing(from: carried, eye: local(viewer().eye)), min(1, dt * 12))
                 // Over the board it's the robots that count: the card shrinks out of their way. (On your arm its size is its own, not the board's.)
                 let size = (isOut(slot, at: carried) ? 0.5 : 0.85) * (slot.offArm ? Tuning.armCardScale / max(boardScale, 0.01) : 1)
                 slot.root.scale += (SIMD3<Float>(repeating: size) - slot.root.scale) * min(1, dt * 12)
@@ -256,7 +252,7 @@ extension GameController {
         let z = team == .player ? p.z : -p.z
         var ok = z >= Layout.deployFront && z <= Layout.deployBack
         if !ok && team == .player && z >= Layout.pushFront && z < Layout.deployFront {
-            for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= 0.06 { ok = true }
+            for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= Layout.pushWidth / 2 { ok = true }
         }
         guard ok else { return false }
         return kind.role != .building || !shutsTheWay(p) && !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
@@ -304,10 +300,11 @@ extension GameController {
 
     // MARK: - Markers
 
-    private func showZones(_ on: Bool) {
+    func showZones(_ on: Bool) {
         board?.findEntity(named: "deployZone")?.isEnabled = on
         for lane in [0, 2] {
             board?.findEntity(named: "pushZone\(lane)")?.isEnabled = on && isPushOpen(lane: lane)
+            board?.findEntity(named: "frontLine\(lane)")?.isEnabled = !isPushOpen(lane: lane)
         }
     }
 
@@ -327,13 +324,16 @@ extension GameController {
         for (k, robot) in ghost.robots.enumerated() {
             robot.position = landing(kind.stats, k, of: ghost.robots.count, at: p) - p.flat
         }
-        guard kind.role == .spell, let ring = ghost.ring else { return }
-        let radius = kind.spell.radius * (1 + sin(Float(clock) * 8) * 0.04)
+        guard let ring = ghost.ring else { return }
+        let squad = ghost.robots.count
+        // A spell's reach, or the ground its robots take.
+        let radius = kind.role == .spell ? kind.spell.radius * (1 + sin(Float(clock) * 8) * 0.04)
+            : kind.stats.radius + 0.01 + (squad > 1 ? 0.008 + 0.004 * Float(squad) : 0)
         ring.position.y = 0.0015
         ring.scale = SIMD3<Float>(radius, 1, radius)
         guard kind == .buzzsaw else { return }
         if ghost.path == nil {
-            ghost.path = Models.add(ghost.root, Models.box(1, 0.0006, 1), Models.glow(Palette.orange, opacity: 0.22), at: .zero)
+            ghost.path = Models.add(ghost.root, Models.box(1, 0.0006, 1), Models.glow(Palette.cyan, opacity: 0.22), at: .zero)
         }
         // As far as it rolls, or to the far edge.
         let reach = max(0.001, min(Tuning.sawRange * (modded ? Tuning.serratedRange : 1), p.z + Layout.halfDepth))

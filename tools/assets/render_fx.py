@@ -8,8 +8,12 @@
   fx_flash.jpg                             2 x 2 muzzle flashes, fx_glow.jpg a soft light (both light on black)
   fx_beam.jpg                              a shaft of light standing on the deck (light on black)
   fx_streak.jpg                            a stretch of the light behind something that flies (light on black)
+  fx_line.jpg                              light all along something thin and straight (light on black)
+  fx_mark.jpg                              a target drawn on the deck in light (light on black)
   fx_bubble.jpg, fx_vortex.jpg             an energy shield, and the storm round a hole in your wall (light on black)
   fx_ring.png, fx_scorch.png               dust racing outward and a burn mark, seen from above (how solid they are)
+  fx_shade.png                             the dark round the foot of a building (how solid it is)
+  fx_stand_color.jpg / fx_stand_alpha.png  the dark under a robot's feet, in a ring of light: colour (white, to be tinted) and how solid
 
 ONLY=blast,ring makes a few of them. DRAFT=1 renders every fourth frame of a coarse simulation, for a look at it.
 Every picture with frames also gets a sheet on dark steel in <out>/look.
@@ -192,6 +196,28 @@ def streak():
     save("fx_streak.jpg", (light * (1 - smooth(0.7, 1, np.abs(x))) * (0.5 + 0.5 * np.cos(math.pi * y))) ** (1 / 2.2))
 
 
+def line():
+    x = np.linspace(-1, 1, 64)[None, :]
+    light = 0.8 * np.exp(-(x / 0.11) ** 2) + 0.24 * np.exp(-(x / 0.42) ** 2)
+    save("fx_line.jpg", np.repeat((light * (1 - smooth(0.7, 1, np.abs(x)))) ** (1 / 2.2), 16, 0))
+
+
+def mark():
+    # A fine circle with four heavier arcs on it, a tick at each quarter and a dashed circle inside. Its crest is at nine tenths, like the dust's.
+    size = 1024
+    r, a = polar(size)
+    soft = 2.5 / size
+    band = lambda low, high: smooth(low - soft, low + soft, r) * (1 - smooth(high - soft, high + soft, r))
+    # Degrees from the nearest corner: 45 on the axes.
+    off = np.abs(((a - math.pi / 4) / (math.pi / 2) + 0.5) % 1 - 0.5) * 90
+    drawn = band(0.893, 0.907)
+    drawn = np.maximum(drawn, band(0.893, 0.945) * (1 - smooth(15, 15.4, off)))
+    drawn = np.maximum(drawn, band(0.81, 0.893) * smooth(44.2, 44.5, off))
+    drawn = np.maximum(drawn, 0.55 * band(0.786, 0.794) * ((a * 30 / math.pi) % 1 < 0.5))
+    glow = 0.34 * np.exp(-((r - 0.905) / 0.04) ** 2) + 0.14 * np.exp(-((r - 0.9) / 0.13) ** 2)
+    save("fx_mark.jpg", np.clip(drawn + glow, 0, 1) * (1 - smooth(0.96, 1, r)))
+
+
 def flash():
     cells = []
     for v in range(4):
@@ -310,6 +336,21 @@ def scorch():
     rays = around(rng.uniform(0, 1, 60), a) ** 3 * (1 - smooth(0.35, 0.95, r)) * smooth(0.2, 0.5, r)
     grain = 0.72 + 0.28 * fbm(size, 40, 95, 3)
     save("fx_scorch.png", np.clip((0.9 * burn + 0.45 * rays) * grain, 0, 1) * (1 - smooth(0.92, 1, r)))
+
+
+def shade():
+    # The foot itself ends at 0.72 of it.
+    r, _ = polar(256)
+    save("fx_shade.png", 0.85 * (1 - smooth(0.62, 1, r)))
+
+
+def stand():
+    r, _ = polar(256)
+    dark = 0.85 * (1 - smooth(0.24, 0.66, r))
+    light = 0.08 * smooth(0.3, 0.6, r) * np.clip((1 - r) / 0.4, 0, 1) ** 1.6
+    solid = 1 - (1 - dark) * (1 - light)
+    save("fx_stand_color.jpg", (light / np.maximum(solid, 1e-4)) ** (1 / 2.2) * (r < 1))
+    save("fx_stand_alpha.png", solid)
 
 
 # ---------------------------------------------------------------- simulated
@@ -517,7 +558,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, streak=streak, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

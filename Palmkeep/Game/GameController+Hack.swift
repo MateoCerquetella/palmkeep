@@ -50,8 +50,8 @@ extension GameController {
         light(c, home: home)
     }
 
-    /// The light a robot stands in: softly its side's colour. Strong and gold, it's an elite of theirs or one of yours with
-    /// its mod; magenta, it's hacked.
+    /// What a robot stands in: the dark under it, and softly its side's colour. Strong and gold, it's an elite of theirs or one of
+    /// yours with its mod; magenta, it's hacked.
     func light(_ c: Combatant, home: Bool = false) {
         let side = home ? c.hackedFrom ?? c.team : c.team
         var look = (name: "side", color: side.color)
@@ -60,8 +60,8 @@ extension GameController {
         } else if c.modded || c.elite && side == .enemy {
             look = (c.modded ? "mod" : "elite", Palette.gold)
         }
-        let plain = look.name == "side"
-        let glow = Models.pool(look.color, radius: c.stats.radius * 2 + (plain ? 0.004 : 0.008), strength: plain ? 0.5 : 1)
+        let glow = Models.stand(look.color, radius: c.stats.radius * 2 + 0.004)
+        if look.name != "side" { glow.addChild(Models.pool(look.color, radius: c.stats.radius * 2 + 0.008, strength: 1)) }
         glow.name = look.name
         c.underglow?.removeFromParent()
         c.entity.addChild(glow)

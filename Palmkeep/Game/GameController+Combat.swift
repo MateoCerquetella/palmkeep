@@ -37,6 +37,7 @@ extension GameController {
             c.cardLevel = cardLevel
             c.modded = modded
             if modded { made.root.addChild(Models.pool(Palette.gold, radius: stats.radius * 2 + 0.008)) }
+            made.root.addChild(Models.shade(0.05, 0.05))
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
             c.position = landing(stats, 0, of: 1, at: p)
             c.head?.orientation = yawRotation(team == .player ? .pi : 0)
@@ -179,11 +180,7 @@ extension GameController {
                 c.tickVisual(dt: dt)
                 // (A boss's is on the scoreboard.)
                 c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched && !c.isBoss, dt: dt)
-                if let glow = c.underglow {
-                    // It falls on the deck: not on a robot in the air, nor into a hole.
-                    let on = c.state != .airborne && c.state != .falling && c.state != .gripped && !(c.isFlying && inPit(c.position))
-                    if glow.isEnabled != on { glow.isEnabled = on }
-                }
+                if let glow = c.underglow { lay(glow, under: c) }
             }
         }
         separate()
@@ -191,6 +188,19 @@ extension GameController {
             if c.state == .dead && c.role == .unit { return true }
             return false
         }
+    }
+
+    /// What a robot stands in stays on the deck when it goes up, smaller the higher it is: you see where it will come down. There's
+    /// none over a hole, off the board, or on a robot that's climbing.
+    private func lay(_ glow: Entity, under c: Combatant) {
+        let height = c.inRoom ? 0 : max(c.position.y, 0)
+        let aloft = c.isFlying || height > 0.001
+        let on = c.state != .falling && c.state != .climbing && c.state != .latched
+            && !(aloft && (inPit(c.position) || !Layout.inBounds(c.position)))
+        if glow.isEnabled != on { glow.isEnabled = on }
+        guard on, glow.position.y != -height else { return }
+        glow.position.y = -height
+        glow.scale = SIMD3<Float>(repeating: 1 / (1 + 6 * height))
     }
 
     func setState(_ c: Combatant, _ state: Combatant.State) {
@@ -782,7 +792,7 @@ extension GameController {
         let spell = card.spell
         switch card {
         case .orbital:
-            effects.orbitalWarning(at: p, radius: spell.radius, delay: 0.75)
+            effects.orbitalWarning(at: p, radius: spell.radius, delay: 0.75, color: team.color)
             pendingSpells.append((card, team, p, 0.75, cardLevel, false))
             play(.orbitalCharge, at: p)
         case .emp, .hack:
@@ -816,10 +826,10 @@ extension GameController {
                 boost *= Tuning.aftershockShare
             } else if modded {
                 // Aftershock: a second beam on the same spot.
-                effects.orbitalWarning(at: p, radius: spell.radius, delay: Tuning.aftershockDelay)
+                effects.orbitalWarning(at: p, radius: spell.radius, delay: Tuning.aftershockDelay, color: team.color)
                 pendingSpells.append((card, team, p, Tuning.aftershockDelay, cardLevel, true))
             }
-            effects.orbitalHit(at: p, radius: spell.radius)
+            effects.orbitalHit(at: p, radius: spell.radius, color: team.color)
             rattle(0.7)
             play(.orbitalBoom, at: p)
             for other in combatants where other.team != team && other.isTargetable {
@@ -843,7 +853,7 @@ extension GameController {
                 spell.radius *= Tuning.overloadRadius
                 spell.stun += Tuning.overloadStun
             }
-            effects.empBurst(at: p, radius: spell.radius)
+            effects.empBurst(at: p, radius: spell.radius, color: team.color)
             play(.zap, at: p)
             for other in combatants where other.team != team && other.isTargetable {
                 let d = simd_distance(SIMD2(p.x, p.z), other.flat) - other.stats.radius

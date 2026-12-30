@@ -18,7 +18,6 @@ extension Demo {
             ("flinch", flinch), ("flick", flick), ("crawlers", crawlers), ("hole", hole), ("gate", gate), ("lastBlow", lastBlow),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
-        if stage == "closeups-shadows" { await shadows(game) }
         if stage == "closeups-armour" { await armour(game) }
         print("PALMKEEP_SHOT done")
     }
@@ -384,50 +383,6 @@ extension Demo {
                 await still("a-\(arena.rawValue)-\(shade)-near", game, on: SIMD3<Float>(0.03, 0.03, -0.08), away: 0.42, down: 0.36, round: 0.4)
             }
             game.photoFreeze = false
-        }
-    }
-
-    /// What keeps the robots' shadows off a deck with a hole in it: the same spot with one thing changed at a time.
-    private static func shadows(_ game: GameController) async {
-        func every(_ entity: Entity, _ change: (Entity) -> Void) {
-            change(entity)
-            for child in entity.children { every(child, change) }
-        }
-        for arena in [MapLayout.docks, .core, .heights] {
-            await stage(arena, game)
-            let p = SIMD3<Float>(0.1, 0, 0.09), squad = send(.mech, .player, at: p, game)
-            for c in squad { c.stats.speed = 0 }
-            for _ in 0..<100 where squad.contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
-            await wait(1, game)
-            func look(_ name: String) async { await still("s-\(arena.rawValue)-\(name)", game, on: p, away: 0.3, down: 0.6, round: 0.6) }
-            await look("0")
-            guard let depths = game.depths else { continue }
-            var lamps: [Entity] = [], models: [Entity] = []
-            every(depths.world) {
-                if $0.components.has(PointLightComponent.self) { lamps.append($0) }
-                if $0.components.has(ModelComponent.self) { models.append($0) }
-            }
-            print("Palmkeep: \(lamps.count) lamps and \(models.count) models down there")
-            for lamp in lamps { lamp.isEnabled = false }
-            await look("1-no-lamp")
-            for lamp in lamps { lamp.isEnabled = true }
-            for model in models { model.components.set(GroundingShadowComponent(castsShadow: false, receivesShadow: false)) }
-            await look("2-world-opts-out")
-            for model in models { model.components.remove(GroundingShadowComponent.self) }
-            for child in depths.world.children { child.isEnabled = false }
-            await look("3-world-empty")
-            for child in depths.world.children { child.isEnabled = true }
-            let hole = depths.root.findEntity(named: "hole")
-            hole?.isEnabled = false
-            await look("4-no-hole")
-            depths.root.isEnabled = false
-            await look("5-nothing")
-            hole?.isEnabled = true
-            depths.root.isEnabled = true
-            if let slab = game.board?.findEntity(named: "slab") {
-                every(slab) { if $0.components.has(ModelComponent.self) { $0.components.set(GroundingShadowComponent(castsShadow: true, receivesShadow: true)) } }
-            }
-            await look("6-deck-casts")
         }
     }
 

@@ -18,10 +18,16 @@ enum Sprite: String, CaseIterable {
     /// A shaft of light standing on the deck, and a stretch of the light behind something that flies: pieces laid half a
     /// length apart add up to one even line.
     case beam, streak
+    /// Light all along something thin and straight.
+    case line
+    /// A target drawn on the deck.
+    case mark
     /// An energy shield, the same from everywhere, and the storm round a hole in your wall.
     case bubble, vortex
     /// Dust racing outward, and a burn mark: both seen from above.
     case ring, scorch
+    /// The dark round the foot of a building, and the dark under a robot in a ring of light.
+    case shade, stand
 
     /// Frames across its sheet, and down.
     var across: Int {
@@ -29,14 +35,37 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .streak, .bubble, .vortex, .ring, .scorch: return 1
+        case .glow, .beam, .streak, .line, .mark, .bubble, .vortex, .ring, .scorch, .shade, .stand: return 1
         }
     }
     var frames: Int { across * across }
     /// Its frames are a film, not a choice of pictures.
     var plays: Bool { self == .blast || self == .smoke }
-    /// Light is added to what's behind it. The others are laid over it.
-    var isLight: Bool { self != .blast && self != .smoke && self != .ring && self != .scorch }
+    /// Light is added to what's behind it. The others are laid over it, some with a picture for their colour too.
+    var isLight: Bool { ![.blast, .smoke, .ring, .scorch, .shade, .stand].contains(self) }
+    var hasColor: Bool { plays || self == .stand }
+}
+
+/// The glow round something thin and straight that stays: a band under tension.
+@MainActor
+final class Ray {
+    let entity = ModelEntity(mesh: Sprites.card(.line, frame: 0), materials: [Models.glow(.white)])
+
+    func paint(_ color: UIColor, strength: Float) {
+        guard let light = Sprites.material(.line, tint: color, step: Sprites.step(strength)) else { return }
+        entity.model?.materials = [light]
+    }
+
+    /// From `a` to `b`, turned about itself to face `eye`.
+    func draw(from a: SIMD3<Float>, to b: SIMD3<Float>, width: Float, eye: SIMD3<Float>) {
+        let length = max(simd_distance(a, b), 1e-5), way = (b - a) / length
+        entity.position = (a + b) / 2
+        entity.scale = SIMD3<Float>(width, length, 1)
+        let across = simd_cross(way, eye - entity.position)
+        guard simd_length(across) > 1e-5 else { return }
+        let x = simd_normalize(across)
+        entity.orientation = basisRotation(x: x, y: way, z: simd_cross(x, way))
+    }
 }
 
 @MainActor
@@ -82,8 +111,8 @@ enum Sprites {
                 base.color = .init(tint: .white, texture: .init(color))
                 base.blending = .transparent(opacity: 1.0)
             } else {
-                let color = sprite.plays ? await picture("fx_\(sprite.rawValue)_color.jpg", .color) : nil
-                guard let opacity = await picture(sprite.plays ? "fx_\(sprite.rawValue)_alpha.png" : "fx_\(sprite.rawValue).png", .raw) else { continue }
+                let color = sprite.hasColor ? await picture("fx_\(sprite.rawValue)_color.jpg", .color) : nil
+                guard let opacity = await picture(sprite.hasColor ? "fx_\(sprite.rawValue)_alpha.png" : "fx_\(sprite.rawValue).png", .raw) else { continue }
                 count += color == nil ? 1 : 2
                 opacities[sprite] = opacity
                 base = UnlitMaterial(applyPostProcessToneMap: false)

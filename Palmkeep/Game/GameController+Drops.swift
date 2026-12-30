@@ -68,6 +68,7 @@ extension GameController {
             crate.entity.position = crate.spot + SIMD3<Float>(0, 0.25 * (1 - k * k), 0)
             if k >= 1 {
                 crate.landed = true
+                crate.entity.addChild(Models.shade(0.048, 0.034))
                 effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: 0.05, color: Palette.gold)
                 effects.puff(at: crate.spot, color: Palette.smoke, count: 6, size: 0.004, speed: 0.06)
                 play(.thud, at: crate.spot)

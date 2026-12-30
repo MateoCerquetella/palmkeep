@@ -94,9 +94,12 @@ extension GameController {
             setState(prey, .gripped)
             prey.target = nil
             prey.knock = .zero
-            effects.bolt(from: boss.point("grab", at: now) ?? boss.aimPoint, to: prey.aimPoint, color: Palette.red)
             play(.zap, at: prey.position)
             boss.haul = haul
+        }
+        // Lightning between the claw and what it's pulling in, for as long as it pulls.
+        if let prey = haul.prey, now >= Tuning.magnetOn, now < Tuning.clawShuts, beats(18, now, dt), let claw = boss.point("grab", at: now) {
+            effects.bolt(from: claw, to: prey.aimPoint, color: boss.team.color, strikes: 1)
         }
         if passes(Tuning.clawShuts) {
             mark(boss, on: board ?? boss.entity)

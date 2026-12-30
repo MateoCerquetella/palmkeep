@@ -434,9 +434,9 @@ enum Demo {
             (after: k == 0 ? 0 : [0.3, 0.25, 0.2, 0.12][k - 1], act: { fx.explosion(at: SIMD3<Float>(Float(k) * 0.095 - 0.19, 0.02, 0.09), size: 0.022, color: Palette.red) })
         }, then: 0.06)
         await still("fx-powers", [
-            (0, { fx.orbitalWarning(at: SIMD3<Float>(0.13, 0, 0.12), radius: 0.06, delay: 0.75) }),
-            (0.5, { fx.empBurst(at: SIMD3<Float>(-0.12, 0, -0.12), radius: 0.07) }),
-            (0.05, { fx.orbitalHit(at: SIMD3<Float>(0.12, 0, -0.12), radius: 0.06) }),
+            (0, { fx.orbitalWarning(at: SIMD3<Float>(0.13, 0, 0.12), radius: 0.06, delay: 0.75, color: Palette.cyan) }),
+            (0.5, { fx.empBurst(at: SIMD3<Float>(-0.12, 0, -0.12), radius: 0.07, color: Palette.cyan) }),
+            (0.05, { fx.orbitalHit(at: SIMD3<Float>(0.12, 0, -0.12), radius: 0.06, color: Palette.red) }),
             (0.05, { fx.beamIn(at: SIMD3<Float>(-0.13, 0, 0.12), color: Palette.cyan) }),
             (0.02, {
                 fx.muzzle(at: SIMD3<Float>(-0.03, 0.03, 0.1), color: Palette.cyan)

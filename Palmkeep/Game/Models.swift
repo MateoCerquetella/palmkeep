@@ -38,7 +38,9 @@ enum Models {
     static func glow(_ color: UIColor, opacity: Float = 1) -> UnlitMaterial {
         let k = key(color, opacity)
         if let m = glowCache[k] { return m }
-        var material = UnlitMaterial(color: color)
+        // As bright as it says: toned down like the rest of the picture, gold turns to mustard.
+        var material = UnlitMaterial(applyPostProcessToneMap: false)
+        material.color = .init(tint: color)
         if opacity < 1 {
             material.blending = .transparent(opacity: .init(scale: opacity))
         }
@@ -281,21 +283,39 @@ enum Models {
         }
         board.addChild(bare)
 
-        // Deploy zones, lit while you carry a card.
+        // Deploy zones, lit while you carry a card: a clear line round where it may land.
         let zone = Entity()
         zone.name = "deployZone"
-        // It fades out across the line you may not cross, and where a push zone takes over there they add up to one.
+        // The light in them fades out across the line you may not cross, and where a push zone takes over there they add up to one.
         let fade: Float = 0.03
         let front = Layout.deployFront - fade / 2
-        zone.addChild(patch(Palette.cyan, size: SIMD2<Float>(w, Layout.halfDepth - front), fade: fade, strength: 0.25,
+        zone.addChild(patch(Palette.cyan, size: SIMD2<Float>(w, Layout.halfDepth - front), fade: fade, strength: 0.16,
                             at: SIMD3<Float>(0, 0.0016, (Layout.halfDepth + front) / 2)))
         zone.isEnabled = false
         board.addChild(zone)
+        func edge(_ parent: Entity, _ points: [SIMD2<Float>]) {
+            for (a, b) in zip(points, points.dropFirst()) {
+                parent.addChild(rule(Palette.cyan, from: SIMD3<Float>(a.x, 0.0018, a.y), to: SIMD3<Float>(b.x, 0.0018, b.y)))
+            }
+        }
+        let side = w / 2 - 0.006, near = Layout.halfDepth - 0.006, line = Layout.deployFront
+        edge(zone, [SIMD2<Float>(-side, line), SIMD2<Float>(-side, near), SIMD2<Float>(side, near), SIMD2<Float>(side, line)])
+        let (left, right, reach) = (Layout.lanes[0], Layout.lanes[2], Layout.pushWidth / 2)
+        for (from, to) in [(-side, left - reach), (left + reach, right - reach), (right + reach, side)] where to > from {
+            edge(zone, [SIMD2<Float>(from, line), SIMD2<Float>(to, line)])
+        }
         for lane in [0, 2] {
+            let x = Layout.lanes[lane], from = max(x - reach, -side), to = min(x + reach, side)
+            // Where you may go on once their tower's down. Until then it's part of the line.
+            let shut = Entity()
+            shut.name = "frontLine\(lane)"
+            edge(shut, [SIMD2<Float>(from, line), SIMD2<Float>(to, line)])
+            zone.addChild(shut)
             let push = Entity()
             push.name = "pushZone\(lane)"
-            push.addChild(patch(Palette.cyan, size: SIMD2<Float>(0.11 + fade, Layout.deployFront - Layout.pushFront + fade), fade: fade,
-                                strength: 0.25, at: SIMD3<Float>(Layout.lanes[lane], 0.0016, (Layout.deployFront + Layout.pushFront) / 2)))
+            push.addChild(patch(Palette.cyan, size: SIMD2<Float>(Layout.pushWidth - 0.01 + fade, Layout.deployFront - Layout.pushFront + fade), fade: fade,
+                                strength: 0.16, at: SIMD3<Float>(x, 0.0016, (Layout.deployFront + Layout.pushFront) / 2)))
+            edge(push, [SIMD2<Float>(from, line), SIMD2<Float>(from, Layout.pushFront), SIMD2<Float>(to, Layout.pushFront), SIMD2<Float>(to, line)])
             push.isEnabled = false
             board.addChild(push)
         }
@@ -431,6 +451,7 @@ enum Models {
         root.name = "wreck"
         root.scale = SIMD3<Float>(repeating: role == .core ? 1.9 : 1)
         root.orientation = yawRotation(Float.random(in: 0..<2 * .pi))
+        root.addChild(shade(0.054, 0.052))
         if let art = Art.instance("Wreck") {
             root.addChild(art)
         } else {
@@ -537,6 +558,20 @@ enum Models {
         }
     }
 
+    /// What a robot is made of before it's there: light, but solid and shaded, so you can see which one it is.
+    static func hologram(_ color: UIColor) -> PhysicallyBasedMaterial {
+        let k = "hologram" + key(color)
+        if let m = metalCache[k] { return m }
+        var m = PhysicallyBasedMaterial()
+        m.baseColor = .init(tint: color.dimmed(0.5))
+        m.emissiveColor = .init(color: color)
+        m.emissiveIntensity = 0.4
+        m.roughness = .init(floatLiteral: 0.3)
+        m.metallic = .init(floatLiteral: 0)
+        metalCache[k] = m
+        return m
+    }
+
     /// Everything on a model in one material: a robot made of light.
     static func paint(_ entity: Entity, _ material: any RealityKit.Material) {
         if var model = entity.components[ModelComponent.self] {
@@ -566,25 +601,51 @@ enum Models {
 
     // MARK: - Markers and effects
 
-    /// A soft ring of light lying on the deck, radius 1 (scale it in x and z), with a glow of strength `fill` inside.
+    /// Adds a picture lying on the deck to `parent`, `size` wide and deep and `y` above it.
+    private static func lay(_ sprite: Sprite, _ color: UIColor, _ size: SIMD2<Float>, strength: Float = 1, y: Float, on parent: Entity) {
+        guard let material = Sprites.material(sprite, tint: color, step: Sprites.step(strength)) else { return }
+        add(parent, Sprites.card(sprite, frame: 0), material, at: SIMD3<Float>(0, y, 0), scale: SIMD3<Float>(size.x, size.y, 1),
+            rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
+    }
+
+    /// A target drawn on the deck in light, radius 1 (scale it in x and z), with a glow of strength `fill` inside.
     static func ring(_ color: UIColor, fill: Float = 0.3) -> Entity {
         let root = Entity()
-        // The ring's crest is at nine tenths of its picture.
-        for (sprite, across, strength, y) in [(Sprite.glow, Float(2), fill, Float(0.0006)), (.ring, 2 / 0.9, 0.9, 0.0008)] {
-            guard let material = Sprites.material(sprite, tint: color, step: Sprites.step(strength)) else { continue }
-            add(root, Sprites.card(sprite, frame: 0), material, at: SIMD3<Float>(0, y, 0), scale: SIMD3<Float>(across, across, 1),
-                rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
-        }
+        lay(.glow, color, SIMD2(2, 2), strength: fill, y: 0.0006, on: root)
+        // Its circle is at nine tenths of the picture.
+        lay(.mark, color, SIMD2(2, 2) / 0.9, y: 0.0008, on: root)
+        return root
+    }
+
+    /// What a robot stands in: the dark under its feet, and its side's light spilling out round that.
+    static func stand(_ color: UIColor, radius: Float) -> Entity {
+        let root = Entity()
+        lay(.stand, color, SIMD2(repeating: radius * 2), y: 0.0005, on: root)
+        return root
+    }
+
+    /// The dark round the foot of something `width` wide and `depth` deep.
+    static func shade(_ width: Float, _ depth: Float) -> Entity {
+        let root = Entity()
+        // The foot takes up this much of the picture.
+        lay(.shade, .black, SIMD2(width, depth) / 0.72, y: 0.0004, on: root)
+        return root
+    }
+
+    /// A line of light lying on the deck. `width` is its glow's.
+    static func rule(_ color: UIColor, from a: SIMD3<Float>, to b: SIMD3<Float>, width: Float = 0.016, strength: Float = 1) -> Entity {
+        let root = Entity()
+        guard let light = Sprites.material(.line, tint: color, step: Sprites.step(strength)) else { return root }
+        let length = max(simd_distance(a, b), 1e-5), way = (b - a) / length, up = SIMD3<Float>(0, 1, 0)
+        add(root, Sprites.card(.line, frame: 0), light, at: (a + b) / 2, scale: SIMD3<Float>(width, length, 1),
+            rotation: basisRotation(x: simd_cross(way, up), y: way, z: up))
         return root
     }
 
     /// A pool of light on the deck, `radius` wide.
     static func pool(_ color: UIColor, radius: Float, strength: Float = 0.9) -> Entity {
         let root = Entity()
-        if let light = Sprites.material(.glow, tint: color, step: Sprites.step(strength)) {
-            add(root, Sprites.card(.glow, frame: 0), light, at: SIMD3<Float>(0, 0.0007, 0), scale: SIMD3<Float>(radius * 2, radius * 2, 1),
-                rotation: simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0)))
-        }
+        lay(.glow, color, SIMD2(repeating: radius * 2), strength: strength, y: 0.0007, on: root)
         return root
     }
 

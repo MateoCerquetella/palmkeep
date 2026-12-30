@@ -61,8 +61,7 @@ extension GameController {
         setUpSiege()
         phase = .ready
         handles?.isEnabled = true
-        board?.findEntity(named: "pushZone0")?.isEnabled = false
-        board?.findEntity(named: "pushZone2")?.isEnabled = false
+        showZones(false)
         layoutPanels()
         warmUp()
     }
@@ -174,6 +173,7 @@ extension GameController {
             tower.state = .attacking
             made.root.position = Layout.turretSpot(team, lane: lane)
             made.head.orientation = yawRotation(team == .player ? .pi : 0)
+            made.root.addChild(Models.shade(0.046, 0.046))
             board.addChild(made.root)
             combatants.append(tower)
         }
@@ -185,6 +185,7 @@ extension GameController {
         core.head = made.heart
         core.state = .attacking
         made.root.position = Layout.coreSpot(team)
+        made.root.addChild(Models.shade(0.103, 0.1))
         board.addChild(made.root)
         combatants.append(core)
     }
@@ -564,9 +565,9 @@ extension GameController {
             popup("★", at: at, style: .callout, tone: tone, life: 1.6)
             play(.star, at: c.position)
             slowMo = (0.5, 0.3)
-            if scorer == .player, case .tower(let lane) = c.role {
+            if scorer == .player, case .tower = c.role {
                 // Their side of that lane opens up for your deploys.
-                board?.findEntity(named: "pushZone\(lane)")?.isEnabled = activeSlot != nil
+                showZones(activeSlot != nil)
             }
         }
     }

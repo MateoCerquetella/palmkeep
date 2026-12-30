@@ -55,7 +55,6 @@ final class Combatant {
     /// A gunship's lift fans.
     private lazy var fans = visual.children.filter { $0.name == "fan" }
     var healthBar: HealthBar?
-    var shadow: Entity?
 
     weak var target: Combatant?
     var cooldown: Float = 0

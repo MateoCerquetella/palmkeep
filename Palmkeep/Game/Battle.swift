@@ -90,6 +90,7 @@ enum Layout {
     static let deployBack: Float = 0.34
     /// Taking a side turret opens up that lane of their half for deploys, as far as this.
     static let pushFront: Float = -0.14
+    static let pushWidth: Float = 0.12
 
     static func turretSpot(_ team: Team, lane: Int) -> SIMD3<Float> {
         SIMD3<Float>(lanes[lane], 0, -team.forward * 0.235)

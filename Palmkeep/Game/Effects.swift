@@ -400,32 +400,34 @@ final class Effects {
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)
     }
 
-    /// The orbital strike's warning: a thin beam finds the spot and heats it up. Then (call `orbitalHit`) the real one.
-    func orbitalWarning(at p: SIMD3<Float>, radius: Float, delay: Float) {
+    /// The orbital strike's warning: a target closes in on the spot, and a thin beam finds it. Then (call `orbitalHit`) the real
+    /// one. `color` is its side's.
+    func orbitalWarning(at p: SIMD3<Float>, radius: Float, delay: Float, color: UIColor) {
         let deck = p + SIMD3<Float>(0, 0.002, 0)
-        show(.glow, Palette.orange, at: deck, .flat, from: radius * 1.4, to: radius * 2.4, life: delay, strength: SIMD2(0.25, 1))
-        show(.ring, Palette.orange, at: deck, .flat, from: radius * 3, to: radius * 2 / 0.9, life: delay, strength: SIMD2(0.3, 0.9))
-        show(.beam, Palette.orange, at: p, .upright, from: SIMD2(0.006, 0.6), to: SIMD2(0.016, 0.6), life: delay, strength: SIMD2(0.4, 1))
+        show(.glow, color, at: deck, .flat, from: radius * 1.4, to: radius * 2.4, life: delay, strength: SIMD2(0.15, 0.7))
+        show(.mark, color, at: deck, .flat, from: radius * 3, to: radius * 2 / 0.9, life: delay, strength: SIMD2(0.5, 1))
+        show(.beam, color, at: p, .upright, from: SIMD2(0.006, 0.6), to: SIMD2(0.016, 0.6), life: delay, strength: SIMD2(0.4, 1))
     }
 
-    func orbitalHit(at p: SIMD3<Float>, radius: Float) {
+    func orbitalHit(at p: SIMD3<Float>, radius: Float, color: UIColor) {
         // Wide and white-hot for an instant, then it pinches out.
-        show(.beam, Palette.gold, at: p, .upright, from: SIMD2(radius * 2, 0.7), to: SIMD2(radius * 0.15, 0.7), life: 0.4, hold: 0.35)
-        show(.glow, Palette.gold, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius * 3, to: radius * 4, life: 0.45)
-        shockwave(at: p, radius: radius * 1.4, color: Palette.orange, life: 0.45)
-        explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45)
+        show(.beam, color, at: p, .upright, from: SIMD2(radius * 2.6, 0.7), to: SIMD2(radius * 0.3, 0.7), life: 0.45, hold: 0.35)
+        show(.beam, at: p, .upright, from: SIMD2(radius * 1.1, 0.7), to: SIMD2(radius * 0.1, 0.7), life: 0.4, hold: 0.4, nearer: 0.002)
+        show(.glow, color, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius * 3, to: radius * 4, life: 0.45)
+        shockwave(at: p, radius: radius * 1.4, color: color, life: 0.45)
+        explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45, color: color)
         scorch(at: p, radius: radius * 0.8)
     }
 
     /// Electricity jumping about over `radius`, in the air and along the deck.
-    func empBurst(at p: SIMD3<Float>, radius: Float) {
+    func empBurst(at p: SIMD3<Float>, radius: Float, color: UIColor) {
         let middle = p + SIMD3<Float>(0, radius * 0.35, 0)
-        show(.glow, Palette.cyan, at: middle, from: radius * 1.2, to: radius * 2.8, life: 0.3)
-        show(.arcs, Palette.cyan, at: middle, from: radius, to: radius * 1.9, life: 0.5, hold: 0.3, flicker: 24, nearer: radius * 0.2)
-        show(.arcs, Palette.cyan, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius, to: radius * 2.2, life: 0.6, hold: 0.4, flicker: 20)
-        shockwave(at: p, radius: radius * 1.1, color: Palette.cyan, life: 0.5)
+        show(.glow, color, at: middle, from: radius * 1.2, to: radius * 2.8, life: 0.3)
+        show(.arcs, color, at: middle, from: radius, to: radius * 1.9, life: 0.5, hold: 0.3, flicker: 24, nearer: radius * 0.2)
+        show(.arcs, color, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius, to: radius * 2.2, life: 0.6, hold: 0.4, flicker: 20)
+        shockwave(at: p, radius: radius * 1.1, color: color, life: 0.5)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: .white, count: 8, speed: 0.25, size: 0.0012)
-        light(at: p, size: 0.03, Palette.cyan)
+        light(at: p, size: 0.03, color)
     }
 
     /// A shockbot leaves the slingshot: a crack of light, and what was on the bands jumps off.
@@ -461,21 +463,21 @@ final class Effects {
         }
     }
 
-    /// Lightning from `a` to `b`: white at first, then it finds another way across a few times before it's gone.
+    /// Lightning from `a` to `b`: white-hot in a glow of `color`, and it finds another way across a few times before it's gone.
     func bolt(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, strikes: Int = 4) {
         let way = b - a, length = simd_length(way)
         guard length > 0.012 else { return }
         let side = simd_normalize(simd_cross(way, abs(way.y) < 0.9 * length ? SIMD3<Float>(0, 1, 0) : SIMD3<Float>(1, 0, 0)))
         let up = simd_cross(side, way / length)
-        let n = min(max(Int(length / 0.012), 2), 6)
+        let n = min(max(Int(length / 0.011), 3), 7)
         var from = a
         for i in 1...n {
             var to = a + way * (Float(i) / Float(n))
             if i < n {
                 let aside = side * Float.random(in: -1...1), above = up * Float.random(in: -0.4...1)
-                to += (aside + above) * (length * 0.13)
+                to += (aside + above) * (length * 0.1)
             }
-            tracer(from: from, to: to, color: strikes == 4 ? .white : color, width: strikes == 4 ? 2.2 : 1.4, life: 0.06)
+            tracer(from: from, to: to, color: color, width: strikes == 4 ? 1.5 : 1, life: 0.06)
             from = to
         }
         if strikes > 1 { later(0.05) { [weak self] in self?.bolt(from: a, to: b, color: color, strikes: strikes - 1) } }
@@ -533,14 +535,17 @@ final class Effects {
         show(.glow, color, at: p, from: 0.016, to: 0.004, life: 0.3)
     }
 
-    /// A shot's trail while it flies.
-    func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, width: Float = 0.7, life: Float = 0.08) {
+    /// A hair of light from `a` to `b`, white-hot in a glow of `color`: a shot, or a piece of lightning.
+    func tracer(from a: SIMD3<Float>, to b: SIMD3<Float>, color: UIColor, width: Float = 1, life: Float = 0.08) {
         let length = simd_distance(a, b)
         guard length > 1e-4 else { return }
-        let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(color))
+        let line = particle(Models.box(0.0008, 0.0008, 1), Models.glow(.white))
         line.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / length)
         add(Live(entity: line, life: life, velocity: .zero, gravity: 0, scaleFrom: SIMD3<Float>(width, width, length),
                  scaleTo: SIMD3<Float>(0.1, 0.1, length)), at: (a + b) / 2)
+        // (With a lot going on, the glow is what goes.)
+        guard live.count < budget / 2 else { return }
+        show(.line, color, at: (a + b) / 2, .along((b - a) / length), from: SIMD2(0.018, length), to: SIMD2(0.012, length), life: life)
     }
 
     /// Darts of light that arc over from one place to another, one after the other, and go in with a flash.
