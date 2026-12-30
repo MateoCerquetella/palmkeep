@@ -48,6 +48,8 @@ func trackingChecks() async {
 private func recentred(onTable: Bool) async {
     let w = World(), g = w.game
     await w.tracking.start()
+    // One from an earlier visit.
+    try? await WorldTrackingProvider.latest?.addAnchor(WorldAnchor(originFromAnchorTransform: .identity))
     if onTable {
         g.placeOnTable(TableSurface(center: SIMD3(0.3, 0.72, -0.9), yaw: 0.2, width: 1, depth: 0.6))
     } else {
@@ -56,7 +58,7 @@ private func recentred(onTable: Bool) async {
     w.idle(0.1)
     func settle() async { try? await Task.sleep(for: .milliseconds(100)) }
     await settle()
-    check(WorldTrackingProvider.latest?.anchors.count == 1, "one spot of your room is kept an eye on")
+    check(WorldTrackingProvider.latest?.anchors.count == 1, "one spot of your room is kept an eye on, and none from before")
     let place = g.boardPose, turn = yawRotation(-0.8), step = SIMD3<Float>(0.4, 0, -0.5)
     var move = simd_float4x4(SIMD4(turn.act(SIMD3(1, 0, 0)), 0), SIMD4(turn.act(SIMD3(0, 1, 0)), 0), SIMD4(turn.act(SIMD3(0, 0, 1)), 0), SIMD4(step, 1))
     WorldTrackingProvider.latest?.move(by: move)

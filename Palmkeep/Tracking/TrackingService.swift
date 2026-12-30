@@ -237,11 +237,7 @@ final class TrackingService {
         place.columns.3 = SIMD4<Float>(point, 1)
         let anchor = WorldAnchor(originFromAnchorTransform: place)
         held = (anchor.id, place)
-        tasks.append(Task {
-            // (The headset keeps them from one visit to the next: only ever the one.)
-            try? await worldTracking.removeAllAnchors()
-            try? await worldTracking.addAnchor(anchor)
-        })
+        tasks.append(Task { try? await worldTracking.addAnchor(anchor) })
     }
 
     /// Hold down the Digital Crown and the room's origin comes to you: how everything real has moved, seen from it, since you last
@@ -253,7 +249,12 @@ final class TrackingService {
 
     private func consume(_ provider: WorldTrackingProvider) async {
         for await update in provider.anchorUpdates {
-            guard let was = held, update.anchor.id == was.id, update.event != .removed, update.anchor.isTracked else { continue }
+            guard let was = held, update.anchor.id == was.id else {
+                // The headset keeps them from one visit to the next: the old ones can go.
+                if update.event == .added { try? await provider.removeAnchor(forID: update.anchor.id) }
+                continue
+            }
+            guard update.event != .removed, update.anchor.isTracked else { continue }
             let now = update.anchor.originFromAnchorTransform, move = now * was.place.inverse
             guard simd_distance(now.translation, was.place.translation) > 0.05 || abs(atan2(move.columns.2.x, move.columns.2.z)) > 0.05 else { continue }
             held?.place = now

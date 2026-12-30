@@ -120,7 +120,7 @@ public final class WorldTrackingProvider: DataProvider {
     }
     public var state: DataProviderState { .running }
     public func queryDeviceAnchor(atTimestamp: Double) -> DeviceAnchor? { nil }
-    public func removeAllAnchors() async throws { anchors = [] }
+    public func removeAnchor(forID id: UUID) async throws { anchors.removeAll { $0.id == id } }
     public func addAnchor(_ anchor: WorldAnchor) async throws {
         anchors.append(anchor)
         sender.yield(AnchorUpdate(event: .added, anchor: anchor))
