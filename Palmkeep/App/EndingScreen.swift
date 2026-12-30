@@ -88,7 +88,7 @@ struct Credit {
 
     static let all = [
         Credit(symbol: "cube.fill", title: "Robots, arenas, pictures, films", lines: ["Palmkeep's own, built in Blender"]),
-        Credit(symbol: "speaker.wave.2.fill", title: "Sound effects, the bosses' music", lines: ["Palmkeep's own, synthesised from nothing"]),
+        Credit(symbol: "speaker.wave.2.fill", title: "Sound effects, boss and ending music", lines: ["Palmkeep's own, synthesised from nothing"]),
         Credit(symbol: "music.note", title: "Menu music", lines: ["Electric City by Tsorthan Grove", "Corrupt Data Stream by Tsorthan Grove"]),
         Credit(symbol: "music.note", title: "Battle music", lines: ["Electric City by Tsorthan Grove", "Neon Hyperdrive by Adiutorium", "Open Warfare by Ruskerdax", "Net Infiltration by vitalezzz"]),
         Credit(symbol: "music.note", title: "Overtime music", lines: ["Cyber Runner by Luis Zuno (ansimuz)", "The Rush by tebruno99"]),

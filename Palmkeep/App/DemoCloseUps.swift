@@ -109,7 +109,7 @@ extension Demo {
     private static func shells(_ game: GameController) async {
         await stage(.docks, game)
         let mine = send(.mech, .player, at: SIMD3<Float>(-0.03, 0, 0.09), game), theirs = send(.mech, .enemy, at: SIMD3<Float>(0.05, 0, -0.07), game)
-        for c in mine + theirs { (c.stats.speed, c.stats.range) = (0, 0.25) }
+        for c in mine + theirs { (c.stats.speed, c.stats.sight, c.stats.range) = (0, 0.3, 0.25) }
         for _ in 0..<100 where (mine + theirs).contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
         // Both at the same moment.
         await wait(1, game)
