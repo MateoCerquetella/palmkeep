@@ -32,7 +32,7 @@ YOUR ROOM IS IN IT. Portals burn open in your walls, snipers set up on your furn
 - Bosses that stomp, until you flick them mid-stomp
 - Gauntlet, a Daily Run that's the same for everyone, and Last Stand: eight waves through one gate
 - Room Lab, to bring in whatever you like and practise on it
-- A board that fits itself to your table, or floats above it
+- A board that fits itself to your table, floats above it, or stands on a rooftop out in Neon City
 - Every robot, building and arena modelled for this game
 - Works without hand tracking too: look and pinch
 
@@ -58,7 +58,7 @@ tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,batt
 
 ## App motion information
 
-App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Answer **no**, and check it once on a headset.
+App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Fights can move out into that city (Settings › While you fight › City, off by default): the rooftop stands still round the player and the board stays on their table. Answer **no**, and check it once on a headset.
 
 ## Accessibility labels
 
@@ -83,7 +83,7 @@ App Store Connect asks which accessibility features the app supports. Answering 
 
 Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video. The ten in `AppStore/screenshots/` are straight from the Apple Vision Pro simulator, numbered in the order to upload them.
 
-To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `closeups` for the fights from close up, `hands` for the gloves, the crawlers and the cards on your arm, `city` for the menu in Neon City, `menu` for the deck.
+To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `closeups` for the fights from close up, `hands` for the gloves, the crawlers and the cards on your arm, `city` for the menu in Neon City, `rooftop` for a fight out there, `menu` for the deck.
 
 The simulator has no hands, so those in the pictures are posed by the demo. Your own look better: **Settings › Developer › Capture** on the headset, or in Xcode **Debug › Capture visionOS Screenshot**. Apple wants a real, tidy room behind the app.
 

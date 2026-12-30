@@ -68,7 +68,8 @@ snipers, bombs, shields, climbers and hover traffic at 5; drop pods at 9.
   12 pt, never colour alone.
 - **Sound.** A synth voice for everything on the board (each robot says something as it lands, flies or falls, never
   quite the same twice), three states of music: menu, battle, overtime.
-- **Comfort.** The room only dims, it never disappears. Nothing you need is above your eyes or behind you.
+- **Comfort.** The room only dims. It never disappears unless you ask for the city, and then nothing moves but the game.
+  Nothing you need is above your eyes or behind you.
 
 ## Out of scope for the first version
 

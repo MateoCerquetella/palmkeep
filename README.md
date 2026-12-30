@@ -77,7 +77,7 @@ Eighteen **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
-Difficulty, sound, music, flick and slingshot strength, how far your room dims in a fight, how much of the board is drawn, its size, and the neon city behind the menu. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Armored gloves** is off as well: armour up to your elbows that moves with your own hands.
+Difficulty, sound, music, flick and slingshot strength, what becomes of your room in a fight, how much of the board is drawn, its size, and the neon city behind the menu. Your room can stay as it is, dim, go dark, or make way for **the city**: the fight moves out onto the rooftop, the board where your table has it. **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Armored gloves** is off as well: armour up to your elbows that moves with your own hands.
 
 If the headset's own **Reduce Motion** is on, you get the title picture instead of the opening film, the board doesn't shake, portals don't swirl, and nothing drifts behind the menus.
 
@@ -128,9 +128,10 @@ Palmkeep/
       +Room +Breach +Scrapyard +Snipers                                     your room in the fight
       +Forearm +Gloves                                                      the optional arm deck and gloves
       +LeanIn                                                               the board grows as your eyes come near it
+      +City                                                                 a fight out on the rooftop in Neon City
       +HealthBars +Trophy +Tutorial +Lab
     Art, ArtClips, Models        the USDZ models, team colours, animation clips, everything built from them
-    Slab, Depths, City           the board, what's below it, the city round the menu
+    Slab, Depths, City           the board, what's below it, the city round the menu and the rooftop
     Effects, Sprites             explosions, smoke, light, debris
     SoundBank, Profile, Math
   Resources/  Models (USDZ), Textures, Sounds, Fonts, Assets.xcassets
@@ -171,7 +172,7 @@ The `Headless checks` workflow runs all of it on every push. By hand: `gh workfl
 
 `.github/workflows/visionos-build.yml` builds for the simulator and for the device (unsigned) on every push, using the newest Xcode on GitHub's macOS runners. Then it plays the DEBUG autopilot (`-demo`) in an Apple Vision Pro simulator and takes the App Store pictures (`-demo showcase`). The app file is the `ipa` artifact; pictures and logs are in `build-logs-and-screenshots`.
 
-`.github/workflows/preview.yml` photographs just one part, which is quicker: `gh workflow run preview.yml --ref <branch> -f stage=fight` (or `menu`, `blasts`, `arenas`).
+`.github/workflows/preview.yml` photographs just one part, which is quicker: `gh workflow run preview.yml --ref <branch> -f stage=fight` (or `menu`, `blasts`, `arenas`, `rooftop`).
 
 ### Frame budget
 
