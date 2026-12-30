@@ -37,6 +37,8 @@ SPAN = 57.0      # from the index finger's knuckle to the little one's, across t
 ARM = 240.0      # from the wrist to the elbow
 WEB = 40.0       # from inside the palm to the thumb's middle joint
 PALM = 95.0      # from the wrist to the middle finger's knuckle
+BALL = 16.5      # the wrist's joint: a barrel lying across it, this far from its axle all round. Bend the hand up or down and it's the
+                 # same barrel, so nothing on the hand that's further out than this ever has it poke through.
 
 
 def skin(s, stations, paint, **kw):
@@ -202,6 +204,8 @@ def palm(s):
     # ...and a rail down each edge of the hand.
     s.bar((-37.6, 40, -0.5), (-39.0, 84, 0.5), 10.0, 2.4, "grey", up=(-1, 0, 0), sink=0.4, top=(0.94, 0.8, 0, 0), bevel=0.6, foot=True)
     s.bar((38.0, 30, -1.0), (45.2, 70, -0.5), 10.0, 2.4, "grey", up=(1, -0.15, 0), sink=0.4, top=(0.94, 0.8, 0, 0), bevel=0.6, foot=True)
+    # The socket the wrist's joint turns in (BALL): it stands clear of that all round.
+    skin(s, [oval(w, h, h, y, n=20, square=0.42) for y, w, h in ((0.6, 26.4, 16.0), (2.0, 28.4, 17.6), (6.6, 29.6, 17.8), (8.6, 28.0, 15.4))], lambda k, i: ("steel", "grey", "steel")[k], bevel=0.5, sharp=24)
     # The tray behind the knuckles.
     with s.at(1.5, 73.0, 12.0, yaw=-4):
         s.box(45.0, 10.0, 3.4, "grey", top=(0.95, 0.84, 0, 0), bevel=0.6)
@@ -240,15 +244,16 @@ def web(s):
 
 
 def arm(s):
-    """The gauntlet: a rubber wrist, then armour in three lengths all the way to the elbow, where it's shut with a boot. (Shorter,
+    """The gauntlet: the wrist's rubber joint, then armour in three lengths all the way to the elbow, where it's shut with a boot. (Shorter,
     you'd look down its open end at your own arm, or at none: the game is drawn over that.)"""
-    with s.at(scale=(1, 1, 0.70)), s.frame((1, 0, 0), (0, 0, 1), (0, -1, 0)):
-        rib = [(0.0, -17.0), (13.0, -17.0)]
-        for i in range(8):                      # a bellows: you bend it, and never see into it
-            z = -15.0 + 4.2 * i
-            r = 25.5 * math.sqrt(max(0.0, 1 - (z / 27.0) ** 2))
-            rib += [(r, z), (r - 1.9, z + 2.1)]
-        s.lathe(rib + [(20.0, 19.5), (0.0, 19.5)], 24, "rubber", bevel=0)
+    wide = 25.5
+    with s.at(scale=(1, 1, BALL / wide)), s.frame((1, 0, 0), (0, 0, 1), (0, -1, 0)):
+        rib = [(0.0, -15.8)]
+        for i in range(10):                     # ribbed like a bellows
+            z = -14.85 + 3.3 * i
+            r = wide * math.sqrt(1 - (z / BALL) ** 2)
+            rib += [(r - 0.3, z - 0.55), (r - 0.3, z + 0.55), (min(r, wide * math.sqrt(max(0.0, 1 - ((z + 1.65) / BALL) ** 2))) - 2.0, z + 1.65)]
+        s.lathe(rib[:-1] + [(0.0, 15.8)], 28, "rubber", bevel=0)
     sleeve = (("steel", -13, 27.5, 19.6), ("grey", -16, 30.5, 22.2), ("dark", -24.5, 31.8, 23.4), ("dark", -26.5, 29.8, 21.4), ("dark", -29.5, 29.8, 21.4), ("dark", -31.5, 33.5, 25.2),
               ("dark", -78, 36.5, 28.6), ("dark", -80, 34.6, 26.8), ("grey", -84, 34.6, 26.8), ("grey", -86, 38.6, 31.0), ("dark", -91, 39.0, 31.4), ("grey", -155, 43.2, 36.2), ("dark", -160, 43.6, 36.6),
               ("dark", -162, 41.0, 34.0), ("dark", -166, 41.0, 34.0), ("dark", -168, 44.5, 37.6), ("grey", -201, 45.6, 39.0), ("rubber", -206, 45.6, 39.0), ("rubber", -208, 42.4, 36.0),
@@ -441,13 +446,19 @@ def look(folder):
         "fist": (fist, (-0.10, 0.34, 0.24), (0, 0.045, -0.01)),
         "gauntlet": (hand(), (0.26, -0.36, 0.40), (0, -0.07, 0.01)),
         "yours": (hand(), (-0.17, -0.40, 0.40), (0, 0.03, 0)),
+        # The wrist bent every way it goes.
+        "wrist-up": (hand(), (-0.20, -0.22, 0.22), (0, 0, 0), (4, -154, -184)),
+        "wrist-up-back": (hand(), (0.06, -0.10, 0.36), (0, 0, 0), (4, -154, -184)),
+        "wrist-down": (hand(), (-0.20, -0.26, 0.20), (0, 0, 0), (4, -154, 184)),
+        "wrist-down-palm": (hand(), (-0.16, -0.24, -0.26), (0, 0, 0), (4, -154, 184)),
+        "wrist-aside": (hand(), (-0.10, -0.26, 0.30), (0, 0, 0), (100, -218, -20)),
     }
     only = os.environ.get("SHOTS")
-    for name, (chains, at, aim) in shots.items():
+    for name, (chains, at, aim, *forearm) in shots.items():
         if only and name not in only.split(","):
             continue
         worn = []
-        for part, m in wear(chains):
+        for part, m in wear(chains, *forearm):
             o = parts[part].copy()
             o.hide_render, o.parent = False, None
             o.matrix_world = Matrix.Scale(0.001, 4) @ m @ Matrix.Scale(1000, 4)
