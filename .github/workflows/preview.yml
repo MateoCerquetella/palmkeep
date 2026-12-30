@@ -2,14 +2,15 @@
 # the launcher's screens (menu), a fight, what your hands do in one (hands), the explosions (blasts), the arenas, fights from
 # close up (closeups), one out in Neon City (rooftop), the city round the menu (city), or the first mission's lesson (tutorial). "loads" takes none: it times
 # the ways to read a picture. "film" is the app's first start and its second: the opening film, slowed down because
-# the simulator can't record a video and needs seconds for a picture, and the menu after it.
+# the simulator can't record a video and needs seconds for a picture, and the menu after it. "ending" is the credits page and the
+# closing film, slowed down as well, with its credits.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, city, fight, hands, blasts, arenas, closeups, rooftop, tutorial, showcase, loads or film"
+        description: "menu, city, fight, hands, blasts, arenas, closeups, rooftop, tutorial, showcase, loads, film or ending"
         default: "menu"
       mac:
         description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"
@@ -64,7 +65,7 @@ jobs:
             sleep 20
             xcrun simctl terminate "$dev" dev.palmkeep.app || true
           }
-          if [ "$STAGE" = film ]; then
+          if [ "$STAGE" = film ] || [ "$STAGE" = ending ]; then
             xcrun simctl boot "$dev"
             xcrun simctl bootstatus "$dev" -b
             xcrun simctl install "$dev" "$app"
@@ -75,6 +76,12 @@ jobs:
                 i=$((i + 1)); xcrun simctl io "$dev" screenshot --type=jpeg "shots/$1-$i.jpg" || true
               done
             }
+            if [ "$STAGE" = ending ]; then
+              xcrun simctl launch "$dev" dev.palmkeep.app -demo ending -filmPace 0.15
+              stills ending 380
+              ls -la shots
+              exit 0
+            fi
             xcrun simctl launch "$dev" dev.palmkeep.app -introSeen NO -filmPace 0.05
             stills first 300
             xcrun simctl terminate "$dev" dev.palmkeep.app || true

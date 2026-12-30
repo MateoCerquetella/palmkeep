@@ -177,6 +177,17 @@ struct LauncherView: View {
             print("PALMKEEP_SHOT done")
             return
         }
+        if Demo.endingOnly {
+            // (preview.yml photographs it as it goes by.)
+            Demo.fillProgress(appModel.game)
+            for mission in Campaign.levels { appModel.game.progress.stars[mission.id] = 3 }
+            appModel.launcherTab = .settings
+            appModel.introDone = true
+            try? await Task.sleep(for: .seconds(20))
+            print("Palmkeep demo: the closing film")
+            appModel.ending = true
+            return
+        }
         if Demo.cityPending {
             // Back from the last fight: Neon City behind the launcher, then into another (Demo.secondFight).
             for _ in 0..<600 where appModel.immersiveState != .closed { try? await Task.sleep(for: .seconds(0.1)) }

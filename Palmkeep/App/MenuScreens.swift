@@ -165,7 +165,11 @@ struct SettingsScreen: View {
     @Environment(AppModel.self) private var appModel
     let game: GameController
     private enum Page { case howToPlay, credits }
+    #if DEBUG
+    @State private var page: Page? = Demo.endingOnly ? .credits : nil
+    #else
     @State private var page: Page?
+    #endif
     @State private var resetting = false
 
     var body: some View {

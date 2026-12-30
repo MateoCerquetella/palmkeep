@@ -61,7 +61,13 @@ enum Boss: String, CaseIterable {
 
     /// From the blow that fells it to the blast it goes up in, in the effects' time: slow motion stretches the first moments. (The
     /// Architect sets its halo straight first.)
-    var end: Float { self == .architect ? 1.45 : 0.8 }
+    var end: Float {
+        switch self {
+        case .foreman: return 1.35       // the engine stops, the claw drops, and his hat comes down over his eyes
+        case .architect: return 1.45     // it sets its halo straight first
+        case .overlord: return 0.8
+        }
+    }
 
     /// Its voice.
     var voice: Sound {

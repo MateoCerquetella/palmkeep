@@ -10,13 +10,14 @@ import UIKit
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
 /// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, `-demo bosses` at
-/// the three bosses, and `-demo city` looks round it.
+/// the three bosses, `-demo city` looks round it, and `-demo ending` has won the campaign: the credits page, then the closing film.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     static var isShowcase: Bool { enabled && stage == "showcase" }
     static var menuOnly: Bool { enabled && stage == "menu" }
     static var cityOnly: Bool { enabled && stage == "city" }
+    static var endingOnly: Bool { enabled && stage == "ending" }
     /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false

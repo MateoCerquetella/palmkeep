@@ -229,6 +229,7 @@ final class Combatant {
         "Crusher": (0.30, SIMD3<Float>(0, 0, 0.0236)),
         "Overlord": (0.30, SIMD3<Float>(-0.0119, 0, 0.0229)),
         "Architect": (0.30, SIMD3<Float>(0, 0, 0.0270)),
+        "Foreman": (0.30, SIMD3<Float>(-0.0066, 0, 0.0345)),
     ]
     /// Where its blow lands, on the board.
     var blowPoint: SIMD3<Float>? {
