@@ -272,6 +272,8 @@ def roof_parts():
     layer = me.uv_layers.new(name="UVMap")
     for c in me.loops:
         layer.data[c.index].uv = uvs[c.vertex_index]
+    # Flat as it is: with every face flat the file has one normal a face, which RealityKit can't read, and water without any mirrors nothing.
+    me.shade_smooth()
     add("RoofWater", me, flat_material("RoofWater", (0.14, 0.15, 0.18), roughness=0.05, metallic=1.0))
     print(f"BUILT CityRoof: {sum(model_kit.tris(o) for o in home.objects if o.type == 'MESH')} tris in {len(home.objects) - 1} parts")
     return home
