@@ -11,6 +11,9 @@ struct RobotStage: View {
     let tall: CGFloat
     let wide: CGFloat
     let floor: CGFloat
+    /// How far out from the window its middle is, in points. Whatever swings back past the window's surface is hidden by it, and
+    /// the system cuts off what's more than 650 points in front. The boss's hammer goes furthest back: 78% of how tall he is.
+    let out: CGFloat
     /// Which way it looks, in radians from straight at you.
     var yaw: Float = -0.45
     /// Turns slowly, to show every side of it.
@@ -39,6 +42,7 @@ struct RobotStage: View {
         } update: { _ in
             stage.show(self)
         }
+        .frame(depth: out * 2)
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { _ in stage.poke() })
         .accessibilityLabel(card.title(for: team))
     }
@@ -84,7 +88,9 @@ struct RobotStage: View {
             let ppm = RobotStage.pointsPerMetre
             let box = unit.root.visualBounds(relativeTo: unit.root)
             let extent = box.max - box.min
-            size = min(Float(view.tall) / ppm / max(extent.y, 0.001), Float(view.wide) / ppm / max(extent.x, 0.001))
+            // One that turns shows its length as well.
+            let across = view.turns ? max(extent.x, extent.z) : extent.x
+            size = min(Float(view.tall) / ppm / max(extent.y, 0.001), Float(view.wide) / ppm / max(across, 0.001))
             flies = view.card.stats.flying
             // One that flies hangs in the middle of where the others stand.
             let foot = -Float(view.floor) / ppm

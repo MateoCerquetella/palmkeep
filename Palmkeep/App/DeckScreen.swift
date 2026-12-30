@@ -51,11 +51,10 @@ struct DeckScreen: View {
         .frame(width: Menu.width, height: Menu.height)
         .overlay(alignment: .topLeading) {
             if RobotStage.has(picked, team: .player) {
-                RobotStage(card: picked, team: .player, tall: 270, wide: 330, floor: 140, yaw: 0.35, turns: true)
+                RobotStage(card: picked, team: .player, tall: 248, wide: 303, floor: 128, out: 240, yaw: 0.35, turns: true)
                     .frame(width: 430, height: 330)
-                    .frame(depth: 240)
-                    .padding(.leading, 40)
-                    .padding(.top, 92)
+                    .padding(.leading, 72)
+                    .padding(.top, 104)
             }
         }
         .onAppear { picked = game.modReady ?? game.upgradesReady.first ?? deck.first ?? .troopers }
