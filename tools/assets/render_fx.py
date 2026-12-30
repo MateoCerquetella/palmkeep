@@ -7,6 +7,7 @@
   fx_arcs.jpg                              4 x 4 frames: electricity (light on black: the game adds it to what's behind)
   fx_flash.jpg                             2 x 2 muzzle flashes, fx_glow.jpg a soft light (both light on black)
   fx_beam.jpg                              a shaft of light standing on the deck (light on black)
+  fx_streak.jpg                            a stretch of the light behind something that flies (light on black)
   fx_bubble.jpg, fx_vortex.jpg             an energy shield, and the storm round a hole in your wall (light on black)
   fx_ring.png, fx_scorch.png               dust racing outward and a burn mark, seen from above (how solid they are)
 
@@ -182,6 +183,13 @@ def beam():
     light = 0.8 * np.exp(-(x / 0.2) ** 2) + 0.4 * np.exp(-(x / 0.5) ** 2)
     streaks = np.interp(np.linspace(0, 23, 128), np.arange(24), np.random.default_rng(21).uniform(0.6, 1, 24))[None, :]
     save("fx_beam.jpg", np.clip(light * streaks * (1 - smooth(0.3, 1, y)) * (1 - smooth(0.8, 1, np.abs(x))), 0, 1))
+
+
+def streak():
+    # Along it the light rises and falls so that pieces laid half a length apart add up to one even line.
+    x, y = np.linspace(-1, 1, 64)[None, :], np.linspace(-1, 1, 128)[:, None]
+    light = 0.6 * np.exp(-(x / 0.13) ** 2) + 0.4 * np.exp(-(x / 0.4) ** 2)
+    save("fx_streak.jpg", (light * (1 - smooth(0.7, 1, np.abs(x))) * (0.5 + 0.5 * np.cos(math.pi * y))) ** (1 / 2.2))
 
 
 def flash():
@@ -509,7 +517,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

@@ -547,9 +547,9 @@ extension GameController {
                     tail.scale.y = min(simd_distance(shot.from, p), Models.shellTail)
                     shot.halo?.orientation = shot.entity.orientation.inverse * rotation(from: ahead, to: simd_normalize(effects.eye - p))
                     if beats(15, shot.age, dt) { effects.sparks(at: previous, color: shot.team.color, count: 1, speed: 0.05, size: 0.0012) }
-                } else if shot.kind == .shell, beats(45, shot.age, dt) {
+                } else if shot.kind == .shell, beats(Effects.streaksPerSecond, shot.age, dt) {
                     // What the Foreman has sent down.
-                    effects.trail(at: previous, color: shot.team.color)
+                    effects.streak(at: p, velocity: (p - previous) / dt, color: shot.team.color)
                 }
             }
             if k >= 1 {

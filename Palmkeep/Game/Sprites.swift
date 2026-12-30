@@ -15,8 +15,9 @@ enum Sprite: String, CaseIterable {
     /// Four different muzzle flashes.
     case flash
     case glow
-    /// A shaft of light standing on the deck.
-    case beam
+    /// A shaft of light standing on the deck, and a stretch of the light behind something that flies: pieces laid half a
+    /// length apart add up to one even line.
+    case beam, streak
     /// An energy shield, the same from everywhere, and the storm round a hole in your wall.
     case bubble, vortex
     /// Dust racing outward, and a burn mark: both seen from above.
@@ -28,7 +29,7 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .bubble, .vortex, .ring, .scorch: return 1
+        case .glow, .beam, .streak, .bubble, .vortex, .ring, .scorch: return 1
         }
     }
     var frames: Int { across * across }

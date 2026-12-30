@@ -11,8 +11,9 @@ final class Effects {
     /// Your eyes, in the board's own space: what the cards turn to.
     var eye = SIMD3<Float>(0, 0.55, 0.8)
 
-    /// How a card stands: turned to your eyes, on its foot and turning about it, or lying on the deck.
-    private enum Stance { case facing, upright, flat }
+    /// How a card stands: turned to your eyes, on its foot and turning about it, lying on the deck, or stretched along a line
+    /// and turned to your eyes about that.
+    private enum Stance: Equatable { case facing, upright, flat, along(SIMD3<Float>) }
 
     /// What a card shows.
     private struct Picture {
@@ -169,6 +170,11 @@ final class Effects {
         switch stance {
         case .flat: return simd_quatf(angle: roll, axis: up) * simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
         case .upright: return facing(to)
+        case .along(let way):
+            let across = simd_cross(way, to)
+            guard simd_length(across) > 1e-4 else { return facing(to) }
+            let x = simd_normalize(across)
+            return basisRotation(x: x, y: way, z: simd_cross(x, way))
         case .facing:
             guard simd_length(to.flat) > 1e-4 else { return turn(.flat, at: p, roll: roll) }
             let z = simd_normalize(to)
@@ -505,9 +511,18 @@ final class Effects {
         show(.blast, at: p, from: 0.018, to: 0.03, life: 0.6, strength: SIMD2(1, 1), frames: 4...44, velocity: SIMD3<Float>(0, 0.025, 0))
     }
 
-    /// A streak left behind a flicked robot.
-    func trail(at p: SIMD3<Float>, color: UIColor) {
-        guard live.count < budget * 2 / 3 else { return }
+    /// The light behind something that flies: one stretch of it, to be laid `streaksPerSecond` times a second. It runs into
+    /// the ones before it, and thins out.
+    func streak(at p: SIMD3<Float>, velocity: SIMD3<Float>, color: UIColor, width: Float = 0.02) {
+        let speed = simd_length(velocity)
+        guard live.count < budget * 2 / 3, speed > 1e-3 else { return }
+        let length = 2 * speed / Self.streaksPerSecond
+        show(.streak, color, at: p, .along(velocity / speed), from: SIMD2(width, length), to: SIMD2(width / 4, length), life: 0.4)
+    }
+    static let streaksPerSecond: Float = 30
+
+    /// A glow left where something hot has just been.
+    func glow(at p: SIMD3<Float>, color: UIColor) {
         show(.glow, color, at: p, from: 0.016, to: 0.004, life: 0.3)
     }
 

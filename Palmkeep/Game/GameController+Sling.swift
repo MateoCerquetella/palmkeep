@@ -462,7 +462,7 @@ extension GameController {
         // Halfway between the speed it has and the speed it will have: exact for a lob.
         let next = bot.flight <= 0 ? bot.goal : p + bot.velocity * dt - SIMD3<Float>(0, Tuning.gravity * dt * dt / 2, 0)
         bot.tumble(dt: dt)
-        if beats(45, bot.time, dt) { effects.trail(at: p, color: bot.heat.color) }
+        if beats(Effects.streaksPerSecond, bot.time, dt) { effects.streak(at: p, velocity: bot.velocity, color: bot.heat.color) }
         if beats(bot.full ? 16 : 9, bot.time, dt) { effects.stunSparks(at: p, color: bot.heat.color) }
         bot.position = next
         if let c = firstInPath(from: p, to: next) {

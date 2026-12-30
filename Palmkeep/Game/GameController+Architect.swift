@@ -70,7 +70,7 @@ extension GameController {
             let lap = boss.puppet?.length(of: boss.act ?? .weld) ?? 1
             let tip = boss.point(label, at: site.time.truncatingRemainder(dividingBy: max(lap, 0.1))) ?? site.works[beat % site.works.count].spot
             effects.sparks(at: tip, color: Palette.gold, count: 2, speed: 0.12)
-            effects.trail(at: tip, color: Palette.orange)
+            effects.glow(at: tip, color: Palette.orange)
         }
         if Int(site.time / 0.6) != Int(before / 0.6), left > 0.3 { play(.weld, at: site.works[0].spot) }
         if left - dt <= 0 { putUp(boss, site) }
