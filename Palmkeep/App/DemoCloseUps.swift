@@ -52,6 +52,8 @@ extension Demo {
         game.ai.enabled = false
         await boss(game)
         await strike(game)
+        // Nobody has played this fight. The panel at its end is to show one that somebody has.
+        (game.stats.flicks, game.stats.ringOuts, game.stats.strikes, game.stats.shockKills, game.stats.bestCombo) = (19, 11, 2, 3, 4)
         await lastBlow(game)
         // From your seat again: you've won, and their tyrant goes up.
         city.root.orientation = city.root.orientation * yawRotation(-0.55)
