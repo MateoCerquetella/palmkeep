@@ -38,7 +38,7 @@ extension GameController {
         nextEvent = gauntlet?.twist == .storm ? Tuning.stormFirst : Tuning.firstEvent
         updateChallenge()
         bossSpawned = false
-        bossHealth = nil
+        bossUp = nil
         roomStats = RoomStats()
         nextBreach = Tuning.firstBreach
         nextNest = Tuning.firstNest
@@ -72,7 +72,6 @@ extension GameController {
     func warmUp() {
         guard board != nil else { return }
         var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
-        if level.isBoss || siege != nil { cards.append((.titan, .enemy)) }
         // What comes in from the room: breach scrappers and drones, snipers, pod gunbots.
         if breachesOn || nestsOn || podsOn { cards += [(.scrappers, .enemy), (.drones, .enemy), (.troopers, .enemy)] }
         warmRack?.removeFromParent()
@@ -90,6 +89,7 @@ extension GameController {
                 stockPlan[Self.stockKey(card, team)] = (card, team, nil, Self.squad(card, modded: true))
             }
             if crawlersCome { stockPlan["Crawler"] = (.scrappers, .enemy, "Crawler", 3) }
+            for boss in bossesToCome { stockPlan[boss.artName] = (.titan, .enemy, boss.artName, 1) }
             for (key, plan) in stockPlan {
                 if unitStock[key, default: []].isEmpty {
                     unitStock[key] = [Profile.measure("stock \(key)") { Models.unit(plan.card, team: plan.team, art: plan.art) }]
@@ -191,7 +191,10 @@ extension GameController {
 
     /// Removes every unit, building, shot and effect.
     func clearBattlefield() {
-        for c in combatants { c.entity.removeFromParent() }
+        for c in combatants {
+            if c.isBoss { dropTrick(c) }
+            c.entity.removeFromParent()
+        }
         combatants.removeAll()
         for p in projectiles { p.entity.removeFromParent() }
         projectiles.removeAll()
@@ -382,7 +385,7 @@ extension GameController {
         if quarter != energyShown { energyShown = quarter }
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
-        tickBossAbilities(dt: dt)
+        tickBosses(dt: dt)
         tickSupply(dt: dt)
         tickEvents(dt: dt)
         tickSkyway(dt: dt)
@@ -416,29 +419,32 @@ extension GameController {
     }
 
     private func tickBoss() {
-        guard let at = level.bossAt, !bossSpawned, battleTime >= at else { return }
+        guard let boss = level.boss, !bossSpawned, battleTime >= boss.at else { return }
         bossSpawned = true
         // It comes through your ceiling in a drop pod (GameController+DropPod).
-        let spot = SIMD3<Float>(0, 0, -0.27)
-        dropPod(at: spot, boss: true)
-        popup(level.name, at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "Boss incoming", life: 2.4)
-        play(.roar, at: spot)
+        dropPod(at: SIMD3<Float>(0, 0, -0.27), boss: boss.who)
     }
 
-    /// The boss steps out of its pod.
+    /// The bosses this fight can bring, to have their models ready.
+    private var bossesToCome: [Boss] {
+        if lab { return Boss.allCases }
+        if siege != nil { return (1...Siege.waves).compactMap(Siege.boss) }
+        return level.boss.map { [$0.who] } ?? []
+    }
+
+    /// Puts a boss on the board.
     @discardableResult
-    func spawnBoss(at spot: SIMD3<Float>) -> Combatant? {
-        let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness).first
+    func spawnBoss(_ who: Boss, at spot: SIMD3<Float>) -> Combatant? {
+        let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness, art: who.artName).first
         if let boss {
-            boss.isBoss = true
-            boss.maxHP *= 1 + Float(gauntlet?.round ?? siege?.wave ?? level.id) * 0.04
-            // Big and slow: a race to bring it down before it flattens a turret, not a sure loss.
-            boss.stats.damage *= 0.7
-            boss.stats.speed *= 0.85
+            boss.boss = who
+            boss.maxHP *= (1 + Float(gauntlet?.round ?? siege?.wave ?? level.id) * 0.04) * who.build.hp
+            boss.stats.damage *= who.build.damage
+            boss.stats.speed *= who.build.speed
             boss.hp = boss.maxHP
             boss.stats.scale *= 1.15
         }
-        play(.roar, at: spot)
+        play(who.voice, at: spot)
         return boss
     }
 
@@ -511,11 +517,11 @@ extension GameController {
         if zip(values, structureHealth).contains(where: { abs($0 - $1) > 0.008 }) || values.contains(0) && values != structureHealth {
             structureHealth = values
         }
-        if let boss = combatants.first(where: { $0.isBoss && $0.isAlive }) {
+        if let boss = combatants.first(where: { $0.isBoss && $0.isAlive }), let who = boss.boss {
             let share = Double(boss.hp / boss.maxHP)
-            if abs((bossHealth ?? 2) - share) > 0.01 { bossHealth = share }
-        } else if bossHealth != nil {
-            bossHealth = nil
+            if bossUp?.who != who || abs(bossUp!.health - share) > 0.01 { bossUp = BossUp(who: who, health: share) }
+        } else if bossUp != nil {
+            bossUp = nil
         }
     }
 
@@ -573,6 +579,7 @@ extension GameController {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
         clearHands()
+        for boss in combatants where boss.isBoss { dropTrick(boss) }
         endTimer = 2.2
         if byCore {
             effects.later(Self.coreEnd) { [weak self] in self?.play(won ? .victory : .defeat, at: .zero) }

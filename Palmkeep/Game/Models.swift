@@ -462,6 +462,19 @@ enum Models {
         return (root, head)
     }
 
+    /// Cargo the Foreman throws: a supply crate of theirs.
+    static func cargo() -> Entity {
+        let root = Entity()
+        root.name = "cargo"
+        if let art = Art.instance("SupplyCrate", team: .enemy) {
+            art.scale = SIMD3<Float>(repeating: 1.2)
+            root.addChild(art)
+        } else {
+            add(root, box(0.034, 0.022, 0.025, corner: 0.002), metal(Palette.red), at: SIMD3<Float>(0, 0.011, 0))
+        }
+        return root
+    }
+
     // MARK: - Cards
 
     /// A card on your tray, in metres: the proportions of its picture.

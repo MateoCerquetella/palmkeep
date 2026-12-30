@@ -12,11 +12,12 @@ final class DropPod {
     let hatch: Entity
     let marker: Entity
     let spot: SIMD3<Float>
-    let boss: Bool
+    /// Who's in it, if it's a boss.
+    let boss: Boss?
     var age: Float = 0
     var landed = false
 
-    init(entity: Entity, hatch: Entity, marker: Entity, spot: SIMD3<Float>, boss: Bool) {
+    init(entity: Entity, hatch: Entity, marker: Entity, spot: SIMD3<Float>, boss: Boss?) {
         self.entity = entity
         self.hatch = hatch
         self.marker = marker
@@ -45,7 +46,7 @@ extension GameController {
 
     func tickPods(dt: Float) {
         guard board != nil else { return }
-        if podsOn, battleTime >= nextPod, !pods.contains(where: { !$0.boss && !$0.landed }) {
+        if podsOn, battleTime >= nextPod, !pods.contains(where: { $0.boss == nil && !$0.landed }) {
             guard aiAfford(Tuning.podCost) else {
                 nextPod = battleTime + 3
                 for pod in pods { tickPod(pod, dt: dt) }
@@ -54,17 +55,17 @@ extension GameController {
             }
             nextPod = battleTime + Tuning.podEvery + Float.random(in: -6...6)
             let lane = Int.random(in: 0...2)
-            dropPod(at: SIMD3<Float>(Layout.lanes[lane] * 0.9, 0, Float.random(in: -0.2 ... -0.08)), boss: false)
+            dropPod(at: SIMD3<Float>(Layout.lanes[lane] * 0.9, 0, Float.random(in: -0.2 ... -0.08)), boss: nil)
         }
         for pod in pods { tickPod(pod, dt: dt) }
         pods.removeAll { $0.entity.parent == nil }
     }
 
     /// Starts a pod's drop onto board point `spot`.
-    func dropPod(at spot: SIMD3<Float>, boss: Bool) {
+    func dropPod(at spot: SIMD3<Float>, boss: Boss?) {
         guard let board else { return }
         let s = max(boardScale, 0.01)
-        let size: Float = boss ? 2.4 : 1.6
+        let size: Float = boss == nil ? 1.6 : 2.4
         let pod = Entity()
         pod.name = "pod"
         if let art = Art.instance("PropPod") {
@@ -100,8 +101,11 @@ extension GameController {
 
         pods.append(DropPod(entity: pod, hatch: hatch, marker: marker, spot: spot, boss: boss))
         roomStats.pods += 1
-        popup(boss ? "INCOMING FROM ABOVE" : "DROP POD", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .red,
-              detail: boss ? "LOOK UP" : "GET CLEAR", life: 2)
+        if boss == nil {
+            popup("DROP POD", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .red, detail: "GET CLEAR", life: 2)
+        } else {
+            popup("BOSS INCOMING", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "LOOK UP", life: 1.8)
+        }
         play(.alarm, at: SIMD3<Float>(spot.x, room.ceilingY, spot.z))
         play(.orbitalCharge, at: spot)
     }
@@ -109,7 +113,7 @@ extension GameController {
     private func tickPod(_ pod: DropPod, dt: Float) {
         pod.age += dt
         let s = max(boardScale, 0.01)
-        let r = Tuning.podRadius * (pod.boss ? 1.3 : 1)
+        let r = Tuning.podRadius * (pod.boss == nil ? 1 : 1.3)
         if !pod.landed {
             let warn = min(1, pod.age / Tuning.podWarning)
             pod.hatch.scale = SIMD3<Float>(repeating: (0.1 / s) * (0.3 + 0.7 * warn))
@@ -141,11 +145,11 @@ extension GameController {
         pod.entity.findEntity(named: "podFlame")?.isEnabled = false
         pod.marker.removeFromParent()
         let at = pod.spot
-        effects.explosion(at: at + SIMD3<Float>(0, 0.01, 0), size: pod.boss ? 0.045 : 0.03, color: Palette.orange)
+        effects.explosion(at: at + SIMD3<Float>(0, 0.01, 0), size: pod.boss == nil ? 0.03 : 0.045, color: Palette.orange)
         effects.shockwave(at: SIMD3<Float>(at.x, 0.002, at.z), radius: r, color: Palette.red, life: 0.45)
         effects.puff(at: at, color: Palette.smoke, count: 10, size: 0.006, speed: 0.1)
         effects.scorch(at: at, radius: r * 0.7)
-        rattle(pod.boss ? 1 : 0.6)
+        rattle(pod.boss == nil ? 0.6 : 1)
         play(.bigExplode, at: at)
         // Everything of yours under it is hurt, knocked back and stunned.
         for u in combatants where u.team == .player && u.role == .unit && u.isTargetable && !u.inRoom && !u.isFlying {
@@ -160,12 +164,23 @@ extension GameController {
                 setState(u, .stunned)
             }
         }
-        if pod.boss {
-            spawnBoss(at: at)
+        if let who = pod.boss {
+            stepOut(who, at: at)
             if slowMo.left <= 0 { slowMo = (0.5, 0.3) }
         } else {
             spawn(.troopers, team: .enemy, at: at + SIMD3<Float>(0, 0, -0.02), cardLevel: 1, toughness: level.toughness, count: 2)
             if slowMo.left <= 0 { slowMo = (0.2, 0.5) }
+        }
+    }
+
+    /// A boss gets up out of its pod, and lets you know what you're in for.
+    private func stepOut(_ who: Boss, at p: SIMD3<Float>) {
+        guard let boss = spawnBoss(who, at: p) else { return }
+        popup(who.name, at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: who.warning, life: 3)
+        effects.later(0.75) { [weak boss] in
+            guard let boss, boss.isAlive, let puppet = boss.puppet else { return }
+            puppet.once(.taunt, blend: 0.2)
+            boss.rooted = puppet.length(of: .taunt)
         }
     }
 

@@ -10,7 +10,8 @@ import UIKit
 enum Art {
     /// Every model the game knows. A missing file is skipped: the game asks `has(_:)` and falls back.
     static let names = ["Core", "EnemyCore", "Wreck", "GunTower", "EnemyTower", "Turret",
-                        "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Overlord", "Crawler",
+                        "Trooper", "Gunbot", "Gunner", "Scrapper", "Hazmat", "Drone", "Crusher", "Mech", "Crawler",
+                        "Foreman", "Architect", "Overlord",
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: the gloves, the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
     /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars; Neon City round the menu.
@@ -199,12 +200,14 @@ enum Art {
 final class Puppet {
     enum Clip: String, CaseIterable {
         case idle, walk, attack, held, fly, hit, die, rise, taunt, cheer
+        /// The Foreman grabs, holds up and throws; the Architect welds one turret, or two.
+        case grab, hoist, hurl, weld, twin
 
         /// Clips that cycle; the rest play once.
         var loops: Bool {
             switch self {
-            case .idle, .walk, .attack, .held, .fly, .cheer: return true
-            case .hit, .die, .rise, .taunt: return false
+            case .idle, .walk, .attack, .held, .fly, .cheer, .hoist, .weld, .twin: return true
+            case .hit, .die, .rise, .taunt, .grab, .hurl: return false
             }
         }
     }
@@ -259,7 +262,7 @@ final class Puppet {
                 }
             }
             Puppet.library[name] = built
-            print("Palmkeep: \(name) clips \(built.count)/\(Clip.allCases.count)")
+            print("Palmkeep: \(name) clips \(built.count)/\(table.count)")
         }
         guard let clips = Puppet.library[name], !clips.isEmpty else { return nil }
         self.name = name

@@ -175,10 +175,11 @@ enum Gauntlet {
                            reaction: max(0.6, 2.2 - 0.15 * k), pushAt: Float(Int.random(in: 5...9, using: &rng)))
         let size = min(2 + n / 2, enemyPool.count)
         let deck: [CardKind] = [.scrappers] + Array(enemyPool.shuffled(using: &rng).prefix(size))
-        let boss = n % bossEvery == 0
+        // The three of them in turn.
+        let boss = n % bossEvery == 0 ? Boss.allCases[(n / bossEvery - 1) % Boss.allCases.count] : nil
         let level = Level(id: idBase + n, name: names[(n - 1 + Int(seed % 7)) % names.count],
                           district: min((n - 1) / 3, Campaign.districts.count - 1),
-                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.115 * k, bossAt: boss ? 45 : nil,
+                          enemyDeck: deck, ai: ai, toughness: 0.92 + 0.115 * k, boss: boss.map { ($0, 45) },
                           brief: twist?.text ?? "Round one. Warm up.")
         return (level, twist)
     }

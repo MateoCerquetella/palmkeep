@@ -27,6 +27,8 @@ final class Combatant {
         case climbing
         /// A crawler leaping at your hand, or on it (GameController+Crawlers).
         case latched
+        /// In the Foreman's claw, or on its way there (GameController+Foreman).
+        case gripped
         case dead
     }
 
@@ -72,20 +74,29 @@ final class Combatant {
     static let squashTime: Float = 0.32
     /// A melee blow on its way: the swing has begun, and it lands when the fist does.
     var blow: (target: Combatant, left: Float)?
-    /// Seconds a boss stands where it is after a stomp, getting its hammer back up.
+    /// Seconds a boss stands where it is after its trick, getting its hammer back up.
     var rooted: Float = 0
     var bowled: Set<Int> = []
     /// Knocked back: what's left of the push (GameController.slide). A saw's can take it into a hole.
     var knock = SIMD3<Float>.zero
     var sawn = false
-    /// Set for the boss Overlord.
-    var isBoss = false
-    /// Boss fight state: time toward the next stomp, the windup left, the warning ring.
+    /// Set for a boss: which one.
+    var boss: Boss?
+    var isBoss: Bool { boss != nil }
+    /// Boss fight state: time toward its next trick, what's left of the warning before it (a flick stops it), the ring that shows where,
+    /// how many it has done, and whether it's in Overdrive.
     var bossClock: Float = 0
     var windup: Float?
     var telegraph: Entity?
-    var stompCount = 0
+    var tricks = 0
     var enraged = false
+    /// A clip of its own that a boss keeps up while it's at its trick.
+    var act: Puppet.Clip?
+    /// What the Foreman's claw is busy with, and what the Architect is putting up.
+    var haul: Haul?
+    var site: BuildingSite?
+    /// Thrown by the Foreman: what it does to the building it hits. (0: it was only dropped.)
+    var toss: Float?
     /// Flicked by the player's finger (feats, tutorial).
     var flicked = false
     /// A finger's wound up to flick it: which way on the board it leans to get away from that, and how far (radians).
@@ -166,8 +177,8 @@ final class Combatant {
         }
     }
     var isFlying: Bool { stats.flying }
-    /// Can't be targeted: in the air after a flick, falling off the table, or on your hand.
-    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning && state != .latched }
+    /// Can't be targeted: in the air after a flick, falling off the table, on your hand, or in a claw.
+    var isTargetable: Bool { isAlive && state != .airborne && state != .spawning && state != .latched && state != .gripped }
     /// Off the board, out in your room (or on your hand), right now.
     var inRoom: Bool { perched || inbound != nil || climbTo != nil || state == .climbing || state == .latched }
     var position: SIMD3<Float> {
@@ -323,6 +334,10 @@ final class Combatant {
     private func animate(dt: Float) {
         guard let puppet else { return }
         puppet.tick(dt: dt)
+        if let act, state == .moving || state == .attacking {
+            puppet.loop(act)
+            return
+        }
         switch state {
         case .spawning, .stunned:
             puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : cheers ? .cheer : .idle)
@@ -353,6 +368,8 @@ final class Combatant {
             puppet.loop(.attack, speed: attackPace)
         case .airborne, .falling:
             puppet.loop(.fly, speed: 1.6, cutIn: true)
+        case .gripped:
+            puppet.loop(.held, cutIn: true)
         case .dead:
             break
         }

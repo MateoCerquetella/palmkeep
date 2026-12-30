@@ -52,12 +52,15 @@ extension GameController {
     func labPod() {
         guard labReady else { return }
         let lane = Int.random(in: 0...2)
-        dropPod(at: SIMD3<Float>(Layout.lanes[lane] * 0.9, 0, Float.random(in: -0.18 ... -0.08)), boss: false)
+        dropPod(at: SIMD3<Float>(Layout.lanes[lane] * 0.9, 0, Float.random(in: -0.18 ... -0.08)), boss: nil)
     }
 
     func labBoss() {
-        guard labReady, !pods.contains(where: \.boss), !combatants.contains(where: { $0.isBoss && $0.isAlive }) else { return }
-        dropPod(at: SIMD3<Float>(0, 0, -0.27), boss: true)
+        guard labReady, !pods.contains(where: { $0.boss != nil }), !combatants.contains(where: { $0.isBoss && $0.isAlive }) else { return }
+        dropPod(at: SIMD3<Float>(0, 0, -0.27), boss: labNextBoss)
+        // Another one next time.
+        let all = Boss.allCases
+        labNextBoss = all[(all.firstIndex(of: labNextBoss)! + 1) % all.count]
     }
 
     /// Three robots walking into your half: ready to flick (off the edge to see the floor).

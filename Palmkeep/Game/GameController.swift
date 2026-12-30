@@ -80,6 +80,8 @@ final class GameController {
     var lab = false
     var labAI = false
     var labClimbBack = true
+    /// Whose turn it is when you call a boss in.
+    var labNextBoss = Boss.foreman
     /// The endless run under way, if you're in the Gauntlet instead of the campaign.
     var gauntlet: GauntletRun?
     /// Last Stand under way (Siege.swift), and its scoreboard line.
@@ -124,7 +126,7 @@ final class GameController {
     /// Bumped whenever the board is rebuilt, so the view re-mounts its attachments.
     var boardVersion = 0
     var tutorialStep: Int?
-    var bossHealth: Double?
+    var bossUp: BossUp?
     // MARK: - Settings (persisted)
 
     var soundEffectsOn = Prefs.bool(Prefs.soundEffects, default: true) {

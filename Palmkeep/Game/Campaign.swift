@@ -20,15 +20,15 @@ struct Level: Identifiable {
     var ai: AIProfile
     /// Multiplies the robots' health and damage.
     var toughness: Float = 1
-    /// The Overlord marches in at this many seconds into the battle.
-    var bossAt: Float?
+    /// Who comes down at how many seconds into the battle.
+    var boss: (who: Boss, at: Float)?
     /// First clear unlocks this card.
     var unlocks: CardKind?
     var tutorial = false
     /// One line under the level name.
     let brief: String
 
-    var isBoss: Bool { bossAt != nil }
+    var isBoss: Bool { boss != nil }
     /// How hard their robots hold on to the board against a flick (or a sling): the same step
     /// every level, from 1 on the first to 1.6 on the last, so flicks get harder as evenly as the
     /// rest of the fight does.
@@ -109,7 +109,7 @@ enum Campaign {
               unlocks: .crusher, brief: "They dig in behind turrets, and send crawlers after your hands."),
         Level(id: 4, name: "The Foreman", district: 0, enemyDeck: [.scrappers, .troopers, .crusher],
               ai: AIProfile(style: .balanced, income: 0.78, reaction: 1.6, pushAt: 7), toughness: 0.86,
-              bossAt: 50, unlocks: .buzzsaw, brief: "The Overlord's foreman walks the docks."),
+              boss: (.foreman, 50), unlocks: .buzzsaw, brief: "It runs the docks, and it throws whatever it can grab."),
 
         Level(id: 5, name: "Skyline", district: 1, enemyDeck: [.scrappers, .drones, .crusher, .emp],
               ai: AIProfile(style: .rusher, income: 0.92, reaction: 1.4, pushAt: 5), toughness: 1.02,
@@ -122,7 +122,7 @@ enum Campaign {
               brief: "The sky is full. Bring ranged."),
         Level(id: 8, name: "The Architect", district: 1, enemyDeck: [.crusher, .troopers, .orbital, .turret, .drones],
               ai: AIProfile(style: .balanced, income: 1.1, reaction: 1.1, pushAt: 7), toughness: 1.12,
-              bossAt: 50, unlocks: .titan, brief: "It builds faster than you can break."),
+              boss: (.architect, 50), unlocks: .titan, brief: "It builds faster than you can break."),
 
         Level(id: 9, name: "Server Farm", district: 2, enemyDeck: [.scrappers, .troopers, .drones, .emp, .orbital],
               ai: AIProfile(style: .balanced, income: 1.26, reaction: 1, pushAt: 7), toughness: 1.42,
@@ -136,7 +136,7 @@ enum Campaign {
         Level(id: 12, name: "The Overlord", district: 2,
               enemyDeck: [.scrappers, .troopers, .drones, .gunship, .crusher, .orbital, .emp, .turret],
               ai: AIProfile(style: .balanced, income: 1.2, reaction: 0.9, pushAt: 7), toughness: 1.15,
-              bossAt: 45, brief: "The last one. End it."),
+              boss: (.overlord, 45), brief: "The last one. End it."),
     ]
 
     static func level(_ id: Int) -> Level { levels.first { $0.id == id } ?? levels[0] }

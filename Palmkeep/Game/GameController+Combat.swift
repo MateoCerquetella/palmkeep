@@ -149,11 +149,14 @@ extension GameController {
                 updateClimber(c, dt: dt)
             case .latched:
                 updateLatched(c, dt: dt)
+            case .gripped:
+                // (The Foreman's claw moves it.)
+                break
             case .moving, .attacking:
                 if c.blow != nil { tickBlow(c, dt: dt) }
                 if c.rooted > 0 { c.rooted -= dt }
                 if c.windup != nil || c.rooted > 0 {
-                    // A boss mid-stomp stands its ground.
+                    // A boss at its trick stands its ground.
                 } else if c.isStructure {
                     thinkStructure(c, dt: dt)
                 } else if c.perched {
@@ -178,7 +181,7 @@ extension GameController {
                 c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched && !c.isBoss, dt: dt)
                 if let glow = c.underglow {
                     // It falls on the deck: not on a robot in the air, nor into a hole.
-                    let on = c.state != .airborne && c.state != .falling && !(c.isFlying && inPit(c.position))
+                    let on = c.state != .airborne && c.state != .falling && c.state != .gripped && !(c.isFlying && inPit(c.position))
                     if glow.isEnabled != on { glow.isEnabled = on }
                 }
             }
@@ -348,7 +351,7 @@ extension GameController {
 
     /// Pushes friends apart so squads spread out instead of stacking.
     private func separate() {
-        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && !$0.isFlying && !$0.inRoom }
+        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && $0.state != .gripped && !$0.isFlying && !$0.inRoom }
         // Worked on a copy of the positions and written back once per robot: an entity's position
         // goes through RealityKit on every read and write, and this loop touches every pair.
         var pos = units.map(\.position)
@@ -599,9 +602,10 @@ extension GameController {
     private func finishOff(_ c: Combatant, blown: Bool, spent: Bool) {
         guard c.isAlive || c.state == .falling else { return }
         let wasFalling = c.state == .falling
-        let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .spawning
+        let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .gripped && c.state != .spawning
         setState(c, .dead)
         c.target = nil
+        if c.isBoss { dropTrick(c) }
         c.healthBar?.holder.isEnabled = false
         switch c.role {
         case .unit:

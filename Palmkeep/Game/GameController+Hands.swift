@@ -146,7 +146,7 @@ extension GameController {
         }
         var velocity = launchVelocity(c, along: dir, power: power)
         if c.stats.heavy {
-            if interruptStomp(c) {
+            if interrupt(c) {
                 damage(c, flickDamage, from: nil, team: c.team.opponent)
                 return
             }
@@ -211,11 +211,17 @@ extension GameController {
             let d = simd_distance(c.flat, other.flat)
             guard d < c.stats.radius + other.stats.radius + 0.004, c.position.y < (other.isStructure ? 0.08 : 0.04) else { continue }
             c.bowled.insert(other.id)
+            if other.isStructure, let toss = c.toss, toss > 0 {
+                damage(other, toss, from: nil, team: c.team.opponent)
+                crash(c, into: other)
+                continue
+            }
             let hit: Float = other.isStructure ? 70 : 30
             damage(other, hit, from: nil, team: c.team.opponent)
             effects.impact(at: other.aimPoint, color: Palette.gold)
             play(.punch, at: other.position)
-            if other.role == .unit && !other.stats.heavy && other.isAlive {
+            // (One the Foreman threw only knocks the rest about.)
+            if other.role == .unit && !other.stats.heavy && other.isAlive && c.toss == nil {
                 launch(other, along: simd_normalize(c.velocity.flat + SIMD3<Float>(0, 0, 1e-4)), power: 0.9)
             }
             if c.bowled.count == 2 && c.team == .enemy {
@@ -237,7 +243,8 @@ extension GameController {
             // A hard landing.
             c.position.y = 0
             let impact = max(0, -c.velocity.y)
-            let hurt = flickDamage * (0.6 + impact)
+            let hurt = c.toss == 0 ? 0 : flickDamage * (0.6 + impact)
+            c.toss = nil
             c.velocity = .zero
             c.stun = 0.7
             c.squash = Combatant.squashTime
@@ -247,6 +254,7 @@ extension GameController {
             damage(c, hurt, from: nil, team: c.team.opponent)
         } else {
             // Over the edge, or down a pit.
+            c.toss = nil
             c.toughFall = survivesFall(c)
             if inPit(c.position) {
                 c.pitDrop = true

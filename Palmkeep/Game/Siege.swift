@@ -4,7 +4,7 @@ import UIKit
 import simd
 
 /// Last Stand: a wave-defence mode on its own map. There's no enemy base: their robots pour out
-/// of a portal gate at the far end of the board, eight waves of them, with a Warlord on the fourth
+/// of a portal gate at the far end of the board, eight waves of them, with a boss on the fourth
 /// and the last. Your turrets and core are all that stand between the gate and you. Lose the core
 /// and it's over; hold all eight and you win, a star for each turret still standing (and the core).
 struct SiegeRun: Equatable {
@@ -54,7 +54,7 @@ enum Siege {
                              toughness: 1, brief: "Eight waves come through the gate. Keep your core standing.")
 
     /// Wave `n`: the groups that come through the gate, in order. More and heavier each wave;
-    /// a Warlord follows the fourth and the eighth.
+    /// a boss (a `.titan`) follows the fourth and the eighth.
     static func wave(_ n: Int) -> [(card: CardKind, count: Int?)] {
         switch n {
         case 1: return [(.scrappers, nil), (.scrappers, nil), (.troopers, nil)]
@@ -69,6 +69,9 @@ enum Siege {
                          (.drones, nil), (.titan, 1)]
         }
     }
+
+    /// Who comes with wave `n`.
+    static func boss(_ n: Int) -> Boss? { n == 4 ? .foreman : n == waves ? .overlord : nil }
 
     /// Their robots' health and damage on wave `n` (on top of the difficulty's).
     static func toughness(_ n: Int) -> Float { 0.95 + 0.1 * Float(n - 1) }
@@ -111,7 +114,7 @@ extension GameController {
             line = run.cleared == 0 ? "First wave in \(left)" : "Next wave in \(left)"
         } else {
             let left = siegeClock.alive.count + siegeClock.queue.reduce(0) { $0 + ($1.count ?? max($1.card.stats.count, 1)) }
-            line = siegeClock.boss ? "Warlord at the gate" : (left == 1 ? "1 robot left" : "\(left) robots left")
+            line = siegeClock.boss ? "\(Siege.boss(run.wave)?.name ?? "Boss") at the gate" : (left == 1 ? "1 robot left" : "\(left) robots left")
         }
         if line != siegeLine { siegeLine = line }
     }
@@ -130,7 +133,7 @@ extension GameController {
                 siegeClock.boss = false
                 let last = run.wave == Siege.waves
                 popup(last ? "FINAL WAVE" : "WAVE \(run.wave)", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner,
-                      tone: last ? .red : .gold, detail: run.wave == 4 || last ? "Warlord incoming" : nil, life: 2)
+                      tone: last ? .red : .gold, detail: Siege.boss(run.wave).map { "\($0.name) incoming" }, life: 2)
                 play(.horn, at: Siege.gateSpot)
             }
         } else if !siegeClock.queue.isEmpty {
@@ -171,10 +174,11 @@ extension GameController {
         let landing = SIMD3<Float>(x, 0, gate.z + 0.05)
         let made: [Combatant]
         if card == .titan {
-            guard let boss = spawnBoss(at: landing) else { return [] }
+            let who = Siege.boss(wave) ?? .overlord
+            guard let boss = spawnBoss(who, at: landing) else { return [] }
             made = [boss]
             siegeClock.boss = true
-            popup("WARLORD", at: gate + SIMD3<Float>(0, Siege.gateRadius + 0.03, 0), style: .callout, tone: .red, life: 2.2)
+            popup(who.name, at: gate + SIMD3<Float>(0, Siege.gateRadius + 0.03, 0), style: .callout, tone: .red, detail: who.warning, life: 2.6)
         } else {
             made = spawn(card, team: .enemy, at: landing, cardLevel: 1, toughness: level.toughness * Siege.toughness(wave), count: count)
         }
