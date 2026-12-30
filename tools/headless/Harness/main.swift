@@ -1977,7 +1977,7 @@ func artChecks() {
     let missing = Art.names.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Models/\($0).usdz") }
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
     // The pictures the menu, the cards, the boards and the effects are made of. Without one the app draws something plain.
-    var pictures = ["Film/intro.mp4"]
+    var pictures = ["Film/intro.mp4", "Film/ending.mp4"]
     for card in CardKind.allCases {
         pictures.append("Pictures/card-\(card.rawValue).jpg")
         let face = card.artName(for: .enemy)
