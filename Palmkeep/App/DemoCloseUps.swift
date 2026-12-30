@@ -209,16 +209,20 @@ extension Demo {
         await still("c-gate", game, on: SIMD3<Float>(0, 0.045, -0.2), away: 0.46, down: 0.26, round: 0.35)
     }
 
-    /// Their core goes up. (That's the end of the fight, so it's the last picture.)
+    /// Their core goes up, and then all that ran on it. (That's the end of the fight, so these are the last pictures.)
     private static func lastBlow(_ game: GameController) async {
         await stage(.docks, game)
         guard let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) else { return }
         _ = send(.crusher, .player, at: SIMD3<Float>(0.06, 0, -0.2), game) + send(.troopers, .player, at: SIMD3<Float>(-0.06, 0, -0.19), game)
+        let theirs = send(.scrappers, .enemy, at: SIMD3<Float>(0.09, 0, -0.1), game) + send(.troopers, .enemy, at: SIMD3<Float>(-0.03, 0, -0.07), game, count: 2)
+        for c in theirs { c.stats.speed = 0 }
         await wait(1.4, game)
         game.photoFreeze = true
         game.damage(core, core.hp + 1, from: nil, team: .player)
         pass(0.42, game)
         await still("c-core", game, on: SIMD3<Float>(0, 0.05, -0.27), away: 0.5, down: 0.3, round: 0.45)
+        pass(0.6, game)
+        await still("c-dark", game, on: SIMD3<Float>(0.03, 0.02, -0.15), away: 0.42, down: 0.42, round: 0.3)
     }
 
     // MARK: - Setting them up

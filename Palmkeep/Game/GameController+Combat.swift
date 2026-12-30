@@ -590,12 +590,13 @@ extension GameController {
         if t.hp <= 0 { kill(t, by: source, blown: amount > t.maxHP * Tuning.blownShare) }
     }
 
-    /// `blown`: something big enough to leave only pieces. Otherwise a robot goes down its own way.
-    func kill(_ c: Combatant, by source: Combatant?, blown: Bool = false) {
-        Profile.measure("kill \(c.card?.rawValue ?? "a building")") { finishOff(c, blown: blown) }
+    /// `blown`: something big enough to leave only pieces. Otherwise a robot goes down its own way. `spent`: its power's gone, and it
+    /// only drops, and lies there.
+    func kill(_ c: Combatant, by source: Combatant?, blown: Bool = false, spent: Bool = false) {
+        Profile.measure("kill \(c.card?.rawValue ?? "a building")") { finishOff(c, blown: blown, spent: spent) }
     }
 
-    private func finishOff(_ c: Combatant, blown: Bool) {
+    private func finishOff(_ c: Combatant, blown: Bool, spent: Bool) {
         guard c.isAlive || c.state == .falling else { return }
         let wasFalling = c.state == .falling
         let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .spawning
@@ -609,12 +610,19 @@ extension GameController {
                 return
             }
             let p = c.position
-            if c.modded { lastWords(c) }
-            effects.debris(at: c.aimPoint, color: c.team.color, count: c.stats.heavy ? 10 : 6, size: 0.004 * c.stats.scale)
-            play(c.stats.heavy ? .bigExplode : .explode, at: p)
+            // (Once it's decided, nobody has any left.)
+            if c.modded && endTimer == nil { lastWords(c) }
+            if !spent {
+                effects.debris(at: c.aimPoint, color: c.team.color, count: c.stats.heavy ? 10 : 6, size: 0.004 * c.stats.scale)
+                play(c.stats.heavy ? .bigExplode : .explode, at: p)
+            }
             c.entity.removeFromParent()
             if whole, let puppet = c.puppet {
-                effects.explosion(at: c.aimPoint, size: (c.isBoss ? 0.02 : 0.012) * c.stats.scale, color: c.team.color)
+                if spent {
+                    effects.stunSparks(at: c.aimPoint)
+                } else {
+                    effects.explosion(at: c.aimPoint, size: (c.isBoss ? 0.02 : 0.012) * c.stats.scale, color: c.team.color)
+                }
                 puppet.once(.die, blend: 0.05)
                 play(.botDown, at: p)
                 c.underglow?.removeFromParent()
@@ -624,16 +632,16 @@ extension GameController {
                 c.visual.scale = SIMD3<Float>(repeating: c.stats.scale)
                 c.visual.orientation = Combatant.upright
                 let spot = p + SIMD3<Float>(0, height, 0)
-                if c.isBoss {
+                if c.isBoss && !spent {
                     lastBlast(c, at: p)
                     effects.corpse(c.entity, at: spot, falling: height, for: Self.bossEnd, blast: true)
                 } else {
-                    effects.corpse(c.entity, at: spot, falling: height, for: puppet.length(of: .die))
+                    effects.corpse(c.entity, at: spot, falling: height, for: puppet.length(of: .die) + (spent ? 60 : 0))
                 }
             } else {
                 effects.explosion(at: c.aimPoint, size: 0.017 * c.stats.scale, color: c.team.color)
             }
-            if c.isBoss {
+            if c.isBoss && endTimer == nil {
                 popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 2)
                 slowMo = (0.8, 0.25)
             }
@@ -675,13 +683,23 @@ extension GameController {
             rattle(1)
             play(.orbitalBoom, at: at)
         }
-        // Its towers ran on its power: dead with it, and they go up after it one by one. Only for show: the stars are in.
-        let standing = combatants.filter { $0.team == c.team && $0.isBaseBuilding && $0.isAlive }
-        for (i, tower) in standing.enumerated() {
+        // Everything of theirs ran on its power, and the dark spreads out from it. The towers go up after it, one by one. Only for show:
+        // the stars are in.
+        let rest = combatants.filter { $0.team == c.team && $0.isAlive }
+        for other in rest {
+            effects.later(0.06 + 0.3 * min(simd_distance(other.flat, c.flat), 0.7)) { [weak self] in self?.goDark(other) }
+        }
+        for (i, tower) in rest.filter(\.isBaseBuilding).enumerated() {
             setState(tower, .dead)
             tower.target = nil
             effects.later(0.5 + 0.2 * Float(i)) { [weak self] in self?.topple(tower) }
         }
+    }
+
+    /// Its lights go out. A robot drops where it stands; a tower's gunner does, up there.
+    private func goDark(_ c: Combatant) {
+        Art.tint(c.entity, to: Palette.deck)
+        if c.isBaseBuilding { c.puppet?.once(.die) } else { kill(c, by: nil, spent: true) }
     }
 
     /// How long a boss takes to go, in the effects' time: slow motion stretches the first moments.
