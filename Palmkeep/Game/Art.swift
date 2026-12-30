@@ -239,6 +239,13 @@ final class Puppet {
     var tempo: Float = 1 {
         didSet { if tempo != oldValue { setSpeed(speed) } }
     }
+    /// The whole world runs slower for a camera that needs seconds for a picture (`-demo motion`).
+    #if DEBUG
+    static var pace: Float = 1
+    #else
+    static let pace: Float = 1
+    #endif
+    private var paced = Puppet.pace
     /// The walk's ground speed at 1x (m/s at export size), when the importer measured one.
     let gait: Float?
 
@@ -311,21 +318,25 @@ final class Puppet {
     private func setSpeed(_ new: Float) {
         speed = new
         // (One that's run out holds its last frame: leave it be.)
-        if let controller, !controller.isComplete { controller.speed = speed * tempo }
+        if let controller, !controller.isComplete { controller.speed = speed * tempo * Self.pace }
     }
 
     private func start(_ clip: Clip, speed: Float, blend: TimeInterval) {
         guard let built = clips[clip] else { return }
         busy = 0
         current = clip
-        let playing = target.playAnimation(built.resource, transitionDuration: blend, startsPaused: paused)
-        playing.speed = speed * tempo
+        let playing = target.playAnimation(built.resource, transitionDuration: blend / Double(Self.pace), startsPaused: paused)
+        playing.speed = speed * tempo * Self.pace
         self.speed = speed
         controller = playing
     }
 
     func tick(dt: Float) {
         if !paused { busy = max(0, busy - dt) }
+        if paced != Self.pace {
+            paced = Self.pace
+            setSpeed(speed)
+        }
     }
 
     func setPaused(_ pause: Bool) {

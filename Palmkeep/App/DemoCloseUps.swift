@@ -325,7 +325,7 @@ extension Demo {
     // MARK: - Setting them up
 
     /// An arena with nobody on it.
-    private static func stage(_ arena: MapLayout, _ game: GameController) async {
+    static func stage(_ arena: MapLayout, _ game: GameController) async {
         if game.siege != nil {
             game.siege = nil
             game.prepareLevel(8)
@@ -341,7 +341,7 @@ extension Demo {
         await wait(0.3, game)
     }
 
-    private static func clear(_ game: GameController) {
+    static func clear(_ game: GameController) {
         for c in game.combatants where c.role == .unit || c.role == .building {
             if c.isBoss { game.dropTrick(c) }
             c.telegraph?.removeFromParent()
@@ -356,7 +356,7 @@ extension Demo {
     }
 
     /// Robots that can take it, with no shield or bomb in the way.
-    private static func send(_ card: CardKind, _ team: Team, at p: SIMD3<Float>, _ game: GameController, count: Int? = nil) -> [Combatant] {
+    static func send(_ card: CardKind, _ team: Team, at p: SIMD3<Float>, _ game: GameController, count: Int? = nil) -> [Combatant] {
         let made = game.spawn(card, team: team, at: p, cardLevel: 1, toughness: 6, count: count)
         for c in made {
             game.breakShield(c)
@@ -367,7 +367,7 @@ extension Demo {
     }
 
     /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.
-    private static func lean(_ game: GameController, on p: SIMD3<Float>, away: Float, down: Float, round: Float) {
+    static func lean(_ game: GameController, on p: SIMD3<Float>, away: Float, down: Float, round: Float) {
         let (eye, look) = game.viewer()
         let ahead = simd_normalize(look.flat), up = SIMD3<Float>(0, 1, 0)
         let turn = simd_quatf(angle: down, axis: simd_cross(ahead, up)) * yawRotation(atan2(-ahead.x, -ahead.z) + round)

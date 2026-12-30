@@ -3,14 +3,15 @@
 # close up (closeups), one out in Neon City (rooftop), the city round the menu (city), or the first mission's lesson (tutorial). "loads" takes none: it times
 # the ways to read a picture. "film" is the app's first start and its second: the opening film, slowed down because
 # the simulator can't record a video and needs seconds for a picture, and the menu after it. "ending" is the credits page and the
-# closing film, slowed down as well, with its credits.
+# closing film, slowed down as well, with its credits. "motion" is the game as it moves: the whole world runs so slowly that every
+# picture is a thirtieth of a second after the last (DemoMotion.swift).
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
 name: Preview
 on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, city, fight, hands, blasts, arenas, closeups, rooftop, tutorial, showcase, loads, film or ending"
+        description: "menu, city, fight, hands, blasts, arenas, closeups, bosses, rooftop, tutorial, showcase, loads, film, ending or motion"
         default: "menu"
       mac:
         description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"
@@ -22,7 +23,7 @@ permissions:
 jobs:
   preview:
     runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       STAGE: ${{ inputs.stage || 'menu' }}
     steps:
@@ -89,6 +90,31 @@ jobs:
             stills second 90
             ls -la shots
             exit 0
+          fi
+          if [ "$STAGE" = motion ]; then
+            xcrun simctl boot "$dev"
+            xcrun simctl bootstatus "$dev" -b
+            xcrun simctl install "$dev" "$app"
+            warm
+            ms() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+            photo() { xcrun simctl io "$dev" screenshot --type=jpeg "$1" > /dev/null 2>&1 || true; }
+            mkdir -p raw shots/motion
+            a=$(ms); for i in 1 2 3 4 5 6; do photo raw/test.jpg; done; each=$(( ( $(ms) - a ) / 6 )); rm -f raw/test.jpg
+            fps=30; [ "$each" -gt 2200 ] && fps=15
+            pace=$(python3 -c "print(round(1000 / $fps / $each, 5))")
+            echo "a picture takes $each ms: $fps a second, pace $pace" | tee shots/pace.log
+            log=shots/console-1.log
+            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo motion -pace "$pace" > "$log" 2>&1 &
+            end=$((SECONDS + 3600))
+            while [ $SECONDS -lt $end ] && ! grep -q "PALMKEEP_SHOT done\|Terminating app\|terminating due to\|Fatal error" "$log"; do
+              if [ "$(grep -o "PALMKEEP_MOTION [a-z]* [a-z]*" "$log" | tail -1 | awk '{print $3}')" = from ]; then photo "raw/$(ms).jpg"; else sleep 0.2; fi
+            done
+            grep PALMKEEP_MOTION "$log"
+            ls raw | wc -l
+            sips -Z 1920 -s formatOptions 75 raw/*.jpg --out shots/motion > /dev/null
+            du -sh shots/motion
+            grep -q "PALMKEEP_SHOT done" "$log"
+            exit
           fi
           taken=""
           # The simulator's own display service sometimes dies and takes the app with it: reboot, go on.

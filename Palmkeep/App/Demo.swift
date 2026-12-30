@@ -10,7 +10,8 @@ import UIKit
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
 /// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, `-demo bosses` at
-/// the three bosses, `-demo city` looks round it, and `-demo ending` has won the campaign: the credits page, then the closing film.
+/// the three bosses, `-demo city` looks round it, `-demo ending` has won the campaign: the credits page, then the closing film, and
+/// `-demo motion` runs it all slowly enough to photograph how it moves (DemoMotion.swift).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -61,6 +62,7 @@ enum Demo {
         if stage == "closeups" { return await closeUps(game) }
         if stage == "rooftop" { return await rooftop(game) }
         if stage == "bosses" { return await bosses(game) }
+        if stage == "motion" { return await motion(game) }
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }

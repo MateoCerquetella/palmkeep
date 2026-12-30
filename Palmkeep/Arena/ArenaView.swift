@@ -28,8 +28,8 @@ struct ArenaView: View {
             stage.addChild(keeper.root)
             #endif
             let frame = content.subscribe(to: SceneEvents.Update.self) { event in
-                let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
+                    let dt = Float(event.deltaTime) * Puppet.pace
                     #if targetEnvironment(simulator)
                     keeper.update(board: game.board)
                     #if DEBUG
