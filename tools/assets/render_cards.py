@@ -1764,6 +1764,10 @@ def portrait(name):
     lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.3, 62, (0.72, 0.84, 1.0))
     lamp((1.35, 1.15, 0.65), (0, 0, 0), 0.22, 330, (1.0, 0.055, 0.035), tall=1.7)
     lamp((-1.5, 1.1, 0.9), (0, 0, 0), 0.25, 34, (0.45, 0.32, 1.0), tall=1.4)
+    if name == "Foreman":
+        # His moustache is a mirror, and it droops: a bright floor for it to look at.
+        lamp((0.75, -1.7, -0.45), (0, 0, 0), 1.9, 26, (0.80, 0.86, 1.0))
+        lamp((0.55, -0.80, -1.60), (0, 0, 0), 3.0, 55, (0.80, 0.86, 1.0))
 
 
 def make(folder, name, shot):

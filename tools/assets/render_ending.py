@@ -24,20 +24,22 @@ sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 import render_cards as rc  # noqa: E402
 import render_film as rf  # noqa: E402
 import render_key as rk  # noqa: E402
+import robots_foreman  # noqa: E402
 import robots_heavy  # noqa: E402
-import the_palm as tp  # noqa: E402
 import robots_squad  # noqa: E402
+import the_palm as tp  # noqa: E402
 from model_kit import PAINTS, SIDE, Shape  # noqa: E402
-from render_cards import ICE, K, RED, ball, glint, hot, lamp, link, material, nudge, wardrobe  # noqa: E402
+from render_cards import ICE, K, RED, Actor, ball, glint, hot, lamp, link, material, nudge, wardrobe  # noqa: E402
 from render_film import Camera, Finish, Puppet, Sprays, between, each, moves, stood, streaks  # noqa: E402
-from rig_kit import Pose, hump, jolt, track, wave  # noqa: E402
+from rig_kit import Pose, hump, jolt, track, turned, wave  # noqa: E402
 
 REEL = {1: (1, 62), 2: (63, 132), 3: (133, 206), 4: (207, 432)}
 LOOP = 144                  # from 289 on the last picture goes round and round, for as long as the credits take: 433 would be 289 again
 # the frame each thing happens on: the pictures are keyed to these, and so is the soundtrack
 BEATS = {"flicker": 3, "dies": 7, "half": 12, "catch": 20, "finger": 36, "poke": 45, "gone": 52, "dust": 53, "leaves": 56, "black": 59,
+         "grab": 70, "throw": 86, "city": 97, "all on": 116,
          "over": 143, "climbs": 152, "settles": 166,
-         "turns": 213, "comes": 222, "stops": 240, "bump": 257, "happy": 261, "leg": 264, "still": 268, "loop": 289, "end": 432}
+         "turns": 213, "comes": 225, "stops": 240, "bump": 257, "happy": 261, "leg": 264, "still": 268, "loop": 289, "end": 432}
 
 
 # MARK: What a robot keeps to itself
@@ -126,54 +128,83 @@ class Finger:
         return [m @ Matrix.Scale(K, 4) for m in out]
 
 
-# MARK: Smoke and dust
+# MARK: Cards: smoke, dust, light in the air
 
-def cloud(name, at, wide, tall, much, rgb, seed=1.0, climb=0.03, dust=None):
-    """Smoke on one upright card, lit from above and behind: a plume from its foot up, or, with dust(f) (how high it has come,
-    0-1), a bank that rolls up from the bottom. at(f): where its foot is; much(f): how thick, 0-1; climb: how far it gets in a
-    frame."""
-    dials = {}
+def card(name, look):
+    """An upright sheet, 2 by 2, that throws no shadow."""
+    me = bpy.data.meshes.get(look.name + ".card") or bpy.data.meshes.new(look.name + ".card")
+    if not me.polygons:
+        me.from_pydata([(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], [], [(0, 1, 2, 3)])
+        me.materials.append(look)
+    o = link(name, me)
+    o.visible_shadow = False
+    return o
+
+
+def upright(at, wide, tall=None):
+    return Matrix.Translation(at) @ Matrix.Diagonal((wide / 2, 1, (tall or wide) / 2, 1))
+
+
+class Puffs:
+    """Smoke and dust: soft puffs that swell, drift and thin out, lit from above. add() them, then done()."""
+
+    def __init__(self, shade, lit, grow=2.8, drag=0.10, lift=0.0):
+        self.bits, self.grow, self.drag, self.lift = [], grow, drag, lift
+        self.look = material("Puff", lambda s: self.build(s, shade, lit))
+
+    @staticmethod
+    def build(s, shade, lit):
+        thick, age, _ = s.add("SeparateXYZ", {0: s.add("ObjectInfo", out="Color")}, out=0).node.outputs
+        own = s.math("ADD", s.math("MULTIPLY", s.add("ObjectInfo", out="Random"), 50.0), s.math("MULTIPLY", age, 0.015))
+        x, _, z = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Object")}, out=0).node.outputs
+
+        def grain(dx, dz):
+            return s.noise(s.add("CombineXYZ", {0: s.math("ADD", x, dx), 1: own, 2: s.math("ADD", z, dz)}), 1.25, 3)
+        n = grain(0, 0)
+        r = s.math("SQRT", s.math("ADD", s.math("MULTIPLY", x, x), s.math("MULTIPLY", z, z)))
+        body = s.math("MULTIPLY", s.span(s.math("ADD", r, s.math("MULTIPLY", s.math("SUBTRACT", n, 0.5), 1.1)), 0.78, 0.22), thick)
+        relief = s.math("ADD", s.math("MULTIPLY", s.math("SUBTRACT", n, grain(-0.08, 0.24)), 3.0), s.math("MULTIPLY", z, 0.7))
+        return s.add("MixShader", {0: body, 1: s.add("BsdfTransparent"), 2: s.add("Emission", {"Color": s.mix(s.span(relief, -0.75, 0.75), shade, lit), "Strength": 1.0})})
+
+    def add(self, when, where, speed, life, size, thick):
+        """Born at a frame and a place, on its way (a frame), for so many frames, that big at first, that thick."""
+        self.bits.append((when, Vector(where), Vector(speed), life, size, thick))
+
+    def place(self, bit, f):
+        when, at, v, life, size, _ = bit
+        age = max(0.0, f - when)
+        return upright(at + v * ((1 - math.exp(-self.drag * age)) / self.drag) + Vector((0, 0, self.lift * age)), 2 * size * (1 + (self.grow - 1) * (1 - math.exp(-3 * age / life))))
+
+    def done(self):
+        things = [card("Puff", self.look) for _ in self.bits]
+        moves(things, lambda f: [self.place(bit, f) for bit in self.bits])
+
+        @each
+        def thin(f):
+            for o, (when, _, _, life, _, thick) in zip(things, self.bits):
+                age = f - when
+                o.hide_render = not 0 < age < life
+                o.color = (thick * min(1.0, age / 1.6) * max(0.0, 1 - age / life) ** 1.2, max(0.0, age), 0, 1)
+
+
+def light_card(name, rgb, shape, power, where):
+    """A card that only adds light. shape(s, how far from its middle, 0-1): how much of it is where; power(f); where(f): its matrix."""
+    dial = []
 
     def build(s):
         x, _, z = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Object")}, out=0).node.outputs
-        for k in ("time", "much", "front"):
-            dials[k] = s.add("Value")
-        up = s.math("SUBTRACT", s.math("MULTIPLY", z, tall), s.math("MULTIPLY", dials["time"], climb))
-        across = s.math("MULTIPLY", x, wide / 2)
-        slow = s.math("MULTIPLY", dials["time"], 0.015)
-
-        def noise(scale, detail, k, lift=0.0):
-            here = s.add("CombineXYZ", {0: s.math("ADD", across, 0.6 * lift), 1: seed + k, 2: s.math("ADD", up, lift)})
-            return s.add("TexNoise", {"Vector": here, "W": slow, "Scale": scale, "Detail": detail, "Roughness": 0.55, "Distortion": 0.6}, noise_dimensions="4D")
-        big = 1.7 if dust else 3.0
-        fine = noise(big, 5.0, 0.0)
-        if dust:
-            edge = s.math("ADD", dials["front"], s.math("MULTIPLY", s.math("SUBTRACT", noise(0.9, 2.0, 9.0), 0.5), 0.8))
-            body = s.math("MULTIPLY", s.span(z, edge, s.math("SUBTRACT", edge, 0.55)), s.span(s.math("ABSOLUTE", x), 1.0, 0.45))
-            thick = s.span(s.math("ADD", fine, s.math("MULTIPLY", body, 0.80)), 0.66, 1.10)
-        else:
-            drift = s.math("MULTIPLY", s.math("SUBTRACT", noise(1.1, 2.0, 5.0), 0.5), s.math("MULTIPLY", z, 1.6))
-            half = s.math("ADD", 0.12, s.math("MULTIPLY", z, 0.62))
-            body = s.span(s.math("DIVIDE", s.math("ABSOLUTE", s.math("SUBTRACT", x, drift)), half), 1.0, 0.0)
-            body = s.math("MULTIPLY", body, s.math("MULTIPLY", s.span(z, 1.0, 0.35), s.span(z, 0.0, 0.05)))
-            thick = s.span(s.math("ADD", fine, s.math("MULTIPLY", body, 0.85)), 0.66, 1.20)
-        thick = s.math("MULTIPLY", s.math("MULTIPLY", thick, dials["much"]), rc.AIR.looking(s)[0])
-        relief = s.math("SUBTRACT", fine, noise(big, 3.0, 0.0, lift=0.16 / big ** 0.5))         # thinner toward the light: lit
-        lit = s.mix(s.span(relief, -0.12, 0.12), tuple(c * 0.35 for c in rgb), tuple(c * 1.6 for c in rgb))
-        return s.add("MixShader", {0: thick, 1: s.add("BsdfTransparent"), 2: s.add("Emission", {"Color": lit, "Strength": 1.0})})
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([(-1, 0, 0), (1, 0, 0), (1, 0, 1), (-1, 0, 1)], [], [(0, 1, 2, 3)])
-    me.materials.append(material(name, build))
-    o = link(name, me)
-    o.visible_shadow = False
-    moves([o], lambda f: [Matrix.Translation(at(f)) @ Matrix.Diagonal((wide / 2, 1, tall, 1))])
-
-    @each
-    def boil(f):
-        dials["time"].default_value = f
-        dials["much"].default_value = much(f)
-        dials["front"].default_value = dust(f) if dust else 0.0
+        r = s.math("SQRT", s.math("ADD", s.math("MULTIPLY", x, x), s.math("MULTIPLY", z, z)))
+        dial.append(s.add("Value"))
+        return s.add("AddShader", {0: s.add("BsdfTransparent"), 1: s.add("Emission", {"Color": (*rgb, 1), "Strength": s.math("MULTIPLY", shape(s, r), dial[0])})})
+    o = card(name, material(name, build))
+    moves([o], lambda f: [where(f)])
+    each(lambda f: setattr(dial[0], "default_value", power(f)))
     return o
+
+
+def patch(s, r):
+    """Soft all over."""
+    return s.math("POWER", s.math("MAXIMUM", s.math("SUBTRACT", 1.0, s.math("MULTIPLY", r, r)), 0.0), 2.0)
 
 
 # MARK: 1. The last push
@@ -261,24 +292,21 @@ def last_push():
     finger = Finger(tip, bent)
 
     # Smoke, sparks, dust.
-    stump = (-5.6, -6.4, 47.6)
-    there = [boss.now(f, "Head", stump) for f in range(0, REEL[1][1] + 2)]
-
-    def rises(f):
-        i = min(int(max(f, 0)), len(there) - 2)
-        return there[i].lerp(there[i + 1], f - i)
-    ash = (0.20, 0.046, 0.048)
-
-    def thin(f):
-        return track(f, (b["poke"], 1.0), (b["poke"] + 5, 0.0))
-    cloud("Smoke1", rises, 1.7, 2.0, thin, ash, seed=2.0, climb=0.045)
-    cloud("Smoke2", lambda f: boss.now(f, "Chest", (8.0, 8.0, 36.0)), 2.2, 2.2, lambda f: 0.8 * thin(f), tuple(0.7 * c for c in ash), seed=5.0, climb=0.035)
-    for k, (x, y) in enumerate(((-2.7, 2.2), (2.7, 3.0), (4.4, 5.4))):
-        cloud(f"Smoke{k + 3}", lambda f, x=x, y=y: Vector((x, y, 0.2)), 2.6, 4.0, lambda f: 0.55, tuple(0.55 * c for c in ash), seed=11.0 + 3 * k, climb=0.030)
-    t0 = b["dust"]
-    for k, (x, y, wide, tall, seed, shade) in enumerate(((-0.3, 3.4, 11.0, 4.2, 3.0, 0.8), (-0.6, 2.2, 9.0, 3.3, 8.0, 1.2), (0.0, 0.8, 8.0, 2.5, 14.0, 1.7))):
-        cloud(f"Dust{k}", lambda f, x=x, y=y: Vector((x, y, -0.1)), wide, tall, lambda f: track(f, (t0 - 0.6, 0.0), (t0 + 0.4, 1.0, "linear")), tuple(shade * c for c in ash), seed=seed, climb=0.03,
-              dust=lambda f, k=k: track(f, (t0 - 0.6, 0.10), (t0 + 2.5, 0.72 - 0.06 * k, "out"), (t0 + 9, 0.95 - 0.06 * k)))
+    stump, t0 = (-5.6, -6.4, 47.6), b["dust"]
+    rng = random.Random(3)
+    smoke = Puffs((0.030, 0.007, 0.009), (0.36, 0.070, 0.070), grow=4.0, lift=0.040)
+    for when in np.arange(-38, b["poke"] + 1, 2.3):
+        smoke.add(when, boss.now(when, "Head", stump), (rng.uniform(-0.004, 0.012), 0, 0.012), 36, rng.uniform(0.075, 0.10), 0.62)
+        smoke.add(when + 1.1, boss.now(when, "Chest", (8.0, 8.0, 36.0)), (rng.uniform(-0.002, 0.014), 0, 0.008), 34, rng.uniform(0.09, 0.13), 0.42)
+    for x, y in ((-2.7, 2.2), (2.7, 3.0)):
+        for when in np.arange(-70, 60, 5.5):
+            smoke.add(when, (x + rng.uniform(-0.1, 0.1), y, 0.25), (rng.uniform(-0.004, 0.008), 0, 0.0), 72, rng.uniform(0.16, 0.24), 0.34)
+    smoke.done()
+    dust = Puffs((0.050, 0.011, 0.014), (0.46, 0.105, 0.090), grow=2.3, drag=0.24)
+    for k in range(20):
+        x = -3.4 + 6.6 * (k + rng.uniform(0.1, 0.9)) / 20
+        dust.add(t0 - 0.5 + 0.35 * abs(x + 0.4) + rng.uniform(0, 0.8), (x, rng.uniform(0.9, 3.4), 0.30), (0.05 * (x + 0.4), 0, rng.uniform(0.16, 0.34)), 30, rng.uniform(0.42, 0.68), 0.80)
+    dust.done()
     rng, spray = random.Random(6), Sprays(fall=0.016, drag=0.05, width=0.007, shortest=0.02)
 
     def spit(when, at, n, fast, up=0.5):
@@ -287,7 +315,7 @@ def last_push():
             v = Vector((math.cos(a), math.sin(a) - 0.4, up + rng.random())).normalized() * fast * rng.uniform(0.3, 1.0)
             spray.add(when + rng.uniform(0, 1.2), at, v, rng.uniform(4, 12), rng.uniform(0.5, 1.0), rng.uniform(0.7, 1.6))
     for when, n in ((-3, 12), (0, 9), (b["flicker"], 18), (b["flicker"] + 2, 12), (b["half"], 20), (b["catch"], 7), (29, 3)):
-        spit(when, rises(when), n, 0.13)
+        spit(when, boss.now(when, "Head", stump), n, 0.13)
     spit(b["half"], boss.now(b["half"], "Reactor"), 12, 0.10, 0.0)
     for _ in range(26):
         spray.add(t0 + rng.uniform(-0.3, 1.0), (rng.uniform(-1.9, 1.2), rng.uniform(1.2, 2.6), 0.2), (rng.uniform(-0.05, 0.05), 0.0, rng.uniform(0.12, 0.33)), rng.uniform(5, 14), rng.uniform(0.4, 0.9), rng.uniform(0.7, 1.5))
@@ -316,22 +344,24 @@ CITY = ((3, -46, 66, 44, 10), (1, -33, 84, 46, 30), (5, -25, 62, 27, 0), (2, -17
         (4, 25, 100, 40, 0), (1, 33, 84, 42, 0), (3, 43, 80, 42, 10), (5, 54, 70, 30, 20))
 
 
-def steel_edge():
-    """Two metres of the edge, y = 0 outward: bare steel to sit on, bolted down, and the dark face under it."""
+def edge_of(part):
+    """Two metres of the edge, y = 0 outward: bare steel to sit on, bolted down; or the dark face under it."""
     s = Shape(5)
 
     def run(paint, outline, bevel=0.0):
         with s.frame(*SIDE), s.at(z=-50):
-            s.extrude(outline, 100, paint, bevel=bevel)
-    run("steel", [(0, -3.4), (0, 1.0), (-0.5, 1.5), (-8.6, 1.5), (-9.2, 0.9), (-9.2, -1.0), (-3.0, -3.4)], 0.2)
-    run("dark", [(-1.0, -60), (-1.0, -3.0), (-5, -3.0), (-5, -60)])
-    for z in (-10.4, -27.0):
-        run("grey", [(0.1, z), (0.1, z + 2.2), (-1.4, z + 2.2), (-1.4, z)], 0.2)
-    for x in (-37.5, -12.5, 12.5, 37.5):
-        with s.at(x, -6.4, 1.5):
-            s.prism(6, 1.15, 0.55, "steel", bevel=0.12)
-        with s.at(x, -1.0, -59):
-            s.box(2.4, 1.6, 55.5, "grey", bevel=0.2)
+            s.extrude(outline, 100, paint, bevel=bevel, foot=True)
+    if part == "steel":
+        run("steel", [(0, -3.4), (0, 1.0), (-0.5, 1.5), (-8.6, 1.5), (-9.2, 0.9), (-9.2, -1.0), (-3.0, -3.4)], 0.25)
+        for x in (-37.5, -12.5, 12.5, 37.5):
+            with s.at(x, -6.4, 1.5):
+                s.prism(6, 1.15, 0.55, "steel", bevel=0.12)
+    else:
+        run("dark", [(-1.6, -90), (-1.6, -3.0), (-6, -3.0), (-6, -90)])
+        run("dark", [(-0.5, -13.0), (-0.5, -10.6), (-2.0, -9.4), (-2.0, -14.2)], 0.3)
+        for x in (-49, 0):
+            with s.at(x, -1.2, -90):
+                s.box(2.0, 1.8, 87, "dark", bevel=0.3)
     return s
 
 
@@ -350,17 +380,39 @@ def roof(near, far, edge, puddles=(), rough=1.15, seed=11):
             s.slab(plate, "satin" if (i + 2 * j) % 5 else "deck", gap=1.1, edge=0.6, angle=90 * ((i + j) % 2))
             s.screws(plate, inset=5.5, r=1.3)
     rk.put(rk.mesh_of(s, [rk.rained_on(puddles, rough, flakes=0.0)] * 8, 1, "Deck"))
-    lip = rk.mesh_of(steel_edge(), wardrobe(wet=0.2), 2, "Lip")
+    lip, face = rk.mesh_of(edge_of("steel"), wardrobe(wet=0.2), 1, "Lip"), rk.mesh_of(edge_of("face"), wardrobe(dim=0.5), 1, "Face")
     for k in range(-7, 8):
-        rk.put(lip, (100 * k * K, edge, 0), 0 if edge == far else 180)
+        for part in (lip, face):
+            rk.put(part, (100 * k * K, edge, 0), 0 if edge == far else 180)
 
 
-def city(dim, neon, seed=12, up=CITY):
-    """All of it, as you see it from up here: what stands over the horizon, and the roofs below."""
+def city(look, up=CITY, seed=12):
+    """All of it, as you see it from up here: what stands over the horizon, and the roofs below. [(how far across it is, its objects)]"""
     rng = random.Random(seed)
     down = [(rng.randint(1, 5), x + rng.uniform(-2, 2), y + rng.uniform(-3, 3), 30, rng.uniform(0, 90), -30 - top + rng.uniform(-2, 2))
             for y, top, xs in ((19, 7.5, (-15, -5, 6, 16)), (29, 9, (-23, -11, 0, 12, 24)), (44, 11, (-35, -21, -7, 7, 21, 35))) for x in xs]
-    return rf.made_by(lambda: rk.skyline([(which, x, y, tall, yaw, -17 - 0.05 * y) for which, x, y, tall, yaw in up] + down, dim, neon))
+    out = []
+    for which, x, y, tall, yaw, z in [(which, x, y, tall, yaw, -17 - 0.05 * y) for which, x, y, tall, yaw in up] + down:
+        low, high = rc.load(f"Skyline{which}", 1)[3]
+        tower = Actor(f"Skyline{which}", (x, y, z), yaw=yaw, size=tall / ((high[2] - low[2]) * K), pivot=(0, 0, low[2]), cuts=1, look=look)
+        for o in tower.objects.values():
+            o.visible_shadow = False
+        out.append((x / y, list(tower.objects.values())))
+    return out
+
+
+def switched(look):
+    """A wardrobe whose lights are each object's own business. Its colour says how bright they are, and how far up they are on (0-1)."""
+    for m in look:
+        s = rc.Nodes(m.node_tree)
+        knobs = [n.inputs["Emission Strength" if n.type == "BSDF_PRINCIPLED" else "Strength"] for n in m.node_tree.nodes if n.type in ("BSDF_PRINCIPLED", "EMISSION")]
+        k, up, _ = s.add("SeparateXYZ", {0: s.add("ObjectInfo", out="Color")}, out=0).node.outputs
+        z = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Generated")}, out=2)
+        k = s.math("MULTIPLY", k, s.span(z, s.math("ADD", up, 0.03), s.math("SUBTRACT", up, 0.03)))
+        for knob in knobs:
+            if knob.default_value not in (0.0, 1.0):        # (the haze in front of it burns at 1, and stays)
+                s.tree.links.new(s.math("MULTIPLY", k, knob.default_value), knob)
+    return look
 
 
 def sunlight(way, power, colour, soft=2.5):
@@ -372,13 +424,13 @@ def sunlight(way, power, colour, soft=2.5):
     return o
 
 
-def rising_sun(at, r):
-    """Big, as the moon was, its foot in the haze."""
+def disc(at, r, foot, top, strength):
+    """The sun or the moon: big, its foot in the haze."""
     def look(s):
         z = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Object")}, out=2)
-        face = s.mix(s.span(z, -0.9, 0.8), (1.0, 0.28, 0.10), (1.0, 0.70, 0.34))
-        return s.add("MixShader", {0: s.span(z, 0.15, -1.0, 0.0, 0.80), 1: s.add("Emission", {"Color": face, "Strength": 4.5}), 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
-    return ball(at, r, material("Sun", look), n=96)
+        face = s.add("Emission", {"Color": s.mix(s.span(z, -0.9, 0.8), foot, top), "Strength": strength})
+        return s.add("MixShader", {0: s.span(z, 0.15, -1.0, 0.0, 0.80), 1: face, 2: s.add("Emission", {"Color": rc.AIR.colour(s), "Strength": 1.0})})
+    return ball(at, r, material("Disc", look), n=96)
 
 
 def motes(n, low, high, seed, strength=5.0, size=0.006):
@@ -419,9 +471,8 @@ def legs_over(b, p, f, swing=12.0, slow=48.0, phase=0.0):
 def hands_down(b, p, *sides):
     """Fists on the edge beside it."""
     for side in sides:
-        b.free(p, side, (12.4, 3.4, 18.9), on=None, thumb=(-0.4, -1.0, 0.2), bend=(1, 0.6, 0.2))
-    for side in ("R",) if "R" in sides else ():
-        b.free(p, side, (-12.4, 3.4, 18.9), on=None, thumb=(0.4, -1.0, 0.2), bend=(1, 0.6, 0.2))
+        m = 1 if side == "L" else -1
+        b.free(p, side, (12.4 * m, 3.4, 18.9), on=None, thumb=(-0.4 * m, -1.0, 0.2), bend=(1, 0.6, 0.2))
 
 
 def rifle_down(b, p, *at):
@@ -432,8 +483,8 @@ def rifle_down(b, p, *at):
 SEAT = {"Trooper": (0, -2.4, 14.6), "Hazmat": (0, -1.6, 10.4), "Scrapper": (0, -1.2, 12.7)}        # the point of each that sits on the edge
 
 
-def scrapper(place, look, turn, phase=0.0):
-    """The hyena on the edge, legs stuck out. turn(f): where its head goes (pitch, roll, yaw)."""
+def scrapper(place, look, turn, phase=0.0, swing=lambda f: 1.0):
+    """The hyena on the edge, legs stuck out. turn(f): where its head goes (pitch, roll, yaw); swing(f): how lively its feet are."""
     me = Puppet("Scrapper", lambda p, f: Matrix(), cuts=3, look=look)
     b = inside(me.clips["idle"][1], "b")[0]
 
@@ -444,8 +495,8 @@ def scrapper(place, look, turn, phase=0.0):
         for side, m, off in (("L", 1, 0.0), ("R", -1, 0.5)):
             t = f / 36 + phase + off
             p.turn(f"Thigh{side}", pitch=-76, roll=-7 * m)
-            p.turn(f"Shin{side}", pitch=40 + 15 * wave(t))
-            p.turn(f"Foot{side}", pitch=18 + 9 * wave(t, 1, -0.12))
+            p.turn(f"Shin{side}", pitch=40 + 15 * swing(f) * wave(t))
+            p.turn(f"Foot{side}", pitch=18 + 9 * swing(f) * wave(t, 1, -0.12))
         b.hand(p, "L", (10.5, -9.0, 15.0))
         b.hand(p, "R", (-15.5, -4.5, 15.0))
         pitch, roll, yaw = turn(f)
@@ -550,19 +601,188 @@ def on_its_head(hero):
     return at
 
 
+# MARK: 2. Lights on
+
+PIVOT, ARM = Vector((-22, -36, 10)), 40.0       # the switch, in the Foreman's own space (mm): where its lever turns, and how long that is
+
+
+def switch():
+    """A knife switch for a whole city: its frame, and its lever (which turns about the origin)."""
+    s = Shape(9)
+    with s.at(0, -1.5):
+        s.box(23, 44, 2.6, "dark", bevel=0.5)
+    for y in (-20.6, 17.6):
+        with s.at(0, y, 2.4):
+            s.box(19, 3.4, 0.7, "hazard", bevel=0.15)
+    for m in (-1, 1):
+        with s.at(6.6 * m - 1.7), s.frame(*SIDE):
+            s.extrude([(-15, 2.2), (15, 2.2), (11, 12), (5.5, 17.0), (-5.5, 17.0), (-11, 12)], 3.4, "hull", bevel=0.6, foot=True)
+        with s.at(6.6 * m - 1.0, 0, PIVOT.z), s.frame(*SIDE):
+            s.ring(14, 24.0, 28.0, 2.0, "steel", start=24, sweep=96, bevel=0.25, foot=True)
+        with s.at(9.0 * m, 0, PIVOT.z), s.frame(*SIDE):
+            s.prism(6, 3.6, 1.6, "accent", bevel=0.3, foot=True)
+    with s.at(-9.4, 0, PIVOT.z), s.frame(*SIDE):
+        s.prism(16, 2.6, 18.8, "steel", bevel=0.4, foot=True)
+    for lean in (-58, 22):                      # what it closes on, and where it rests
+        for m in (-1, 1):
+            with s.at(z=PIVOT.z), s.at(pitch=lean), s.at(3.3 * m, 0, 17.0):
+                s.box(1.8, 8.0, 10.0, "copper", bevel=0.35, foot=True)
+                with s.at(1.6 * m, 0, 3.0):
+                    s.box(2.6, 5.0, 4.6, "dark", bevel=0.3, foot=True)
+    arm = Shape(10)
+    robots_heavy.horn(arm, [(0, 0, -5.5, 6.2, 7.0), (0, 0, 6, 5.6, 6.2), (0, 0, 22, 4.0, 4.6), (0, 0, 34, 3.4, 3.8)], "steel", bevel=0.5, pieces=1)
+    with arm.at(z=13):
+        arm.box(2.2, 10.0, 14.0, "copper", bevel=0.3, foot=True)
+    with arm.at(z=31.0):
+        arm.lathe([(2.4, 0), (3.6, 0.7), (3.6, 2.6), (2.4, 3.3)], 14, "accent")
+    with arm.at(z=ARM):
+        arm.pod(6.4, 6.4, 6.4, "hazard", n=18, rings=9)
+    return s, arm
+
+
+def lights_on():
+    """63-132. It works for us now. It throws the switch. Nothing. And then everything."""
+    b, big, far = BEATS, 2.0, 4.5
+    g, t, on = b["grab"], b["throw"], b["city"]
+    moon = Vector((0.30, 1.0, 0.36))
+    rk.set_sky(stops=((0.0, (0.0030, 0.0035, 0.012)), (0.46, (0.012, 0.012, 0.034)), (0.56, (0.020, 0.017, 0.048)), (0.85, (0.010, 0.011, 0.036)), (1.4, (0.003, 0.004, 0.018))),
+               glows=((*rf.toward(moon.x, moon.z), 0.30, 0.30, (0.030, 0.038, 0.075)),), density=0.012, start=7.0, fill=(0.22, 0.28, 0.62), light=0.07, seed=17.0, cloudy=(0.80, 1.22))
+    roof(-6.5, far, far, puddles=((0.9, -1.9, 1.7, 0.55, 1.0), (2.6, 0.3, 1.5, 0.5, 1.0), (-1.9, -2.3, 1.2, 0.4, 0.9), (0.7, 2.5, 1.6, 0.5, 1.0)))
+    disc(moon * 300, 300 * 0.050, (0.22, 0.28, 0.55), (0.80, 0.88, 1.0), 1.7)
+
+    # The city, block after block, from the middle outwards and faster and faster.
+    towers = sorted(city(switched(wardrobe(dim=0.34, neon=1.45))), key=lambda tower: abs(tower[0] - 0.08))
+    turns = [on + (b["all on"] - on) * (i / (len(towers) - 1)) ** 0.62 for i in range(len(towers))]
+
+    @each
+    def power(f):
+        for (_, things), when in zip(towers, turns):
+            k = track(f, (when - 0.6, 0.0), (when, 1.7, "linear"), (when + 1.2, 0.3, "linear"), (when + 2.2, 1.2, "linear"), (when + 7, 1.0))
+            for o in things:
+                o.color = (k, track(f, (when, 0.12), (when + 5, 1.1, "out")), 0, 1)
+
+    def lit(f, low=-9.0, high=9.0):
+        """How much of the city is on, or of a part of it."""
+        mine = [when for (across, _), when in zip(towers, turns) if low < across < high]
+        return sum(track(f, (when - 0.6, 0.0), (when + 3, 1.0)) for when in mine) / len(mine)
+    for rgb, x, wide, low, high in (((0.055, 0.110, 0.200), 14, 150, -0.15, 0.35), ((0.170, 0.030, 0.130), -46, 130, -9, -0.10), ((0.150, 0.055, 0.075), 70, 130, 0.25, 9)):
+        light_card("Glow", rgb, patch, lambda f, low=low, high=high: lit(f, low, high), lambda f, x=x, wide=wide: upright((x, 150, 0), wide, 66))
+    light_card("Dawn", (1.0, 0.36, 0.13), patch, lambda f: 0.55 * track(f, (on + 4, 0.0), (b["all on"] + 14, 1.0)), lambda f: upright((40, 290, 1), 520, 17))
+    for y, tall, thick, seed, low in ((14.0, 9.0, 0.20, 3.0, -13.0), (24.0, 14.0, 0.30, 6.0, -20.0), (36.0, 20.0, 0.36, 9.0, -28.0), (58.0, 30.0, 0.40, 13.0, -36.0)):
+        rk.mist(y, tall, thick, seed, low)
+
+    # The switch, and its cables, which go where the city is.
+    here = stood((-1.35, 0.6, 0), yaw=76, size=big)
+    frame, arm = switch()
+    dress = wardrobe(size=big, dim=0.9, glow=0.8, wet=0.1)
+    frame = link("Switch", rk.mesh_of(frame, dress, 3, "Switch"), here @ Matrix.Translation((PIVOT.x, PIVOT.y, 0)))
+    arm = link("Lever", rk.mesh_of(arm, dress, 3, "Lever"))
+
+    def lean(f):
+        """The lever, degrees from upright: it leans away from it, gives a little, sticks, and goes."""
+        k = track(f, (g + 2.5, 22.0), (g + 4, 18.5, "out"), (g + 6, 20.0), (t - 9, 20.0), (t - 3.5, 12.0), (t, -58.0, "in"), (t + 1.5, -53.5, "out"), (t + 3.5, -58.0))
+        return k + 0.5 * wave(f, 0.43) * hump(f, t - 9, t - 2)
+
+    def knob(f):
+        return PIVOT + turned(lean(f), 0, 0).to_3x3() @ Vector((0, 0, ARM))
+    moves([arm], lambda f: [here @ Matrix.Translation(PIVOT) @ turned(lean(f), 0, 0)])
+    s = Shape(12)
+    for i, r in enumerate((2.5, 3.3, 2.1)):
+        s.tube([(-4 + 7 * i, -14, 2), (14 + 9 * i, 28, r), (56 + 6 * i, 92, r), (38 + 9 * i, 165, r), (58 + 8 * i, far / K - 9, r + 1), (58 + 8 * i, far / K + 1.5, r + 1.0), (58 + 8 * i, far / K + 4, -30)], r, "rubber", sides=12, smooth=8)
+    rk.put(rk.mesh_of(s, wardrobe(dim=0.7, wet=0.3), 1, "Cables"))
+
+    boss = Puppet("Foreman", lambda p, f: Matrix(), cuts=3, look=wardrobe(size=big, dim=0.95, glow=1.15))
+    own, stand, engine = inside(boss.clips["idle"][1], "act", "stand", "engine")
+
+    def channels(f):
+        c = robots_heavy.play(
+            f, (62, dict(stand, body=(7, 0, -4), head=(-20, 0, -14), sink=-2.2, hand=(20.0, -7.0, 25.0), tines=(50, 50, 50), tash=(4, 4))),
+            (g - 0.8, {"tines": (50, 50, 50)}), (g + 0.2, {"tines": (3, 3, 3)}, "in"),
+            (g, {"body": (8, 0, -6), "sink": -2.4, "head": (-20, 0, -16)}),
+            # a pull, and it won't
+            (g + 2.5, {"body": (10, 0, -6), "sink": 1.0, "rock": (0, 0, 0), "roll": 0, "tash": (4, 4)}),
+            (g + 4, {"body": (-7, 0, -3), "sink": 0.4, "rock": (-2.5, 0, 0), "roll": -0.6, "head": (-6, 0, -16), "tash": (12, 12)}, "out"),
+            (g + 6.5, {"body": (0, 0, -4), "sink": 0.0, "rock": (0, 0, 0), "head": (-14, 5, -20), "tash": (-3, -3)}),
+            # so it digs in, and puts its back into it
+            (t - 8.5, {"body": (10, 0, -8), "sink": 2.6, "head": (0, 0, -12), "roll": 1.2, "hand": (19.5, -10.0, 23.0), "rock": (0, 0, 0)}),
+            (t - 3.5, {"body": (-15, -3, -2), "sink": 1.4, "rock": (-7, 0, 0), "roll": -2.0, "head": (10, 0, -4), "tash": (18, 18), "hand": (18.0, -12.0, 27.0)}),
+            (t, {"body": (9, -8, 10), "sink": 2.6, "rock": (0, 0, 0), "roll": -3.4, "head": (12, -4, 0), "tash": (-8, -8), "cap": (0, 0, 0), "hat": (0, 0, 0)}, "in"),
+            (t + 1.2, {"cap": (0, 0, 2.6), "hat": (-9, 0, 0)}, "out"), (t + 3.2, {"cap": (0, 0, 0), "hat": (3, 0, 0)}, "in"),
+            (t + 2.5, {"body": (-3, -2, 4), "sink": -0.6, "tash": (18, 18), "head": (-4, 0, 12)}, "out"),
+            (t + 5.5, {"body": (0, -3, 6), "sink": 0.6, "hat": (0, 0, 0), "hand": tuple(robots_foreman.WRIST2)}),
+            # nothing. It looks up at it
+            (t + 6.5, {"head": (-22, 5, 38), "tash": (-10, -10)}, "back"),
+            (on - 0.5, {"head": (-21, 7, 39), "body": (1, -3, 8), "sink": 1.0, "tash": (-11, -11), "cap": (0, 0, 0)}),
+            # there
+            (on + 1.8, {"head": (-28, 0, 34), "tash": (22, 22), "body": (-6, -2, 6), "sink": -1.2, "cap": (0, 0, 1.6)}, "out"),
+            (on + 4.5, {"cap": (0, 0, 0)}, "in"),
+            (b["all on"] + 3, {"head": (-17, -4, 30), "body": (-9, 3, 4), "sink": -2.0, "tash": (10, 10), "hand": (22.5, -4.0, 22.0)}))
+        strain = hump(f, t - 9, t) + hump(f, g + 2.5, g + 6)
+        return engine(c, 0.26 * f + 0.10 * max(0.0, min(f, t) - t + 9), 1.0 + 2.2 * strain)
+
+    def act(p, f):
+        c, down = channels(f), math.radians(15 + 60 * (lean(f) + 58) / 80)       # which way the claw points: forward to begin with, then down
+        off = track(f, (61, 30.0), (g - 1.0, 0.0, "out"))
+        c |= robots_foreman.grip(knob(f) + Vector((0, math.sin(down), math.cos(down))) * off, -math.degrees(down), 0, 0)
+        slip = 9.0 * track(f, (t - 8, 0.0), (t - 3.5, 1.0))
+        own(p, c, belt=0.4 * robots_foreman.PITCH + c["roll"] - slip)
+        p.solve()
+        p.goals.clear()
+        return here
+    boss.act = act
+    for f in range(62, 133, 2):
+        p = Pose(boss.pose.bones)
+        act(p, f)
+        print(f"MISS {f}: {p.miss:.1f}")
+
+    # What it costs: sparks, and a cough from its exhaust.
+    touch = here @ (PIVOT + turned(-58, 0, 0).to_3x3() @ Vector((0, 0, 23)))
+    rng, spray = random.Random(8), Sprays(fall=0.013, drag=0.05, width=0.007, shortest=0.02, floor=0.01)
+    for when, n, fast in ((g + 4, 6, 0.06), (t - 0.2, 70, 0.24), (t + 1.8, 14, 0.12)):
+        for _ in range(n):
+            a = rng.uniform(0, 2 * math.pi)
+            spray.add(when + rng.uniform(0, 1.0), touch, Vector((math.cos(a), math.sin(a), rng.uniform(-0.2, 1.3))).normalized() * fast * rng.uniform(0.25, 1.0), rng.uniform(4, 13), rng.uniform(0.5, 1.0), rng.uniform(0.7, 1.6))
+    streaks("Sparks", hot(), lambda f: spray.items(f))
+    rf.dimmer(glint(touch + Vector((0, -0.15, 0.1)), 0, (1.0, 0.60, 0.28), 0.06),
+              lambda f: 130 * track(f, (t - 0.4, 0.0), (t, 1.0, "linear"), (t + 1, 0.25, "linear"), (t + 1.8, 0.8, "linear"), (t + 7, 0.0, "out")))
+    soot = Puffs((0.006, 0.007, 0.016), (0.060, 0.066, 0.120), grow=3.4, lift=0.024)
+    for when, thick in [(g + 3.6, 0.6)] + [(t - 7 + 1.4 * i, 0.55) for i in range(5)] + [(on + 13, 0.7), (on + 14.5, 0.6)]:
+        soot.add(when, boss.now(when, "Flap"), (rng.uniform(-0.012, 0.0), 0.004, 0.045), 26, rng.uniform(0.09, 0.13), thick)
+    soot.done()
+
+    # The light: the moon's, and then the city's, which comes over the edge and runs toward us. (The curtain that goes up before it
+    # is there for the lamps alone.)
+    sunlight((0.42, 1.0, 0.95), 0.75, (0.48, 0.64, 1.0))
+    lamp((-2.4, -4.8, 3.0), (-0.9, 0, 0.9), 2.0, 46, (0.36, 0.42, 1.0), floor=False)
+    for at, aim, size, watts, rgb, low, high in (((2.5, 17.0, 6.5), (-0.5, 0, 0.6), 6.0, 4200, (0.10, 0.64, 1.0), -0.15, 0.35), ((-8.0, 14.0, 5.0), (-0.8, 0, 0.8), 5.0, 3000, (1.0, 0.11, 0.62), -9, -0.10),
+                                                 ((9.0, 13.0, 4.0), (0, 0, 0.6), 4.0, 2000, (1.0, 0.60, 0.24), 0.25, 9)):
+        rf.dimmer(lamp(at, aim, size, 0, rgb), lambda f, watts=watts, low=low, high=high: watts * lit(f, low, high))
+    curtain = card("Curtain", material("Curtain", lambda s: s.add("BsdfDiffuse", {"Color": (0, 0, 0, 1)})))
+    curtain.visible_shadow = True
+    curtain.visible_camera = curtain.visible_diffuse = curtain.visible_glossy = curtain.visible_transmission = False
+    moves([curtain], lambda f: [upright((0, 8.0, 2.4 + 5.6 * track(f, (on, 0.0), (b["all on"] - 1, 1.0, "in"))), 80, 5.0)])
+    rf.cue(lambda f: on - 2 < f < b["all on"], curtain)
+
+    def path(f):
+        k = track(f, (g - 2, 0.0), (b["all on"] + 9, 1.0))
+        return between((-0.30, -3.3, 0.95), (0.55, -5.9, 0.80), k), between((-0.45, 0.2, 1.10), (0.50, 0.0, 1.52), k), 0.0
+    Camera(path, 38, lambda f: boss.now(f, "Head"), 3.5)
+    return Finish(reds=0, vignette=0.36)
+
+
 # MARK: 3. The view
 
 def the_view():
     """133-206. Dawn. They sit on the edge of the roof and look at what they've kept. Something small wants to look too."""
-    b, far = BEATS, 3.6
-    sun = Vector((0.22, 1.0, 0.055))
-    rk.set_sky(stops=((-0.40, (0.020, 0.014, 0.050)), (0.30, (0.085, 0.040, 0.120)), (0.47, (0.36, 0.13, 0.15)), (0.535, (0.95, 0.42, 0.16)), (0.60, (0.72, 0.24, 0.13)),
+    b, far, x = BEATS, 3.6, 0.92
+    sun = Vector((0.27, 1.0, 0.070))
+    rk.set_sky(stops=((-0.40, (0.020, 0.014, 0.050)), (0.30, (0.085, 0.040, 0.120)), (0.47, (0.42, 0.15, 0.15)), (0.535, (0.90, 0.38, 0.15)), (0.61, (0.74, 0.25, 0.13)),
                       (0.80, (0.36, 0.11, 0.17)), (1.10, (0.12, 0.052, 0.18)), (1.50, (0.030, 0.026, 0.11))),
                glows=((*rf.toward(sun.x, sun.z), 0.42, 0.24, (0.90, 0.30, 0.10)),), density=0.015, start=6.0, fill=(0.34, 0.25, 0.55), light=0.32, seed=31.0, cloudy=(0.84, 1.18))
     roof(-5.0, far, far, puddles=((-1.9, 1.5, 1.3, 0.5, 1.0), (1.5, 0.7, 1.2, 0.4, 0.9), (3.4, 2.4, 1.3, 0.5, 1.0)))
-    city(0.24, 0.60)
-    disc = rising_sun(sun * 300, 33)
-    moves([disc], lambda f: [Matrix.Translation(sun * 300 + Vector((0, 0, 3.5 * track(f, (133, 0.0), (206, 1.0, "linear"))))) @ Matrix.Scale(33, 4)])
+    open_ = [t for t in CITY if not 0.02 < t[1] / t[2] < 0.36] + [(5, 5, 118, 27, 0), (2, 15, 112, 20, 10), (4, 24, 104, 22, 0), (5, 31, 110, 24, 20)]
+    city(wardrobe(dim=0.24, neon=0.60), open_)
+    moves([disc(sun * 300, 33, (1.0, 0.26, 0.09), (1.0, 0.66, 0.30), 4.2)], lambda f: [Matrix.Translation(sun * 300 + Vector((0, 0, 3.5 * track(f, (133, 0.0), (206, 1.0, "linear"))))) @ Matrix.Scale(33, 4)])
     for y, tall, thick, seed, low in ((12.0, 9.0, 0.20, 3.0, -13.0), (23.0, 14.0, 0.30, 6.0, -20.0), (36.0, 20.0, 0.40, 9.0, -28.0), (58.0, 30.0, 0.45, 13.0, -36.0), (108.0, 34.0, 0.45, 17.0, -36.0)):
         rk.mist(y, tall, thick, seed, low)
     ours = wardrobe(glow=1.0, dim=0.92)
@@ -587,14 +807,14 @@ def the_view():
             hands_down(kit, p, "L", "R")
         posed(kit, p, sits)
         rifle_down(kit, p, 14.5, 15.0, 16.4, 0, 88, 28)
-        return stood((1.15, far, TOP), yaw=180, pivot=SEAT["Trooper"])
+        return stood((x, far, TOP), yaw=180, pivot=SEAT["Trooper"])
     hero.act = trooper
 
     def seat(name, x, size=1.0, turn=0.0):
         return lambda f: stood((x, far, TOP), yaw=180 + turn, size=size, pivot=SEAT[name])
     glance = lambda f: track(f, (b["settles"] + 1, 0.0), (b["settles"] + 5, 1.0, "back"), (b["settles"] + 17, 1.0), (b["settles"] + 22, 0.0))
-    scrapper(seat("Scrapper", 0.05, 1.12), ours, lambda f: (-6 + 3 * glance(f), 3 - 7 * glance(f) + 1.5 * wave(f / 90), 4 - 34 * glance(f)), 0.3)
-    hazmat(seat("Hazmat", -0.95, 1.05), ours, lambda f: (-3 + wave(f / 70), 2 * wave(f / 96, 1, 0.4), 5 * wave(f / 120)), 0.6)
+    scrapper(seat("Scrapper", 0.02, 1.12), ours, lambda f: (-6 + 3 * glance(f), 3 - 7 * glance(f) + 1.5 * wave(f / 90), 4 - 34 * glance(f)), 0.3)
+    hazmat(seat("Hazmat", -0.84, 1.05), ours, lambda f: (-3 + wave(f / 70), 2 * wave(f / 96, 1, 0.4), 5 * wave(f / 120)), 0.6)
 
     mech = Puppet("Mech", lambda p, f: Matrix(), cuts=3, look=wardrobe(size=1.3, glow=1.0, dim=0.92))
     own, stand = inside(mech.clips["idle"][1], "act", "stand")
@@ -605,18 +825,18 @@ def the_view():
                     gunL=(-13 + breath, 3), gunR=(-15 - breath, 4), footL=(2.6, -1.0, 0, 0, 18), footR=(2.6, 0.6, 0, 0, 20)))
         p.solve()
         p.goals.clear()
-        return stood((-2.35, far - 0.62, 0), yaw=176, size=1.3)
+        return stood((-1.92, far - 0.62, 0), yaw=178, size=1.25)
     mech.act = squats
 
     drone = Puppet("Drone", lambda p, f: Matrix(), cuts=3, look=ours)
 
     def hovers(p, f):
         drone.play(p, "idle", f / 72)
-        return stood((-0.50 + 0.05 * wave(f / 96), far + 0.55, 1.42 + 0.045 * wave(f / 62)), yaw=168 + 8 * wave(f / 130), roll=4 * wave(f / 96, 1, 0.25), pitch=4, pivot=(0, 0, 38))
+        return stood((-0.42 + 0.05 * wave(f / 96), far + 0.55, 1.36 + 0.045 * wave(f / 62)), yaw=168 + 8 * wave(f / 130), roll=4 * wave(f / 96, 1, 0.25), pitch=4, pivot=(0, 0, 38))
     drone.act = hovers
 
     # The crawler: over the edge, round behind it, up its back, onto its helmet.
-    x, roost = 1.15, on_its_head(hero)
+    roost = on_its_head(hero)
 
     def there(at, up, ahead):
         m = facing(Vector(at) + Vector((x, far, 0)), up, ahead)
@@ -634,16 +854,16 @@ def the_view():
         return paced[int(i)] + (paced[int(i) + 1] - paced[int(i)]) * (i - int(i))
     crawler(way, strides, lambda f: track(f, (b["settles"] - 2.5, 0.0), (b["settles"] + 3, 1.0)), wardrobe(glow=1.3, dim=0.95),
             head=lambda f: (0, 0, track(f, (b["settles"] + 3, 0), (b["settles"] + 8, 22), (b["settles"] + 14, 22), (b["settles"] + 20, -6))))
-    motes(90, (-2.6, 0.2, 0.05), (2.8, 5.0, 2.0), 5)
+    motes(60, (-2.2, 0.9, 0.05), (2.6, 4.6, 1.3), 5, 3.0, 0.0035)
 
-    sunlight((sun.x, 1.0, 0.115), 5.0, (1.0, 0.50, 0.22))
+    sunlight((sun.x, 1.0, 0.125), 5.6, (1.0, 0.50, 0.22))
     lamp((0.4, -1.6, 3.6), (0.2, far, 0.4), 3.0, 95, (0.58, 0.50, 1.0), floor=False)
     lamp((-3.5, 1.4, 1.6), (-0.4, far, 0.5), 1.4, 40, (0.85, 0.30, 0.75), floor=False)
 
     def path(f):
         k = track(f, (128, 0.0), (208, 1.0))
-        return between((0.10, -0.75, 0.42), (0.48, 0.05, 0.66), k), between((0.02, far, 0.62), (0.42, far, 0.60), k), 0.0
-    Camera(path, 42, lambda f: (1.15, far - 0.2, 0.6), 1.6)
+        return between((-0.42, -0.85, 0.44), (-0.12, 0.0, 0.62), k), between((-0.48, far, 0.66), (-0.26, far, 0.64), k), 0.0
+    Camera(path, 42, lambda f: (x, far - 0.2, 0.6), 1.6)
     return Finish(reds=0, vignette=0.36)
 
 
@@ -677,20 +897,24 @@ def thanks():
     """207-288. Somebody is behind them; no, in front; no, up there. And then round and round to 432, all but still."""
     b = BEATS
     rk.set_sky(stops=((-0.40, (0.006, 0.005, 0.020)), (0.30, (0.020, 0.014, 0.050)), (0.50, (0.085, 0.040, 0.100)), (0.62, (0.090, 0.045, 0.120)), (0.85, (0.030, 0.024, 0.085)), (1.3, (0.010, 0.012, 0.050))),
-               density=0.034, start=5.0, fill=(0.45, 0.32, 0.52), light=0.30, seed=8.0, cloudy=(0.86, 1.16))
+               density=0.015, start=8.0, fill=(0.42, 0.34, 0.66), light=0.34, seed=8.0, cloudy=(0.86, 1.16))
     roof(0.0, 11.5, 0.0, puddles=((1.9, 2.0, 1.2, 0.5, 1.0), (-1.6, 3.4, 1.3, 0.5, 1.0)))
-    city(0.24, 0.35, seed=4)
-    for y, tall, thick, seed, low in ((13.0, 9.0, 0.22, 3.0, -9.0), (24.0, 14.0, 0.34, 6.0, -14.0), (38.0, 20.0, 0.42, 9.0, -20.0), (60.0, 30.0, 0.5, 13.0, -30.0)):
+    west = [(which, -x, y, tall * (0.70 + 0.08 * (i % 3)), yaw + 40) for i, (which, x, y, tall, yaw) in enumerate(CITY)]
+    city(wardrobe(dim=0.16, neon=0.42), west, seed=4)
+    for y, tall, thick, seed, low in ((15.0, 9.0, 0.16, 3.0, -10.0), (24.0, 14.0, 0.26, 6.0, -15.0), (38.0, 20.0, 0.34, 9.0, -22.0), (60.0, 30.0, 0.42, 13.0, -32.0)):
         rk.mist(y, tall, thick, seed, low)
     ours = wardrobe(glow=1.0, dim=0.9)
     x = 0.34
 
     def path(f):
         k = track(f, (200, 0.0), (b["happy"] + 3, 1.0))
-        return between((0.20, -2.75, 0.72), (-0.06, -3.45, 1.22), k), between((0.36, 0, 0.44), (0.02, 0, 0.36), k), 0.0
+        return between((0.20, -2.75, 0.62), (-0.06, -3.45, 1.02), k), between((0.36, 0, 0.50), (0.02, 0, 0.50), k), 0.0
 
     def eye(f):
         return path(f)[0]
+
+    def quiet(f):
+        return track(f, (b["bump"], 1.0), (b["still"], 0.12))
 
     def round_(f, *keys):
         """What only happens while the credits run: 0 at 288 and at 432."""
@@ -707,8 +931,8 @@ def thanks():
         skull = here @ Vector((0, 0, 42))
         end = tip(f)[0]
         at = {"sun": Vector((-6.0, -9.0, 2.4)), "us": eye(f), "up": eye(f) + Vector((0.1, 0.3, 1.1)), "higher": eye(f) + Vector((0.5, 0.8, 2.3)), "tip": end + Vector((0.12, 0, 0.12)), "you": eye(f) + Vector((0.15, 0.2, 0.75))}
-        keys = ((b["turns"] - 1, "sun"), (b["turns"] + 3, "us"), (b["turns"] + 6, "us"), (b["turns"] + 9, "up"), (b["turns"] + 11.5, "up"), (b["turns"] + 15.5, "higher"), (b["comes"] + 9, "higher"),
-                (b["comes"] + 14, "tip"), (b["stops"] + 3.5, "tip"), (b["stops"] + 7.5, "you"), (b["stops"] + 10, "you"), (b["stops"] + 13, "tip"), (b["bump"] + 1.5, "tip"), (b["happy"] + 1, "you"))
+        keys = ((b["turns"] - 1, "sun"), (b["turns"] + 3, "us"), (b["turns"] + 6, "us"), (b["turns"] + 9, "up"), (b["turns"] + 10.5, "up"), (b["turns"] + 13.5, "higher"), (b["comes"] + 3, "higher"),
+                (b["comes"] + 8, "tip"), (b["stops"] + 3.5, "tip"), (b["stops"] + 7.5, "you"), (b["stops"] + 10, "you"), (b["stops"] + 13, "tip"), (b["bump"] + 1.5, "tip"), (b["happy"] + 1, "you"))
         i = max(0, min(len(keys) - 2, sum(f >= when for when, _ in keys) - 1))
         k = track(f, (keys[i][0], 0.0), (keys[i + 1][0], 1.0))
         k_down = round_(f, (22, 0.0), (48, 1.0), (76, 1.0), (104, 0.0))
@@ -720,10 +944,9 @@ def thanks():
         lean = round_(f, (62, 0.0), (90, 1.0), (112, 1.0), (140, 0.0))
         awe = track(f, (b["comes"] + 2, 0.0), (b["stops"] - 2, 1.0), (b["stops"] + 8, 0.6), (b["happy"], 0.0))
         out = track(f, (b["stops"] + 9, 0.0), (b["stops"] + 13.5, 0.55), (b["bump"] - 2, 0.45), (b["bump"], 1.0, "in"), (b["bump"] + 2, 0.93, "out"), (b["bump"] + 5, 1.0))
-        quiet = track(f, (b["bump"], 1.0), (b["still"], 0.12))
 
         def sits(p):
-            legs_over(kit, p, f, 12 * quiet, 48, 0.1)
+            legs_over(kit, p, f, 12 * quiet(f), 48, 0.1)
             p.turn("Hips", roll=0.8 * lean)
             p.turn("Chest", pitch=-4 + 0.9 * breath - 5 * awe + 3 * out, roll=1.4 * lean, yaw=track(f, (b["turns"], -9), (b["turns"] + 6, 2), (b["comes"] + 8, 4), (b["stops"], 12), (b["bump"] - 3, 16), (b["bump"], 28, "in"), (b["still"] - 2, 22)))
             p.move("Chest", z=0.22 * breath)
@@ -751,7 +974,7 @@ def thanks():
     meet = []
 
     def tip(f):
-        off = track(f, (b["comes"] - 7, 3.9), (b["stops"], 0.0), (b["bump"], 0.0), (b["bump"] + 1.5, 0.035, "out"), (b["bump"] + 6, 0.0))
+        off = track(f, (b["comes"] - 11, 3.4), (b["stops"], 0.0, "out"), (b["bump"], 0.0), (b["bump"] + 1.5, 0.035, "out"), (b["bump"] + 6, 0.0))
         return (meet[0] if meet else Vector((0.95, -0.2, 0.4))) - way * off + sway(f), way, (-0.45, -0.25, -0.85)
     meet.append(hero.now(b["bump"], "HandL", knuckles))
     finger = Finger(tip, lambda f: track(f, (b["comes"], (30, 22)), (b["stops"], (17, 10)), (b["bump"], (17, 10)), (b["bump"] + 1.5, (19, 12), "out"), (b["bump"] + 7, (17, 10))), cuts=4)
@@ -759,23 +982,11 @@ def thanks():
     smile = smiling(hero.objects["Eyes"])
     each(lambda f: smile(track(f, (b["happy"] - 1.5, 0.0), (b["happy"] + 1.5, 1.0))))
 
-    # A ring of light where they meet, and a spark or two.
-    fade = []
-
-    def ringing(s):
-        px, _, pz = s.add("SeparateXYZ", {0: s.add("TexCoord", out="Object")}, out=0).node.outputs
-        r = s.math("SQRT", s.math("ADD", s.math("MULTIPLY", px, px), s.math("MULTIPLY", pz, pz)))
-        band = s.math("MULTIPLY", s.span(r, 0.70, 0.93), s.span(r, 1.0, 0.94))
-        fade.append(s.add("Value"))
-        return s.add("AddShader", {0: s.add("BsdfTransparent"), 1: s.add("Emission", {"Color": (0.10, 0.66, 1.0, 1), "Strength": s.math("MULTIPLY", band, fade[0])})})
-    me = bpy.data.meshes.new("Ring")
-    me.from_pydata([(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)], [], [(0, 1, 2, 3)])
-    me.materials.append(material("Ring", ringing))
-    ring = link("Ring", me)
-    ring.visible_shadow = False
+    # A small ring of light where they meet, and a spark or two.
     turn = way.to_track_quat("Y", "Z").to_matrix().to_4x4()
-    moves([ring], lambda f: [Matrix.Translation(meet[0]) @ turn @ Matrix.Scale(track(f, (b["bump"], 0.05), (b["bump"] + 9, 0.62, "out")), 4)])
-    each(lambda f: setattr(fade[0], "default_value", 9.0 * track(f, (b["bump"] - 0.1, 0.0), (b["bump"], 1.0, "linear"), (b["bump"] + 9, 0.0, "out"))))
+    light_card("Ring", (0.10, 0.66, 1.0), lambda s, r: s.math("MULTIPLY", s.span(r, 0.70, 0.93), s.span(r, 1.0, 0.94)),
+               lambda f: 9.0 * track(f, (b["bump"] - 0.1, 0.0), (b["bump"], 1.0, "linear"), (b["bump"] + 7, 0.0, "out")),
+               lambda f: Matrix.Translation(meet[0]) @ turn @ Matrix.Scale(track(f, (b["bump"], 0.04), (b["bump"] + 7, 0.36, "out")), 4))
     rf.dimmer(glint(meet[0] + Vector((-0.05, -0.12, 0.05)), 0, (0.10, 0.64, 1.0), 0.05), lambda f: 14 * track(f, (b["bump"] - 0.1, 0.0), (b["bump"], 1.0, "linear"), (b["bump"] + 8, 0.0, "out")))
     spray = Sprays(fall=0.004, drag=0.05, width=0.007, shortest=0.02)
     for v in ((-0.030, -0.040, 0.075), (0.012, -0.05, 0.085), (-0.055, -0.02, 0.03)):
@@ -789,20 +1000,36 @@ def thanks():
             head=lambda f: (track(f, (b["turns"] + 8, 0), (b["turns"] + 16, -16), (b["comes"] + 12, -12), (b["stops"], 0)), 0, track(f, (b["turns"] - 2, -20), (b["turns"] + 4, 0), (b["comes"] + 8, 4), (b["stops"], 20), (b["bump"], 20), (b["happy"], 4))),
             shut=lambda f: 1 - 0.9 * round_(f, (113, 0.0), (115, 1.0), (117, 1.0), (120, 0.0)),
             shift=lambda f, n: round_(f, *{2: ((30, 0.0), (37, 1.0), (46, 0.0)), 5: ((52, 0.0), (60, 0.8), (70, 0.0))}.get(n, ((0, 0.0), (1, 0.0)))))
-    scrapper(lambda f: stood((x + 1.22, 0.0, TOP), size=1.12, pivot=SEAT["Scrapper"]), ours,
-             lambda f: tuple(track(f, (b["turns"] + 6, a), (b["turns"] + 10, c, "back"), (b["comes"] + 6, c), (b["stops"], d)) for a, c, d in ((-4, -14, -10), (3, -4, 5), (-24, 0, -10))), 0.3)
-    motes(80, (-1.6, -2.2, 0.0), (1.8, 2.5, 1.7), 7)
 
-    sunlight((-0.66, -1.0, 0.27), 4.6, (1.0, 0.55, 0.27))
-    lamp((2.8, 5.0, 3.4), (x, 0, 0.5), 1.6, 330, (0.50, 0.36, 1.0), floor=False)
-    lamp((-2.6, 3.4, 2.6), (x, 0, 0.5), 1.0, 120, (0.36, 0.50, 1.0), floor=False)
+    def makes_room(f):
+        """Three hops along, out of the finger's way."""
+        k = 3 * track(f, (b["comes"] + 1, 0.0), (b["comes"] + 12, 1.0))
+        return stood((x + 1.20 + 1.35 * k / 3, 0.0, TOP + 0.05 * abs(math.sin(math.pi * k))), roll=5 * math.sin(math.pi * k), size=1.12, pivot=SEAT["Scrapper"])
+    scrapper(makes_room, ours,
+             lambda f: tuple(track(f, (b["turns"] + 6, a), (b["turns"] + 10, c, "back"), (b["comes"] + 6, c), (b["stops"], d)) for a, c, d in ((-4, -14, -10), (3, -4, 5), (-24, 0, -10))), 0.3, quiet)
+    motes(46, (0.0, -1.6, 0.0), (1.8, 1.5, 1.6), 7, 2.6, 0.0030)
+
+    # Far off, the first traffic: one light moves on to where the next one was while the loop goes round.
+    def traffic(f):
+        out = []
+        for a, b_, n, z in ((-34, 20, 8, 3.2), (30, -26, 7, 5.4), (-20, 38, 8, 1.2)):
+            for i in range(n):
+                k = (i + (f - 288) / LOOP) % n / n
+                p = Vector((a + (b_ - a) * k, 72.0, z))
+                out.append(([p - Vector((0.16, 0, 0)), p, p + Vector((0.16, 0, 0))], 0.075, 0.55 * math.sin(math.pi * k) ** 0.7))
+        return out
+    streaks("Traffic", hot(((0.30, 0.10, 0.20), (0.70, 0.30, 0.34), (1.0, 0.7, 0.5)), 1.2, "Traffic"), traffic)
+
+    sunlight((-0.66, -1.0, 0.27), 3.6, (1.0, 0.63, 0.42))
+    lamp((2.8, 5.0, 3.4), (x, 0, 0.5), 1.6, 420, (0.50, 0.36, 1.0), floor=False)
+    lamp((-2.6, 3.4, 2.6), (x, 0, 0.5), 1.0, 150, (0.36, 0.50, 1.0), floor=False)
     Camera(path, 55, lambda f: hero.now(f, "Eyes"), 1.5)
-    return Finish(calm={"left": (0.56, 0.22, 0.62)}, reds=0, vignette=0.40)
+    return Finish(calm={"left": (0.56, 0.22, 0.62), "bottom": (0.72, 1.0, 0.65)}, reds=0, vignette=0.40)
 
 
 # MARK: The film
 
-SHOTS = {1: last_push, 3: the_view, 4: thanks}
+SHOTS = {1: last_push, 2: lights_on, 3: the_view, 4: thanks}
 
 
 if __name__ == "__main__" and bpy.app.background:
