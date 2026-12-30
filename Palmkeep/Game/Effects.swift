@@ -51,8 +51,8 @@ final class Effects {
         var picture: Picture?
         /// A fallen robot's clip.
         var clip: Puppet?
-        /// It's there however much else is going on: a robot that's down doesn't just vanish, and a blast has fire in it.
-        var isNeeded: Bool { clip != nil || picture?.sprite == .blast }
+        /// There however much else is going on.
+        var isNeeded = false
     }
 
     private var live: [Live] = []
@@ -250,9 +250,9 @@ final class Effects {
     private func show(_ sprite: Sprite, _ tint: UIColor = .white, at p: SIMD3<Float>, _ stance: Stance = .facing,
                       from: SIMD2<Float>, to: SIMD2<Float>, life: Float, strength: SIMD2<Float> = SIMD2(1, 0), hold: Float = 0,
                       frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
-                      velocity: SIMD3<Float> = .zero, gravity: Float = 0) {
+                      velocity: SIMD3<Float> = .zero, gravity: Float = 0, isNeeded: Bool = false) {
         let step = Sprites.step(strength.x)
-        guard live.count < budget || sprite == .blast, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
+        guard live.count < budget || isNeeded, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
         let sheet = 0...(sprite.frames - 1), one = Int.random(in: sheet)
         // A sheet that isn't a film shows any one of its pictures.
         let frames = frames ?? (sprite.plays || flicker > 0 ? sheet : one...one)
@@ -262,7 +262,7 @@ final class Effects {
         add(Live(entity: card, life: life, velocity: velocity, gravity: gravity,
                  scaleFrom: SIMD3<Float>(from.x, from.y, 1), scaleTo: SIMD3<Float>(to.x, to.y, 1), hold: hold,
                  picture: Picture(sprite: sprite, tint: tint, stance: stance, roll: roll, frames: frames, flicker: flicker,
-                                  strength: strength, frame: frames.lowerBound, step: step)),
+                                  strength: strength, frame: frames.lowerBound, step: step), isNeeded: isNeeded),
             at: position)
     }
 
@@ -270,9 +270,9 @@ final class Effects {
     private func show(_ sprite: Sprite, _ tint: UIColor = .white, at p: SIMD3<Float>, _ stance: Stance = .facing,
                       from: Float, to: Float, life: Float, strength: SIMD2<Float> = SIMD2(1, 0), hold: Float = 0,
                       frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
-                      velocity: SIMD3<Float> = .zero, gravity: Float = 0) {
+                      velocity: SIMD3<Float> = .zero, gravity: Float = 0, isNeeded: Bool = false) {
         show(sprite, tint, at: p, stance, from: SIMD2(repeating: from), to: SIMD2(repeating: to), life: life, strength: strength, hold: hold,
-             frames: frames, flicker: flicker, roll: roll, nearer: nearer, velocity: velocity, gravity: gravity)
+             frames: frames, flicker: flicker, roll: roll, nearer: nearer, velocity: velocity, gravity: gravity, isNeeded: isNeeded)
     }
 
     /// Lights up what's round `p` for a moment, like a blast `size` metres in radius.
@@ -297,7 +297,7 @@ final class Effects {
         body.components.remove(CollisionComponent.self)
         let life = length + (blast ? 0.08 : 1)
         add(Live(entity: body, life: life, velocity: .zero, gravity: 2 * height / (0.55 * 0.55), scaleFrom: .one, scaleTo: .one,
-                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil, clip: clip), at: position)
+                 fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil, clip: clip, isNeeded: true), at: position)
     }
 
     /// Glowing bits that burst out and fall.
@@ -343,7 +343,7 @@ final class Effects {
         let side = size * 3.8
         // The fire starts a little below the middle of its frames.
         show(.blast, air, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
-             strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3))
+             strength: SIMD2(1, 1), roll: Float.random(in: -0.3...0.3), isNeeded: true)
         show(.glow, color, at: p, from: size * 4, to: size * 6.5, life: 0.3, nearer: size)
         show(.flash, at: p, from: size * 2, to: size * 3.4, life: 0.09, strength: SIMD2(1, 0.5), nearer: size * 1.2)
         sparks(at: p, color: Palette.gold, count: 4, speed: size * 9)
