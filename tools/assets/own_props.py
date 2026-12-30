@@ -1,7 +1,7 @@
 """What stands on and round Palmkeep's board besides robots and buildings: the enemy's drop pod, uplink, grappling
-claw and portal gate, your buzzsaw, the star you win, and the grips that set the board up. own_models.py has the
-conventions. Build them with own_city.finish: the uplink stands on the night city's roofs too, and the star brings
-two golds of its own.
+claw and portal gate, your buzzsaw, the star you win, the grips that set the board up, and what it stands on in Neon
+City. own_models.py has the conventions. Build them with own_city.finish: the uplink stands on the night city's roofs
+too, and the star brings two golds of its own.
 """
 import bmesh
 import math
@@ -447,6 +447,58 @@ def knob():
     return s, dict(texture=512, ao=5.0, roughness=0.42, metallic=0.2, floor=False)
 
 
+def stand():
+    """What the board stands on out on the roof, a tenth of its size: the foot, and beside it two parts of their own. StandPost is
+    10 mm of post, for the game to draw out; StandHead holds the slab up on four arms, its origin where they touch it."""
+    s = Shape(64)
+    s.extrude(square(40, 10.0), 1.3, "dark", bevel=0.4)
+    with s.at(z=1.2):
+        s.extrude(square(33, 8.4), 1.9, "grey", top=0.92, bevel=0.5, inset=[(facing((0, 0, 1)), 2.6, -0.5, "dark")])
+    for _ in s.around(4, start=45):
+        with s.at(18.4):  # a claw bolted to the deck, a brace from it to the sleeve
+            s.box(9.4, 8.6, 3.2, "hull", top=(0.72, 0.84, -0.8, 0), bevel=0.7)
+            for y in (-2.3, 2.3):
+                s.bolt(1.4, y, 3.2, r=0.9, h=0.5)
+        s.bar((17.0, 0, 3.4), (6.8, 0, 10.2), 3.4, 2.2, "hull", up=(0.6, 0, 1), sink=1.1, bevel=0.5)
+        s.bar((14.2, 0, 5.3), (9.6, 0, 8.4), 1.5, 0.4, "accent", up=(0.6, 0, 1), sink=-0.9, bevel=0)
+    for side in (-1, 1):
+        with s.at(0, side * 14.4, 2.7):
+            s.box(11.0, 1.8, 0.7, "hazard", bevel=0.2)
+    with s.at(z=2.4):  # the sleeve the post runs in
+        s.lathe([(9.0, 0), (9.0, 1.6), (7.4, 2.8), (7.4, 6.4), (8.2, 7.0), (8.2, 8.6), (7.2, 9.2), (7.2, 9.9), (6.0, 10.4)], 20,
+                ["dark", "dark", "grey", "dark", "hull", "dark", "light", "dark"], bevel=0)
+    s.tube([(-4.4, -12.4, 2.6), (-4.6, -11.0, 6.2), (-3.0, -8.6, 9.2), (-1.6, -6.2, 11.6), (-1.2, -5.4, 13.0)], 0.75, "rubber", smooth=3)
+
+    with s.child("StandPost", (48, 0, 0)), s.at(48):
+        s.prism(20, 4.9, 10, "steel", bevel=0)
+        for yaw in (0, 180):
+            with s.at(yaw=yaw), s.at(4.9):
+                s.box(1.3, 2.6, 10, "dark", bevel=0)
+            with s.at(yaw=yaw), s.at(0, 5.0):
+                s.prism(8, 0.75, 10, "rubber", bevel=0)
+
+    with s.child("StandHead", (110, 0, 14)), s.at(110, 0, 14):
+        with s.at(z=-11.5):
+            s.lathe([(5.8, 0), (7.6, 1.0), (7.6, 3.6), (6.6, 4.2), (6.6, 5.2), (8.8, 5.8), (8.8, 8.0), (7.6, 8.9)], 20,
+                    ["dark", "hull", "dark", "light", "dark", "grey", "dark"], bevel=0)
+        for x in (-1, 1):
+            for y in (-1, 1):
+                with s.at(scale=(x, y, 1)):
+                    s.bar((4.6, 5.4, -5.0), (13.0, 17.4, -1.8), 4.0, 2.4, "hull", sink=1.2, bevel=0.6)
+                    s.bar((6.6, 8.3, -3.0), (10.8, 14.3, -1.4), 1.5, 0.4, "accent", sink=-1.0, bevel=0)
+                    with s.at(13.2, 17.8, -2.6):
+                        s.box(7.4, 7.4, 2.0, "dark", bevel=0.5, foot=True)
+                        with s.at(z=1.9):
+                            s.box(5.8, 5.8, 0.7, "rubber", bevel=0.2)
+        for side in (-1, 1):  # rails from pad to pad, a ram up to the two short ones
+            with s.at(side * 13.2, 0, -2.3):
+                s.box(1.9, 30, 1.5, "grey", bevel=0.35, foot=True)
+            with s.at(0, side * 17.8, -2.3):
+                s.box(20, 1.9, 1.5, "grey", bevel=0.35, foot=True)
+            s.bar((0, side * 6.6, -9.2), (0, side * 17.0, -1.8), 1.6, 1.6, "steel", up=(0, -0.6 * side, 1), sink=0.8, bevel=0)
+    return s, dict(texture=512, ao=8.0, roughness=0.42, metallic=0.25, floor=False, jointed=True)
+
+
 def arrow(r, w, start, sweep, n=6):
     """An arrow bent round the origin, counter-clockwise, as flat pieces."""
     a = [start + sweep * i / n for i in range(n + 1)]
@@ -456,4 +508,4 @@ def arrow(r, w, start, sweep, n=6):
 
 
 MODELS = {"PropPod": drop_pod, "PropAntenna": antenna, "Buzzsaw": buzzsaw, "ClimbHook": claw, "TrophyStar": star, "GateFrame": portal_gate,
-          "HandleCorner": corner, "HandleBar": bar, "HandleTurn": knob}
+          "HandleCorner": corner, "HandleBar": bar, "HandleTurn": knob, "CityStand": stand}

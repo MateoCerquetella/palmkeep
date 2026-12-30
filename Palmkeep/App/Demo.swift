@@ -9,7 +9,8 @@ import UIKit
 /// Store screenshots: it freezes each moment and prints `PALMKEEP_SHOT <name>`, which the CI job
 /// waits for before it captures the screen. `-demo menu` (the launcher), `-demo fight` (the panels
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
-/// `-demo closeups` leans in over the table (DemoCloseUps.swift), and `-demo city` looks round Neon City.
+/// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, and `-demo city`
+/// looks round it.
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -57,6 +58,7 @@ enum Demo {
         if stage == "blasts" { return await blasts(game) }
         if stage == "tutorial" { return await lesson(game) }
         if stage == "closeups" { return await closeUps(game) }
+        if stage == "rooftop" { return await rooftop(game) }
         try? await Task.sleep(for: .seconds(6))
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }

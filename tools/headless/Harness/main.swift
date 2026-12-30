@@ -65,6 +65,8 @@ final class World {
     let game: GameController
     var time: Double = 0
     var frames = 0
+    /// The one you can fight in, if there is one.
+    var city: City?
 
     init() {
         game = GameController(tracking: tracking)
@@ -87,6 +89,7 @@ final class World {
         headlessMediaTime = time
         tracking.injectHands(left: left ?? resting?(time).left, right: right ?? resting?(time).right)
         game.update(dt: dt)
+        if let city { game.tickCity(city, dt: dt) }
         frames += 1
         checkInvariants()
         World.watch?.look(at: game)
@@ -2358,6 +2361,7 @@ func main() {
             ("difficulty", difficultyChecks),
             ("armDeck", armDeckChecks),
             ("city", cityChecks),
+            ("rooftop", rooftopChecks),
             ("feel", feelChecks),
             ("blast", blastChecks),
             ("soundLoad", soundLoadChecks),

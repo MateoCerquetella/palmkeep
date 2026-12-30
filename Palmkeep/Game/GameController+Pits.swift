@@ -205,7 +205,7 @@ extension GameController {
     func buildArena() {
         guard let board else { return }
         clearArena()
-        if !boardDressed || (boardLook == .board && slabSkin != mapLayout.skin) { applyBoardLook() }
+        if !boardDressed || (boardSlabOn && slabSkin != mapLayout.skin) { applyBoardLook() }
         guard let made = Depths(mapLayout) else { return }
         board.addChild(made.root)
         depths = made

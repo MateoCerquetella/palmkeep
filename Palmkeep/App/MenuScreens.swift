@@ -215,7 +215,7 @@ struct SettingsScreen: View {
                 }
             }
             VStack(alignment: .leading, spacing: 20) {
-                SettingsGroup("Your room") {
+                SettingsGroup("Your room", note: "City: the fight moves out to a rooftop and hides your room. Clear your table first.") {
                     SettingsRow("While you fight") {
                         Segments(label: "Your room while you fight", options: RoomLight.allCases, title: \.title,
                                  selection: Binding(get: { game.roomLight }, set: { game.roomLight = $0 }), height: 54)

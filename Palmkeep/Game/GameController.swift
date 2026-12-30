@@ -159,7 +159,7 @@ final class GameController {
         }
     }
     /// Whether the slab is out (the deck sits its thickness above the table).
-    var boardSlabOn: Bool { boardLook == .board }
+    var boardSlabOn: Bool { boardLook == .board || inCity }
     /// The board's size: what its table made it, or what you made it.
     var boardSize: Float = Prefs.float(Prefs.boardSize, default: 1) {
         didSet { UserDefaults.standard.set(boardSize, forKey: Prefs.boardSize) }
@@ -172,10 +172,14 @@ final class GameController {
     @ObservationIgnored var boardWidth: Float = Prefs.float(Prefs.boardWidth, default: 0) {
         didSet { UserDefaults.standard.set(boardWidth, forKey: Prefs.boardWidth) }
     }
-    /// How far your room dims while you fight.
+    /// What becomes of your room while you fight.
     var roomLight = RoomLight(rawValue: UserDefaults.standard.string(forKey: Prefs.roomLight) ?? "") ?? .soft {
         didSet { UserDefaults.standard.set(roomLight.rawValue, forKey: Prefs.roomLight) }
     }
+    /// The fight is out in Neon City (GameController+City): which one it is, and how long it's been (s) since your room began to go dark.
+    var inCity = false
+    @ObservationIgnored var cityOut: City?
+    @ObservationIgnored var cityTime: Float = 0
     /// Above your table, tilted toward you, rather than lying on it: for a table with things on it.
     var boardFloats = Prefs.bool(Prefs.boardFloats, default: false) {
         didSet { UserDefaults.standard.set(boardFloats, forKey: Prefs.boardFloats) }

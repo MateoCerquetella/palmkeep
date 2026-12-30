@@ -366,10 +366,10 @@ extension GameController {
     func applyBoardLook() {
         guard let board else { return }
         board.findEntity(named: "slab")?.removeFromParent()
-        if boardLook == .board { board.addChild(Models.slab(mapLayout)) }
-        slabSkin = boardLook == .board ? mapLayout.skin : nil
+        if boardSlabOn { board.addChild(Models.slab(mapLayout)) }
+        slabSkin = boardSlabOn ? mapLayout.skin : nil
         boardDressed = true
-        board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes
+        board.findEntity(named: "bareEdge")?.isEnabled = boardLook == .lanes && !boardSlabOn
         poseBoard()
     }
 
@@ -425,6 +425,7 @@ extension GameController {
         clearBattlefield()
         board?.removeFromParent()
         board = nil
+        comeHome()
         handles = nil
         tray = nil
         handleDrag = nil

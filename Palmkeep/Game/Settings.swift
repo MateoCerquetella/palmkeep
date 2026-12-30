@@ -36,9 +36,9 @@ enum Prefs {
     }
 }
 
-/// How far your room dims during a fight, so the board stands out.
+/// What becomes of your room during a fight: it dims, so the board stands out, or makes way for Neon City (GameController+City).
 enum RoomLight: String, CaseIterable, Identifiable {
-    case off, soft, dark
+    case off, soft, dark, city
 
     var id: String { rawValue }
     var title: String {
@@ -46,6 +46,7 @@ enum RoomLight: String, CaseIterable, Identifiable {
         case .off: return "As it is"
         case .soft: return "Dimmed"
         case .dark: return "Dark"
+        case .city: return "City"
         }
     }
 }

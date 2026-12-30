@@ -343,6 +343,7 @@ extension View {
     public func animation<V: Equatable>(_ a: Animation?, value: V) -> AnyView { AnyView(self) }
     public func controlSize(_ s: ControlSize) -> AnyView { AnyView(self) }
     public func task(_ action: @escaping @Sendable () async -> Void) -> AnyView { AnyView(self) }
+    public func task<T: Equatable>(id: T, _ action: @escaping @Sendable () async -> Void) -> AnyView { AnyView(self) }
     public func onAppear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
     public func onDisappear(perform: (() -> Void)? = nil) -> AnyView { AnyView(self) }
     public func id<H: Hashable>(_ id: H) -> AnyView { AnyView(self) }
@@ -453,6 +454,8 @@ public struct ImmersiveSpace: Scene { public init(id: String, @ViewBuilder conte
 public protocol ImmersionStyle {}
 public struct MixedImmersionStyle: ImmersionStyle {}
 extension ImmersionStyle where Self == MixedImmersionStyle { public static var mixed: MixedImmersionStyle { .init() } }
+public struct FullImmersionStyle: ImmersionStyle {}
+extension ImmersionStyle where Self == FullImmersionStyle { public static var full: FullImmersionStyle { .init() } }
 public struct ProgressiveImmersionStyle: ImmersionStyle {
     public init() {}
     public init(immersion: ClosedRange<Double>?, initialAmount: Double?) {}

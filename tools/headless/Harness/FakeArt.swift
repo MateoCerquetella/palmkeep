@@ -41,7 +41,7 @@ enum FakeArt {
     }
 
     /// The files that carry several pieces, taken out one by one (`Models.piece`).
-    static let pieces = ["Glove": ["Finger1", "Finger2", "Finger3", "Thumb1", "PalmR", "PalmL", "Web", "Arm"],
+    static let pieces = ["CityStand": ["StandPost", "StandHead"], "Glove": ["Finger1", "Finger2", "Finger3", "Thumb1", "PalmR", "PalmL", "Web", "Arm"],
                          "BoardRim": ["RimBar", "RimCorner", "RimBlock", "RimMid", "MidSeam"],
                          "ArenaHeights": ["Bridge", "GapLip", "GapWall"],
                          "ArenaCore": ["ShaftCollar", "ReactorHall", "ReactorCore"],

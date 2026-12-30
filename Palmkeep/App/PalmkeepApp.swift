@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct PalmkeepApp: App {
     @State private var appModel = AppModel()
+    /// Your room round the board, until a fight goes out into the city.
+    @State private var arenaStyle: any ImmersionStyle = .mixed
 
     var body: some Scene {
         WindowGroup(id: AppModel.launcherID) {
@@ -16,15 +18,16 @@ struct PalmkeepApp: App {
         .windowResizability(.contentSize)
 
         ImmersiveSpace(id: AppModel.arenaID) {
-            ArenaView()
+            ArenaView(style: $arenaStyle)
                 .environment(appModel)
                 .onAppear { appModel.immersiveState = .open }
                 .onDisappear {
                     appModel.immersiveState = .closed
                     appModel.teardown()
+                    arenaStyle = .mixed
                 }
         }
-        .immersionStyle(selection: .constant(.mixed), in: .mixed)
+        .immersionStyle(selection: $arenaStyle, in: .mixed, .full)
 
         // Neon City round the launcher: through your walls (your room stays, mixed), or most of the way round
         // you (progressive: the Digital Crown dials it further round, or back toward your room).

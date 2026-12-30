@@ -1,6 +1,6 @@
 # Pictures of part of the app, from the Apple Vision Pro simulator, without the device build or the whole showcase:
 # the launcher's screens (menu), a fight, what your hands do in one (hands), the explosions (blasts), the arenas, fights from
-# close up (closeups), Neon City round the menu (city), or the first mission's lesson (tutorial). "loads" takes none: it times
+# close up (closeups), one out in Neon City (rooftop), the city round the menu (city), or the first mission's lesson (tutorial). "loads" takes none: it times
 # the ways to read a picture. "film" is the app's first start and its second: the opening film, slowed down because
 # the simulator can't record a video and needs seconds for a picture, and the menu after it.
 #   gh workflow run preview.yml --ref <branch> -f stage=menu
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "menu, city, fight, hands, blasts, arenas, closeups, tutorial, showcase, loads or film"
+        description: "menu, city, fight, hands, blasts, arenas, closeups, rooftop, tutorial, showcase, loads or film"
         default: "menu"
       mac:
         description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"

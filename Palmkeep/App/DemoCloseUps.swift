@@ -5,7 +5,7 @@ import simd
 import UIKit
 
 /// `-demo closeups`: fights the way they look when you lean in over your table, without the cards and the scoreboard. For the
-/// App Store page and the README.
+/// App Store page and the README. `-demo rooftop`: a fight out in Neon City, from your seat, from the side and from as close.
 extension Demo {
     static func closeUps(_ game: GameController) async {
         game.ai.enabled = false
@@ -21,6 +21,35 @@ extension Demo {
         await flick(game)
         await hole(game)
         await gate(game)
+        await lastBlow(game)
+        print("PALMKEEP_SHOT done")
+    }
+
+    static func rooftop(_ game: GameController) async {
+        game.roomLight = .city
+        begin(game)
+        let pilot = Task { @MainActor in await autopilot(game) }
+        for _ in 0..<600 where !game.inCity { try? await Task.sleep(for: .seconds(0.1)) }
+        try? await Task.sleep(for: .seconds(14))
+        pilot.cancel()
+        await shot("o-fight", game)
+        // The city left out for a moment: what's behind it is black. Any of the room would say the space hasn't changed its style.
+        game.cityOut?.root.isEnabled = false
+        try? await Task.sleep(for: .seconds(0.5))
+        await shot("o-behind", game)
+        game.cityOut?.root.isEnabled = true
+        // Level, and a step away: what the board stands on.
+        let (eye, look) = game.viewer(), ahead = simd_normalize(look.flat)
+        game.posedForCamera = (SIMD3<Float>(eye.x, 0.85, eye.z) + ahead * 1.7, yawRotation(atan2(-ahead.x, -ahead.z) + 0.6), SIMD3<Float>(repeating: 1))
+        game.poseBoard()
+        try? await Task.sleep(for: .seconds(0.5))
+        await shot("o-stand", game)
+        // Their tyrant behind them, off to the right of the board otherwise.
+        if let city = game.cityOut { city.root.orientation = city.root.orientation * yawRotation(0.55) }
+        game.ai.enabled = false
+        game.bareForCamera = true
+        await boss(game)
+        await strike(game)
         await lastBlow(game)
         print("PALMKEEP_SHOT done")
     }
@@ -125,14 +154,15 @@ extension Demo {
         await wait(1, game)
         guard let board = game.board, let robot = robots.first else { return }
         let on = SIMD3<Float>(0.05 - Layout.halfWidth, 0.045, -0.02)
-        lean(game, on: on, away: 0.42, down: 0.3, round: -0.2)
+        // (Any lower and your own tower's gunner is in the way.)
+        lean(game, on: on, away: 0.52, down: 0.52, round: -0.2)
         let turn = board.orientation(relativeTo: game.root) * yawRotation(1)
         let tip = board.convert(position: robot.aimPoint + SIMD3<Float>(0.034, 0, 0.02), to: game.root)
         lend(right: .flicked.at(tip, \.middleTip, turn: turn), to: game)
         game.flickCharges = 3
         game.fingerFlick(at: tip, velocity: turn.act(SIMD3<Float>(0, 0, -2.2)))
         for _ in 0..<100 where robot.state == .airborne && robot.position.x > -Layout.halfWidth - 0.02 { await wait(0.01, game) }
-        await still("c-flick", game, on: on, away: 0.42, down: 0.3, round: -0.2)
+        await still("c-flick", game, on: on, away: 0.52, down: 0.52, round: -0.2)
         lend(to: game)
     }
 

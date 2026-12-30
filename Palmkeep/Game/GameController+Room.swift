@@ -5,7 +5,8 @@ import simd
 /// The room around the table, in board space, for the fights that spill off it: walls the Rogue
 /// AI breaches, the floor robots land on, the ceiling boss pods drop through, and perches its
 /// snipers set up on. Built from what ARKit found; anything it didn't find gets a stand-in at a
-/// typical distance, so the simulator and the headless checks play the same game.
+/// typical distance, so the simulator and the headless checks play the same game. (Out in Neon City it's the rooftop: its deck,
+/// and stand-ins for the rest.)
 struct Room {
     struct Wall {
         /// Where a breach opens: on the wall, a little above the table.
@@ -76,6 +77,8 @@ extension Tuning {
     static let roomReach: Float = 4
     /// Furniture further than this from the board's centre (meters) is too far for a sniper.
     static let perchReach: Float = 1.4
+    /// Out in Neon City pods come from this far above the roof (meters): you'd miss one from any higher.
+    static let citySky: Float = 3.4
     /// A two-crate stack (board units).
     static let crateStack: Float = 0.04
 }
@@ -97,14 +100,14 @@ extension GameController {
         var room = Room()
 
         // Floor and ceiling.
-        let floors = tracking.floors.values.filter { $0 < origin.y - 0.25 }
+        let floors = cityOut.map { [$0.root.position.y] } ?? tracking.floors.values.filter { $0 < origin.y - 0.25 }
         let floor = floors.max() ?? origin.y - Tuning.tableHeight
         room.scannedFloor = !floors.isEmpty
-        let ceiling = tracking.ceilings.values.filter { $0 > origin.y + 0.4 }.min() ?? floor + 2.5
+        let ceiling = inCity ? floor + Tuning.citySky : tracking.ceilings.values.filter { $0 > origin.y + 0.4 }.min() ?? floor + 2.5
         room.floorY = (floor - origin.y) / s
         room.ceilingY = (ceiling - origin.y) / s
         room.up = simd_normalize(board.convert(direction: SIMD3<Float>(0, 1, 0), from: root))
-        if let t = table(under: origin, reach: boardFloats ? 0.7 : 0.05) {
+        if !inCity, let t = table(under: origin, reach: boardFloats ? 0.7 : 0.05) {
             var top = Room.Tabletop(center: board.convert(position: t.center, from: root), yaw: t.yaw - boardYaw,
                                     halfWidth: t.width / 2 / s, halfDepth: t.depth / 2 / s)
             if boardFloats {
@@ -116,7 +119,7 @@ extension GameController {
         }
 
         // Walls: a breach spot on each, facing the board.
-        for wall in tracking.walls.values {
+        for wall in tracking.walls.values where !inCity {
             var n = wall.normal
             n.y = 0
             guard simd_length(n) > 1e-3 else { continue }
@@ -147,7 +150,7 @@ extension GameController {
         }
 
         // Perches: other surfaces near the board (a seat, a shelf, a side table), never the board's own table.
-        for surface in tracking.perches.values {
+        for surface in tracking.perches.values where !inCity {
             let offset = origin - surface.center
             let local = yawRotation(-surface.yaw).act(offset)
             let underBoard = abs(local.x) < surface.width / 2 + 0.05 && abs(local.z) < surface.depth / 2 + 0.05

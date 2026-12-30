@@ -4,6 +4,8 @@ import RealityKit
 /// The mixed-reality space: the board, the units, and the SwiftUI panels and labels that float
 /// over it as RealityView attachments.
 struct ArenaView: View {
+    /// The space's own: full while the fight is out in the city, so that nothing of your room is left.
+    @Binding var style: any ImmersionStyle
     @Environment(AppModel.self) private var appModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
@@ -15,6 +17,7 @@ struct ArenaView: View {
 
     var body: some View {
         let game = appModel.game
+        let city = appModel.city
         RealityView { content, _ in
             let stage = Entity()
             content.add(stage)
@@ -37,6 +40,7 @@ struct ArenaView: View {
                     guard Art.ready else { return }
                     if game.root.parent !== stage { stage.addChild(game.root) }
                     game.update(dt: dt)
+                    game.tickCity(city, dt: dt)
                 }
             }
             game.subscriptions = [frame]
@@ -101,7 +105,7 @@ struct ArenaView: View {
                 .onChanged { value in game.pinchZoom(Float(value.magnification)) }
                 .onEnded { _ in game.endPinchZoom() }
         )
-        // Your room steps back while you fight, and the Home bar stays out from under your hands.
+        // Your room steps back while you fight, or goes dark for the city, and the Home bar stays out from under your hands.
         .preferredSurroundingsEffect(dimming)
         .persistentSystemOverlays(game.phase == .battle && !game.paused ? .hidden : .automatic)
         // Bare hands and the game hide each other by which is nearer: a robot on your hand is on it, a card behind it is
@@ -109,6 +113,12 @@ struct ArenaView: View {
         .upperLimbVisibility(game.handGlowOn ? .hidden : .automatic)
         .task {
             await appModel.tracking.start()
+        }
+        // Before you need it: it's a lot to read.
+        .task(id: game.roomLight) {
+            guard game.roomLight == .city else { return }
+            await City.load()
+            city.build()
         }
         #if DEBUG
         .task {
@@ -128,6 +138,7 @@ struct ArenaView: View {
             if old == .placing && new != .placing { dismissWindow(id: AppModel.launcherID) }
             if new == .placing { showLauncher() }
         }
+        .onChange(of: game.inCity) { _, out in style = out ? .full : .mixed }
         .onChange(of: appModel.launcherOpen) { _, open in
             if !open && game.phase == .placing && appModel.immersiveState == .open { showLauncher() }
         }
@@ -143,7 +154,7 @@ struct ArenaView: View {
         switch appModel.game.roomLight {
         case .off: return nil
         case .soft: return .semiDark
-        case .dark: return .ultraDark
+        case .dark, .city: return .ultraDark
         }
     }
 

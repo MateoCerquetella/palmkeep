@@ -4,10 +4,11 @@ import UIKit
 import simd
 
 /// Neon City: what's round you while the launcher is open. Two ways to see it (Settings >
-/// Advanced):
+/// City behind the menu):
 /// - All round you (the default): the city replaces your room and you stand on a rooftop.
 /// - Through your walls: you stay in your real room, and every wall the headset finds becomes
 ///   a framed window looking out on the city from high up a tower.
+/// You can fight out on that rooftop too (GameController+City).
 /// Either way it's the same city, rendered in Blender from where you stand (tools/assets/render_city.py): what's far off is a
 /// picture all round you, the nearest towers are models wearing a picture of themselves, so they shift as you move, and hover
 /// cars fly between the two (tools/assets/own_roof.py, like the roof).
@@ -33,6 +34,11 @@ final class City {
     private(set) var squad: [(robot: Entity, puppet: Puppet, patience: Float)] = []
     /// The city's own light: what the metal on the roof mirrors.
     private let light = Entity()
+    /// What a board stands on out here: a foot on the deck, a post as long as it takes, four arms under the slab. (The model is a
+    /// tenth of its size: tools/assets/own_props.py.)
+    private var stand: (foot: Entity, post: Entity, head: Entity)?
+    /// You've won a fight out here: your robots cheer.
+    var cheering = false
     private(set) var built = false
     private(set) var throughWalls = false
     private var age: Float = 0
@@ -65,9 +71,15 @@ final class City {
         for part in [world, roof, windows] { root.addChild(part) }
     }
 
-    /// Through your walls, or all round you.
+    /// Round the menu: through your walls, or all round you.
     func show(throughWalls on: Bool) {
         throughWalls = on
+        // As it was before anyone fought out here.
+        root.transform = .identity
+        root.components.remove(OpacityComponent.self)
+        stand?.foot.removeFromParent()
+        cheering = false
+        world.findEntity(named: "rain")?.isEnabled = true
         if on {
             world.components.set(WorldComponent())
         } else {
@@ -77,6 +89,50 @@ final class City {
         near.isEnabled = !on
         windows.isEnabled = on
         if on && windows.children.isEmpty { placeWindows([Self.fallbackWindow]) }
+    }
+
+    // MARK: A fight on the roof
+
+    /// Round a fight: in `parent`, with your feet on the deck at `seat` and `yaw` ahead of you. It lights everything in there.
+    func open(in parent: Entity, at seat: SIMD3<Float>, yaw: Float) {
+        show(throughWalls: false)
+        // (Rain would come down through the board.)
+        world.findEntity(named: "rain")?.isEnabled = false
+        root.transform = Transform(rotation: yawRotation(yaw), translation: seat)
+        parent.addChild(root)
+        if Self.air != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light)) }
+    }
+
+    /// Stands `board` on the deck, its slab's underside `lift` under its own floor (board units). One that floats or tilts, or lies near
+    /// the ground, needs no stand.
+    func carry(_ board: Entity, lift: Float) {
+        if stand == nil, let art = Art.instance("CityStand", team: .player, shadows: false),
+           let post = Models.piece("StandPost", of: art), let head = Models.piece("StandHead", of: art) {
+            for part in ["StandPost", "StandHead"] { art.findEntity(named: part)?.removeFromParent() }
+            let foot = Entity()
+            foot.name = "cityStand"
+            for part in [art, post, head] { foot.addChild(part) }
+            shine(foot)
+            stand = (foot, post, head)
+        }
+        guard let stand else { return }
+        let under = root.convert(position: SIMD3<Float>(0, -lift, 0), from: board)
+        let up = root.convert(direction: SIMD3<Float>(0, 1, 0), from: board), ahead = root.convert(direction: SIMD3<Float>(0, 0, 1), from: board)
+        // As big as the board is, and at least as high as its foot and its head together.
+        let size = 10 * board.scale.x * min(1, Layout.halfWidth / Layout.defaultHalfWidth), high = under.y / size
+        guard simd_normalize(up).y > 0.9999, high > 0.025 else {
+            if stand.foot.parent != nil { stand.foot.removeFromParent() }
+            return
+        }
+        let standing = Transform(scale: SIMD3<Float>(repeating: size), rotation: yawRotation(atan2(ahead.x, ahead.z)), translation: under.flat)
+        if stand.foot.transform != standing { stand.foot.transform = standing }
+        if stand.head.position.y != high {
+            stand.head.position.y = high
+            // From inside the foot's sleeve to inside the head's: the part is 10 mm of it.
+            stand.post.position.y = 0.010
+            stand.post.scale.y = (high - 0.019) / 0.010
+        }
+        if stand.foot.parent == nil { root.addChild(stand.foot) }
     }
 
     /// Where the windows go for these walls: one per wall big enough, centred on it at about eye
@@ -433,6 +489,10 @@ final class City {
             let puppet = squad[i].puppet
             puppet.tick(dt: dt)
             guard puppet.busy <= 0 else { continue }
+            if cheering {
+                puppet.loop(.cheer)
+                continue
+            }
             squad[i].patience -= dt
             if squad[i].patience <= 0 {
                 squad[i].patience = Float.random(in: 11...20)

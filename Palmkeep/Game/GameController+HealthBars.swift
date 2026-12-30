@@ -22,14 +22,14 @@ final class HealthBar {
     init(width: Float, height: Float, team: Team) {
         holder.components.set(BillboardComponent())
         holder.isEnabled = false
-        let edge = height * 0.35
-        Models.add(holder, Models.box(width + 2 * edge, height + 2 * edge, 0.0004, corner: 0.0002),
-                   Models.glow(UIColor(red: 0.03, green: 0.03, blue: 0.055, alpha: 1)), at: .zero)
+        // One box, scaled: bars come in as many widths as there are robots, and a new mesh for each held up the frame it landed in.
+        let bar = Models.box(1, 1, 1), size = SIMD3<Float>(width, height, 0.0004), edge = SIMD3<Float>(height * 0.7, height * 0.7, 0)
+        Models.add(holder, bar, Models.glow(UIColor(red: 0.03, green: 0.03, blue: 0.055, alpha: 1)), at: .zero, scale: size + edge)
         // Each grows from the left end: its pivot is there.
         for (pivot, color, z) in [(lost, Palette.white, Float(0.0004)), (left, team.color, Float(0.0008))] {
             pivot.position = SIMD3<Float>(-width / 2, 0, z)
             holder.addChild(pivot)
-            Models.add(pivot, Models.box(width, height, 0.0004), Models.glow(color), at: SIMD3<Float>(width / 2, 0, 0))
+            Models.add(pivot, bar, Models.glow(color), at: SIMD3<Float>(width / 2, 0, 0), scale: size)
         }
     }
 
