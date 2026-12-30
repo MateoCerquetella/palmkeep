@@ -23,7 +23,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Charged flick | Hold the pose until it turns magenta, snap | Further, through shields, and it stuns where it lands |
 | Slingshot | Thumb and index finger on the shockbot on your core, pull back, let go | It opens its eye, chirps and swells as your open fingers come near, goes gold as you aim and magenta at full power. Dots show the path, and it bursts into lightning where it lands. Three, then it's empty |
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
-| Gloves | Settings > Glowing gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
+| Gloves | Settings > Armored gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
 | Leaning in | Put your face right up to the board | The robots stay solid and grow. (A glove or a card held at your nose can still fade: visionOS does that) |
 | Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand |
 | Explosions | Drop a tower | Fire, then smoke, a flash that lights the board, a short shake. No square edges on any of it |

@@ -211,7 +211,7 @@ struct SettingsScreen: View {
                              value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }))
                     }
                     SettingsRow("Cards on your arm") { Switch("Cards on your arm", Binding(get: { game.cardsOnArm }, set: { game.cardsOnArm = $0 })) }
-                    SettingsRow("Glowing gloves", last: true) { Switch("Glowing gloves", Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 })) }
+                    SettingsRow("Armored gloves", last: true) { Switch("Armored gloves", Binding(get: { game.handGlowOn }, set: { game.handGlowOn = $0 })) }
                 }
             }
             VStack(alignment: .leading, spacing: 20) {
