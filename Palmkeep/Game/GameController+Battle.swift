@@ -193,6 +193,8 @@ extension GameController {
     func clearBattlefield() {
         for c in combatants {
             if c.isBoss { dropTrick(c) }
+            // Two that were punching each other would keep each other for good.
+            c.blow = nil
             c.entity.removeFromParent()
         }
         combatants.removeAll()

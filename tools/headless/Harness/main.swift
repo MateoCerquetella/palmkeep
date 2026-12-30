@@ -2432,6 +2432,7 @@ func main() {
             ("flicker", flickerChecks),
             ("warmUp", warmUpChecks),
             ("performance", performanceChecks),
+            ("leak", leakChecks),
             ("art", artChecks),
         ]
         for checks in all where only.isEmpty || only.contains(checks.name) { checks.run() }

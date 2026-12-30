@@ -493,10 +493,16 @@ open class Entity: Identifiable {
         public subscript(i: Int) -> Entity { items[i] }
     }
 
+    /// Headless: how many there are right now, in the scene or not (harness/Leaks).
+    nonisolated(unsafe) public static var alive = 0
+
     public required init() {
         id = Entity.nextID
         Entity.nextID += 1
+        Entity.alive += 1
     }
+
+    deinit { Entity.alive -= 1 }
 
     /// Headless: keeping the world transform keeps the position and the turn, not the scale.
     public func addChild(_ child: Entity, preservingWorldTransform: Bool = false) {
