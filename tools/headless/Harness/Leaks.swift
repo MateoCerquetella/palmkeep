@@ -67,7 +67,7 @@ func leakChecks() {
         ("restarting it", { w.game.retry() }),
         ("the menu", {}),
     ]
-    var laps: [(entities: Int, robots: [String], lists: [String: Int])] = []
+    var laps: [(entities: Int, robots: [String], lists: [String: Int], kept: Int)] = []
     for _ in 0..<4 {
         for (i, level) in [2, 4, 7, 8, 11, 12].enumerated() {
             brawl(level)
@@ -75,12 +75,14 @@ func leakChecks() {
         }
         w.game.resetToPlacement()
         w.idle(6)
-        laps.append((Entity.alive, seen.values.filter { $0.robot != nil }.map(\.what).sorted(), lists(in: w.game)))
-        print("    \(Entity.alive) entities, \(laps.last!.robots.count) of \(seen.count) robots: \(laps.last!.robots.prefix(12).joined(separator: ", "))")
+        laps.append((Entity.alive, seen.values.filter { $0.robot != nil }.map(\.what).sorted(), lists(in: w.game), Models.kept + Sprites.kept))
+        print("    \(Entity.alive) entities, \(Models.kept) meshes and materials, \(Sprites.kept) looks, " +
+              "\(laps.last!.robots.count) of \(seen.count) robots: \(laps.last!.robots.prefix(12).joined(separator: ", "))")
     }
     check(laps.last!.robots.isEmpty, "no robot outlives its fight (\(laps.last!.robots.count) of \(seen.count) did)")
     check(laps[3].entities <= laps[1].entities + 20, "four laps of six fights hold on to no more than two did (\(laps.map(\.entities)))")
     let growing = laps[3].lists.filter { name, n in n > laps[1].lists[name, default: 0] + 2 && laps[1].lists[name, default: 0] > laps[0].lists[name, default: 0] }
+    check(laps[3].kept <= laps[1].kept + 12, "nor of meshes and materials (\(laps.map(\.kept)))")
     check(growing.isEmpty, "no list in the game's state keeps growing (\(growing.sorted { $0.key < $1.key }))")
     /// Two of them in mid-punch, each with its fist on its way to the other.
     func boxers() -> [Held] {

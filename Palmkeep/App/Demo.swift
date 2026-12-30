@@ -11,7 +11,8 @@ import UIKit
 /// and the tray), `-demo hands`, `-demo blasts` and `-demo arenas` are short versions of it, for a quick look (preview.yml);
 /// `-demo closeups` leans in over the table (DemoCloseUps.swift), `-demo rooftop` does the same out in Neon City, `-demo bosses` at
 /// the three bosses, `-demo city` looks round it, `-demo ending` has won the campaign: the credits page, then the closing film, and
-/// `-demo motion` runs it all slowly enough to photograph how it moves (DemoMotion.swift).
+/// `-demo motion` runs it all slowly enough to photograph how it moves (DemoMotion.swift). `-demo soak` plays the whole campaign twice
+/// and says what the app holds on to (DemoSoak.swift).
 @MainActor
 enum Demo {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
@@ -31,6 +32,9 @@ enum Demo {
     private static var started = false
 
     static func run(_ game: GameController) async {
+        #if targetEnvironment(simulator)
+        if cityPending && stage == "soak" { return await soak(game) }
+        #endif
         if cityPending { return await secondFight(game) }
         guard enabled, !started else { return }
         started = true
@@ -52,6 +56,9 @@ enum Demo {
         }
         print("Palmkeep demo: \(Art.loadedCount)/\(Art.names.count) models loaded")
         fillProgress(game)
+        #if targetEnvironment(simulator)
+        if stage == "soak" { return await soak(game) }
+        #endif
         placeForCamera(game)
         if stage == "showcase" { return await showcase(game) }
         if stage == "arenas" { return await arenas(game) }
@@ -450,7 +457,7 @@ enum Demo {
     }
 
     /// Their core goes down; the results come up after the slow-motion beat, then the three stars land.
-    private static func win(_ game: GameController) async {
+    static func win(_ game: GameController) async {
         if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) {
             game.damage(core, core.hp + 1, from: nil, team: .player)
         }

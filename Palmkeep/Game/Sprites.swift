@@ -58,6 +58,9 @@ enum Sprites {
     private static var materials: [Look: UnlitMaterial] = [:]
     private static var cards: [Sprite: [MeshResource]] = [:]
 
+    /// How many looks are kept to be used again (harness/Leaks, DemoSoak).
+    static var kept: Int { materials.count }
+
     /// The pictures that are here.
     private(set) static var loadedCount = 0
 

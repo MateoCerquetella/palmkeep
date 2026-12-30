@@ -113,6 +113,9 @@ enum Models {
         if hover { entity.components.set(HoverEffectComponent()) }
     }
 
+    /// How many meshes, materials and shapes are kept to be used again (harness/Leaks, DemoSoak).
+    static var kept: Int { meshCache.count + metalCache.count + glowCache.count + shapeCache.count }
+
     // MARK: - Table picking
 
     static func tableHighlight() -> Entity {
