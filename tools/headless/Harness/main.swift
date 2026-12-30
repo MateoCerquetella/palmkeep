@@ -1890,7 +1890,7 @@ func cityChecks() {
     let after = city.traffic[0].ring.orientation.act(SIMD3<Float>(0, 0, -1))
     check(simd_distance(before, after) > 0.05 && after.x > before.x, "and they move the way they face: the nearest to your right")
     // What moves in the picture itself: nothing that isn't there, and never all of it at once.
-    check((City.lampSpots + City.hornSpots).allSatisfy { abs($0.x) <= 180 && $0.y > 5 && $0.y < 40 } && city.lamps.count == 4 && city.embers.count == 3,
+    check((City.lampSpots + City.hornSpots).allSatisfy { abs($0.x) <= 180 && $0.y > 5 && $0.y < 40 } && city.lamps.count == 4 && city.tyrant.embers.count == 3,
           "the lamps on the masts are three sets, their tyrant's horns one more (\(city.lamps.count)), and he glows")
     var most = 0, flashed: Set<Int> = [], breath: ClosedRange<Float> = 1...1
     for _ in 0..<300 {
@@ -1898,7 +1898,7 @@ func cityChecks() {
         let lit = city.lamps.indices.filter { city.lamps[$0].step > 0 }
         most = max(most, lit.count)
         flashed.formUnion(lit)
-        let size = city.embers[0].glow.scale.x / city.embers[0].across
+        let size = city.tyrant.embers[0].glow.scale.x / city.tyrant.embers[0].across
         breath = min(breath.lowerBound, size)...max(breath.upperBound, size)
     }
     check(flashed.count == 4 && most == 1, "the sets flash in turn (\(most) at a time)")
@@ -1922,6 +1922,28 @@ func cityChecks() {
     check(models < 60, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
+    // Beaten, he goes up and his lights go out; the next fight gives him them back.
+    let him = city.tyrant, out = him.root.findEntity(named: "tyrantOut")
+    func pass(_ seconds: Float) { for _ in 0..<Int(seconds * 60) { city.update(dt: 1.0 / 60) } }
+    check(out?.isEnabled == false, "there's a piece of picture without his lights, not up yet")
+    him.fall()
+    pass(0.7)
+    check(him.dark == 0 && him.blasts.count == 0, "he doesn't know it yet")
+    pass(0.3)
+    check(him.blasts.count > 0, "then something goes up on him")
+    pass(1.6)
+    check(him.dark == 1 && out?.isEnabled == true && him.embers.allSatisfy { $0.glow.scale.x < 0.01 }, "and with his core, his lights (\(him.dark))")
+    pass(12)
+    check(him.blasts.count > 0 && him.blasts.count < 20, "he stands there smoking (\(him.blasts.count))")
+    check(him.rise() && !him.rise(), "he gets up once")
+    pass(0.4)
+    check(him.dark > 0, "his lights catch")
+    pass(2)
+    check(him.dark == 0 && out?.isEnabled == false && him.embers.allSatisfy { $0.glow.scale.x > 1 }, "and they're all back")
+    him.fall()
+    pass(3)
+    city.show(throughWalls: false)
+    check(!him.down && him.dark == 0 && him.blasts.count == 0, "round the menu he's always up")
 
     // Through your walls: no rooftop, the city a portal world, windows in the walls.
     city.show(throughWalls: true)
@@ -2418,6 +2440,7 @@ func main() {
 // The pictures for the effects load the way the app loads them.
 Task { @MainActor in
     await Sprites.load()
+    await City.load()
     await fetchChecks()
     main()
 }

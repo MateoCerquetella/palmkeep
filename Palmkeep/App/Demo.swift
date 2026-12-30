@@ -92,8 +92,8 @@ enum Demo {
 
     /// How the board fills the camera's 54 degrees: a fight from the scoreboard to the tray; a panel (a brief, a pause, the results),
     /// which stands taller than the scoreboard, over a smaller board further down; and hands over one that's low enough to reach.
-    private enum Framing { case fight, panel, hands }
-    private static func frame(_ game: GameController, _ framing: Framing) {
+    enum Framing { case fight, panel, hands }
+    static func frame(_ game: GameController, _ framing: Framing) {
         let (down, scale): (Float, Float) = switch framing {
         case .fight: (0, 1.4)
         case .panel: (0.24, 1.05)

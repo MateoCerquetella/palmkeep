@@ -52,10 +52,10 @@ public final class UIGraphicsImageRenderer {
 public final class UIImage {
     public let cgImage: CGImage?
     init() { cgImage = nil }
-    /// Finds `<name>.png` among the app's textures (the harness runs from the repo root).
+    /// Finds `<name>.png` among the app's textures and pictures (the harness runs from the repo root).
     public init?(named name: String) {
-        let path = "Palmkeep/Resources/Textures/" + (name.contains(".") ? name : "\(name).png")
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
+        let file = name.contains(".") ? name : "\(name).png"
+        guard let path = ["Textures", "Pictures"].map({ "Palmkeep/Resources/\($0)/\(file)" }).first(where: { FileManager.default.fileExists(atPath: $0) }) else { return nil }
         cgImage = CGImage(path: path)
     }
 }

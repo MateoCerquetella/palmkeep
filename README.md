@@ -131,7 +131,7 @@ Palmkeep/
       +City                                                                 a fight out on the rooftop in Neon City
       +HealthBars +Trophy +Tutorial +Lab
     Art, ArtClips, Models        the USDZ models, team colours, animation clips, everything built from them
-    Slab, Depths, City           the board, what's below it, the city round the menu and the rooftop
+    Slab, Depths, City, Tyrant   the board, what's below it, the city round the menu and the rooftop, and who stands over it
     Effects, Sprites             explosions, smoke, light, debris
     SoundBank, Profile, Math
   Resources/  Models (USDZ), Textures, Sounds, Fonts, Assets.xcassets

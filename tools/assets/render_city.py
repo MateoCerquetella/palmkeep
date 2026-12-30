@@ -1,8 +1,9 @@
 """Neon City as you see it from your rooftop while the menu is open. What is too far off to have depth is rendered once, as the
 walls of a box round your head: city-front, city-right, city-back, city-left, city-up and city-down. The nearest towers are
 real, for they move against the rest when you do: CityNear.usdz, wearing the picture of themselves from where you stand.
+city-beaten is a piece of city-front to lay over it: their tyrant with the power gone from his eyes and his core.
 
-    blender -b --factory-startup -noaudio --python tools/assets/render_city.py -- <folder> <wall or near>[,...] [draft|half|final]
+    blender -b --factory-startup -noaudio --python tools/assets/render_city.py -- <folder> <wall, near or beaten>[,...] [draft|half|final]
 
 draft and half are for looking at: <folder>/look. What's finished goes to <folder>/out. The towers, the robots, the light and the
 developing are the key art's own (render_key.py, render_cards.py), so the city round you is the one in the pictures.
@@ -322,13 +323,15 @@ def built():
     print(f"BUILT {len(plain)} plain blocks, {sum(o.name.startswith('Tower') for o in bpy.data.objects)} towers")
 
 
-def rival():
+def rival(power=1.0):
     """The one who runs this town stands over it: their tyrant, as tall as a hill, up to its knees in the haze."""
     far, tall = 540.0, 380.0
     at = toward(RIVAL) * far
     size = tall / 1.35
-    Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2,
-          look=wardrobe(side=RED, size=size, dim=0.22, glow=0.55, wet=0.35, grain=2.2))
+    look = wardrobe(side=RED, size=size, dim=0.22, glow=0.55, wet=0.35, grain=2.2)
+    if power < 1:       # his eyes and his core: red glass with the lamp behind it out
+        look[2] = rc.glowing("Out", (0.05, 0.004, 0.006), RED, 7.0 * 0.55 * power)
+    Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2, look=look)
 
 
 def sun(az, el, power, colour, soft):
@@ -354,11 +357,11 @@ def night():
     sun(150, 42, 0.22, (0.36, 0.50, 1.0), 20.0)
 
 
-def city():
+def city(power=1.0):
     night()
     streets()
     built()
-    rival()
+    rival(power)
     r = 1500.0
     rk.moon(toward(*MOON) * r, r * math.tan(math.radians(8.2)), veil=(0.04, 0.90), torn=2.0)
     for far, tall, thick, seed, low in ((130, 60, 0.30, 2.0, STREET), (240, 84, 0.40, 5.0, STREET), (390, 118, 0.45, 9.0, STREET), (640, 150, 0.50, 13.0, STREET)):
@@ -373,27 +376,34 @@ EDGE = 0.10             # rendered this much wider, so light spills over from wh
 KEEP = 0.01             # of which the picture keeps this much: a texture's own edge is never seen (City.swift)
 
 
-def shot(wall, scale, samples):
-    """A wall as light: what is on it, seen from your eyes. Rows from the top, one unit of slope is `n` pixels."""
+def fine(wall, scale):
+    """Pixels for one unit of slope."""
+    return round(34 * 180 / math.pi * SHARP[wall] * scale)
+
+
+def seen(wall, middle, w, h, n, samples):
+    """w x h pixels of a wall as light, seen from your eyes, round the slopes `middle`. Rows from the top."""
     right, top = (Vector(v) for v in WALLS[wall])
-    back = right.cross(top)
-    # Slopes to its edges. The box is as high and as deep as UP and DOWN say, so its lid and its floor are nearer than its walls.
-    across = {"up": 1 / UP, "down": 1 / DOWN}.get(wall, 1.0)
-    high, low = (UP, DOWN) if wall not in ("up", "down") else (across, across)
-    n = round(34 * 180 / math.pi * SHARP[wall] * scale)
-    edge = EDGE * across
-    w, h = 2 * round(n * (across + edge)), 2 * round(n * ((high + low) / 2 + edge))
     d = bpy.data.cameras.new("Eye")
     o = bpy.data.objects.new("Eye", d)
     bpy.context.scene.collection.objects.link(o)
     bpy.context.scene.camera = o
-    d.sensor_fit, d.sensor_width, d.clip_start, d.clip_end = "HORIZONTAL", 36.0, 0.5, 4000.0
-    d.lens = 36.0 * n / w
-    d.shift_y = (high - low) / 2 * n / w
-    o.matrix_world = Matrix((right, top, back)).transposed().to_4x4()
-    img = rc.render(w, h, samples)
-    cut = round(n * edge) - round(n * across * KEEP)
-    return img, cut, n
+    d.sensor_fit, d.sensor_width, d.clip_start, d.clip_end = "HORIZONTAL" if w >= h else "VERTICAL", 36.0, 0.5, 4000.0
+    d.sensor_height = 36.0
+    d.lens = 36.0 * n / max(w, h)
+    d.shift_x, d.shift_y = (v * n / max(w, h) for v in middle)
+    o.matrix_world = Matrix((right, top, right.cross(top))).transposed().to_4x4()
+    return rc.render(w, h, samples)
+
+
+def shot(wall, scale, samples):
+    """A whole wall, how much of its rim to cut off, and how many pixels a unit of slope is."""
+    # Slopes to its edges. The box is as high and as deep as UP and DOWN say, so its lid and its floor are nearer than its walls.
+    across = {"up": 1 / UP, "down": 1 / DOWN}.get(wall, 1.0)
+    high, low = (UP, DOWN) if wall not in ("up", "down") else (across, across)
+    n, edge = fine(wall, scale), EDGE * across
+    w, h = 2 * round(n * (across + edge)), 2 * round(n * ((high + low) / 2 + edge))
+    return seen(wall, (0, (high - low) / 2), w, h, n, samples), round(n * edge) - round(n * across * KEEP), n
 
 
 def developed(img, n):
@@ -403,6 +413,34 @@ def developed(img, n):
     bright = np.minimum(rgb, 14.0) * rc.eased(lum, 0.55, 2.0)[..., None]
     glow = sum(k * rc.blurred(bright, s * n) for s, k in ((0.0022, 0.55), (0.007, 0.60), (0.021, 0.55), (0.060, 0.50)))
     return rc.shown(np.maximum(rgb + 0.10 * glow, 0) + np.array((0.0014, 0.0010, 0.0036), dtype=np.float32))
+
+
+def grained(rgb):
+    """A hair of grain, or a dark sky shows its steps."""
+    return rgb + (np.random.default_rng(1).random(rgb.shape[:2], dtype=np.float32)[..., None] - 0.5) / 255 * 1.6
+
+
+# Where his face and his core are on the front wall, in slopes: from the left, from below (City.swift has them too).
+FACE = ((0.59, 0.97), (0.05, 0.51))
+SOFT = 0.06             # how far the piece fades out at its edges
+
+
+def beaten(folder, quality):
+    """That piece of the front wall once he has lost his power, and how solid it is (white: all of it)."""
+    scale, samples = SHOTS[quality]
+    city(power=0.012)
+    n = fine("front", scale)
+    (x0, x1), (y0, y1) = FACE
+    w, h = 2 * round(n * (x1 - x0) / 2), 2 * round(n * (y1 - y0) / 2)
+    img = seen("front", ((x0 + x1) / 2, (y0 + y1) / 2), w, h, n, samples)
+    out = "out" if quality == "final" else "look"
+    rc.save(os.path.join(folder, out, "city-beaten.jpg"), grained(developed(img, n)), 88)
+    # Coarse is fine for that: it's all one soft edge.
+    mw, mh = round((x1 - x0) * 240), round((y1 - y0) * 240)
+    x, y = (np.arange(mw) + 0.5) / 240, (np.arange(mh) + 0.5) / 240
+    fade = [rc.eased(np.minimum(v, size - v), 1 / 240, SOFT) for v, size in ((x, x1 - x0), (y, y1 - y0))]
+    solid = (fade[1][:, None] * fade[0][None, :]).astype(np.float32)
+    rc.save(os.path.join(folder, out, "city-beaten-mask.png"), np.repeat(solid[..., None], 3, axis=2), most=10 ** 9)
 
 
 # MARK: The nearest towers
@@ -541,15 +579,13 @@ def main():
     for wall in walls.split(","):
         rk.fresh((64, 64))
         tower.__kwdefaults__["kept"].clear()
-        if wall == "near":
-            near(folder, quality)
+        if wall in ("near", "beaten"):
+            (near if wall == "near" else beaten)(folder, quality)
             continue
         city()
         img, cut, n = shot(wall, scale, samples)
         rgb = developed(img, n)
-        rgb = rgb[cut:-cut, cut:-cut]
-        rng = np.random.default_rng(1)          # a hair of grain, or a dark sky shows its steps
-        rgb = rgb + (rng.random(rgb.shape[:2], dtype=np.float32)[..., None] - 0.5) / 255 * 1.6
+        rgb = grained(rgb[cut:-cut, cut:-cut])
         rc.save(os.path.join(folder, "out" if quality == "final" else "look", f"city-{wall}.jpg"), rgb, 88 if quality == "final" else 90)
 
 

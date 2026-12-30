@@ -877,8 +877,26 @@ def s_cityRise():
     return finish(reverb(x, wet=0.3, size=0.9, decay=0.88, tail=0.4), D, sat=1.5, loud=-13, fade=0.7)
 
 
+def s_tyrantFalls():
+    """Their tyrant goes up on the skyline, on the other side of the city: explosions (Tyrant.finale has the same times), then
+    the power runs down in something as tall as a hill, and its steel settles."""
+    D = 6.5
+    x = [0.0] * n(D)
+    for at, size in ((0.8, 0.5), (1.35, 0.4), (1.8, 0.38), (2.3, 1.0), (2.9, 0.45)):
+        place(x, blast(2.0, scale=1.2 + size, sub=(58 + 14 * (1 - size), 23), lp=(2200, 110)), n(at), 0.25 + 0.75 * size)
+    down = 2.4
+    f = seg([(0, 128), (down, 20)], down, "exp")
+    power = svf(mix((osc(f, down, "saw"), 1.0), (osc([v * 1.011 for v in f], down, "saw"), 0.8)), seg([(0, 1100), (down, 90)], down, "exp"), 1.5)
+    place(x, mul(norm(power), seg([(0, 0), (0.06, 1), (down * 0.6, 0.7), (down, 0)], down)), n(2.35), 0.42)
+    for at, base, long in ((3.35, 83, 1.5), (4.3, 61, 1.8)):       # plates that lean on each other
+        bend = vibrato(seg([(0, base), (long * 0.5, base * 0.84), (long, base * 0.9)], long), long, rate=3.1, depth=0.02)
+        groan = fm(bend, 1.414, mul(seg([(0, 0.4), (long * 0.4, 3.2), (long, 0.3)], long), 1.0), long)
+        place(x, mul(norm(svf(groan, 620, 1.1)), seg([(0, 0), (long * 0.35, 1), (long, 0)], long)), n(at), 0.20)
+    return finish(reverb(svf(x, 2600, 0.7), wet=0.42, size=1.0, decay=0.9, tail=0.4), D, sat=1.5, loud=-11, fade=1.4)
+
+
 SOUNDS = {
-    "cityRain": s_cityRain, "cityAir": s_cityAir, "cityRise": s_cityRise,
+    "cityRain": s_cityRain, "cityAir": s_cityAir, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,
     "orbitalBoom": s_orbitalBoom, "explode": s_explode, "bigExplode": s_bigExplode, "hit": s_hit,

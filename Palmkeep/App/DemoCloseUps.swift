@@ -53,6 +53,15 @@ extension Demo {
         await boss(game)
         await strike(game)
         await lastBlow(game)
+        // From your seat again: you've won, and their tyrant goes up.
+        city.root.orientation = city.root.orientation * yawRotation(-0.55)
+        for one in city.squad { one.robot.isEnabled = true }
+        game.bareForCamera = false
+        frame(game, .panel)
+        for _ in 0..<1500 where !city.tyrant.down || city.tyrant.since < 2.9 { try? await Task.sleep(for: .seconds(0.02)) }
+        await shot("o-win", game)
+        for _ in 0..<1500 where city.tyrant.since < 7 { try? await Task.sleep(for: .seconds(0.02)) }
+        await shot("o-beaten", game)
         print("PALMKEEP_SHOT done")
     }
 

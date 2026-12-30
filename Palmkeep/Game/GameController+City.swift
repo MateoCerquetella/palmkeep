@@ -33,9 +33,26 @@ extension GameController {
         } else if city.root.components.has(OpacityComponent.self) {
             city.root.components.remove(OpacityComponent.self)
         }
-        city.cheering = phase == .results && result?.won == true
-        city.update(dt: dt)
         city.carry(board, lift: deckLift)
+        if photoFreeze { return }
+        city.cheering = phase == .results && result?.won == true
+        tell(city.tyrant, on: city, board)
+        city.update(dt: dt)
+    }
+
+    /// Their tyrant on the skyline goes up with their core, and gets up for the next fight.
+    private func tell(_ tyrant: Tyrant, on city: City, _ board: Entity) {
+        let over = pendingResult ?? result
+        // From where he is, but near enough to hear.
+        let there = City.toward(Tyrant.emberSpots[0].at.x, up: 9) * 1.5 + SIMD3<Float>(0, City.eye, 0)
+        @MainActor func say(_ sound: Sound) { play(sound, at: board.convert(position: there, from: city.world)) }
+        tyrant.gloating = over?.won == false
+        if over?.won == true {
+            if !tyrant.down { say(.tyrantFalls) }
+            tyrant.fall()
+        } else if phase == .battle, tyrant.rise() {
+            say(.roar)
+        }
     }
 
     private func goOut(to city: City) {

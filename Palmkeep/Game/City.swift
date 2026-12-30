@@ -28,8 +28,7 @@ final class City {
     private(set) var traffic: [(ring: Entity, speed: Float)] = []
     /// The painted city's red lamps, in sets that flash in turn, and how strong each is now (`Sprites.step`).
     private(set) var lamps: [(set: ModelEntity, step: Int)] = []
-    /// The glow on their tyrant's core and in his eyes, and how far across it is (m).
-    private(set) var embers: [(glow: Entity, across: Float)] = []
+    let tyrant = Tyrant()
     /// Your robots on the roof, and how long each still stands still (s).
     private(set) var squad: [(robot: Entity, puppet: Puppet, patience: Float)] = []
     /// The city's own light: what the metal on the roof mirrors. The same but brighter for a fight out there: robots you command
@@ -80,6 +79,7 @@ final class City {
         root.components.remove(OpacityComponent.self)
         stand?.foot.removeFromParent()
         cheering = false
+        tyrant.reset()
         world.findEntity(named: "rain")?.isEnabled = true
         if on {
             world.components.set(WorldComponent())
@@ -260,6 +260,8 @@ final class City {
                 await read("normal", "roof_normal.jpg", .normal)
                 await read("rough", "roof_rough.jpg", .raw)
                 await read("water", "roof_water.png", .raw)
+                await read("beaten", "city-beaten.jpg", .color)
+                await read("beaten-mask", "city-beaten-mask.png", .raw)
                 if let sky = image("city-light.jpg") { air = try? await EnvironmentResource(equirectangular: sky, withName: "cityLight") }
             }
         }
@@ -292,12 +294,14 @@ final class City {
             world.addChild(near)
         }
         buildLights()
+        tyrant.build(Self.pictures["beaten"], mask: Self.pictures["beaten-mask"])
+        world.addChild(tyrant.root)
         buildTraffic()
         buildRoof()
     }
 
     /// Where things are in the pictures: degrees to the right of straight ahead, and up. The lamps on the masts, as
-    /// tools/assets/own_roof.py finds them, and what glows on their tyrant (and how many degrees that glow is across).
+    /// tools/assets/own_roof.py finds them.
     static let lampSpots: [SIMD2<Float>] = [
         SIMD2(-168.5, 27.3), SIMD2(-159.7, 31.8), SIMD2(-128.6, 18.6), SIMD2(-119.1, 28.8), SIMD2(-110.9, 25.7), SIMD2(-90.2, 25.5),
         SIMD2(-85.1, 26.9), SIMD2(-76.4, 24.4), SIMD2(-54.7, 22.1), SIMD2(-51.1, 18.4), SIMD2(-41.8, 9.2), SIMD2(-16.8, 10.5),
@@ -307,15 +311,13 @@ final class City {
     ]
     /// The tips of his horns and of the spikes on his shoulders. He's taller than any mast: he has lamps too, all at once.
     static let hornSpots: [SIMD2<Float>] = [SIMD2(22.8, 17.4), SIMD2(25.7, 18.9), SIMD2(30.7, 18.7), SIMD2(34.9, 21.0), SIMD2(37.8, 20.6), SIMD2(47.9, 17.3)]
-    static let emberSpots: [(at: SIMD2<Float>, across: Float)] = [(SIMD2(37.2, 9.1), 13), (SIMD2(38.6, 16.6), 5), (SIMD2(40.5, 15.9), 4)]
-    private static let ruby = UIColor(red: 1, green: 0.15, blue: 0.09, alpha: 1)
+    static let ruby = UIColor(red: 1, green: 0.15, blue: 0.09, alpha: 1)
     /// Seconds from one flash of a lamp to the next.
     private static let flash: Float = 2.7
 
-    /// What moves in the painted city: the lamps on the masts flash, a third of them at a time, then the ones on their tyrant,
-    /// and his core breathes.
+    /// What moves in the painted city: the lamps on the masts flash, a third of them at a time, then the ones on their tyrant.
     private func buildLights() {
-        guard let out = Sprites.material(.glow, tint: Self.ruby, step: 0), let lit = Sprites.material(.glow, tint: Self.ruby, step: Sprites.step(0.5)) else { return }
+        guard let out = Sprites.material(.glow, tint: Self.ruby, step: 0) else { return }
         // Just this side of the picture.
         let off = Self.far * 0.97
         let thirds = (0..<3).map { third in stride(from: third, to: Self.lampSpots.count, by: 3).map { Self.lampSpots[$0] } }
@@ -337,16 +339,10 @@ final class City {
             guard let mesh = try? MeshResource.generate(from: [d]) else { continue }
             lamps.append((Models.add(world, mesh, out, at: SIMD3<Float>(0, Self.eye, 0)), 0))
         }
-        for spot in Self.emberSpots {
-            let ahead = Self.toward(spot.at.x, up: spot.at.y), across = 2 * tan(spot.across / 2 * .pi / 180) * off
-            let glow = Models.add(world, Sprites.card(.glow, frame: 0), lit, at: ahead * off + SIMD3<Float>(0, Self.eye, 0), scale: SIMD3<Float>(repeating: across))
-            glow.orientation = facing(-ahead)
-            embers.append((glow, across))
-        }
     }
 
     /// A picture stretched between four corners.
-    private static func sheet(_ corners: [SIMD3<Float>]) -> MeshResource {
+    static func sheet(_ corners: [SIMD3<Float>]) -> MeshResource {
         var d = MeshDescriptor(name: "citySide")
         d.positions = MeshBuffers.Positions(corners)
         d.textureCoordinates = MeshBuffers.TextureCoordinates([SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 1), SIMD2(0, 1)])
@@ -439,7 +435,7 @@ final class City {
     }
 
     /// Somewhere a metre off: degrees to the right of straight ahead, and up.
-    private static func toward(_ right: Float, up: Float) -> SIMD3<Float> {
+    static func toward(_ right: Float, up: Float) -> SIMD3<Float> {
         let a = right * .pi / 180, e = up * .pi / 180
         return SIMD3<Float>(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
     }
@@ -476,9 +472,8 @@ final class City {
         let still = UIAccessibility.isReduceMotionEnabled
         if !still {
             for lane in traffic { lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation }
-            // A slow breath, the eyes a little after the core.
-            for (k, ember) in embers.enumerated() { ember.glow.scale = SIMD3<Float>(repeating: ember.across * (1 + 0.2 * sin(age * 1.4 - Float(k) * 0.35))) }
         }
+        tyrant.update(dt: dt, still: still)
         for k in lamps.indices {
             // On at once, then it dies away.
             let t = (age / Self.flash + Float(k) / Float(lamps.count)).truncatingRemainder(dividingBy: 1)
