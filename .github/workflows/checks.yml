@@ -15,12 +15,22 @@ on:
       levels:
         description: "Only how the bots do on these missions (comma-separated)"
         default: ""
+      tune:
+        description: "Try other numbers first: a sed -E script for the game's files (s/throwEvery: Float = 7/throwEvery: Float = 9/)"
+        default: ""
 jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - name: Try other numbers
+        if: inputs.tune != ''
+        env:
+          TUNE: ${{ inputs.tune }}
+        run: |
+          sed -i -E "$TUNE" Palmkeep/Game/*.swift
+          git diff -U0 | grep '^[-+]'
       - run: docker pull -q swift:6.1-noble
       - name: Compile everything
         run: tools/headless/build.sh --typecheck-only 2>&1 | tee typecheck.log | grep -E "error:|TYPECHECK_OK" ; grep -q TYPECHECK_OK typecheck.log

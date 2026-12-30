@@ -124,7 +124,8 @@ Palmkeep/
       +Sling      the slingshot and its shockbots
       +Crawlers   the robots that climb on your hands
       +Pits       the gap and the shaft
-      +Boss +Bombs +Buzzsaw +Drops +DropPod +Events +Hack +Mods +Traffic    one file per feature
+      +Boss +Foreman +Architect                                             the three bosses and their tricks
+      +Bombs +Buzzsaw +Drops +DropPod +Events +Hack +Mods +Traffic          one file per feature
       +Room +Breach +Scrapyard +Snipers                                     your room in the fight
       +Forearm +Gloves                                                      the optional arm deck and gloves
       +LeanIn                                                               the board grows as your eyes come near it
@@ -147,7 +148,7 @@ The city round the menu is rendered from where you stand. What's far off is a pi
 
 Robots carry their side's colour, set when they load: cyan for yours, red for theirs.
 
-Sound effects come from `tools/make_sounds.py` (original, made with the Python standard library). The music and the two typefaces are other people's: see [CREDITS.md](CREDITS.md).
+Sound effects come from `tools/make_sounds.py`, the bosses' music from `tools/make_boss_music.py` and the film's sound from `tools/make_intro_sound.py`: all original, made with the Python standard library. The rest of the music and the two typefaces are other people's: see [CREDITS.md](CREDITS.md).
 
 ## Tests
 
@@ -162,7 +163,7 @@ ONLY=sling,crawler tools/headless/build.sh         # just some of the checks
 BALANCE_ONLY=1 RUNS=8 tools/headless/build.sh      # just the balance report
 ```
 
-There are over 800 checks. They place, resize and float the board; play cards; flick, shoot and charge with a simulated hand; shake off crawlers; let breaches, snipers, pods and bosses happen; run the tutorial, the Gauntlet and Last Stand; and look for every model, clip, picture and sound the game asks for.
+There are over 1,000 checks. They place, resize and float the board; play cards; flick, shoot and charge with a simulated hand; shake off crawlers; let breaches, snipers, pods and bosses happen; run the tutorial, the Gauntlet and Last Stand; and look for every model, clip, picture and sound the game asks for.
 
 For balance, bots play every level through the same entry points as your hands. The checks fail if doing nothing ever wins, if a skilled player can't beat every level, or if a casual one doesn't find the late game harder.
 
