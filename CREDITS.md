@@ -1,10 +1,10 @@
 # Credits
 
-## 3D models, pictures and film
+## 3D models, pictures and films
 
 All Palmkeep's own, built in Blender by the scripts in `tools/assets`: the robots, both sides' buildings and
-ships, the three arenas, the city, the props, the card art, the posters, the explosions, the app icon and the
-opening film. `tools/assets/palmkeep_models.blend` has the finished models to open and look at.
+ships, the three arenas, the city, the props, the card art, the posters, the explosions, the app icon and both
+films. `tools/assets/palmkeep_models.blend` has the finished models to open and look at.
 
 Earlier versions used CC0 models by **Quaternius** ([quaternius.com](https://quaternius.com)), **Kenney**
 ([kenney.nl](https://kenney.nl)) and **Kay Lousberg** ([kaylousberg.com](https://kaylousberg.com)). None are left in
@@ -12,7 +12,8 @@ the game. Thank you, all three: the first builds were playable because of you.
 
 ## Music
 
-The bosses' theme, and what it turns into in Overdrive, are Palmkeep's own (`tools/make_boss_music.py`).
+The bosses' theme, what it turns into in Overdrive, and the music under the credits are Palmkeep's own
+(`tools/make_boss_music.py`, `tools/make_ending_sound.py`).
 
 Every other track is [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/), from
 [OpenGameArt](https://opengameart.org). Each fight plays the next battle track; the menu and

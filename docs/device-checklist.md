@@ -34,7 +34,8 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Bosses | Room Lab, the Boss button three times | The Foreman grabs a robot and throws it at a tower, the Architect builds a turret, the Overlord stomps; a flick in time stops each |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
 | Fight in the city | Clear your table, pick Neon City on a mission's brief (from mission 2 on), press Fight | Your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. Your room is back the moment you pick it on the pause panel. You still see your hands. Win, and their giant on the skyline blows up and goes dark. Levels brings you back to the menu |
-| Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | The title picture instead of the film, no board shake, still portals, no cars behind the menu |
+| The ending | Win mission 12 for the first time, press Watch the ending | A 12 second film, then the credits over its last picture, which goes on breathing. A tap brings up Skip. It plays once; Settings > Credits has it again |
+| Less motion | The headset's Settings > Accessibility > Motion > Reduce Motion | A picture instead of each film, no board shake, still portals, no cars behind the menu |
 | Speed | Mission 12 in overtime | No stutter when the boss lands or something new appears |
 
 Things only you can answer: is any of it tiring after three fights, do the crawlers annoy you more than they

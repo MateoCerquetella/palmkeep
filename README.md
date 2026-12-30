@@ -67,7 +67,7 @@ Cards have five levels, bought with the scrap you win. A deck holds 5 to 8.
 
 ### Modes
 
-- **Campaign.** Twelve missions in three districts, a boss at the end of each. Every mission has a bonus goal worth 120 scrap. Stars open the next district, and wins unlock cards.
+- **Campaign.** Twelve missions in three districts, a boss at the end of each, and a closing film after the last. Every mission has a bonus goal worth 120 scrap. Stars open the next district, and wins unlock cards.
 - **Gauntlet** (win mission 4). Round after round, each a bit tougher, with a boss every fourth. From round two each round has a protocol (Overcharge, Zero-G, Bomb Rain, Black Ice, Grid Storm or Overclock), and after each win you pick one of three augments to keep. One loss ends the run.
 - **Daily Run.** A Gauntlet seeded by the date: the same rounds for everyone today.
 - **Last Stand** (win mission 2). No enemy base, only a gate. Eight waves come through it.
@@ -79,7 +79,7 @@ Eighteen **feats** count across all of them and pay scrap once each.
 
 Difficulty, sound, music, flick and slingshot strength, what becomes of your room in a fight, how much of the board is drawn, its size, and the neon city behind the menu. Your room can stay as it is, dim, go dark, or make way for **the city**: the fight moves out onto the rooftop, the board where your table has it. (The brief and the pause panel have a switch for that.) **Cards on your arm** is off unless you turn it on: raise a forearm like you're checking a watch, and the cards come to it and hold still. **Armored gloves** is off as well: armour up to your elbows that moves with your own hands.
 
-If the headset's own **Reduce Motion** is on, you get the title picture instead of the opening film, the board doesn't shake, portals don't swirl, and nothing drifts behind the menus.
+If the headset's own **Reduce Motion** is on, you get a picture instead of each film, the board doesn't shake, portals don't swirl, and nothing drifts behind the menus.
 
 ![The campaign menu](docs/launcher.jpg)
 
@@ -108,7 +108,7 @@ What to try on the headset, and what you should see: [docs/device-checklist.md](
 
 ```
 Palmkeep/
-  App/        the app and its window: opening film, campaign, modes, deck, feats, settings, the city round it,
+  App/        the app and its window: the two films, campaign, modes, deck, feats, settings, the city round it,
               Demo (DEBUG autopilot that plays and stages the screenshots)
   Arena/      ArenaView (RealityView, attachments, gestures), HUDView (scoreboard, tray, popups), BattlePanels (brief, pause, results)
   Tracking/   TrackingService (ARKit hands, planes, head pose), HandPose, RoomWalls
@@ -142,13 +142,13 @@ All gameplay runs in **board-local space**: +Z points at the player and y = 0 is
 
 ## Art, sound and music
 
-Every model is Palmkeep's own, built in Blender from code: robots, buildings, ships, arenas, the city, the props. So are the card art, the posters, the explosions and the opening film. The scripts are in `tools/assets`, and `.claude/skills/palmkeep-art` says how to change or add something. Blender runs on GitHub's machines (`.github/workflows/blender.yml`).
+Every model is Palmkeep's own, built in Blender from code: robots, buildings, ships, arenas, the city, the props. So are the card art, the posters, the explosions and the two films. The scripts are in `tools/assets`, and `.claude/skills/palmkeep-art` says how to change or add something. Blender runs on GitHub's machines (`.github/workflows/blender.yml`).
 
 The city round the menu is rendered from where you stand. What's far off is a picture all round you; the nearest towers, the cars and the roof you're on are models.
 
 Robots carry their side's colour, set when they load: cyan for yours, red for theirs.
 
-Sound effects come from `tools/make_sounds.py`, the bosses' music from `tools/make_boss_music.py` and the film's sound from `tools/make_intro_sound.py`: all original, made with the Python standard library. The rest of the music and the two typefaces are other people's: see [CREDITS.md](CREDITS.md).
+Sound effects come from `tools/make_sounds.py`, the bosses' music from `tools/make_boss_music.py`, and the films' sound from `tools/make_intro_sound.py` and `tools/make_ending_sound.py`: all original, made with the Python standard library. The rest of the music and the two typefaces are other people's: see [CREDITS.md](CREDITS.md).
 
 ## Tests
 

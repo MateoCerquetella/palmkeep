@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the last boss was for: our closing film (tools/assets/render_ending.py), and the credits over its last picture while the
-/// music plays on. Once, after you've won the last mission; Settings > Credits has it again.
+/// What the last boss was for: our closing film (tools/assets/render_ending.py), and the credits over its last picture, which goes
+/// on breathing while the music plays. Once, after you've won the last mission; Settings > Credits has it again.
 struct EndingScreen: View {
     /// Whether sound effects are on.
     let sound: Bool
@@ -13,7 +13,7 @@ struct EndingScreen: View {
     @State private var skippable = false
     @State private var leaving = false
 
-    /// How long the film is (288 frames, 24 a second), and each credit after it (s). The file holds its last picture for all of them.
+    /// How long the film is (288 frames, 24 a second), and each credit after it (s). The file is as long as all of it.
     static let film = 12.0, each = 4.5
 
     var body: some View {
