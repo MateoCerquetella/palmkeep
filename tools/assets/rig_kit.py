@@ -538,8 +538,8 @@ def finish_character(name, shape, parents, clips, out=None, floating=(), points=
     if callable(clips):
         clips = clips(bones)
     home = finish(name, shape, jointed=True, **({"floor": False} | look))
-    points = rest_points(home, shape)
-    made, gait = solve_clips(name, bones, clips, points, floating)
+    spots = rest_points(home, shape)
+    made, gait = solve_clips(name, bones, clips, spots, floating)
     scene = bpy.context.scene
     scene.render.fps = FPS
 
