@@ -32,8 +32,16 @@ extension Demo {
         await shot("o-brief", game)
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
-        try? await Task.sleep(for: .seconds(15))
+        try? await Task.sleep(for: .seconds(12))
         pilot.cancel()
+        // At the height of it: yours break through on one bridge and hold them off on the other.
+        let (left, right) = (Layout.lanes[0], Layout.lanes[2])
+        _ = send(.mech, .player, at: SIMD3<Float>(left, 0, -0.03), game) + send(.troopers, .player, at: SIMD3<Float>(left + 0.05, 0, 0.09), game)
+        _ = send(.troopers, .enemy, at: SIMD3<Float>(left + 0.04, 0, -0.15), game) + send(.drones, .player, at: SIMD3<Float>(left + 0.02, 0, 0.02), game)
+        _ = send(.crusher, .enemy, at: SIMD3<Float>(right, 0, 0.0), game) + send(.scrappers, .enemy, at: SIMD3<Float>(right - 0.03, 0, -0.1), game)
+        _ = send(.crusher, .player, at: SIMD3<Float>(right - 0.01, 0, 0.11), game)
+        await wait(1.6, game)
+        for _ in 0..<60 where game.projectiles.count < 4 { await wait(0.04, game) }
         await shot("o-fight", game)
         guard let city = game.cityOut else { return print("PALMKEEP_SHOT done") }
         // Level, a few steps away and the roof a little higher (the camera can't look down): what the board stands on.
