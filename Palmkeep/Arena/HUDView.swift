@@ -118,20 +118,13 @@ extension View {
 struct PopupView: View {
     let popup: Popup
     @State private var shown = false
-    @State private var gone = false
 
     var body: some View {
         content(Look.tone(popup.tone))
             .scaleEffect(shown ? 1 : (popup.style == .banner ? 1.25 : 0.85))
-            .opacity(gone ? 0 : (shown ? 1 : 0))
-            .onAppear {
-                withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true }
-                // (The first lesson's hints stay until you've done it.)
-                if popup.life < 600 {
-                    let fade = max(0.1, Double(popup.life) - 0.2)
-                    withAnimation(Look.panelOut.delay(fade)) { gone = true }
-                }
-            }
+            .opacity(shown && !popup.leaving ? 1 : 0)
+            .animation(Look.panelOut, value: popup.leaving)
+            .onAppear { withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true } }
             .allowsHitTesting(false)
     }
 

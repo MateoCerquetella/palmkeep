@@ -179,7 +179,10 @@ func popupChecks() {
     let anchorY = g.popupAnchors[a]!.entity.position.y
     w.idle(0.5)
     check((g.popupAnchors[a]?.entity.position.y ?? 0) > anchorY, "labels rise")
-    w.idle(1.0)
+    check(g.popups.first { $0.id == a }?.leaving == false, "labels stay until their time is nearly up")
+    w.idle(0.7)
+    check(g.popups.first { $0.id == a }?.leaving == true, "then they fade")
+    w.idle(0.3)
     check(!g.popups.contains { $0.id == a }, "labels expire")
     let b1 = g.popup("ONE", at: .zero, style: .banner)
     let b2 = g.popup("TWO", at: .zero, style: .banner)

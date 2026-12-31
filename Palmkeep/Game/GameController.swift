@@ -23,8 +23,10 @@ struct Popup: Identifiable, Equatable {
     let style: Style
     let tone: Tone
     var detail: String?
-    /// Seconds on screen.
+    /// Seconds on screen, the last few moments of them fading out.
     var life: Float = 1
+    static let fadeTime: Float = 0.2
+    var leaving = false
     /// A hint's moving picture of the move it asks for.
     var lesson: Lesson?
     var attachmentID: String { "pop-\(id)" }
@@ -468,7 +470,8 @@ final class GameController {
             if phase != .battle || paused { sounds.preloadStep() }
             sounds.music(musicForPhase, in: root)
         }
-        Profile.measure("popups") { tickPopups(dt: realDT) }
+        // (A label stays for its picture: taking one in the simulator lasts longer than most of them do.)
+        if !photoFreeze { Profile.measure("popups") { tickPopups(dt: realDT) } }
         Profile.measure("gloves") { updateGloves(dt: realDT) }
         if phase == .placing {
             syncTableHighlights()
@@ -578,7 +581,11 @@ final class GameController {
             anchor.age += dt
             anchor.entity.position.y += anchor.rise * dt * max(0.2, 1 - anchor.age / anchor.life)
             popupAnchors[id] = anchor
-            if anchor.age >= anchor.life { expired.append(id) }
+            if anchor.age >= anchor.life {
+                expired.append(id)
+            } else if anchor.age >= anchor.life - Popup.fadeTime, let k = popups.firstIndex(where: { $0.id == id && !$0.leaving }) {
+                popups[k].leaving = true
+            }
         }
         expired.forEach(removePopup)
     }
