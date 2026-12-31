@@ -6,9 +6,11 @@ that picture from the model's shape: dark where a lamp meets the armour, its col
 middle. A second small picture puts some of that light on the armour round the lamp. Both are grey: the game gives them
 the side's colour (Art.recolor).
 
-It changes nothing else in the file, so it needs no Blender, only Blender's own Python (numpy and pxr):
+It changes nothing else in the file, so it needs no Blender, only Blender's own Python (numpy and pxr). About half a
+minute a model:
 
     <blender>/python/bin/python3.13 -I tools/assets/lamps.py Palmkeep/Resources/Models/Trooper.usdz ...
+    blender -b --python tools/assets/lamps.py -- Palmkeep/Resources/Models/Trooper.usdz ...
 
 Run it again after a model is exported again. Running it twice does no harm: it starts from the shape every time.
 """
@@ -85,9 +87,9 @@ class Part:
 
 
 def sample(tri, normal, step):
-    """Points about `step` apart all over some triangles, with their normals and the area each stands for."""
-    out, ns, areas = [], [], []
-    for t, n in zip(tri, normal):
+    """Points about `step` apart all over some triangles, with their normals, the area each stands for and the triangle it's on."""
+    out, ns, areas, on = [], [], [], []
+    for f, (t, n) in enumerate(zip(tri, normal)):
         side = max(np.linalg.norm(t[1] - t[0]), np.linalg.norm(t[2] - t[1]), np.linalg.norm(t[0] - t[2]))
         k = min(max(int(math.ceil(side / step)), 1), 60)
         i, j = np.meshgrid(np.arange(k), np.arange(k)); i, j = i.ravel(), j.ravel()
@@ -95,8 +97,8 @@ def sample(tri, normal, step):
         u = np.concatenate([(i[up] + 1 / 3) / k, (i[down] + 2 / 3) / k]); v = np.concatenate([(j[up] + 1 / 3) / k, (j[down] + 2 / 3) / k])
         out.append(t[0] + u[:, None] * (t[1] - t[0]) + v[:, None] * (t[2] - t[0]))
         ns.append(np.repeat(n[None], len(u), 0))
-        areas.append(np.full(len(u), np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) / 2 / len(u)))
-    return np.concatenate(out), np.concatenate(ns), np.concatenate(areas)
+        areas.append(np.full(len(u), np.linalg.norm(np.cross(t[1] - t[0], t[2] - t[0])) / 2 / len(u))); on.append(np.full(len(u), f))
+    return np.concatenate(out), np.concatenate(ns), np.concatenate(areas), np.concatenate(on)
 
 
 def nearest(a, b, chunk=2048):
@@ -129,6 +131,15 @@ def along(lines, step=0.0002):
     return np.concatenate(out)
 
 
+def border(p, n, q, m, reach, chunk=1024):
+    """Which points of `p` lie within `reach` of one of `q`. (Not counting the back of a thin plate under its front.)"""
+    out = np.zeros(len(p), bool); q2 = (q * q).sum(1)
+    for s in range(0, len(p), chunk):
+        a = p[s:s + chunk]; d2 = (a * a).sum(1)[:, None] + q2[None] - 2 * a @ q.T
+        out[s:s + chunk] = ((d2 < reach * reach) & (n[s:s + chunk] @ m.T > -0.3)).any(1)
+    return out
+
+
 def openness(p, n, tri, rays=20, reach=0.012):
     """How much of the room each point can see, 0 to 1: what's left of a fan of rays once the model itself is in the way."""
     if len(tri) == 0: return np.ones(len(p))
@@ -158,29 +169,34 @@ def blend(at, points, values, chunk=1024):
     return out
 
 
-def islands(part):
-    """The lamps and panels of a mesh: groups of faces of one material that share corners."""
-    chosen = np.nonzero(part.kind)[0]
-    keys = {}; root = {}
+def together(part, faces, also=None):
+    """Groups of faces that share corners (and have the same `also`)."""
+    root = {}
     def find(x):
         while root[x] != x: root[x] = root[root[x]]; x = root[x]
         return x
-    spot = np.round(part.points / 2e-6).astype(np.int64)
-    for f in chosen:
-        ks = [(part.kind[f],) + tuple(spot[v]) for v in part.faces[f]]
+    spot = np.round(part.points / 2e-6).astype(np.int64); first = {}
+    for f in faces:
+        ks = [(also[f] if also is not None else 0,) + tuple(spot[v]) for v in part.faces[f]]
         for k in ks: root.setdefault(k, k)
         a = find(ks[0])
         for k in ks[1:]: root[find(k)] = a
-        keys[f] = ks[0]
+        first[f] = ks[0]
     groups = {}
-    for f in chosen: groups.setdefault(find(keys[f]), []).append(f)
+    for f in faces: groups.setdefault(find(first[f]), []).append(f)
     return [np.array(g) for g in groups.values()]
+
+
+def islands(part):
+    """The lamps and panels of a mesh."""
+    return together(part, np.nonzero(part.kind)[0], part.kind)
 
 
 # --- the lamps' picture ---------------------------------------------------------------------------------------------
 
 def charts(part, group):
-    """Cuts a lamp into pieces that lie flat: by the side of a box round it that each face looks at."""
+    """Cuts a lamp into pieces that lie flat: by the side of a box round it that each face looks at, and then what hangs together
+    (a band's near side and the inside of its far one look the same way)."""
     n, a = part.normal[group], part.area[group]
     front = n[a.argmax()]; near = n @ front > 0.6
     front = (n[near] * a[near, None]).sum(0); front /= np.linalg.norm(front)
@@ -194,13 +210,13 @@ def charts(part, group):
     out = []
     for k, (u, v) in enumerate([(right, up), (up, right), (up, front), (front, up), (front, right), (right, front)]):
         mine = group[best == k]
-        if len(mine): out.append((mine, u, v))
+        if len(mine): out += [(g, u, v) for g in together(part, mine)]
     return out
 
 
 def pack(sizes, room):
-    """Shelves: where each piece goes in a square of side `room`, or None if they don't fit."""
-    spots = [None] * len(sizes); x = y = shelf = 0
+    """Shelves: where each piece goes in a square of side `room`, or None if they don't fit. The first corner stays black."""
+    spots = [None] * len(sizes); x, y, shelf = 4, 0, 4
     for i in sorted(range(len(sizes)), key=lambda i: -sizes[i][1]):
         w, h = sizes[i]
         if w > room: return None
@@ -259,27 +275,31 @@ def light(path, out):
     if not any((p.kind == 2).any() for p in parts): return print(name, "has no lamps")
 
     everything = np.concatenate([p.tri for p in parts]); own = np.concatenate([np.full(len(p.tri), i) for i, p in enumerate(parts)]); number = np.concatenate([np.arange(len(p.tri)) for p in parts])
-    pieces, lamps = [], []   # (part, faces, u, v), and each lamp's hot points
+    pieces, lamps = [], []   # (part, faces, u, v, lamp), and each lamp's hot points
+    dark = []                # what nobody can see: it gets one black corner of the picture between it
     shine = {}               # a lamp's first face -> how to light any place on it
     for i, part in enumerate(parts):
         for group in islands(part):
             lamp = part.kind[group[0]] == 2
-            size = math.sqrt(part.area[group].sum()); s, sn, sa = sample(part.tri[group], part.normal[group], min(max(size / 30, 0.0002), 0.0008))
+            size = math.sqrt(part.area[group].sum()); s, sn, sa, on = sample(part.tri[group], part.normal[group], min(max(size / 30, 0.0002), 0.0008))
             lo, hi = s.min(0) - 0.006, s.max(0) + 0.006
             close = ((everything.max(1) >= lo) & (everything.min(1) <= hi)).all(1) & ~((own == i) & np.isin(number, group))
             free = openness(s, sn, everything[close]); seen = free > 0.12
             if not seen.any(): seen[:] = True
             if lamp:
                 ends, bends = edges(part.tri[group], part.normal[group])
-                rim = np.concatenate([s[seen][nearest(s[seen], s[~seen]) < RIM], ends]) if (~seen).any() else ends
-                if len(rim) == 0: rim = bends      # it floats free: a crystal
-                if len(rim) == 0: rim = s[:1]
+                rim = np.concatenate([s[seen][border(s[seen], sn[seen], s[~seen], sn[~seen], RIM)], ends]) if (~seen).any() else ends
+                # One that hardly touches anything is a crystal: its rim is its edges.
+                if len(rim) == 0 or len(ends) == 0 and seen.mean() > 0.85: rim = bends if len(bends) else rim if len(rim) else s[:1]
                 far = nearest(s, rim); top = max(np.percentile(far[seen], 98), 1e-5)
                 shine[id(part), group[0]] = lambda at, rim=rim, top=top: lamp_light(np.clip(nearest(at, rim) / top, 0, 1))
                 lamps.append((s[seen], sn[seen], sa[seen] * lamp_light(np.clip(far[seen] / top, 0, 1))))
             else:
                 shine[id(part), group[0]] = lambda at, s=s, free=free: panel_light(blend(at, s, free))
-            for faces, u, v in charts(part, group): pieces.append((part, faces, u, v, group[0]))
+            shown = set(group[np.unique(on[free > 0.02])])
+            for faces, u, v in charts(part, group):
+                if shown.isdisjoint(faces): dark.append((part, faces))
+                else: pieces.append((part, faces, u, v, group[0]))
 
     # As many pixels as fit, lamps twice as many as the painted panels, and the small ones more than their share.
     flat = []
@@ -298,6 +318,7 @@ def light(path, out):
 
     value, known = np.zeros((ATLAS, ATLAS)), np.zeros((ATLAS, ATLAS), bool)
     uvs = {id(p): p.uv() for p in parts}
+    for part, faces in dark: uvs[id(part)][faces] = (2 / ATLAS, 1 - 2 / ATLAS)
     for (part, faces, _, _, lamp), xy, scale, spot in zip(pieces, flat, scales, spots):
         pix = xy * scale + np.array(spot) + GAP + 0.5
         uvs[id(part)][faces] = np.stack([pix[..., 0] / ATLAS, 1 - pix[..., 1] / ATLAS], -1)
@@ -312,7 +333,7 @@ def light(path, out):
         where, at = np.concatenate(where), np.concatenate(at)
         value[where[:, 1], where[:, 0]] = shine[id(part), lamp](at)
         known[where[:, 1], where[:, 0]] = True
-    picture = spread(value, known, GAP + 2)
+    known[:4, :4] = True; picture = spread(value, known, GAP + 2)
     for part in parts: part.set_uv(uvs[id(part)]) if part.kind.any() else None
 
     # The light on the armour round the lamps.
@@ -339,7 +360,7 @@ def light(path, out):
             shows = np.clip(-(way * ln[None]).sum(2) / r * 0.7 + 0.35, 0, 1)
             got[s:s + 1024] = (lw[None] * sees * shows / (math.pi * (r2 + 0.0005 ** 2)) * np.clip(1 - r / 0.010, 0, 1)).sum(1)
         glow[spotted[:, 1], spotted[:, 0]] = got
-    glow = np.clip(glow * 1.6, 0, 1); glow = spread(glow, gknown, 4)
+    glow = spread(1 - np.exp(-6 * glow), gknown, 4)
 
     # Into the materials.
     folder = os.path.join(work, "textures"); os.makedirs(folder, exist_ok=True)
@@ -371,6 +392,6 @@ def light(path, out):
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]; into = None
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]; into = None
     if "--into" in args: i = args.index("--into"); into = args[i + 1]; del args[i:i + 2]
     for path in args: light(path, os.path.join(into, os.path.basename(path)) if into else path)
