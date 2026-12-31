@@ -22,8 +22,8 @@ final class City {
     let roof = Entity()
     /// The windows in your walls.
     let windows = Entity()
-    /// The city upside down: what the puddles on the roof mirror.
-    let upside = Entity()
+    /// What the puddles on the roof mirror: the city, turned over in `below`.
+    let upside = Entity(), below = Entity()
     /// The nearest towers. (Through the walls there are none: up close to a window you'd see that they have no foot.)
     private(set) var near = Entity()
     /// The rings of traffic: each turns about you, at its own speed (rad/s).
@@ -491,13 +491,14 @@ final class City {
         // You face -Z: x to your right, z behind you.
         for (name, x, z, size, wide, turn) in [("PropAirCon", Float(1.5), Float(3.2), Float(1.0), false, Float(0.1)), ("PropAirCon", 2.9, 3.3, 0.9, false, -0.15),
                                                ("PropPipes", -1.6, 3.5, 2.4, true, 0), ("PropAntenna", -3.6, 3.0, 2.8, false, 0.6),
-                                               ("PropStreetLamp", 7.4, 0.4, 2.7, false, -1.45), ("PropStreetLamp", -7.8, 1.0, 2.7, false, 1.45)] {
+                                               ("PropStreetLamp", 7.4, 0.4, 2.7, false, 1.45), ("PropStreetLamp", -7.8, 1.0, 2.7, false, -1.45)] {
             guard let prop = Art.instance(name, shadows: false) else { continue }
             if wide { fit(prop, width: size) } else { fit(prop, height: size) }
             prop.position = SIMD3<Float>(x, 0, z)
             prop.orientation = yawRotation(.pi + turn)
             shine(prop)
             roof.addChild(prop)
+            if name == "PropStreetLamp" { turnOn(prop) }
         }
         // As big as life, off to the sides of the menu, looking out over the edge or at you.
         for (card, x, y, z, size, turn) in [(CardKind.troopers, Float(-3.0), Float(0), Float(-2.9), Float(1.85), Float(0.75)),
@@ -511,6 +512,34 @@ final class City {
             roof.addChild(unit.root)
             squad.append((unit.root, puppet, 4 + Float(squad.count) * 5))
         }
+    }
+
+    /// A lamp at an end of the deck, and what it does: its light falls where it looks, it glows in the wet air, and the puddles mirror it.
+    private func turnOn(_ post: Entity) {
+        let warm = UIColor(red: 1, green: 0.74, blue: 0.42, alpha: 1), ahead = post.orientation.act(SIMD3<Float>(0, 0, 1))
+        // (As high as its head is, and as steep as that looks down: tools/assets/own_city.py.)
+        let head = post.position + ahead * 0.52 + SIMD3<Float>(0, 2.4, 0)
+        let light = Entity()
+        light.components.set(SpotLightComponent(color: warm, intensity: 30_000, innerAngleInDegrees: 25, outerAngleInDegrees: 58, attenuationRadius: 8))
+        light.look(at: post.position + ahead * 3.2, from: head, relativeTo: nil)
+        roof.addChild(light)
+        let haze = Models.facing(.glow, warm, across: 1.2, strength: 0.8)
+        haze.position = head
+        roof.addChild(haze)
+
+        let twin = post.clone(recursive: true)
+        // There's no light down there: it has its own painted on.
+        Self.each(twin) { model in
+            model.materials = model.materials.map { material in
+                guard let pbr = material as? PhysicallyBasedMaterial else { return material }
+                var paint = UnlitMaterial(applyPostProcessToneMap: false)
+                let picture = pbr.emissiveColor.texture
+                paint.color = .init(tint: picture == nil ? pbr.emissiveColor.color : .white, texture: picture)
+                paint.faceCulling = .none
+                return paint
+            }
+        }
+        below.addChild(twin)
     }
 
     /// A colour as thick as a picture says.
@@ -535,21 +564,20 @@ final class City {
         film.setPosition(film.position(relativeTo: root) - SIMD3<Float>(0, 0.001, 0), relativeTo: root)
 
         upside.components.set(WorldComponent())
-        let turned = Entity()
-        turned.scale = SIMD3<Float>(1, -1, 1)
-        upside.addChild(turned)
+        below.scale = SIMD3<Float>(1, -1, 1)
+        upside.addChild(below)
         for side in Self.sides where side.picture != "city-down" {
             // Straight ahead you'd see nothing in them but the sky over the towers. There the lights are drawn out toward you, as on any wet road.
-            Self.hang(side.picture == "city-front" && Self.pictures["city-wet"] != nil ? ("city-wet", side.corners) : side, on: turned)
+            Self.hang(side.picture == "city-front" && Self.pictures["city-wet"] != nil ? ("city-wet", side.corners) : side, on: below)
         }
         if let towers = Art.instance("CityNear", shadows: false) {
             Art.unlit(towers, asRendered: true)
             towers.position.y = Self.eye
-            turned.addChild(towers)
+            below.addChild(towers)
         }
-        if let dark = tyrant.twin() { turned.addChild(dark) }
+        if let dark = tyrant.twin() { below.addChild(dark) }
         // Turned over, what was the front of a face is its back.
-        Self.each(turned) { model in
+        Self.each(below) { model in
             model.materials = model.materials.map { material in
                 guard var paint = material as? UnlitMaterial else { return material }
                 paint.faceCulling = .none

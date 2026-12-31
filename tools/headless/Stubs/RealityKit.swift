@@ -639,8 +639,9 @@ open class Entity: Identifiable {
                      relativeTo reference: Entity?, forward: ForwardDirection = .negativeZ) {
         setPosition(p, relativeTo: reference)
         let d = target - p
-        let yaw = atan2(d.x, d.z)
-        let pitch = -atan2(d.y, (d.x * d.x + d.z * d.z).squareRoot())
+        let back = forward == .negativeZ
+        let yaw = atan2(d.x, d.z) + (back ? .pi : 0)
+        let pitch = atan2(d.y, (d.x * d.x + d.z * d.z).squareRoot()) * (back ? 1 : -1)
         orientation = simd_quatf(angle: yaw, axis: SIMD3(0, 1, 0)) * simd_quatf(angle: pitch, axis: SIMD3(1, 0, 0))
         precondition(!orientation.vector.x.isNaN, "look(at:) produced NaN")
     }
@@ -715,6 +716,9 @@ open class PointLight: Entity {
 // MARK: - Events
 
 public struct DirectionalLightComponent: Component { public init(color: UIColor = .white, intensity: Float = 2145) {} }
+public struct SpotLightComponent: Component {
+    public init(color: UIColor = .white, intensity: Float = 6740.94, innerAngleInDegrees: Float = 45, outerAngleInDegrees: Float = 60, attenuationRadius: Float = 10) {}
+}
 public final class EnvironmentResource { public init(equirectangular image: CGImage, withName name: String? = nil) async throws {} }
 public struct ImageBasedLightComponent: Component {
     public enum Source { case none, single(EnvironmentResource) }

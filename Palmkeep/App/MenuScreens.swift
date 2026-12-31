@@ -411,6 +411,7 @@ private struct HowToPlay: View {
                 Image(systemName: tip.symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(Look.cyan)
                 Text(tip.title).font(Look.font(20, .bold)).foregroundStyle(.white)
             }
+            .frame(height: 26)
             Text(tip.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(18)

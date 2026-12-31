@@ -2017,6 +2017,11 @@ func cityChecks() {
     // The roof.
     let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(roof.count == 6 && roof.allSatisfy { $0.position.z > 0.3 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
+    let posts = roof.filter { $0.name.contains("PropStreetLamp") }, shining = city.roof.children.filter { $0.components.has(SpotLightComponent.self) }
+    check(posts.count == 2 && shining.count == 2 && zip(posts, shining).allSatisfy { post, light in
+        let looks = post.orientation.act(SIMD3<Float>(0, 0, 1)), falls = light.orientation.act(SIMD3<Float>(0, 0, -1))
+        return simd_dot(looks, -simd_normalize(post.position)) > 0.9 && simd_dot(looks, falls) > 0.6 && falls.y < -0.5
+    }, "its two lamps look at the deck, and light it")
     check(city.squad.count == 3 && city.squad.allSatisfy { simd_length(SIMD2($0.robot.position.x, $0.robot.position.z)) > 3 }, "three of your robots stand on it with you, not too near (\(city.squad.count))")
     // The menu hangs straight ahead of you, 40 degrees wide.
     check(city.squad.allSatisfy { abs(atan2($0.robot.position.x, -$0.robot.position.z)) > 0.7 }, "beside the menu, not behind it")
@@ -2043,6 +2048,7 @@ func cityChecks() {
     }
     check(!damp.isEmpty && damp.allSatisfy(seeThrough), "and the steel round them is wet")
     let turned = city.upside.children.first { $0.findEntity(named: "city-up") != nil }
+    check(turned === city.below && city.below.children.filter { $0.name.contains("PropStreetLamp") }.count == 2, "and in them the lamps too")
     let shown = Set(turned?.children.map(\.name) ?? [])
     check(shown.isSuperset(of: ["city-wet", "city-right", "city-back", "city-left", "city-up"]) && shown.isDisjoint(with: ["city-front", "city-down"]) && models(in: turned).allSatisfy {
         $0.model?.materials.allSatisfy { ($0 as? UnlitMaterial)?.faceCulling == MaterialParameterTypes.FaceCulling.none } ?? true
@@ -2069,7 +2075,7 @@ func cityChecks() {
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)
-    check(models < 60, "it stays light: \(models) models")
+    check(models < 64, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
     // Beaten, he goes up and his lights go out; the next fight gives him them back.
