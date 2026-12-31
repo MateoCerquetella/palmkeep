@@ -1,6 +1,6 @@
 """The roof you stand on while the menu is open, and the traffic between the towers.
 
-    ONLY=steel,roof,traffic,light WALLS=<folder> LOOK=<folder> blender -b --factory-startup -noaudio --python tools/assets/own_roof.py -- <out>
+    ONLY=steel,roof,traffic,light,studio WALLS=<folder> LOOK=<folder> blender -b --factory-startup -noaudio --python tools/assets/own_roof.py -- <out>
 
   steel    roof_albedo.jpg, roof_normal.jpg, roof_rough.jpg: worn steel, a tile TILE metres across that goes on for ever.
            roof_water.png: where last night's rain still stands on the roof (white), all of it in one picture.
@@ -8,6 +8,7 @@
            is a part of its own (Roof…); City.swift gives each its colour and shine, so the real city can be seen in them.
   traffic  CityTraffic.usdz: rings of hover cars round you, two ways, each with its lights as soft cards to be added.
   light    city-light.jpg: the finished walls (render_city.py) as one picture all the way round, for the roof to mirror.
+  studio   city-studio.jpg: that one (<out>'s, or else the game's) with a photo studio's lamps hung in it, for a board out there to mirror.
 
 Metres. In Blender +Y is ahead of you (the app's -Z).
 """
@@ -404,6 +405,32 @@ def light(walls, out, wide=2048):
     return pic
 
 
+def studio(out, wide=1024):
+    """A board of steel under a night sky is black. These are what it mirrors instead: one big soft lamp over your left shoulder, a dim
+    sheen high up ahead of you, which is what the deck shows you, and a cold strip behind their base for a bright edge on every shape."""
+    path = os.path.join(out, "city-light.jpg")
+    pic = read(path if os.path.exists(path) else os.path.join(HERE, "../../Palmkeep/Resources/Pictures/city-light.jpg"))
+    k, high = pic.shape[1] // wide, wide // 2
+    pic = pic[:high * k, :wide * k].reshape(high, k, wide, k, 3).mean((1, 3))
+    lit = np.where(pic <= 0.04045, pic / 12.92, ((pic + 0.055) / 1.055) ** 2.4)
+    az, el = np.meshgrid(((np.arange(wide) + 0.5) / wide * 2 - 1) * math.pi, (0.5 - (np.arange(high) + 0.5) / high) * math.pi)
+    ahead = np.stack([np.sin(az) * np.cos(el), np.cos(az) * np.cos(el), np.sin(el)], -1)
+
+    def smooth(a, b, v):
+        t = np.clip((v - a) / (b - a), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    def soft(way, inner, outer):
+        way = np.array(way) / np.linalg.norm(way)
+        return 1 - smooth(inner, outer, np.degrees(np.arccos(np.clip(ahead @ way, -1, 1))))
+
+    strip = (1 - smooth(38, 62, np.abs(np.degrees(az) - 22))) * smooth(9, 14, np.degrees(el)) * (1 - smooth(24, 31, np.degrees(el)))
+    for where, color, strength in ((soft((-0.7, -0.8, 1.2), 20, 34), (1, 0.985, 0.96), 0.7), (soft((0, 0.55, 0.85), 5, 62), (0.62, 0.74, 0.95), 0.15),
+                                   (strip, (0.62, 0.86, 1), 0.7)):
+        lit = np.maximum(lit, (where * strength)[..., None] * np.array(color))
+    rc.save(os.path.join(out, "city-studio.jpg"), np.where(lit <= 0.0031308, lit * 12.92, 1.055 * lit ** (1 / 2.4) - 0.055), 92)
+
+
 # MARK: The lamps that flash
 
 def lamps(walls):
@@ -502,6 +529,8 @@ def main():
         water(out)
     if "light" in only:
         light(walls, out)
+    if "studio" in only:
+        studio(out)
     if "traffic" in only:
         traffic()
         model_kit.export("CityTraffic", out)

@@ -35,8 +35,8 @@ final class City {
     let tyrant = Tyrant()
     /// Your robots on the roof, and how long each still stands still (s).
     private(set) var squad: [(robot: Entity, puppet: Puppet, patience: Float)] = []
-    /// The city's own light: what the metal on the roof mirrors. The same but brighter for a fight out there: robots you command
-    /// have to be seen.
+    /// The city's own light: what the metal on the roof mirrors. And the same with a photo studio's lamps hung in it, for a fight out
+    /// there: at night there's next to nothing for a board to mirror, and robots you command have to be seen.
     private let light = Entity(), fightLight = Entity()
     /// What a board stands on out here: a foot on the deck, a post as long as it takes, four arms under the slab. (The model is a
     /// tenth of its size: tools/assets/own_props.py.)
@@ -105,7 +105,7 @@ final class City {
         world.findEntity(named: "rain")?.isEnabled = false
         root.transform = Transform(rotation: yawRotation(yaw), translation: seat)
         parent.addChild(root)
-        if Self.air != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: fightLight)) }
+        if Self.studio != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: fightLight)) }
     }
 
     /// Stands `board` on the deck, its slab's underside `lift` under its own floor (board units). One that floats or tilts, or lies near
@@ -242,7 +242,7 @@ final class City {
     }()
 
     private(set) static var pictures: [String: TextureResource] = [:]
-    private static var air: EnvironmentResource?
+    private static var air: EnvironmentResource?, studio: EnvironmentResource?
     private static var loading: Task<Void, Never>?
 
     /// Reads the city's pictures, once. Safe to call many times; every caller waits for the same load.
@@ -266,7 +266,15 @@ final class City {
                 await read("water", "roof_water.png", .raw)
                 await read("beaten", "city-beaten.jpg", .color)
                 await read("beaten-mask", "city-beaten-mask.png", .raw)
-                if let sky = image("city-light.jpg") { air = try? await EnvironmentResource(equirectangular: sky, withName: "cityLight") }
+                @MainActor func sky(_ file: String) async -> EnvironmentResource? {
+                    guard let image = image(file) else { return nil }
+                    do { return try await EnvironmentResource(equirectangular: image, withName: file) } catch {
+                        print("Palmkeep: \(file) lights nothing: \(error)")
+                        return nil
+                    }
+                }
+                air = await sky("city-light.jpg")
+                studio = await sky("city-studio.jpg") ?? air
             }
         }
         await loading?.value
@@ -276,13 +284,12 @@ final class City {
     func build() {
         guard !built else { return }
         built = true
-        if let air = Self.air {
-            for (lamp, exponent) in [(light, Float(1.5)), (fightLight, 2.5)] {
-                var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: exponent)
-                sky.inheritsRotation = true
-                lamp.components.set(sky)
-                world.addChild(lamp)
-            }
+        for (lamp, air, exponent) in [(light, Self.air, Float(1.5)), (fightLight, Self.studio, 2.5)] {
+            guard let air else { continue }
+            var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: exponent)
+            sky.inheritsRotation = true
+            lamp.components.set(sky)
+            world.addChild(lamp)
         }
         for side in Self.sides {
             // Before its picture (or without it): the colour of the haze.
