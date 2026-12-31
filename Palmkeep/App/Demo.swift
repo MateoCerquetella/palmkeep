@@ -231,6 +231,10 @@ enum Demo {
         // Up over the edge first: until they're on the deck, that's where they're going.
         for _ in 0..<200 where pack.contains(where: { $0.inbound != nil }) { try? await Task.sleep(for: .seconds(0.05)) }
         for (k, c) in pack.enumerated() { c.position = spot + SIMD3<Float>(Float(k - 1) * 0.03, 0, -0.02) }
+        // The first one brings up the film of how to get it off, for ten seconds.
+        for _ in 0..<200 where game.clinging(to: 1).isEmpty { try? await Task.sleep(for: .seconds(0.05)) }
+        try? await Task.sleep(for: .seconds(0.8))
+        await shot("3g-shake-it-off", game)
         for _ in 0..<200 where game.clinging(to: 1).count < pack.filter(\.isAlive).count { try? await Task.sleep(for: .seconds(0.05)) }
         // Up in front of you, its back to you, fingers up and to the left.
         let (eye, look) = game.viewer()
