@@ -32,6 +32,7 @@ struct CityView: View {
             city.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
+                    city.audible = appModel.game.soundEffectsOn
                     city.update(dt: dt)
                     if throughWalls { city.follow(roomWalls) }
                 }

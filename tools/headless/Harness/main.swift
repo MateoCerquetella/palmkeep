@@ -1871,6 +1871,38 @@ func cityChecks() {
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
     let after = city.traffic[0].ring.orientation.act(SIMD3<Float>(0, 0, -1))
     check(simd_distance(before, after) > 0.05 && after.x > before.x, "and they move the way they face: the nearest to your right")
+    // The train: 66.8 m of it, that comes out from behind the tower on your left (67.5 to 47 degrees off) and goes behind the one on your
+    // right (50.8 to 68). It may only jump back while nobody sees it.
+    let train = city.train, half: Float = 33.4
+    check(train != nil && train?.parent === city.near && city.near.children.contains { $0.name == "Track" }, "a train runs on a viaduct between the nearest towers")
+    func side(_ x: Float) -> Float { atan2(x, City.rail.ahead) * 180 / .pi }
+    func hidden(_ x: Float) -> Bool { (side(x - half) > -67.5 && side(x + half) < -47) || (side(x - half) > 50.8 && side(x + half) < 68) }
+    var at = train?.position.x ?? 0, trips = 0, leaps: [String] = [], inView = 0, frames = 0
+    City.rush = try? AudioFileResource.load(named: "trainPass.wav")
+    func rushes() -> Int { headlessAudioLog.filter { $0 == "trainPass.wav" }.count }
+    let heard = rushes()
+    for _ in 0..<Int(City.trainEvery * 90 * 3) {
+        city.update(dt: 1.0 / 90)
+        let x = train?.position.x ?? 0
+        if abs(x - at) > 1 {
+            trips += 1
+            if !hidden(x) || !hidden(at) { leaps.append("\(at) to \(x)") }
+        }
+        at = x
+        frames += 1
+        if !hidden(x) { inView += 1 }
+    }
+    check(trips == 3 && leaps.isEmpty, "it crosses every \(City.trainEvery) seconds and is only ever put back out of sight (\(trips) trips, \(leaps.first ?? "no leaps"))")
+    check(inView > frames / 5 && inView < frames / 2, "and most of the time there's none (\(inView * 100 / frames)% of it)")
+    check(City.rush != nil && rushes() == heard + 3, "you hear each of them (\(rushes() - heard))")
+    city.audible = false
+    for _ in 0..<Int(City.trainEvery * 90) { city.update(dt: 1.0 / 90) }
+    check(rushes() == heard + 3, "unless you've turned the sounds off")
+    city.audible = true
+    // The cars are a metre high and stray 1.3 m up and down from their ring; the train reaches 3.3 m over its beam, which is 1.3 m deep.
+    // (The first ring is a small one: it never gets that far out.)
+    let heights = city.traffic.map { $0.ring.position.y - City.eye }
+    check(heights.allSatisfy { $0 - 1.8 > 3.3 - City.rail.under || $0 + 1.8 < -1.3 - City.rail.under || $0 == heights[0] }, "no car flies through it (\(heights))")
     // What moves in the picture itself: nothing that isn't there, and never all of it at once.
     check((City.lampSpots + City.hornSpots).allSatisfy { abs($0.x) <= 180 && $0.y > 5 && $0.y < 40 } && city.lamps.count == 4 && city.tyrant.embers.count == 3,
           "the lamps on the masts are three sets, their tyrant's horns one more (\(city.lamps.count)), and he glows")
@@ -1891,13 +1923,14 @@ func cityChecks() {
     check(city.squad.count == 3 && city.squad.allSatisfy { simd_length(SIMD2($0.robot.position.x, $0.robot.position.z)) > 3 }, "three of your robots stand on it with you, not too near (\(city.squad.count))")
     // The menu hangs straight ahead of you, 40 degrees wide.
     check(city.squad.allSatisfy { abs(atan2($0.robot.position.x, -$0.robot.position.z)) > 0.7 }, "beside the menu, not behind it")
-    check(city.squad.allSatisfy { $0.puppet.current == .idle }, "and shift their weight")
-    var showedOff = false
-    for _ in 0..<(60 * 25) {
+    var resting = 0, showy: Set<Int> = []
+    for _ in 0..<2400 {
         city.update(dt: 1.0 / 60)
-        if city.squad.contains(where: { $0.puppet.current == .taunt }) { showedOff = true }
+        for (i, mate) in city.squad.enumerated() {
+            if mate.puppet.current == .idle { resting += 1 } else { showy.insert(i) }
+        }
     }
-    check(showedOff, "now and then one of them shows off")
+    check(resting > 2400 * 3 / 2 && showy.count == 3, "they shift their weight, and each shows off now and then (at rest \(resting / 72)% of the time)")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)

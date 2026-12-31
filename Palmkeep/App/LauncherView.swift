@@ -169,6 +169,8 @@ struct LauncherView: View {
             // The simulator's camera can't turn: the city turns round it.
             let ways: [(String, Float, Float)] = [("c-front", 0, 0), ("c-left", 60, 0), ("c-right", -60, 0), ("c-back", 180, 0), ("c-down", 0, 35), ("c-up", 0, -35)]
             for (name, yaw, pitch) in ways {
+                // (The train is halfway by the time the picture's taken.)
+                appModel.city.ride = 4.5
                 let turn = simd_quatf(angle: pitch * .pi / 180, axis: SIMD3<Float>(1, 0, 0)) * yawRotation(-yaw * .pi / 180)
                 let eye = SIMD3<Float>(0, City.eye, 0)
                 appModel.city.root.orientation = turn

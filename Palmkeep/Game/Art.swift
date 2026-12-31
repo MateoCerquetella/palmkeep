@@ -19,7 +19,7 @@ enum Art {
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
                             "PropAntenna", "PropPod", "GateFrame", "TrophyStar",
-                            "CityNear", "CityTraffic", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
+                            "CityNear", "CityTraffic", "SkyTrain", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
     static var enabled = true

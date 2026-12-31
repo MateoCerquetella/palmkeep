@@ -189,7 +189,7 @@ private func strainChecks() {
     w.setUp(level: 8)
     w.fight()
     w.idle(Tuning.cityWait + Tuning.cityRise)
-    func cars() -> Bool { city.traffic.contains { $0.ring.isEnabled } }
+    func cars() -> Bool { city.traffic.contains { $0.ring.isEnabled } || city.train?.isEnabled == true }
     func run(_ seconds: Float, at hertz: Float) {
         for _ in 0..<Int(seconds * hertz) {
             g.update(dt: 1 / hertz)
@@ -202,7 +202,7 @@ private func strainChecks() {
     run(3, at: 45)
     check(!g.sparing, "a slow moment changes nothing")
     run(3, at: 45)
-    check(g.sparing && g.effects.budget == Tuning.effectsSparing && !cars(), "after four slow seconds in a row there's less: smaller bursts, no cars")
+    check(g.sparing && g.effects.budget == Tuning.effectsSparing && !cars(), "after four slow seconds in a row there's less: smaller bursts, no cars, no train")
     for i in 0..<60 { g.effects.explosion(at: SIMD3(Float(i % 5) * 0.03 - 0.06, 0.02, 0), size: 0.02) }
     let before = g.effects.count
     check(before <= Tuning.effectsSparing + Tuning.extraFire, "and a lot of blasts at once stay few pieces (\(before))")

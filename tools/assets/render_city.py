@@ -475,10 +475,19 @@ def filled(rgb, solid, steps=12):
 
 
 def sheet(spec, dense, samples):
-    """One near tower as you see it: what of it you can see, cut small, the angles its picture spans, and the picture (straight up
-    and down, straight across, `dense` pixels a radian)."""
+    """One near tower as you see it."""
     az, r, which, top, yaw, red, slim = spec
     objects = tower(which, toward(az) * r, top - STREET, yaw, red, slim)
+    out = pictured(objects, az, r * math.tan(math.radians(lowest(az))), dense, samples)
+    for q in objects:
+        bpy.data.objects.remove(q, do_unlink=True)
+    print(f"SHEET {which} at {az}: {out[4].shape[1]} x {out[4].shape[0]}, {len(out[1])} triangles")
+    return out
+
+
+def pictured(objects, az, foot, dense, samples):
+    """What of these you can see from where you stand, above `foot` (m), cut small; the angles its picture spans, round the direction
+    `az`; and the picture (straight up and down, straight across, `dense` pixels a radian)."""
     bm = bmesh.new()
     for o in objects:
         me = o.data.copy()
@@ -488,7 +497,7 @@ def sheet(spec, dense, samples):
 
     def cut(at, normal, away=False):
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=normal, clear_outer=away)
-    cut((0, 0, r * math.tan(math.radians(lowest(az)))), (0, 0, -1), away=True)
+    cut((0, 0, foot), (0, 0, -1), away=True)
     bm.normal_update()
     hidden = [f for f in bm.faces if f.normal.dot(-f.calc_center_median().normalized()) < -0.035]
     bmesh.ops.delete(bm, geom=hidden, context="FACES")
@@ -516,15 +525,56 @@ def sheet(spec, dense, samples):
     o.matrix_world = Matrix.Rotation(-a, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
     bpy.context.scene["cutout"] = True
     img = rc.render(w, h, samples)
-    for q in objects:
-        bpy.data.objects.remove(q, do_unlink=True)
     solid = img[..., 3]
     light = filled(img[..., :3] / np.maximum(solid, 1e-3)[..., None], solid > 0.6)
     picture = developed(light, dense)
     faces = [[v.index for v in f.verts] for f in bm.faces]
     bm.free()
-    print(f"SHEET {which} at {az}: {w} x {h}, {len(faces)} triangles")
     return co, faces, (side - x0) * dense, (y1 - up) * dense, picture, solid, (a, x0, x1, y0, y1)
+
+
+def shelved(pictures, wide):
+    """Pictures on one page: the tallest first, side by side, as many rows as it takes. Returns the page and each one's (left, top)."""
+    x, y, row, spots = 0, 0, 0, {}
+    for i in sorted(range(len(pictures)), key=lambda i: -pictures[i].shape[0]):
+        h, w, _ = pictures[i].shape
+        if x + w > wide:
+            x, y, row = 0, y + row, 0
+        spots[i], x, row = (x, y), x + w, max(row, h)
+    page = np.zeros((-(-(y + row) // 4) * 4, wide, 3), dtype=np.float32)
+    for i, (left, top) in spots.items():
+        h, w, _ = pictures[i].shape
+        page[top:top + h, left:left + w] = pictures[i]
+    return page, spots
+
+
+def modelled(name, parts, page, folder):
+    """<folder>/<name>.usdz, off one page: {part: (points, faces, where each point is on the page (px from its top left))}."""
+    path = os.path.join(folder, f"{name}_body.jpg")
+    rc.save(path, page, 90)
+    image = bpy.data.images.load(path, check_existing=False)
+    image.name = f"{name}_body"
+    image.pack()
+    image.filepath_raw = image.packed_files[0].filepath = f"//{name}_body.jpg"
+    look, home, root = own_depths.printed(name, image), own_depths.collection(name), None
+    if len(parts) > 1:
+        root = bpy.data.objects.new(name, None)
+        home.objects.link(root)
+    for title, (points, faces, spots) in parts.items():
+        me = bpy.data.meshes.new(title + "Mesh")
+        me.from_pydata(points, [], faces)
+        layer = me.uv_layers.new(name="UVMap")
+        loops = np.empty(len(me.loops), dtype=np.int32)
+        me.loops.foreach_get("vertex_index", loops)
+        uv = np.array(spots, dtype=np.float32) / (page.shape[1], page.shape[0])
+        uv[:, 1] = 1 - uv[:, 1]
+        layer.data.foreach_set("uv", uv[loops].ravel())
+        me.materials.append(look)
+        o = bpy.data.objects.new(title, me)
+        o.parent = root
+        home.objects.link(o)
+    model_kit.export(name, folder)
+    print(f"PAGE {page.shape[1]} x {page.shape[0]}, {sum(len(f) for _, f, _ in parts.values())} triangles")
 
 
 def near(folder, quality):
@@ -532,44 +582,17 @@ def near(folder, quality):
     scale, samples = {"draft": (0.4, 32), "half": (0.7, 64), "final": (1.0, 160)}[quality]
     night()
     sheets = [sheet(spec, DENSE * scale * 180 / math.pi, samples) for spec in NEAR]
-    # Shelves: the tallest first, side by side, as many rows as it takes.
-    wide, x, y, row, spots = round(4096 * scale), 0, 0, 0, {}
-    for i in sorted(range(len(sheets)), key=lambda i: -sheets[i][4].shape[0]):
-        h, w, _ = sheets[i][4].shape
-        if x + w > wide:
-            x, y, row = 0, y + row, 0
-        spots[i], x, row = (x, y), x + w, max(row, h)
-    high = -(-(y + row) // 4) * 4
-    page = np.zeros((high, wide, 3), dtype=np.float32)
-    verts, faces, uvs = [], [], []
+    page, spots = shelved([s[4] for s in sheets], round(4096 * scale))
+    points, faces, where = [], [], []
     for i, (co, polys, u, v, picture, solid, span) in enumerate(sheets):
-        left, top = spots[i]
-        h, w, _ = picture.shape
-        page[top:top + h, left:left + w] = picture
-        n = len(verts)
-        verts += co.tolist()
+        n = len(points)
+        points += co.tolist()
         faces += [[n + k for k in f] for f in polys]
-        uvs += list(zip((left + u) / wide, 1 - (top + v) / high))
+        where += list(zip(spots[i][0] + u, spots[i][1] + v))
         rc.save(os.path.join(folder, "look", f"near-{i}.png"), np.dstack([picture, solid[..., None]]), most=1 << 40)
     with open(os.path.join(folder, "look", "near.json"), "w") as f:
         json.dump([list(map(float, s[6])) for s in sheets], f)
-    path = os.path.join(folder, "out" if quality == "final" else "look", "CityNear_body.jpg")
-    rc.save(path, page, 90)
-    image = bpy.data.images.load(path, check_existing=False)
-    image.name = "CityNear_body"
-    image.pack()
-    image.filepath_raw = image.packed_files[0].filepath = "//CityNear_body.jpg"
-    me = bpy.data.meshes.new("CityNear")
-    me.from_pydata(verts, [], faces)
-    layer = me.uv_layers.new(name="UVMap")
-    loops = np.empty(len(me.loops), dtype=np.int32)
-    me.loops.foreach_get("vertex_index", loops)
-    layer.data.foreach_set("uv", np.array(uvs, dtype=np.float32)[loops].ravel())
-    me.materials.append(own_depths.printed("CityNear", image))
-    home = own_depths.collection("CityNear")
-    home.objects.link(bpy.data.objects.new("CityNear", me))
-    model_kit.export("CityNear", os.path.dirname(path))
-    print(f"PAGE {wide} x {high}, {len(faces)} triangles")
+    modelled("CityNear", {"CityNear": (points, faces, where)}, page, os.path.join(folder, "out" if quality == "final" else "look"))
 
 
 def main():

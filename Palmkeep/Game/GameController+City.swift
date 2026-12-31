@@ -37,6 +37,7 @@ extension GameController {
         if photoFreeze { return }
         city.cheering = phase == .results && result?.won == true
         tell(city.tyrant, on: city, board)
+        city.audible = soundEffectsOn
         city.update(dt: dt)
     }
 

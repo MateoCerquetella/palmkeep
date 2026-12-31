@@ -63,6 +63,7 @@ extension Demo {
         _ = send(.troopers, .enemy, at: SIMD3<Float>(left + 0.04, 0, -0.15), game) + send(.drones, .player, at: SIMD3<Float>(left + 0.02, 0, 0.02), game)
         _ = send(.crusher, .enemy, at: SIMD3<Float>(right, 0, 0.0), game) + send(.scrappers, .enemy, at: SIMD3<Float>(right - 0.03, 0, -0.1), game)
         _ = send(.crusher, .player, at: SIMD3<Float>(right - 0.01, 0, 0.11), game)
+        game.cityOut?.ride = 4.6    // the train comes by behind them
         await wait(1.6, game)
         for _ in 0..<60 where game.projectiles.count < 4 { await wait(0.04, game) }
         await shot("o-fight", game)

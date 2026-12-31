@@ -11,7 +11,7 @@ import simd
 /// You can fight out on that rooftop too (GameController+City).
 /// Either way it's the same city, rendered in Blender from where you stand (tools/assets/render_city.py): what's far off is a
 /// picture all round you, the nearest towers are models wearing a picture of themselves, so they shift as you move, and hover
-/// cars fly between the two (tools/assets/own_roof.py, like the roof).
+/// cars fly between the two (tools/assets/own_roof.py, like the roof), over and under a train (tools/assets/own_train.py).
 @MainActor
 final class City {
     let root = Entity()
@@ -26,9 +26,18 @@ final class City {
     private(set) var near = Entity()
     /// The rings of traffic: each turns about you, at its own speed (rad/s).
     private(set) var traffic: [(ring: Entity, speed: Float)] = []
-    /// No cars: the headset has enough to do.
+    /// The sky-train that crosses in front of you now and then, and how long ago it last set off (s).
+    private(set) var train: Entity?
+    var ride: Float = 0
+    /// Whether you want to hear it (Settings > Sound effects). The rain and the wind are the app's own (UISounds).
+    var audible = true
+    /// No cars and no train: the headset has enough to do.
     var sparing = false {
-        didSet { if sparing != oldValue { for lane in traffic { lane.ring.isEnabled = !sparing } } }
+        didSet {
+            guard sparing != oldValue else { return }
+            for lane in traffic { lane.ring.isEnabled = !sparing }
+            train?.isEnabled = !sparing
+        }
     }
     /// The painted city's red lamps, in sets that flash in turn, and how strong each is now (`Sprites.step`).
     private(set) var lamps: [(set: ModelEntity, step: Int)] = []
@@ -243,6 +252,8 @@ final class City {
 
     private(set) static var pictures: [String: TextureResource] = [:]
     private static var air: EnvironmentResource?, studio: EnvironmentResource?
+    /// The train going by, from end to end: how loud it is where is in the file (tools/make_sounds.py), so it isn't quieter for being far off.
+    static var rush: AudioFileResource?
     private static var loading: Task<Void, Never>?
 
     /// Reads the city's pictures, once. Safe to call many times; every caller waits for the same load.
@@ -275,6 +286,7 @@ final class City {
                 }
                 air = await sky("city-light.jpg")
                 studio = await sky("city-studio.jpg") ?? air
+                rush = try? AudioFileResource.load(named: "trainPass.wav")
             }
         }
         await loading?.value
@@ -308,6 +320,7 @@ final class City {
         tyrant.build(Self.pictures["beaten"], mask: Self.pictures["beaten-mask"])
         world.addChild(tyrant.root)
         buildTraffic()
+        buildTrain()
         buildRoof()
     }
 
@@ -365,7 +378,7 @@ final class City {
     /// They follow the way their cars face: 1 to your right, seen from the middle.
     private func buildTraffic() {
         guard let all = Art.instance("CityTraffic", shadows: false) else { return }
-        for (name, height, way, pace) in [("Close", Float(-6.5), Float(1), Float(0.085)), ("Low", -14, 1, 0.07), ("High", -5, -1, 0.06), ("Top", 8, 1, 0.05)] {
+        for (name, height, way, pace) in [("Close", Float(-6.5), Float(1), Float(0.085)), ("Low", -14, 1, 0.07), ("High", -3.5, -1, 0.06), ("Top", 8, 1, 0.05)] {
             let ring = Entity()
             ring.name = "traffic" + name
             ring.position.y = Self.eye + height
@@ -384,6 +397,45 @@ final class City {
             world.addChild(ring)
             traffic.append((ring, -way * pace))
         }
+    }
+
+    /// Where the train runs (m): how far ahead of you and how far under your eyes the top of its viaduct is (tools/assets/own_train.py has
+    /// them too), and from where to where along it: behind the tall tower on your left, and behind the red one on your right.
+    static let rail = (ahead: Float(62), under: Float(9)), run = (from: Float(-105), to: Float(113))
+    /// How fast it goes (m/s), and how often one comes by (s).
+    static let trainPace: Float = 17, trainEvery: Float = 42
+
+    /// The viaduct stands with the nearest towers, and like them it's nothing to look out on through a wall.
+    private func buildTrain() {
+        guard let all = Art.instance("SkyTrain", shadows: false) else { return }
+        Art.unlit(all, asRendered: true)
+        if let track = Models.piece("Track", of: all) { near.addChild(track) }
+        guard let cars = Models.piece("Train", of: all) else { return }
+        cars.components.set(SpatialAudioComponent(gain: -8, distanceAttenuation: .rolloff(factor: 0)))
+        // What its lamps do to the air: white ahead, red behind.
+        for (x, tint, size) in [(Float(33), UIColor(red: 1, green: 0.88, blue: 0.7, alpha: 1), Float(5)), (-33, Self.ruby, 4)] {
+            guard let glow = Sprites.material(.glow, tint: tint, step: Sprites.step(0.8)) else { continue }
+            Models.add(cars, .generatePlane(width: size, height: size), glow, at: SIMD3<Float>(x, 1.05, 1.3))
+        }
+        near.addChild(cars)
+        train = cars
+        // The first one comes soon after you do.
+        ride = Self.trainEvery - 5
+        moveTrain(dt: 0, still: false)
+    }
+
+    /// Off it goes, and once it's out of sight it's back where it came from: the next one.
+    private func moveTrain(dt: Float, still: Bool) {
+        guard let train else { return }
+        ride += dt
+        if ride >= Self.trainEvery {
+            ride -= Self.trainEvery
+            if audible, !sparing, let rush = Self.rush { train.playAudio(rush) }
+        }
+        let x = Self.run.from + ride * Self.trainPace
+        // (With Reduce Motion it stands there, waiting for the light.)
+        let place = SIMD3<Float>(still ? 20 : x < Self.run.to ? x : Self.run.from, -Self.rail.under, -Self.rail.ahead)
+        if train.position != place { train.position = place }
     }
 
     /// Your rooftop: a steel landing deck with last night's rain on it, what stands at the back of it, and three of your robots.
@@ -484,6 +536,7 @@ final class City {
         if !still {
             for lane in traffic { lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation }
         }
+        moveTrain(dt: still ? 0 : dt, still: still)
         tyrant.update(dt: dt, still: still)
         for k in lamps.indices {
             // On at once, then it dies away.

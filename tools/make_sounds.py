@@ -941,6 +941,34 @@ def s_cityAir():
     return looped(x, D, -26)
 
 
+def s_trainPass():
+    """The sky-train going by in front of that rooftop, from behind one tower to behind another: its motors sing their way up a scale as
+    it pulls out, then the rush of six cars, a little lower once they are past you. (Where it is when: rail, run and trainPace in
+    City.swift.)"""
+    ahead, start, end, pace, car = 62.0, -105.0, 113.0, 17.0, 11.2
+    D = (end - start) / pace + 0.5
+    at = [start + pace * i / RATE for i in range(n(D))]                  # where its middle is (m)
+    far = [math.hypot(x, ahead) for x in at]
+    clear = seg([(0, 0), (1.4, 0.18), (3.2, 1), (D - 2.6, 1), (D - 0.9, 0.12), (D, 0)], D)      # of the towers
+    near = [c * (ahead / d) ** 1.7 for c, d in zip(clear, far)]
+    pitch = [1 / (1 + pace * x / d / 343) for x, d in zip(at, far)]      # higher as it comes, lower as it goes
+    motor = mix((osc([98 * v for v in pitch], D, "saw"), 1.0), (osc([147.6 * v for v in pitch], D, "saw"), 0.55), (osc([49 * v for v in pitch], D), 0.8))
+    motor = norm(svf(motor, [160 + 420 * v for v in near], 0.9))
+    whine = osc([1176 * v for v in vibrato(pitch, D, 5.0, 0.0015)], D)
+    air = norm(svf(svf(noise(D, R), [260 + 1500 * v for v in near], 0.8), 150, 0.7, "hp"))
+    # Each time the gap between two cars goes by, the rush of it breaks.
+    cars = [1 - 0.42 * sum(math.exp(-((x + car * k) / 1.7) ** 2) for k in range(-2, 3)) for x in at]
+    x = mix((mul(motor, near), 0.34), (mul(whine, [v * v for v in near]), 0.035), (mul(mul(air, cars), near), 0.62))
+    t = 0.10
+    for k, note in enumerate((50, 53, 55, 57, 60, 62, 65)):              # heard round the corner of the tower
+        long = 0.21 if k < 6 else 0.9
+        glide = [hz(note)] * n(long) if k < 6 else seg([(0, hz(note)), (long, hz(note) * 1.32)], long, "exp")
+        tone = svf(mix((osc(glide, long, "square"), 0.6), (osc([v * 2 for v in glide], long, "saw"), 0.4)), 900, 1.1)
+        place(x, mul(norm(tone), adsr(long, 0.02, 0.05, 0.8, 0.06 if k < 6 else 0.7)), n(t), 0.075)
+        t += 0.20
+    return finish(reverb(x, wet=0.30, size=0.95, decay=0.86, tail=0.3), D, loud=-24, fade=0.5)
+
+
 def s_cityRise():
     """Your room goes dark and Neon City comes up round you: the lights go out, the air opens up, and there's a deck under you,
     where the neon catches. (The picture's times: Tuning.cityWait and cityRise.)"""
@@ -994,7 +1022,7 @@ def s_tyrantFalls():
 
 
 SOUNDS = {
-    "cityRain": s_cityRain, "cityAir": s_cityAir, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
+    "cityRain": s_cityRain, "cityAir": s_cityAir, "trainPass": s_trainPass, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
     "powerOut": s_powerOut,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,

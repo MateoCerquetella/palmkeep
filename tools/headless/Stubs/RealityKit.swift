@@ -305,6 +305,14 @@ public final class AudioPlaybackController {
     public func stop() {}
 }
 public struct AmbientAudioComponent: Component { public init() {} }
+public enum Audio {
+    public typealias Decibel = Double
+    public enum DistanceAttenuation { case rolloff(factor: Double) }
+}
+public struct SpatialAudioComponent: Component {
+    public var gain: Audio.Decibel
+    public init(gain: Audio.Decibel = 0, distanceAttenuation: Audio.DistanceAttenuation = .rolloff(factor: 1)) { self.gain = gain }
+}
 
 /// Every sound the game starts, for the harness to inspect.
 @MainActor public var headlessAudioLog: [String] = []
