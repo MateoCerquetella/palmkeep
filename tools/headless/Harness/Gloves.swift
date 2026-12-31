@@ -68,9 +68,10 @@ func gloveChecks() {
             looks.insert(glove.shown.map { $0 == Palette.red })
         }
         check(looks.count > 3 && glove.shown.allSatisfy { $0 == Palette.red || $0 == Palette.steel }, "a jammed hand's lamps sputter red (\(looks.count) patterns)")
-        let bare = HandPose(flickAt: at, loaded: false).withOutline()
-        let gap = simd_distance(g.handPose(1)!.footing(1, 0.03, round: 0).at, bare.footing(1, 0.03, round: 0).at)
-        check(abs(gap - Tuning.gloveThickness) < 1e-5, "and it stands on the armour, not in it (\(gap * 1000) mm out)")
+        // (The model's back is 13 to 18 mm over the bones: tools/assets/own_gloves.py.)
+        let worn = g.handPose(1)!, size = simd_distance(worn.indexKnuckle, worn.littleKnuckle) / GloveFit.span
+        let gap = simd_distance(worn.footing(1, 0.05, round: 0).at, lerp(worn.wrist, worn.middleKnuckle, 0.05 / worn.knuckleReach(1))) / size
+        check(worn.gloved && gap > 0.0135 && gap < 0.0185, "and it stands on the armour, not in it (\(gap * 1000) mm out)")
     }
     for c in pack where c.isAlive { g.kill(c, by: nil) }
 

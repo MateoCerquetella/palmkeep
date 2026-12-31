@@ -165,8 +165,6 @@ struct GloveFit {
 }
 
 extension Tuning {
-    /// How much further out than your skin a glove's armour is, for what climbs on it.
-    static let gloveThickness: Float = 0.004
     /// How quickly the gauntlet follows your elbow (per second): it swings round, it doesn't shake.
     static let gloveArmGlide: Float = 14
 }

@@ -4,17 +4,34 @@ import RealityKit
 import simd
 
 extension HandPose {
-    /// The whole hand somewhere else.
-    func moved(_ by: SIMD3<Float>) -> HandPose {
+    private func mapped(_ to: (SIMD3<Float>) -> SIMD3<Float>) -> HandPose {
         var pose = self
         let joints: [WritableKeyPath<HandPose, SIMD3<Float>>] = [
             \.wrist, \.thumbTip, \.indexTip, \.middleTip, \.ringTip, \.littleTip,
             \.indexKnuckle, \.middleKnuckle, \.ringKnuckle, \.littleKnuckle,
         ]
-        for joint in joints { pose[keyPath: joint] += by }
-        pose.forearm = forearm.map { $0 + by }
-        pose.outline = outline.map { chain in chain.map { $0 + by } }
+        for joint in joints { pose[keyPath: joint] = to(self[keyPath: joint]) }
+        pose.forearm = forearm.map(to)
+        pose.outline = outline.map { $0.map(to) }
         return pose
+    }
+
+    /// The whole hand somewhere else.
+    func moved(_ by: SIMD3<Float>) -> HandPose { mapped { $0 + by } }
+
+    /// The hand rolled over about its own length, as you'd turn it to look at the other side.
+    func rolled(_ angle: Float) -> HandPose {
+        let q = simd_quatf(angle: angle, axis: simd_normalize(middleKnuckle - wrist))
+        return mapped { q.act($0 - wrist) + wrist }
+    }
+
+    /// Whether `p` is in the flesh of the palm: between its two outer bones, and not as far out as its skin.
+    func isInside(_ p: SIMD3<Float>) -> Bool {
+        let way = simd_normalize(middleKnuckle - wrist), row = littleKnuckle - indexKnuckle
+        let side = simd_normalize(row - way * simd_dot(row, way))
+        let k = simd_dot(p - wrist, way) / simd_distance(middleKnuckle, wrist)
+        let edges = [indexKnuckle, littleKnuckle].map { simd_dot($0 - wrist, side) * k }, x = simd_dot(p - wrist, side)
+        return k > 0.2 && k < 1 && x > edges.min()! && x < edges.max()! && abs(simd_dot(p - wrist, simd_cross(way, side))) < 0.0105
     }
 
     /// How far `p` is from the nearest bone.
@@ -62,6 +79,76 @@ extension World {
     }
 
     func says(_ text: String) -> Bool { game.popups.contains { $0.text.hasPrefix(text) } }
+}
+
+/// A palm is a slab, not a bundle of sticks: what's on it is never in it, wherever you look from and however it gets round.
+@MainActor
+func crawlerFooting() {
+    print("Crawlers' footing")
+    let w = World()
+    w.setUp(level: 5)
+    let bent = HandPose(flickAt: SIMD3(0, 1, 0), loaded: false).withOutline(), flat = HandPose(palmAt: SIMD3(0, 0.12, 0.1), up: false, in: w).withOutline()
+    var gloved = flat
+    gloved.gloved = true
+    for (name, hand) in [("a bent hand", bent), ("a flat hand", flat), ("a glove", gloved)] {
+        var sunk = 0, leap: Float = 0, facing = true, stays = true, near = true
+        for finger in 0..<4 {
+            let knuckle = hand.knuckleReach(finger), tip = hand.tipReach(finger)
+            for reach in stride(from: Float(-0.05), to: tip - 0.012, by: 0.004) {
+                var last = hand.footing(finger, reach, round: -.pi).at
+                for k in 1...314 {
+                    let p = hand.footing(finger, reach, round: -.pi + Float(k) * 0.02).at
+                    // (At the knuckles a curled finger turns down out of it.)
+                    if reach < knuckle - 0.009, hand.isInside(p) { sunk += 1 }
+                    (leap, last) = (max(leap, simd_distance(p, last)), p)
+                }
+                // Your eye all the way round it, and it on either side.
+                let way = hand.boneWay(finger, reach), top = hand.footing(finger, reach, round: 0)
+                for k in 0..<24 {
+                    let out = simd_quatf(angle: Float(k) * .pi / 12, axis: way).act(top.up)
+                    for now: Float in [0, .pi] {
+                        guard let seen = hand.roundFacing(top.at + out * 0.4, finger, reach, from: now) else { facing = false; continue }
+                        let foot = hand.footing(finger, reach, round: seen)
+                        if simd_dot(foot.up, out) < cos(1.85) { facing = false }
+                        if reach > knuckle * 0.7, reach < knuckle, now == 0, simd_dot(top.up, out) > 0.05, abs(seen) > 0.001 { stays = false }
+                    }
+                }
+            }
+            // Turned over, the outer two fingers' go round their own edge, not the whole hand.
+            if finger == 0 || finger == 3 {
+                let way = hand.wayRound(finger, 0.05, from: 0, to: .pi)
+                let across = (0...20).map { simd_distance(hand.footing(finger, 0.05, round: way * Float($0) / 20).at, hand.footing(finger, 0.05, round: 0).at) }
+                near = near && across.max()! < 0.045
+            }
+        }
+        check(sunk == 0, "on \(name) they're never in the palm (\(sunk) places)")
+        check(leap < 0.0045, "and there are no gaps on the way round (\(leap * 1000) mm at most)")
+        check(facing && stays, "they're on a side you can see, and stay there while you can")
+        check(near, "one by an edge goes round that edge")
+    }
+
+    // The same with a real one, on a hand that turns over.
+    let g = w.game
+    w.tracking.injectHandsAuthorized(true)
+    defer { w.tracking.injectHandsAuthorized(false) }
+    g.ai.enabled = false
+    w.fight()
+    w.quiet()
+    let c = w.crawlers(1, by: SIMD3(0, 0, 0.06))[0]
+    w.keep(right: flat, for: 6) { g.isJammed(1) }
+    guard g.isJammed(1), let crawler = c.crawler else { return check(false, "one gets on a flat hand") }
+    (crawler.finger, crawler.reach, crawler.goal, crawler.lean, crawler.bite) = (2, 0.05, 0.05, 0, 100)
+    w.keep(right: flat, for: 1)
+    func height(_ pose: HandPose) -> Float { c.entity.position(relativeTo: nil).y - lerp(pose.wrist, pose.middleKnuckle, 0.55).y }
+    let before = height(flat)
+    var sunk = 0, over = flat
+    for k in 1...Int(1.6 / dt) {
+        over = flat.rolled(min(Float(k) * dt, 1) * .pi)
+        w.step(right: over)
+        if over.isInside(c.entity.position(relativeTo: nil)) { sunk += 1 }
+    }
+    check(before > 0.012 && height(over) > 0.012 && sunk == 0,
+          "turn your hand over and it runs round the edge to the top again (\(before * 1000) mm, then \(height(over) * 1000) mm over the bone, \(sunk) frames in it)")
 }
 
 @MainActor

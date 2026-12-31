@@ -78,7 +78,7 @@ final class Crawler {
     var goal: Float = 0
     /// Which way it faces there: 0 the fingertip, pi the elbow.
     var heading: Float = 0
-    /// How far round the bone it is from the back of the hand, and a little of its own (radians).
+    /// How far round the hand it is from the back of it, and a little of its own (radians).
     var round: Float = 0
     var lean: Float = 0
     /// Seconds left of digging in, and whether that's round a finger.
@@ -130,13 +130,22 @@ extension HandPose {
     /// The middle of the hand, fingers and all: it moves with a wave and with a flick of the wrist.
     var middle: SIMD3<Float> { (indexKnuckle + littleKnuckle + indexTip + littleTip) * 0.25 }
 
+    /// How far out from the bone the skin is, or the armour over it, on a hand the size of the model's: at the wrist, the knuckles, the
+    /// joints after them and the fingertips, and what a metre up the forearm adds (metres; the glove's from tools/assets/own_gloves.py).
+    private var girth: (wrist: Float, knuckle: Float, joint: Float, tip: Float, arm: Float) {
+        gloved ? (0.0185, 0.0135, 0.0115, 0.0095, 0.28) : (0.02, 0.013, 0.0095, 0.008, 0.1)
+    }
+    private var size: Float { min(max(simd_distance(indexKnuckle, littleKnuckle) / GloveFit.span, 0.8), 1.25) }
+
     /// The joints from the wrist to a fingertip, and how far under the skin the bone runs at each (metres).
     private func line(_ finger: Int) -> [(at: SIMD3<Float>, deep: Float)] {
         let knuckle = [indexKnuckle, middleKnuckle, ringKnuckle, littleKnuckle][finger]
         let tip = [indexTip, middleTip, ringTip, littleTip][finger]
         // ARKit's two joints in between, when it gave us the whole hand (the outline starts with the thumb).
         let between = outline.count > finger + 1 ? Array(outline[finger + 1].suffix(3).dropLast()) : []
-        return [(wrist, 0.02), (knuckle, 0.013)] + between.map { (at: $0, deep: 0.0095) } + [(tip, 0.008)]
+        let girth = girth, size = size
+        return [(wrist, girth.wrist * size), (knuckle, girth.knuckle * size)] + between.map { (at: $0, deep: girth.joint * size) }
+            + [(tip, girth.tip * size)]
     }
 
     /// How far past the wrist a finger's tip is, and its knuckle.
@@ -153,7 +162,7 @@ extension HandPose {
         if reach < 0 {
             // Up the forearm, thicker toward the elbow.
             let elbow = forearm ?? wrist - (middleKnuckle - wrist)
-            return (wrist - simd_normalize(elbow - wrist) * reach, 0.02 - 0.1 * reach)
+            return (wrist - simd_normalize(elbow - wrist) * reach, (girth.wrist - girth.arm * reach) * size)
         }
         let line = line(finger)
         var left = reach
@@ -183,23 +192,87 @@ extension HandPose {
         return simd_normalize(back - way * simd_dot(back, way))
     }
 
-    /// Where a crawler stands on that line `round` the bone, and the way out of the skin there.
-    func footing(_ finger: Int, _ reach: Float, round: Float) -> (at: SIMD3<Float>, up: SIMD3<Float>) {
-        let bone = bone(finger, reach)
-        let way = boneWay(finger, reach)
-        let back = back(of: way)
-        let up = back * cos(round) + simd_cross(way, back) * sin(round)
-        return (bone.at + up * (bone.deep + glove), up)
+    /// A slice across the hand where a finger's line meets it. Past the knuckles and up the wrist it's round. Over the palm it's a slab
+    /// with round edges, from the index finger's line to the little finger's: round one bone in there you'd be inside your hand.
+    private struct Slice {
+        /// The bone, and how far out the skin is.
+        var at: SIMD3<Float>
+        let deep: Float
+        let back: SIMD3<Float>
+        let side: SIMD3<Float>
+        /// How far the slab goes on toward `side`, and the other way.
+        var flats: (Float, Float) = (0, 0)
+
+        /// Along the skin from the middle of the back to the middle of the palm, that way round.
+        func half(_ flat: Float) -> Float { 2 * flat + .pi * deep }
+
+        /// How far along it an angle is. Near the middle of either side it's what it would be round a bone: a little is a little.
+        func along(_ angle: Float, _ flat: Float) -> Float {
+            let near: Float = 0.6
+            if angle <= near { return angle * deep }
+            if angle >= .pi - near { return half(flat) - (.pi - angle) * deep }
+            return near * deep + (angle - near) / (.pi - 2 * near) * (half(flat) - 2 * near * deep)
+        }
+
+        /// Where that is on the skin, and the way out of it.
+        func skin(_ round: Float) -> (at: SIMD3<Float>, up: SIMD3<Float>) {
+            let round = shortWay(from: 0, to: round)
+            let flat = round < 0 ? flats.1 : flats.0, out = round < 0 ? -side : side
+            let s = along(abs(round), flat)
+            if s < flat { return (at + out * s + back * deep, back) }
+            if s > half(flat) - flat { return (at + out * (half(flat) - s) - back * deep, -back) }
+            let turn = (s - flat) / deep
+            let up = back * cos(turn) + out * sin(turn)
+            return (at + out * flat + up * deep, up)
+        }
     }
 
-    /// How far round the bone the side facing `eye` is. Nil looking along it, where there's no telling.
-    func roundFacing(_ eye: SIMD3<Float>, _ finger: Int, _ reach: Float) -> Float? {
-        let way = boneWay(finger, reach)
-        let to = eye - bone(finger, reach).at
+    private func slice(_ finger: Int, _ reach: Float) -> Slice {
+        let bone = bone(finger, reach), way = boneWay(finger, reach), back = back(of: way), side = simd_cross(way, back)
+        let knuckle = max(knuckleReach(finger), 1e-4)
+        // The slab, gone a finger's width past the knuckles.
+        let slab = reach < 0 ? 0 : min(max(1 - (reach - knuckle) / 0.012, 0), 1)
+        guard slab > 0 else { return Slice(at: bone.at, deep: bone.deep, back: back, side: side) }
+        // Cut along the row of knuckles: the outer fingers' lines fan out, and square to them it would miss the hand's edges.
+        let k = min(reach / knuckle, 1)
+        var row = littleKnuckle - indexKnuckle
+        row -= back * simd_dot(row, back)
+        if simd_dot(row, side) < 0 { row = -row }
+        var slice = Slice(at: bone.at, deep: bone.deep, back: back, side: simd_normalize(simd_normalize(row) * slab + side * (1 - slab)))
+        func across(_ knuckle: SIMD3<Float>) -> Float { simd_dot(lerp(wrist, knuckle, k) - bone.at, slice.side) * slab }
+        let edges = (across(indexKnuckle), across(littleKnuckle))
+        slice.flats = (max(edges.0, edges.1, 0), max(-edges.0, -edges.1, 0))
+        // A glove's back is flat, however your knuckles lie under it.
+        if gloved { slice.at += back * simd_dot(lerp(wrist, middleKnuckle, k) - bone.at, back) * slab }
+        return slice
+    }
+
+    /// Where a crawler stands on that line `round` the hand from its back, and the way out of the skin there.
+    func footing(_ finger: Int, _ reach: Float, round: Float) -> (at: SIMD3<Float>, up: SIMD3<Float>) { slice(finger, reach).skin(round) }
+
+    /// How far round the side facing `eye` is, for one that's `now` there. Nil looking along the bone, where there's no telling.
+    func roundFacing(_ eye: SIMD3<Float>, _ finger: Int, _ reach: Float, from now: Float = 0) -> Float? {
+        let way = boneWay(finger, reach), slice = slice(finger, reach)
+        let to = eye - slice.at
         let out = to - way * simd_dot(to, way)
         guard simd_length(out) > 0.25 * simd_length(to) else { return nil }
-        let back = back(of: way)
-        return atan2(simd_dot(out, simd_cross(way, back)), simd_dot(out, back))
+        let facing = atan2(simd_dot(out, slice.side), simd_dot(out, slice.back))
+        // You see all of a flat side from anywhere over it: it stays on the one it's on till you're well round to the other.
+        let mine: Float = cos(now) < 0 ? .pi : 0
+        let seen = abs(shortWay(from: mine, to: facing)) < 1.75 ? mine : mine + .pi
+        return facing + shortWay(from: facing, to: seen) * min((slice.flats.0 + slice.flats.1) / (2 * slice.deep), 1)
+    }
+
+    /// From one side to another by whichever edge is nearer (radians, less than zero the other way round).
+    func wayRound(_ finger: Int, _ reach: Float, from a: Float, to b: Float) -> Float {
+        let slice = slice(finger, reach), whole = slice.half(slice.flats.0) + slice.half(slice.flats.1)
+        func place(_ round: Float) -> Float {
+            let round = shortWay(from: 0, to: round)
+            return round < 0 ? -slice.along(-round, slice.flats.1) : slice.along(round, slice.flats.0)
+        }
+        let on = place(b) - place(a), there = on < 0 ? on + whole : on
+        let turn = shortWay(from: a, to: b), ahead = turn < 0 ? turn + 2 * .pi : turn
+        return there <= whole - there ? ahead : ahead - 2 * .pi
     }
 }
 
@@ -212,7 +285,7 @@ extension GameController {
     /// A hand with its glove on, if you wear them.
     private func dressed(_ pose: HandPose?) -> HandPose? {
         guard var pose, wearsGloves else { return pose }
-        pose.glove = Tuning.gloveThickness
+        pose.gloved = true
         return pose
     }
 
@@ -453,8 +526,9 @@ extension GameController {
         effects.sparks(at: c.position, color: Palette.red, count: 6, speed: 0.14)
         play(.crawlerLatch, at: c.position)
         guard first else { return }
-        popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.8)
-        if !Prefs.bool(Prefs.freedHand, default: false) { remind(.shake, "SHAKE IT OFF", "or slap it with your other hand", life: Tuning.crawlerHold) }
+        let knows = Prefs.bool(Prefs.freedHand, default: false)
+        popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: knows ? "shake it off" : nil, life: 1.8)
+        if !knows { remind(.shake, "SHAKE IT OFF", "or slap it with your other hand", life: Tuning.crawlerHold) }
     }
 
     /// Every frame, paused or not: the ones at a hand or on it stay with it as it moves.
@@ -470,9 +544,9 @@ extension GameController {
                 continue
             }
             if !c.entity.isEnabled { c.entity.isEnabled = true }
-            // It keeps to the side of your hand you see, running round to it as you turn your hand over.
-            if let seen = pose.roundFacing(eye, crawler.finger, crawler.reach) {
-                let way = shortWay(from: crawler.round, to: seen + crawler.lean)
+            // It keeps to the side of your hand you see, running round the edge to it as you turn your hand over.
+            if let seen = pose.roundFacing(eye, crawler.finger, crawler.reach, from: crawler.round) {
+                let way = pose.wayRound(crawler.finger, crawler.reach, from: crawler.round, to: seen + crawler.lean)
                 crawler.round += min(max(way, -5 * dt), 5 * dt)
             }
             let foot = pose.footing(crawler.finger, crawler.reach, round: crawler.round)

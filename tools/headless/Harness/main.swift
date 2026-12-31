@@ -2575,6 +2575,7 @@ func main() {
             ("slingRoom", slingRoomChecks),
             ("shockbots", shockbotChecks),
             ("crawler", crawlerChecks),
+            ("footing", crawlerFooting),
             ("crawlerFights", crawlerFights),
             ("grip", gripChecks),
             ("difficulty", difficultyChecks),
