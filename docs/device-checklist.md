@@ -11,7 +11,8 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Opening | Start the app | A 15 second film that ends on your squad in a steel hand, the name lands with the last chord, then the menu. A tap skips it |
 | Opening again | Quit it and start it once more | Only the last shot: the hand opens, the squad drops in, the name |
 | Menu | Look at Campaign, Modes, Deck, Feats, Settings | One big button per screen, text you can read from your seat, a robot standing in front of the window |
-| The city | Settings > City behind the menu > All round you. Turn the Digital Crown, look behind you, take a step | A skyline all the way round with a robot the size of a hill over it, a wet steel roof under your feet, rain you can also hear, red lamps flashing on the masts, cars passing, three of your robots standing beside the menu. No seam and no hole anywhere |
+| The city | Settings > City behind the menu > All round you. Turn the Digital Crown, look behind you, take a step | A skyline all the way round with a robot the size of a hill over it, a wet steel roof under your feet, rain you can also hear, puddles with the towers upside down in them, red lamps flashing on the masts, cars passing, a train you can hear every 42 seconds, three of your robots standing beside the menu. No seam and no hole anywhere |
+| The lesson | Settings > How to play > Play the lesson | Beside the board, a film of a glove making each move: a card, a flick, the slingshot. On the board a light goes where your hand should. Each step ends when you've done it yourself |
 | Placing | Start a mission and look at your table | The board lands on it by itself, square to it, your side nearest you |
 | Resizing | Drag a corner | The corner follows your fingers, the opposite corner stays where it is, nothing jumps when you let go |
 | Moving and turning | Drag the bar, then the knob, then pinch with both hands | The board goes with your hands; both hands resize, turn and slide it at once |
@@ -25,13 +26,15 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
 | Gloves | Settings > Armored gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
 | Leaning in | Put your face right up to the board | The robots stay solid and grow. (A glove or a card held at your nose can still fade: visionOS does that) |
-| Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand |
+| Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand. The first time, a film beside the board shows how; once you've done it, it doesn't come back |
 | Explosions | Drop a tower | Fire, then smoke, a flash that lights the board, a short shake. No square edges on any of it |
 | Holes | Missions 5 and 9 | Look down past the rim: the city, or the reactor, deep below your table |
 | Breach | Mission 2, or Room Lab | A hole in your wall with robots coming through it. A pinch or a touch seals it |
 | Sniper | Mission 5, or Room Lab, with furniture near | It stands on your furniture, never in the air or across the room |
+| Bombs | Mission 5 on | A bomb on the carrier's back. Its lamp flashes faster near your towers, and close by you hear it beep. Shot down it's a dud, flicked it goes off where it lands |
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
 | Bosses | Room Lab, the Boss button three times | The Foreman grabs a robot and throws it at a tower, the Architect builds a turret, the Overlord stomps; a flick in time stops each |
+| Recentring | Hold down the Digital Crown in a fight | Windows come round to you, the board stays on your table |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
 | Fight in the city | Clear your table, pick Neon City on a mission's brief (from mission 2 on), press Fight | Your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. Your room is back the moment you pick it on the pause panel. You still see your hands. Win, and their giant on the skyline blows up and goes dark. Levels brings you back to the menu |
 | The ending | Win mission 12 for the first time, press Watch the ending | A 12 second film, then the credits over its last picture, which goes on breathing. A tap brings up Skip. It plays once; Settings > Credits has it again |

@@ -306,6 +306,12 @@ extension GameController {
         if board != nil && phase != .battle { prepareLevel(id) }
     }
 
+    /// The first mission, with its lesson again.
+    func replayLesson() {
+        progress.tutorialDone = false
+        choose(level: 1)
+    }
+
     // MARK: - The battle clock
 
     /// How fast the fight still runs once it's decided, until the results come up.

@@ -58,7 +58,7 @@ tabletop,cards,mixed reality,lanes,flick,slingshot,spatial,cyberpunk,towers,batt
 
 ## App motion information
 
-App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Fights can move out into that city (a switch on each mission's brief, off by default): the rooftop stands still round the player and the board stays on their table. Answer **no**, and check it once on a headset.
+App Store Connect asks whether a visionOS app has motion that can make people uncomfortable. The player never moves and the room stays where it is: the game is an object on a table. Two things move round them: the city's hover cars and its train behind the menu, which can be turned off (Settings › City behind the menu), and robots that cross the room. Fights can move out into that city (a switch on each mission's brief, off by default): the rooftop stands still round the player and the board stays on their table. Answer **no**, and check it once on a headset.
 
 ## Accessibility labels
 

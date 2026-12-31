@@ -164,6 +164,7 @@ private struct FeatRow: View {
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var appModel
     let game: GameController
+    var play: () -> Void
     private enum Page { case howToPlay, credits }
     #if DEBUG
     @State private var page: Page? = Demo.endingOnly ? .credits : Demo.howToPlay ? .howToPlay : nil
@@ -177,7 +178,7 @@ struct SettingsScreen: View {
             QuietBackdrop()
             Group {
                 switch page {
-                case .howToPlay: HowToPlay { page = nil }
+                case .howToPlay: HowToPlay(lesson: replayLesson) { page = nil }
                 case .credits:
                     VStack(alignment: .leading, spacing: 24) {
                         TipPage(title: "CREDITS", note: Tip.version, tips: Tip.credits) { page = nil }
@@ -208,6 +209,13 @@ struct SettingsScreen: View {
         } message: {
             Text("Your stars, scrap, card levels and feats go. This can't be undone.")
         }
+    }
+
+    private func replayLesson() {
+        UISounds.play(.horn, volume: 0.5)
+        game.replayLesson()
+        appModel.mission = 1
+        play()
     }
 
     private var options: some View {
@@ -345,6 +353,8 @@ private struct Tip: Identifiable {
 private struct PageTitle: View {
     let title: String
     var note = ""
+    /// What else you can do here.
+    var extra: (title: String, act: () -> Void)?
     var back: () -> Void
 
     var body: some View {
@@ -352,19 +362,24 @@ private struct PageTitle: View {
             Text(title).font(Look.logo(32)).foregroundStyle(.white)
             Text(note).font(Look.font(17)).foregroundStyle(Menu.soft)
             Spacer()
-            Button("Back", action: back).buttonStyle(MenuButtonStyle())
+            HStack(spacing: 14) {
+                if let extra { Button(extra.title, action: extra.act) }
+                Button("Back", action: back)
+            }
+            .buttonStyle(MenuButtonStyle())
         }
     }
 }
 
 /// The four moves, each being made; the rest in short notes under them.
 private struct HowToPlay: View {
+    var lesson: () -> Void
     var back: () -> Void
     private let row: CGFloat = 178, gap: CGFloat = 14
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PageTitle(title: "HOW TO PLAY", back: back)
+            PageTitle(title: "HOW TO PLAY", extra: ("Play the lesson", lesson), back: back)
             VStack(spacing: gap) {
                 ForEach(0..<2, id: \.self) { k in
                     HStack(spacing: gap) { ForEach(Tip.moves[(k * 2)..<(k * 2 + 2)], id: \.lesson) { move($0.lesson, $0.title, $0.text) } }

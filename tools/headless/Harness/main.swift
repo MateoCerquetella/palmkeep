@@ -477,6 +477,13 @@ func tutorialChecks() {
     w.idle(3)
     check(g.progress.tutorialDone, "the tutorial is done for good")
     check(g.result?.unlocked == .drones && g.progress.unlocked.contains(.drones), "beating level 1 unlocks Drones")
+    w.setUp(level: 1)
+    w.fight()
+    check(g.tutorialStep == nil && g.ai.enabled, "the next time it's a fight like any other")
+    w.setUp(level: 5)
+    g.replayLesson()
+    w.fight()
+    check(g.levelID == 1 && g.tutorialStep == 0, "unless you ask for the lesson again")
 }
 
 @MainActor

@@ -77,7 +77,7 @@ struct LauncherView: View {
                 case .modes: ModesScreen(game: game, play: start)
                 case .deck: DeckScreen(game: game)
                 case .feats: FeatsScreen(game: game)
-                case .settings: SettingsScreen(game: game)
+                case .settings: SettingsScreen(game: game, play: start)
                 }
             }
             .transition(.opacity)
@@ -161,6 +161,7 @@ struct LauncherView: View {
     private func enterForDemo() async {
         guard Demo.enabled else { return }
         if Demo.cityOnly {
+            Demo.fillProgress(appModel.game)
             appModel.introDone = true
             await openCity()
             try? await Task.sleep(for: .seconds(12))
