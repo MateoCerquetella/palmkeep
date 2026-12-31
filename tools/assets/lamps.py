@@ -22,6 +22,7 @@ import numpy as np
 from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
 
 ATLAS = {2: 256, 1: 128}   # the lamps' picture and the panels', in pixels a side. One for both would bleed white into the lamps from afar.
+FINE = 40            # a lamp of 4 mm is at least so many pixels wide, or the lamps' picture is twice as big
 SPILL = (256, 512)   # the light on the armour: a building's or a prop's, and a robot's, whose thousands of faces need the room
 GAP = 2              # pixels between two pieces in a picture
 RIM = 0.00045        # what you see of a lamp this near to what you don't is its rim (metres)
@@ -119,6 +120,16 @@ def nearest(a, b, chunk=2048):
     for s in range(0, len(a), chunk):
         q = a[s:s + chunk]
         out[s:s + chunk] = np.sqrt(np.maximum(((q * q).sum(1)[:, None] + b2[None] - 2 * q @ b.T).min(1), 0))
+    return out
+
+
+def span(p, far, seen, chunk=1024):
+    """How far a lamp's rim is from its middle right where each point is: the `far` of the highest spot that a steady climb leads to.
+    (Along a strip it's level. If one end stands higher out of the armour, the rest is no cooler for it.)"""
+    q, f = p[seen], far[seen]; q2 = (q * q).sum(1); out = far.copy()
+    for s in range(0, len(p), chunk):
+        a, own = p[s:s + chunk], far[s:s + chunk, None]; d2 = (a * a).sum(1)[:, None] + q2[None] - 2 * a @ q.T
+        out[s:s + chunk] = np.where(f[None] - own >= 0.6 * np.sqrt(np.maximum(d2, 0)), f[None], own).max(1)
     return out
 
 
@@ -325,9 +336,10 @@ def light(path, out, pictures=None):
                 if crystal: rim = bends if len(bends) else rim if len(rim) else s[:1]
                 far = nearest(s, rim); top = max(np.percentile(far[seen], 98), 1e-5)
                 # (Not a small ball or a spike: every speck of a face would be a lamp of its own. It's as hot all over.)
-                def heat(far, top=top, even=crystal and top < 0.0006): return np.full(len(far), 0.3) if even else lamp_light(np.clip(far / top, 0, 1))
-                shine[id(part), group[0]] = lambda at, rim=rim, heat=heat: heat(nearest(at, rim))
-                lamps.append((s[seen], sn[seen], sa[seen] * (0.08 + 0.9 * heat(far[seen]))))
+                here = np.full(len(s), top) if crystal else np.clip(span(s, far, seen), 0.3 * top, top)
+                def heat(far, here, even=crystal and top < 0.0006): return np.full(len(far), 0.3) if even else lamp_light(np.clip(far / here, 0, 1))
+                shine[id(part), group[0]] = lambda at, rim=rim, heat=heat, s=s, here=here: heat(nearest(at, rim), blend(at, s, here))
+                lamps.append((s[seen], sn[seen], sa[seen] * (0.08 + 0.9 * heat(far[seen], here[seen]))))
             else:
                 shine[id(part), group[0]] = lambda at, s=s, free=free: panel_light(blend(at, s, free))
             shown = set(group[np.unique(on[free > 0.02])])
@@ -338,8 +350,6 @@ def light(path, out, pictures=None):
     uvs = {id(p): p.uv() for p in parts}; paper, fine = {}, 0
     for sort, size in ATLAS.items():
         mine = [p for p in pieces if p[0].kind[p[4]] == sort]
-        for part, faces in dark:
-            if part.kind[faces[0]] == sort: uvs[id(part)][faces] = (2 / size, 1 - 2 / size)
         if not mine and not any(part.kind[faces[0]] == sort for part, faces in dark): continue
         # As many pixels as fit, and the small ones more than their share.
         flat = []
@@ -347,12 +357,18 @@ def light(path, out, pictures=None):
             q = part.tri[faces].reshape(-1, 3); xy = np.stack([q @ u, q @ v], 1); flat.append((xy - xy.min(0)).reshape(-1, 3, 2))
         keen = [(0.004 / max(f.max(), 1e-6)) ** 0.45 for f in flat]
         def room(scale): return [tuple(int(math.ceil(x)) + 1 + 2 * GAP for x in f.reshape(-1, 2).max(0) * scale * k) for f, k in zip(flat, keen)]
-        lo, hi = 10.0, 3e5
-        for _ in range(40):
-            mid = math.sqrt(lo * hi)
-            if pack(room(mid), size): lo = mid
-            else: hi = mid
+        def fit(size):
+            lo, hi = 10.0, 3e5
+            for _ in range(40):
+                mid = math.sqrt(lo * hi)
+                if pack(room(mid), size): lo = mid
+                else: hi = mid
+            return lo
+        lo = fit(size)
+        if sort == 2 and lo * 0.004 < FINE: size *= 2; lo = fit(size)
         spots = pack(room(lo), size)
+        for part, faces in dark:
+            if part.kind[faces[0]] == sort: uvs[id(part)][faces] = (2 / size, 1 - 2 / size)
         value, known = np.zeros((size, size)), np.zeros((size, size), bool)
         for (part, faces, _, _, lamp), xy, k, spot in zip(mine, flat, keen, spots or []):
             pix = xy * lo * k + np.array(spot) + GAP + 0.5

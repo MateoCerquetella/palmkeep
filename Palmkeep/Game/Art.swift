@@ -159,13 +159,21 @@ enum Art {
         return UIColor(red: r * r, green: g * g, blue: b * b, alpha: a)
     }
 
+    /// In a dark colour a lamp is out: no heat in it, no light on the armour round it.
+    private static func isLit(_ paint: UIColor) -> Bool {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return max(r, g, b) > 0.2
+    }
+
     /// A lamp in that colour: white-hot in the middle with its picture, or the same all over without one.
     static func lamp(_ color: UIColor, _ picture: TextureResource?) -> any RealityKit.Material {
         guard let picture else { return Models.glow(Self.paint(color)) }
         var made = PhysicallyBasedMaterial()
         made.roughness = 0.4
         made.metallic = 0.0
-        light(&made, Self.paint(color), .init(picture))
+        let paint = Self.paint(color)
+        light(&made, paint, isLit(paint) ? .init(picture) : nil)
         return made
     }
 
@@ -187,11 +195,7 @@ enum Art {
     @discardableResult
     private static func recolor(_ entity: Entity, to color: UIColor, panels: UIColor) -> Int {
         var count = 0
-        let paint = Self.paint(color), trim = Self.paint(panels)
-        var bright: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        paint.getRed(&bright, green: &g, blue: &b, alpha: &a)
-        // In a dark colour the lamps are out: no heat in them, no light on the armour.
-        let isLit = max(bright, g, b) > 0.2
+        let paint = Self.paint(color), trim = Self.paint(panels), isLit = Self.isLit(paint)
         if var model = entity.components[ModelComponent.self] {
             let halo = entity.components[Halo.self], glow = isLit ? halo?.picture(in: paint) : nil
             model.materials = model.materials.map { material in

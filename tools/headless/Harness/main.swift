@@ -2250,6 +2250,10 @@ func artChecks() {
         Art.tint(robot, to: Palette.deck)
         check(coats(robot)!.allSatisfy { $0.emissiveColor.texture == nil }, "and when its lamps go out nothing in it shines")
     }
+    let picture = (Art.instance("Mech", team: .player).flatMap(coats)?[1])?.emissiveColor.texture?.resource
+    let lamps = [Palette.cyan, Palette.steel].map { Art.lamp($0, picture) as? PhysicallyBasedMaterial }
+    check(picture != nil && lamps[0]?.emissiveColor.texture?.resource === picture && lamps[1] != nil && lamps[1]?.emissiveColor.texture == nil,
+          "a glove's lamp has its hot middle while it's lit, and none once it's out")
     let lamplit: Set<String> = ["Architect", "BoardRim", "BombPack", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
         "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
         "ShipPlayer", "Shockbot", "Sling", "SlingPouch", "Trooper", "Turret"]

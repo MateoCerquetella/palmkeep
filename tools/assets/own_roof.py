@@ -238,16 +238,26 @@ def mirror(out, wide=1200):
     x = ((np.arange(w) + 0.5) / metre - 1.01)[None]
     band = img[int((UP - 0.25) * metre):int((UP + 0.11) * metre)]
     lit = (band * rc.eased(band @ np.array([0.2126, 0.7152, 0.0722], np.float32), 0.10, 0.34)[..., None]).mean(0)
-    n = np.arange(-9, 10)
-    soft = np.exp(-0.5 * (n / (0.0041 * metre)) ** 2)
-    lit = np.stack([np.convolve(np.pad(lit[:, c], 9, mode="edge"), soft / soft.sum(), "valid") for c in range(3)], 1)
+
+    def smeared(a, far):
+        n = np.arange(-math.ceil(3 * far), math.ceil(3 * far) + 1)
+        soft = np.exp(-0.5 * (n / far) ** 2)
+        return np.stack([np.convolve(np.pad(a[:, c], len(n) // 2, mode="edge"), soft / soft.sum(), "valid") for c in range(3)], 1)
+    # A soft column for each thing that's lit, and dark water between them: a thread for every window is a cloth. The giant's heart
+    # doesn't drown the rest.
+    lit = np.maximum(smeared(lit, 0.0075 * metre) - 0.55 * smeared(lit, 0.045 * metre), 0)
+    strong = lit @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    strong /= np.percentile(strong, 95)
+    lit = (lit / lit.max(1, keepdims=True).clip(1e-6)) ** 1.8 * (strong / (1 + 0.55 * strong))[:, None]
     q = metre / 974                                                     # (the numbers below were tuned at that size)
-    sway = (6 * bumps((h, w), 280 * q, 37 * q, 3) + 3 * bumps((h, w), 80 * q, 13 * q, 4)) * 1.6 * q * np.clip(up, 0, 1)
+    # Ripples shake a column's edges, and break it up the more the nearer it comes to you. Each by itself: bands right across are a weave.
+    far = rc.eased(up, 0.05, 0.60)
+    sway = (5.5 * bumps((h, w), 300 * q, 30 * q, 3) + 3.2 * bumps((h, w), 90 * q, 7 * q, 4)) * q * (0.35 + 1.5 * far)
     streak = lit[np.clip(np.arange(w)[None] + sway, 0, w - 1).astype(int)]
-    broken = np.clip(0.74 + 0.24 * bumps((h, w), 60 * q, 6 * q, 5) + 0.20 * bumps((h, w), 140 * q, 16 * q, 6), 0.05, 1.8)
+    broken = np.clip(0.80 + (0.10 + 0.42 * far) * bumps((h, w), 24 * q, 5 * q, 5) + (0.06 + 0.22 * far) * bumps((h, w), 40 * q, 17 * q, 6), 0.05, 1.8)
     # Brightest just over the skyline, gone before the wall ends, and none across the moon, nor where the next wall has none.
-    near = rc.eased(up, -0.02, 0.06) * np.exp(-np.maximum(up - 0.06, 0) / 0.60) * rc.eased(-up, -0.90, -0.55)
-    img += streak * (6.5 * broken * near * rc.eased(x, -0.64, -0.34) * rc.eased(-x, -0.98, -0.80))[..., None]
+    near = rc.eased(up, -0.02, 0.06) * np.exp(-np.maximum(up - 0.06, 0) / 0.42) * rc.eased(-up, -0.90, -0.55)
+    img += streak * (0.52 * broken * near * rc.eased(x, -0.64, -0.34) * rc.eased(-x, -0.98, -0.80))[..., None]
     # The moon's own path across the water: gold, all in glints.
     glints = np.clip(0.30 + 0.62 * bumps((h, w), 44 * q, 5 * q, 7) + 0.42 * bumps((h, w), 120 * q, 14 * q, 8), 0, 2.2)
     path = rc.eased(-np.abs(x + 0.672 + 0.02 * bumps((h, w), w, 60 * q, 9)), -0.25, -0.05) * rc.eased(up, 0.34, 0.54) * rc.eased(-up, -0.90, -0.50)
