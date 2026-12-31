@@ -33,7 +33,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Sniper | Mission 5, or Room Lab, with furniture near | It stands on your furniture, never in the air or across the room |
 | Bombs | Mission 5 on | A bomb on the carrier's back. Its lamp flashes faster near your towers, and close by you hear it beep. Shot down it's a dud, flicked it goes off where it lands |
 | Climbing back | Flick robots off the table from mission 5 on | They break on your real floor. A few hook the table's edge and climb back |
-| Bosses | Room Lab, the Boss button three times | The Foreman grabs a robot and throws it at a tower, the Architect builds a turret, the Overlord stomps; a flick in time stops each |
+| Bosses | Room Lab, the Boss button three times | The Foreman grabs a robot and throws it at a tower, the Architect builds a turret, the Overlord stomps. A red label over its head says so, and a flick in time stops it |
 | Recentring | Hold down the Digital Crown in a fight | Windows come round to you, the board stays on your table |
 | Room light | Settings > While you fight | Your room dims, and comes back after |
 | Fight in the city | Clear your table, pick Neon City on a mission's brief (from mission 2 on), press Fight | Your room goes dark, then you're on the rooftop with the board exactly where it was, on a steel stand. Your room is back the moment you pick it on the pause panel. You still see your hands. Win, and their giant on the skyline blows up and goes dark. Levels brings you back to the menu |

@@ -62,6 +62,11 @@ func labelChecks() {
     let once = g.popup("NO ROOM HERE", at: SIMD3(0, 0.05, 0.1)), again = g.popup("NO ROOM HERE", at: SIMD3(0.01, 0.05, 0.1))
     check(standing(g).map(\.id) == [again] && once != again, "said twice in one place, it's one label")
     w.idle(2)
+    // Your eyes right over a label: it still has somewhere to be.
+    g.popup("STOMP!", at: g.effects.eye - SIMD3(0, 0.3, 0))
+    let over = g.popup("STRIKE!", at: g.effects.eye - SIMD3(0, 0.32, 0))
+    check(g.popupAnchors[over].map { ($0.entity.position.x + $0.entity.position.y).isFinite } == true, "even one you look straight down at")
+    w.idle(2)
     g.nextSupply = 0
     w.step()
     g.nextSupply = 9999

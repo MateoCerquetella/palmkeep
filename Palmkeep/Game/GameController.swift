@@ -579,7 +579,9 @@ final class GameController {
     /// How far up a callout at `p` has to go so it covers none that's already there, as you see them.
     private func lift(_ label: Popup, at p: SIMD3<Float>) -> Float {
         let eye = effects.eye, far = simd_distance(eye, p), back = (eye - p) / max(far, 0.001)
-        let across = simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), back)), up = simd_cross(back, across)
+        let side = simd_cross(SIMD3<Float>(0, 1, 0), back), slant = simd_length(side)
+        guard slant > 0.05 else { return 0 }    // seen from right above
+        let across = side / slant, up = simd_cross(back, across)
         // The others as they stand on this one's own plane, the lowest first.
         let others = popups.compactMap { other -> (at: SIMD2<Float>, half: SIMD2<Float>)? in
             guard other.style == .callout, !other.leaving, let q = popupAnchors[other.id]?.entity.position else { return nil }
@@ -592,7 +594,7 @@ final class GameController {
             // New ones rise faster, so one that starts under another needs a little more room.
             if abs(other.at.x) < room.x, over < room.y + 0.012, over > -room.y { high = other.at.y + room.y + 0.003 }
         }
-        return high / max(up.y, 0.3)
+        return high / max(slant, 0.3)
     }
 
     func removePopup(_ id: Int) {
