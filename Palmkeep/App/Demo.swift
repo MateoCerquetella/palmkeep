@@ -329,7 +329,7 @@ enum Demo {
         game.energy = 10
         try? await Task.sleep(for: .seconds(0.8))
         if let i = (0..<4).first(where: { game.hand[$0]?.role == .unit }), let board = game.board {
-            let home = GameController.cardHome(i), over = SIMD3<Float>(Layout.lanes[2], 0.09, 0.17)
+            let home = GameController.cardHome(i), over = SIMD3<Float>(Layout.lanes[2] - 0.075, 0.09, 0.09)
             for k in 1...20 {
                 game.dragCard(i, to: board.convert(position: lerp(home, over, Float(k) / 20), to: game.root))
                 try? await Task.sleep(for: .seconds(0.04))

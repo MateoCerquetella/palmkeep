@@ -32,6 +32,7 @@ K = 0.02
 SIZE = (640, 896)
 CYAN, RED = (0.02, 0.62, 0.95), (0.95, 0.03, 0.05)
 NIGHT = (0.010, 0.008, 0.028)
+GUNMETAL = (0.205, 0.190, 0.215)    # what's white on yours is this on theirs, as in the game (Art.enemyArmour)
 FINE_BEVEL = 0.14   # mm, on the edges the game's models leave sharp to save triangles
 
 # What each paint is made of, close up: metal, roughness, clear coat, and how much brighter it is than in the bake.
@@ -360,13 +361,26 @@ def grown(rgb, k):
     return tuple(c * k for c in rgb)
 
 
-def body(size=1.0, dim=1.0, wet=0.0, grain=1.0, wear=1.0):
+def taken(s, level):
+    """How much of a hacked robot is over to the other side here: all of it above that height, one ragged block at a time."""
+    cell = s.add("VectorMath", {0: s.add("NewGeometry", out="Position"), 1: (0.05, 0.05, 0.05)}, operation="SNAP")
+    stray = s.math("MULTIPLY", s.math("SUBTRACT", s.add("TexWhiteNoise", {"Vector": cell}, out="Value"), 0.5), 0.30)
+    return s.span(s.math("ADD", s.add("SeparateXYZ", {0: cell}, out=2), stray), level - 0.01, level + 0.01)
+
+
+def body(size=1.0, dim=1.0, wet=0.0, grain=1.0, wear=1.0, armour=None, hacked=None):
     """Painted armour, bare metal, black glass: whatever the face says it is. Worn bright along its edges, dirt in its corners.
-    grain: how much finer its marks are (what's huge has small ones); wear: how much of its edges is bare."""
+    grain: how much finer its marks are (what's huge has small ones); wear: how much of its edges is bare; armour: a metal it's
+    all plated in, but for what has been hacked."""
     def build(s):
         at = s.add("VectorMath", {0: s.add("TexCoord", out="Object"), 3: 0.001}, operation="SCALE")   # model space, metres: the bake's own
         paint = s.add("Attribute", attribute_name="tint")
         stuff = s.add("SeparateXYZ", {0: s.add("Attribute", attribute_name="stuff", out="Vector")}, out=0).node.outputs
+        metal = stuff[0]
+        if armour:
+            theirs = s.math("SUBTRACT", 1.0, taken(s, hacked[0])) if hacked else 1.0
+            paint = s.mix(theirs, paint, s.mix(1.0, paint, armour, "MULTIPLY"))
+            metal = s.math("MAXIMUM", metal, s.math("MULTIPLY", theirs, 0.55))
         chip = s.add("Attribute", attribute_name="chip", out="Fac")
         near = s.add("AmbientOcclusion", {"Distance": 5.0 * K * size}, out="AO", samples=4)
         mottle, fine = s.noise(at, 110 * grain, 4), s.noise(at, 700 * grain, 4)
@@ -383,20 +397,18 @@ def body(size=1.0, dim=1.0, wet=0.0, grain=1.0, wear=1.0):
         if wet:
             rough = s.math("MULTIPLY", rough, 1 - 0.6 * wet)
         shiny = s.math("ADD", stuff[2], wet, clamp=True)
-        return AIR.over(s, s.add("BsdfPrincipled", {"Base Color": col, "Metallic": s.math("MAXIMUM", stuff[0], s.math("MULTIPLY", worn, 0.8)), "Roughness": rough,
+        return AIR.over(s, s.add("BsdfPrincipled", {"Base Color": col, "Metallic": s.math("MAXIMUM", metal, s.math("MULTIPLY", worn, 0.8)), "Roughness": rough,
                                                      "Coat Weight": shiny, "Coat Roughness": 0.09}))
     return material("Body", build)
 
 
 def glowing(name, base, glow, strength, rough=0.3, hacked=None):
-    """Lit paint. hacked: (height, colour): above that height it has gone over to the other side, one ragged block at a time."""
+    """Lit paint. hacked: (height, colour): what's above that height has gone over to the other side (taken)."""
     def build(s):
         paint, light = (*base, 1), (*glow, 1)
         if hacked:
             level, other = hacked
-            cell = s.add("VectorMath", {0: s.add("NewGeometry", out="Position"), 1: (0.05, 0.05, 0.05)}, operation="SNAP")
-            stray = s.math("MULTIPLY", s.math("SUBTRACT", s.add("TexWhiteNoise", {"Vector": cell}, out="Value"), 0.5), 0.30)
-            over = s.span(s.math("ADD", s.add("SeparateXYZ", {0: cell}, out=2), stray), level - 0.01, level + 0.01)
+            over = taken(s, level)
             paint, light = s.mix(over, base, grown(other, 0.62)), s.mix(over, glow, other)
         return AIR.over(s, s.add("BsdfPrincipled", {"Base Color": paint, "Roughness": rough, "Coat Weight": 0.5, "Coat Roughness": 0.08,
                                                      "Emission Color": light, "Emission Strength": strength}))
@@ -407,9 +419,9 @@ def emitter(name, rgb, strength):
     return material(name, lambda s: AIR.over(s, s.add("Emission", {"Color": (*rgb, 1), "Strength": strength})))
 
 
-def wardrobe(side=CYAN, size=1.0, dim=1.0, glow=1.0, wet=0.0, neon=1.0, hacked=None, grain=1.0, wear=1.0):
+def wardrobe(side=CYAN, size=1.0, dim=1.0, glow=1.0, wet=0.0, neon=1.0, hacked=None, grain=1.0, wear=1.0, armour=None):
     """A model's materials, in slot_of's order."""
-    return [body(size, dim, wet, grain, wear), glowing("Accent", grown(side, 0.62), side, 0.55 * glow, hacked=hacked),
+    return [body(size, dim, wet, grain, wear, armour, hacked), glowing("Accent", grown(side, 0.62), side, 0.55 * glow, hacked=hacked),
             glowing("Light", (0.01, 0.01, 0.01), tuple(min(1.0, c * 1.05 + 0.04) for c in side), 7.0 * glow, hacked=hacked),
             glowing("Gold", (0.6, 0.3, 0.05), (1.0, 0.55, 0.10), 3.0 * glow)] \
         + [emitter("Neon" + n, rgb, 2.6 * neon) for n, rgb in zip(NEON, ((0.08, 0.62, 0.90), (0.90, 0.09, 0.58), (1.0, 0.60, 0.24)))]
@@ -465,6 +477,8 @@ class Actor:
             self.pose.solve()
             if push:
                 push(self.pose, self)
+        if dress.get("side") == RED and name not in ("EnemyTower", "ShipEnemy"):     # (Those are black as they come.)
+            dress.setdefault("armour", GUNMETAL)
         dress = look or wardrobe(size=size, **dress)
         self.objects = {}
         for title, me in parts.items():
@@ -1346,7 +1360,7 @@ def orbital():
     for name, at, yaw, pitch, roll, size, t in (("Gunbot", (-1.12, 0.2, 1.95), 40, -48, 38, 1.42, 0.2), ("Scrapper", (1.62, 0.6, 1.62), -60, 36, -52, 1.42, 0.6),
                                                 ("Crusher", (1.24, 2.4, 3.20), 200, 30, 42, 1.52, 0.3), ("Scrapper", (-0.72, 2.6, 3.30), 150, 70, 20, 1.34, 0.1),
                                                 ("Gunbot", (-1.95, 3.2, 0.95), -120, -20, -64, 1.10, 0.7)):
-        Actor(name, at, yaw=yaw, pitch=pitch, roll=roll, size=size, clip="fly", t=t, pivot=(0, 0, 24), side=RED, dim=0.55, glow=0.8, cuts=3)
+        Actor(name, at, yaw=yaw, pitch=pitch, roll=roll, size=size, clip="fly", t=t, pivot=(0, 0, 24), side=RED, glow=0.8, cuts=3)
     chips(hit + Vector((0, 0, 0.1)), (0, -0.25, 1), 78, 120, 3.2, (0.03, 0.20), seed=7, paint="dark")
     sparks(hit + Vector((0, 0, 0.15)), (0, -0.2, 1), 82, 260, 5.4, seed=8, age=(0.08, 0.75), trail=0.05, width=0.010, look=hot(ICE, 40.0, "Blue"))
     for i, (x, y, sx, sz) in enumerate(((-1.35, 0.2, 1.25, 0.55), (1.45, 0.1, 1.35, 0.60), (0.05, -0.9, 1.3, 0.38), (-2.7, 0.6, 1.2, 0.42), (2.9, 0.5, 1.2, 0.45))):
@@ -1627,7 +1641,7 @@ def emp():
     set_air(stops=((0.0, (0.004, 0.004, 0.014)), (0.24, (0.022, 0.016, 0.070)), (0.62, (0.016, 0.012, 0.062)), (1.0, (0.006, 0.005, 0.028))),
             glows=((0.50, 0.44, 0.40, 0.26, (0.06, 0.20, 0.62), 0.5), (0.50, 0.24, 0.7, 0.08, (0.05, 0.22, 0.60), 0.4)), density=0.06, start=7.0, seed=12.0)
     eye, centre, r = Vector((0.0, -5.6, 1.15)), Vector((0.0, 0.5, 0.0)), 2.12
-    dead = dict(side=RED, dim=0.42, glow=0.10)
+    dead = dict(side=RED, glow=0.10)
 
     def gun_stuck(p, a):
         nudge(p, "Head", pitch=14, roll=16)
@@ -1761,9 +1775,10 @@ def portrait(name):
     middle, half, clip, t, push, down = FACES[name]
     Actor(name, yaw=-33, pitch=down, size=0.5 / (half * K), clip=clip, t=t, push=push, pivot=middle, side=RED, glow=1.15)
     Lens((0, -2.0, 0.16), (0, 0, 0.0), 72, wide=1.0)
-    lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.3, 62, (0.72, 0.84, 1.0))
+    bright = 0.5 if name == "ShipEnemy" else 1.0       # (Bare steel: it takes less to show it than gunmetal does.)
+    lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.7, 120 * bright, (0.80, 0.88, 1.0))
     lamp((1.35, 1.15, 0.65), (0, 0, 0), 0.22, 330, (1.0, 0.055, 0.035), tall=1.7)
-    lamp((-1.5, 1.1, 0.9), (0, 0, 0), 0.25, 34, (0.45, 0.32, 1.0), tall=1.4)
+    lamp((-1.5, 1.1, 0.9), (0, 0, 0), 0.30, 110 * bright, (0.62, 0.70, 1.0), tall=1.6)
     if name == "Foreman":
         # His moustache is a mirror, and it droops: a bright floor for it to look at.
         lamp((0.75, -1.7, -0.45), (0, 0, 0), 1.9, 26, (0.80, 0.86, 1.0))

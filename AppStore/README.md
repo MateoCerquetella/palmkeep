@@ -67,13 +67,13 @@ App Store Connect asks which accessibility features the app supports. Answering 
 - **Reduced Motion:** yes. With Reduce Motion on in the headset's settings the title picture replaces the opening film, the board doesn't shake, portals don't swirl, the robot in the deck doesn't turn round, and nothing drifts or drives past behind the menus.
 - **Dark Interface:** yes, the game is always dark.
 - **Sufficient Contrast:** yes. Apple asks for 4.5 to 1; the dimmest text measures 7.7 to 1.
-- **VoiceOver, Voice Control, Larger Text, Differentiate Without Color Alone:** no. The menus are labelled for VoiceOver, but a fight can't be played without seeing it, and the two sides' robots differ mostly by colour.
+- **VoiceOver, Voice Control, Larger Text, Differentiate Without Color Alone:** no. The menus are labelled for VoiceOver, but a fight can't be played without seeing it, and the two sides differ mostly by colour (yours are white and blue, theirs dark and red).
 - **Captions, Audio Descriptions:** nothing in the game is spoken.
 
 ## App Review notes (paste into "Notes")
 
 > Palmkeep is a mixed-reality game. Please run it in a room with a table.
-> 1. Tap FIGHT on the first mission and allow Hand Tracking and World Sensing.
+> 1. Tap PLAY on the first mission and allow Hand Tracking and World Sensing.
 > 2. Look at the table: the board lands on it by itself. With no table it appears in front of you after a moment. Drag a corner to resize it.
 > 3. Tap FIGHT. The first mission shows what to do: drag a card from the tray onto your half, flick the two robots that walk in (middle finger on the thumb, snap it out), then pull back the slingshot on your core with thumb and index finger and let go.
 > 4. To see the rest quickly, open Modes › Room Lab. Its buttons bring in crawlers, a wall breach, a sniper, a drop pod and a boss.
