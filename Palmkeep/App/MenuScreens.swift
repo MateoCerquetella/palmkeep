@@ -325,15 +325,15 @@ private struct Tip: Identifiable {
         (.drag, "Play a card", "Pinch one off the tray and drop it on your half of the board."),
         (.flick, "Flick", "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy. One into two others is a strike."),
         (.sling, "Slingshot", "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
+        (.shake, "Shake off crawlers", "They jump on your hand and jam it, and your robots can't hit them. Shake it hard, or slap them with the other hand."),
     ]
 
     /// And what else there is to know.
     static let howToPlay = [
-        Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick a moment before you snap, or pull the slingshot all the way: it goes through shields."),
-        Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it, and your robots can't hit them. Shake them off, or slap them with the other hand."),
-        Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. The big ones only stagger, unless they're at the edge of a hole."),
+        Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick before you snap, or pull the slingshot all the way: it goes through shields."),
+        Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. Big ones only stagger, unless a hole is close."),
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
-        Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your own furniture and walls. The slingshot reaches them."),
+        Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your furniture and walls. The slingshot reaches them."),
         Tip(symbol: "star.fill", title: "Win", text: "Every tower you take down is a star. Their core is all three."),
     ]
 
@@ -357,7 +357,7 @@ private struct PageTitle: View {
     }
 }
 
-/// The three moves down the left, each being made; the rest in short notes beside them.
+/// The four moves, each being made; the rest in short notes under them.
 private struct HowToPlay: View {
     var back: () -> Void
     private let row: CGFloat = 178, gap: CGFloat = 14
@@ -365,13 +365,11 @@ private struct HowToPlay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageTitle(title: "HOW TO PLAY", back: back)
-            HStack(spacing: gap) {
-                VStack(spacing: gap) { ForEach(Tip.moves, id: \.lesson) { move($0.lesson, $0.title, $0.text) } }.frame(width: 572)
-                VStack(spacing: gap) {
-                    ForEach(0..<3, id: \.self) { k in
-                        HStack(spacing: gap) { ForEach(Tip.howToPlay.dropFirst(k * 2).prefix(2)) { note($0) } }
-                    }
+            VStack(spacing: gap) {
+                ForEach(0..<2, id: \.self) { k in
+                    HStack(spacing: gap) { ForEach(Tip.moves[(k * 2)..<(k * 2 + 2)], id: \.lesson) { move($0.lesson, $0.title, $0.text) } }
                 }
+                HStack(spacing: gap) { ForEach(Tip.howToPlay) { note($0) } }
             }
         }
     }
@@ -386,6 +384,7 @@ private struct HowToPlay: View {
             Spacer(minLength: 0)
         }
         .padding(8)
+        .frame(maxWidth: .infinity)
         .frame(height: row)
         .menuPanel()
         .accessibilityElement(children: .combine)

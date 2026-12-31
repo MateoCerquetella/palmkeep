@@ -253,7 +253,7 @@ extension GameController {
             beginTutorial()
         } else if !Prefs.bool(Prefs.usedSling, default: false) {
             // Until you've shot one: what's on top of your core.
-            popup("SLINGSHOT", at: Self.lessonSpot, style: .hint, tone: .gold, detail: Self.slingHint, life: 9, lesson: .sling)
+            remind(.sling, "SLINGSHOT", Self.slingHint, life: 9)
         }
     }
 

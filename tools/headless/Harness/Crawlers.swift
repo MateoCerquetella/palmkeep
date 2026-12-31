@@ -156,6 +156,7 @@ func crawlerChecks() {
 
     // After a hand.
     w.quiet()
+    UserDefaults.standard.removeObject(forKey: Prefs.freedHand)
     let rest = w.open(SIMD3(0.02, 0.035, 0.05))
     let hunter = w.crawlers(1, by: SIMD3(-0.16, 0, -0.06))[0]
     var phases: [Crawler.Phase] = []
@@ -168,6 +169,14 @@ func crawlerChecks() {
     check(phases == [.loose, .crouch(1), .leap(1), .on(1)] && chase > 0.6 && chase < 3,
           "it runs at your hand, crouches, leaps and has it (\(phases), \(chase) s)")
     check(w.says("HAND JAMMED") && !g.isJammed(0) && !hunter.isTargetable, "and the game says so")
+    func film() -> Bool { g.popups.contains { $0.style == .hint && $0.lesson == .shake } }
+    check(film(), "the first time, with a film of how to get it off")
+    for k in 0..<Int(1.5 / dt) where g.isJammed(1) { w.step(right: rest.moved(SIMD3(0.05 * sin(Float(k) * dt * 8 * .pi), 0, 0))) }
+    check(!g.isJammed(1) && !film(), "it's off, and so is the film")
+    w.quiet()
+    _ = w.crawlers(1, by: SIMD3(-0.05, 0, 0))
+    w.keep(right: rest, for: 6) { g.isJammed(1) }
+    check(g.isJammed(1) && !film(), "from then on you know")
 
     // Two packs at once after one hand (Room Lab's button does that): there's room for three.
     w.quiet()

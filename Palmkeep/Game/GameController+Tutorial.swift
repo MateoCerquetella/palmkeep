@@ -2,10 +2,10 @@ import Foundation
 import RealityKit
 import simd
 
-/// The three moves the first mission teaches, each a short film of your own glove making it: shot in Blender
-/// (tools/assets/render_lessons.py), its pictures laid out on one sheet to be read like a page.
+/// The three moves the first mission teaches, and how to get a crawler off your hand: each a short film of your own glove doing it,
+/// shot in Blender (tools/assets/render_lessons.py), its pictures laid out on one sheet to be read like a page.
 enum Lesson: String, CaseIterable {
-    case drag, flick, sling
+    case drag, flick, sling, shake
 
     static let frames = 36, across = 6, perSecond = 15.0
     static var seconds: Float { Float(frames) / Float(perSecond) }
@@ -16,6 +16,7 @@ enum Lesson: String, CaseIterable {
         case .drag: return 16
         case .flick: return 16
         case .sling: return 17
+        case .shake: return 10
         }
     }
 
@@ -52,6 +53,12 @@ extension GameController {
         board?.addChild(prop)
         tutorialClock = 0
         popup(title, at: Self.lessonSpot, style: .hint, tone: .gold, detail: detail, lesson: lesson)
+    }
+
+    /// A film on its own in a later fight, for something you haven't done yet.
+    func remind(_ lesson: Lesson, _ title: String, _ detail: String, life: Float) {
+        for p in popups where p.style == .hint { removePopup(p.id) }
+        popup(title, at: Self.lessonSpot, style: .hint, tone: .gold, detail: detail, life: life, lesson: lesson)
     }
 
     func tickTutorial(dt: Float) {

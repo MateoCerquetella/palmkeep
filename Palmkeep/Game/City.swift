@@ -289,7 +289,8 @@ final class City {
                 await read("albedo", "roof_albedo.jpg", .color)
                 await read("normal", "roof_normal.jpg", .normal)
                 await read("rough", "roof_rough.jpg", .raw)
-                await read("water", "roof_water.png", .raw)
+                for name in ["water", "damp", "ripple"] { await read(name, "roof_\(name).png", .raw) }
+                await read("city-wet", "city-wet.jpg", .color)
                 await read("beaten", "city-beaten.jpg", .color)
                 await read("beaten-mask", "city-beaten-mask.png", .raw)
                 @MainActor func sky(_ file: String) async -> EnvironmentResource? {
@@ -459,12 +460,20 @@ final class City {
     /// Your rooftop: a steel landing deck with last night's rain on it, what stands at the back of it, and three of your robots.
     private func buildRoof() {
         if let deck = Art.instance("CityRoof", shadows: false) {
+            roof.addChild(deck)
             if let sheet = deck.findEntity(named: "RoofWater") {
                 if let water = Self.pictures["water"] { flood(sheet, water) } else { sheet.removeFromParent() }
             }
+            if let sheet = deck.findEntity(named: "RoofDamp") {
+                if let damp = Self.pictures["damp"] {
+                    let paint = Self.film(.black, 0.55, damp)
+                    Self.each(sheet) { $0.materials = [paint] }
+                } else {
+                    sheet.removeFromParent()
+                }
+            }
             Self.each(deck) { model in model.materials = model.materials.map(Self.steel) }
             shine(deck)
-            roof.addChild(deck)
         } else {
             Models.add(roof, Models.box(1, 1, 1), Models.metal(Palette.deck, roughness: 0.4, metallic: 0.8), at: SIMD3<Float>(0, -0.15, 0), scale: SIMD3<Float>(18, 0.3, 8))
         }
@@ -504,24 +513,35 @@ final class City {
         }
     }
 
-    /// Makes the sheet of water mirror the city: it's a hole in the deck, cut to the outline of the puddles, with the city upside down
-    /// under it. Over that lies the water, `water` thick: at its shore nothing shows through. (A metal that mirrors would show your
-    /// own room out here: the city has no light it could give it.)
-    private func flood(_ sheet: Entity, _ water: TextureResource) {
+    /// A colour as thick as a picture says.
+    private static func film(_ color: UIColor, _ most: Float, _ picture: TextureResource) -> UnlitMaterial {
         var paint = UnlitMaterial(applyPostProcessToneMap: false)
-        paint.color = .init(tint: UIColor(red: 0.09, green: 0.085, blue: 0.11, alpha: 1))
-        paint.blending = .transparent(opacity: .init(scale: 1, texture: .init(water)))
+        paint.color = .init(tint: color)
+        paint.blending = .transparent(opacity: .init(scale: most, texture: .init(picture)))
+        return paint
+    }
+
+    /// Makes the sheet of water mirror the city: it's a hole in the deck, cut to the outline of the puddles, with the city upside down
+    /// under it. (A metal that mirrors would show your own room out here: the city has no light it could give it.)
+    private func flood(_ sheet: Entity, _ water: TextureResource) {
+        // The water itself, `water` thick: at its shore nothing shows through. It hangs in there with the city, a hair under the hole. Out
+        // here the headset couldn't tell the two apart from where you stand, and one would come through the other in stripes.
         let film = sheet.clone(recursive: true)
         film.name = "RoofFilm"
-        film.position.y += 0.001
+        let paint = Self.film(UIColor(red: 0.09, green: 0.085, blue: 0.11, alpha: 1), 1, water)
         Self.each(film) { $0.materials = $0.materials.map { _ in paint } }
         sheet.parent?.addChild(film)
+        upside.addChild(film, preservingWorldTransform: true)
+        film.setPosition(film.position(relativeTo: root) - SIMD3<Float>(0, 0.001, 0), relativeTo: root)
 
         upside.components.set(WorldComponent())
         let turned = Entity()
         turned.scale = SIMD3<Float>(1, -1, 1)
         upside.addChild(turned)
-        for side in Self.sides where side.picture != "city-down" { Self.hang(side, on: turned) }
+        for side in Self.sides where side.picture != "city-down" {
+            // Straight ahead you'd see nothing in them but the sky over the towers. There the lights are drawn out toward you, as on any wet road.
+            Self.hang(side.picture == "city-front" && Self.pictures["city-wet"] != nil ? ("city-wet", side.corners) : side, on: turned)
+        }
         if let towers = Art.instance("CityNear", shadows: false) {
             Art.unlit(towers, asRendered: true)
             towers.position.y = Self.eye
@@ -545,21 +565,26 @@ final class City {
         }
         open(sheet)
 
-        for k in 0..<7 {
-            let ring = Models.add(roof, Self.ripple, Models.glow(Self.pale, opacity: 0.4), at: .zero)
+        guard let rings = Self.pictures["ripple"] else { return }
+        Self.rippleLooks = (0...5).map { Self.film(UIColor(red: 0.8, green: 0.76, blue: 1, alpha: 1), 0.09 * Float($0), rings) }
+        for k in 0..<5 {
+            let ring = Models.add(roof, Self.ripple, Self.rippleLooks[5], at: .zero)
             ring.name = "ripple"
             ring.isEnabled = false
             ripples.append((ring, -0.2 * Float(k), 0))
         }
     }
 
-    private static let ripple = Models.annulus(inner: 0.9, outer: 1, segments: 40, name: "ripple")
-    private static let pale = UIColor(red: 0.8, green: 0.76, blue: 1, alpha: 1)
+    /// A drop's rings, a metre from their middle, and the look of them as they fade.
+    private static let ripple = sheet([SIMD3(-1, 0, 1), SIMD3(1, 0, 1), SIMD3(1, 0, -1), SIMD3(-1, 0, -1)])
+    private static var rippleLooks: [UnlitMaterial] = []
     /// Where there's water all round a drop (right, back), on the side you face.
     static let drops: [SIMD2<Float>] = [
-        SIMD2(0.2, -3.16), SIMD2(0.62, -3.1), SIMD2(1.83, -3.09), SIMD2(-0.19, -2.89), SIMD2(-2.79, -2.75), SIMD2(1.34, -2.61), SIMD2(0.8, -2.58),
-        SIMD2(-1.76, -2.57), SIMD2(3.04, -2.43), SIMD2(-2.47, -2.42), SIMD2(3.51, -2.33), SIMD2(0.21, -2.22), SIMD2(-2.13, -2.17),
-        SIMD2(2.36, -2.13), SIMD2(0.58, -2.0), SIMD2(0.19, -1.64), SIMD2(0.63, -1.56), SIMD2(3.76, -3.13),
+        SIMD2(3.73, -3.49), SIMD2(4.38, -3.28), SIMD2(3.96, -3.25), SIMD2(1.74, -3.21), SIMD2(2.11, -3.20), SIMD2(0.34, -3.20), SIMD2(-0.04, -3.14),
+        SIMD2(3.75, -2.98), SIMD2(0.71, -2.96), SIMD2(4.10, -2.90), SIMD2(-0.30, -2.88), SIMD2(1.62, -2.88), SIMD2(0.04, -2.76), SIMD2(1.97, -2.75),
+        SIMD2(4.40, -2.73), SIMD2(-2.77, -2.73), SIMD2(1.04, -2.68), SIMD2(0.38, -2.61), SIMD2(1.40, -2.61), SIMD2(0.72, -2.54), SIMD2(-1.73, -2.51),
+        SIMD2(1.71, -2.49), SIMD2(2.57, -2.43), SIMD2(-2.55, -2.43), SIMD2(0.10, -2.43), SIMD2(-2.19, -2.35), SIMD2(3.32, -2.34), SIMD2(2.89, -2.31),
+        SIMD2(1.96, -2.19), SIMD2(0.78, -2.19), SIMD2(1.54, -2.16), SIMD2(0.34, -2.16), SIMD2(2.34, -2.12), SIMD2(1.21, -2.07),
     ]
 
     /// Each ring widens, thins out, and is the next drop's.
@@ -576,14 +601,14 @@ final class City {
             }
             if !ring.isEnabled {
                 let spot = Self.drops.randomElement() ?? .zero
-                ring.position = SIMD3<Float>(spot.x + Float.random(in: -0.03...0.03), 0.0045, spot.y + Float.random(in: -0.03...0.03))
+                ring.position = SIMD3<Float>(spot.x + Float.random(in: -0.03...0.03), 0.009, spot.y + Float.random(in: -0.03...0.03))
                 ring.isEnabled = true
             }
             ring.scale = SIMD3<Float>(repeating: 0.012 + 0.088 * k.squareRoot())
             let step = Int((5 * (1 - k)).rounded(.up))
             if step != ripples[i].step {
                 ripples[i].step = step
-                ring.model?.materials = [Models.glow(Self.pale, opacity: 0.08 * Float(step))]
+                ring.model?.materials = [Self.rippleLooks[step]]
             }
         }
     }

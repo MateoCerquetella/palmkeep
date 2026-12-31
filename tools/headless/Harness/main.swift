@@ -415,7 +415,7 @@ func tutorialChecks() {
     check(g.tutorialStep == 0 && !g.ai.enabled, "level 1 starts by teaching the drag; the AI waits")
     check(g.hand[0] == .troopers, "the first card is Troopers")
     check(g.popups.first { $0.style == .hint }?.lesson == .drag, "a hint shows what to do, with a film of it")
-    check(Lesson.allCases.allSatisfy { UIImage(named: $0.sheet + ".jpg") != nil }, "all three films are there")
+    check(Lesson.allCases.allSatisfy { UIImage(named: $0.sheet + ".jpg") != nil }, "every film is there")
     // A light takes the first card over to your side, as often as it takes.
     let light = g.tutorialProps[0], card = g.cards[0]!.root.position
     func follow(_ seconds: Float) -> (near: Float, far: SIMD3<Float>, steps: Float) {
@@ -2023,17 +2023,25 @@ func cityChecks() {
     check(resting > 2400 * 3 / 2 && showy.count == 3, "they shift their weight, and each shows off now and then (at rest \(resting / 72)% of the time)")
     // Its puddles mirror the city: upside down, as deep under the deck as it's high over it.
     func models(in e: Entity?) -> [ModelEntity] { e.map { ($0 as? ModelEntity).map { [$0] } ?? [] + $0.children.flatMap { models(in: $0) } } ?? [] }
-    let water = models(in: city.roof.findEntity(named: "RoofWater")), film = models(in: city.roof.findEntity(named: "RoofFilm"))
+    let water = models(in: city.roof.findEntity(named: "RoofWater")), film = models(in: city.upside.findEntity(named: "RoofFilm"))
     check(!water.isEmpty && water.allSatisfy { $0.components[PortalComponent.self]?.target === city.upside && $0.model?.materials.first is PortalMaterial },
           "the puddles are holes onto the city upside down (\(water.count))")
-    check(film.count == water.count && film.allSatisfy { !$0.components.has(PortalComponent.self) }
-          && film[0].convert(position: .zero, to: nil).y > water[0].convert(position: .zero, to: nil).y, "with water over them")
-    let turned = city.upside.children.first
-    check(City.sides.allSatisfy { side in (turned?.children.contains { $0.name == side.picture } ?? false) == (side.picture != "city-down") } && models(in: turned).allSatisfy {
+    let under = water[0].convert(position: .zero, to: nil) - film[0].convert(position: .zero, to: nil)
+    check(film.count == water.count && film.allSatisfy { !$0.components.has(PortalComponent.self) } && simd_distance(under, SIMD3(0, 0.001, 0)) < 1e-4,
+          "with water in them, just under the hole (\(under * 1000) mm)")
+    let damp = models(in: city.roof.findEntity(named: "RoofDamp"))
+    func seeThrough(_ e: ModelEntity) -> Bool {
+        if case .transparent = (e.model?.materials.first as? UnlitMaterial)?.blending { return true }
+        return false
+    }
+    check(!damp.isEmpty && damp.allSatisfy(seeThrough), "and the steel round them is wet")
+    let turned = city.upside.children.first { $0.findEntity(named: "city-up") != nil }
+    let shown = Set(turned?.children.map(\.name) ?? [])
+    check(shown.isSuperset(of: ["city-wet", "city-right", "city-back", "city-left", "city-up"]) && shown.isDisjoint(with: ["city-front", "city-down"]) && models(in: turned).allSatisfy {
         $0.model?.materials.allSatisfy { ($0 as? UnlitMaterial)?.faceCulling == MaterialParameterTypes.FaceCulling.none } ?? true
     }, "all of it that's over you, and its faces show from behind")
     func top(_ e: Entity?) -> SIMD3<Float> { e?.convert(position: SIMD3<Float>(0.3, 0.9, -1), to: nil) ?? .zero }
-    let real = top(city.world.findEntity(named: "city-front")), mirrored = top(turned?.findEntity(named: "city-front"))
+    let real = top(city.world.findEntity(named: "city-front")), mirrored = top(turned?.findEntity(named: "city-wet"))
     check(real.y > 100 && simd_distance(mirrored, SIMD3(real.x, -real.y, real.z)) < 0.01, "each tower right under itself (\(real) \(mirrored))")
     for _ in 0..<60 { city.update(dt: 1.0 / 60) }
     check(!city.ripples.isEmpty && city.ripples.allSatisfy { !$0.ring.isEnabled }, "no rings on the water while it's dry")

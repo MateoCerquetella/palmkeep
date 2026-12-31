@@ -1,9 +1,11 @@
 """The roof you stand on while the menu is open, and the traffic between the towers.
 
-    ONLY=steel,roof,traffic,light,studio WALLS=<folder> LOOK=<folder> blender -b --factory-startup -noaudio --python tools/assets/own_roof.py -- <out>
+    ONLY=steel,water,mirror,roof,traffic,light,studio WALLS=<folder> LOOK=<folder> blender -b --factory-startup -noaudio --python tools/assets/own_roof.py -- <out>
 
   steel    roof_albedo.jpg, roof_normal.jpg, roof_rough.jpg: worn steel, a tile TILE metres across that goes on for ever.
-           roof_water.png: where last night's rain still stands on the roof (white), all of it in one picture.
+  water    roof_water.png: how much of what they mirror the puddles hide, all of the roof in one picture; roof_damp.png: the wet steel round them;
+           roof_ripple.png: the rings a drop leaves on them.
+  mirror   city-wet.jpg: the wall ahead (<out>'s, or else the game's) as wet steel shows it.
   roof     CityRoof.usdz: the landing pad of Chrome Heights (own_arena.py) as big as life, you in the middle of it. Every metal
            is a part of its own (Roof…); City.swift gives each its colour and shine, so the real city can be seen in them.
   traffic  CityTraffic.usdz: rings of hover cars round you, two ways, each with its lights as soft cards to be added.
@@ -108,6 +110,7 @@ WATER = ((-2.6, 2.55, 1.15, 0.55), (1.25, 2.95, 1.55, 0.42), (2.9, 2.3, 0.7, 0.5
          (-1.2, -2.6, 1.4, 0.6), (7.2, -1.7, 0.8, 1.1), (-6.6, -2.6, 1.1, 0.7), (3.6, -3.1, 0.9, 0.5))
 WIDE, AHEAD, BEHIND = 9.0, 3.85, -4.30
 DEPTH = 0.42        # how much of what a puddle mirrors is lost in it
+SKY = 2.0           # nearer than this (metres) a puddle would mirror nothing but the sky overhead: there the steel is only wet
 WET = 5            # which of the noise it follows: this one has water where the moon and their tyrant are mirrored
 
 
@@ -151,7 +154,7 @@ def roof():
 
 
 def wet(across=2048):
-    """How much water stands where, 0 to 1: the first row is the far edge."""
+    """How much water stands where, 0 to 1: the first row is the far edge. (At another size the clouds in it are others.)"""
     k = across / (2 * WIDE)                      # pixels a metre
     down = round((AHEAD - BEHIND) * k)
     x = (np.arange(across) + 0.5)[None] / k - WIDE
@@ -165,23 +168,106 @@ def wet(across=2048):
     return rc.eased(0.62 * deep + 0.75 * shape, 0.20, 0.56) * edge
 
 
+def spots(img):
+    """Where each pixel of a picture of the whole roof is, in metres."""
+    down, across = img.shape
+    return (np.arange(across) + 0.5)[None] * 2 * WIDE / across - WIDE, AHEAD - (np.arange(down) + 0.5)[:, None] * (AHEAD - BEHIND) / down
+
+
+def pools():
+    """The puddles that mirror the city: all but the ones at your feet."""
+    deep, k = wet(), 4
+    some, core = deep[::k, ::k] > 0.02, spread(deep, 6)[::k, ::k] > 0.9
+    far = np.hypot(*spots(some))
+
+    def reached(img):
+        return np.max([img, *(np.roll(img, by, ax) for ax in (0, 1) for by in (-1, 1))], 0)
+    # Each gets a name, the same all over the middle of it, and takes it out to its shores.
+    name = np.where(core, np.arange(core.size).reshape(core.shape) + 1, 0)
+    while ((grown := reached(name) * core) != name).any():
+        name = grown
+    for _ in range(30):
+        name = np.where(name == 0, reached(name) * some, name)
+    gone = np.isin(name, [n for n in np.unique(name[name > 0]) if np.median(far[name == n]) < SKY])
+    return deep * (1 - spread(np.repeat(np.repeat(gone * 1.0, k, 0), k, 1)[:deep.shape[0], :deep.shape[1]], 2))
+
+
+def spread(img, r, times=1):
+    """Every pixel the mean of those round it, r each way."""
+    for _ in range(times):
+        for ax in (0, 1):
+            img = np.lib.stride_tricks.sliding_window_view(np.pad(img, [(r, r) if k == ax else (0, 0) for k in (0, 1)], mode="edge"), 2 * r + 1, axis=ax).mean(-1)
+    return img
+
+
+def damp():
+    """How wet the steel is: soaked at the water's edge, dry a hand's breadth or two away."""
+    return rc.eased(spread(rc.eased(wet(), 0.05, 0.35), 12, 3), 0.04, 0.60)
+
+
 def water(out):
     """How much of a puddle's floor covers what it mirrors: all of it at the shore, and out in the water no more than DEPTH."""
-    rc.save(os.path.join(out, "roof_water.png"), np.repeat(1 - (1 - DEPTH) * rc.eased(wet(), 0.10, 0.55)[..., None], 3, 2), most=10 ** 9)
+    rc.save(os.path.join(out, "roof_water.png"), np.repeat(1 - (1 - DEPTH) * rc.eased(pools(), 0.10, 0.55)[..., None], 3, 2), most=10 ** 9)
+    rc.save(os.path.join(out, "roof_damp.png"), np.repeat(damp()[::2, ::2, None], 3, 2), most=10 ** 9)
+    at = (np.arange(128) + 0.5) / 64 - 1
+    r = np.hypot(at[None], at[:, None])
+    rings = sum(strong * np.exp(-((r - far) / 0.055) ** 2) for far, strong in ((0.86, 1.0), (0.60, 0.55), (0.36, 0.28)))
+    rc.save(os.path.join(out, "roof_ripple.png"), np.repeat(np.clip(rings, 0, 1)[..., None], 3, 2), most=10 ** 9)
 
 
-def puddles(cell=0.075, shore=0.10):
-    """A sheet over the roof, cut to the outline of the puddles: (corners, faces, where each corner is in the picture). In the app
-    what's see-through still mirrors at a slant, so nothing of the sheet may stick out past the water."""
-    mask = wet()
-    k, r = mask.shape[1] / (2 * WIDE), 3
-    soft = np.pad(mask, r, mode="edge")
-    for ax in (0, 1):
-        soft = np.lib.stride_tricks.sliding_window_view(soft, 2 * r + 1, axis=ax).mean(-1)
+def bumps(shape, wide, high, seed):
+    """Smooth noise, 1 its spread, one bump so many pixels wide and high."""
+    g = np.random.default_rng(seed).standard_normal((int(shape[0] / high) + 3, int(shape[1] / wide) + 3)).astype(np.float32)
+    x, y = np.arange(shape[1]) / wide, np.arange(shape[0]) / high
+    i, j = x.astype(int), y.astype(int)
+    fx, fy = rc.eased(x - i, 0, 1), rc.eased(y - j, 0, 1)[:, None]
+    return (g[j][:, i] * (1 - fx) + g[j][:, i + 1] * fx) * (1 - fy) + (g[j + 1][:, i] * (1 - fx) + g[j + 1][:, i + 1] * fx) * fy
+
+
+def mirror(out, wide=1200):
+    """The wall ahead as the puddles show it. All they'd have of it from where you stand is the empty sky over the towers; on any wet road
+    a light is drawn out toward you, and so are these: every lit window and sign, in streaks with the water's shiver in them."""
+    path = os.path.join(out, "city-front.jpg")
+    img = read(path if os.path.exists(path) else os.path.join(HERE, "../../Palmkeep/Resources/Pictures/city-front.jpg"))
+    k = img.shape[1] // wide
+    h, w = img.shape[0] // k, img.shape[1] // k
+    img = img[:h * k, :w * k].reshape(h, k, w, k, 3).mean((1, 3))
+    img = np.where(img <= 0.04045, img / 12.92, ((img + 0.055) / 1.055) ** 2.4).astype(np.float32)
+    metre = w / 2.02                                                    # of the wall at a metre off, which is a little too big all round
+    up = (UP + 0.01) - (np.arange(h) + 0.5)[:, None] / metre
+    x = ((np.arange(w) + 0.5) / metre - 1.01)[None]
+    band = img[int((UP - 0.25) * metre):int((UP + 0.11) * metre)]
+    lit = (band * rc.eased(band @ np.array([0.2126, 0.7152, 0.0722], np.float32), 0.10, 0.34)[..., None]).mean(0)
+    n = np.arange(-9, 10)
+    soft = np.exp(-0.5 * (n / (0.0041 * metre)) ** 2)
+    lit = np.stack([np.convolve(np.pad(lit[:, c], 9, mode="edge"), soft / soft.sum(), "valid") for c in range(3)], 1)
+    q = metre / 974                                                     # (the numbers below were tuned at that size)
+    sway = (6 * bumps((h, w), 280 * q, 37 * q, 3) + 3 * bumps((h, w), 80 * q, 13 * q, 4)) * 1.6 * q * np.clip(up, 0, 1)
+    streak = lit[np.clip(np.arange(w)[None] + sway, 0, w - 1).astype(int)]
+    broken = np.clip(0.74 + 0.24 * bumps((h, w), 60 * q, 6 * q, 5) + 0.20 * bumps((h, w), 140 * q, 16 * q, 6), 0.05, 1.8)
+    # Brightest just over the skyline, gone before the wall ends, and none across the moon, nor where the next wall has none.
+    near = rc.eased(up, -0.02, 0.06) * np.exp(-np.maximum(up - 0.06, 0) / 0.60) * rc.eased(-up, -0.90, -0.55)
+    img += streak * (6.5 * broken * near * rc.eased(x, -0.64, -0.34) * rc.eased(-x, -0.98, -0.80))[..., None]
+    # The moon's own path across the water: gold, all in glints.
+    glints = np.clip(0.30 + 0.62 * bumps((h, w), 44 * q, 5 * q, 7) + 0.42 * bumps((h, w), 120 * q, 14 * q, 8), 0, 2.2)
+    path = rc.eased(-np.abs(x + 0.672 + 0.02 * bumps((h, w), w, 60 * q, 9)), -0.25, -0.05) * rc.eased(up, 0.34, 0.54) * rc.eased(-up, -0.90, -0.50)
+    img += (0.55 * glints * path)[..., None] * np.array([1.0, 0.47, 0.20], np.float32)
+    img = np.clip(img, 0, 1)
+    rc.save(os.path.join(out, "city-wet.jpg"), np.where(img <= 0.0031308, img * 12.92, 1.055 * np.maximum(img, 1e-7) ** (1 / 2.4) - 0.055), 86)
+
+
+def sheet(mask, shore, high, cell=0.05, but=None):
+    """A sheet over the roof, cut to where the mask is over `shore` and, if there's another, where that one isn't: (corners, faces, where each
+    corner is in the picture). In the app what's see-through still mirrors at a slant, so nothing of the water may stick out past its shore."""
     across, down = math.ceil(2 * WIDE / cell), math.ceil((AHEAD - BEHIND) / cell)
     xs = np.minimum(WIDE, -WIDE + cell * np.arange(across + 1))
     ys = np.maximum(BEHIND, AHEAD - cell * np.arange(down + 1))
-    deep = soft[np.clip(((AHEAD - ys) * k).astype(int), 0, soft.shape[0] - 1)][:, np.clip(((xs + WIDE) * k).astype(int), 0, soft.shape[1] - 1)]
+
+    def at_corners(img, r=3):
+        k = img.shape[1] / (2 * WIDE)
+        img = spread(img, r)
+        return img[np.clip(((AHEAD - ys) * k).astype(int), 0, img.shape[0] - 1)][:, np.clip(((xs + WIDE) * k).astype(int), 0, img.shape[1] - 1)]
+    deep, under = at_corners(mask), at_corners(but) >= shore if but is not None else None
     verts, faces, uvs, known = [], [], [], {}
 
     def corner(p, q):
@@ -193,13 +279,15 @@ def puddles(cell=0.075, shore=0.10):
                 t = (shore - deep[p[1], p[0]]) / (deep[q[1], q[0]] - deep[p[1], p[0]])
                 x, y = x + (xs[q[0]] - x) * t, y + (ys[q[1]] - y) * t
             known[key] = len(verts)
-            verts.append((float(x), float(y), 0.0024))
+            verts.append((float(x), float(y), high))
             uvs.append((float((x + WIDE) / (2 * WIDE)), float((y - BEHIND) / (AHEAD - BEHIND))))
         return known[key]
 
     for i in range(across):
         for j in range(down):
             ring, part = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)], []
+            if under is not None and all(under[q, p] for p, q in ring):
+                continue
             for p, q in zip(ring, ring[1:] + ring[:1]):
                 here, there = deep[p[1], p[0]] >= shore, deep[q[1], q[0]] >= shore
                 if here:
@@ -268,15 +356,17 @@ def roof_parts():
             look = own_city.glow_material(part[4:].lower())
         add(part, me, look).modifiers.new("Weighted normals", "WEIGHTED_NORMAL").keep_sharp = True
     bm.free()
-    verts, faces, uvs = puddles()
-    me = bpy.data.meshes.new("RoofWaterMesh")
-    me.from_pydata(verts, [], faces)
-    layer = me.uv_layers.new(name="UVMap")
-    for c in me.loops:
-        layer.data[c.index].uv = uvs[c.vertex_index]
-    # Flat as it is: with every face flat the file has one normal a face, which RealityKit can't read, and water without any mirrors nothing.
-    me.shade_smooth()
-    add("RoofWater", me, flat_material("RoofWater", (0.14, 0.15, 0.18), roughness=0.05, metallic=1.0))
+    # (High enough over the steel, and over each other, for the headset to tell them apart from where you stand.)
+    for name, (verts, faces, uvs), rgb, rough in (("RoofDamp", sheet(damp(), 0.05, 0.0025, but=pools()), (0.01, 0.01, 0.012), 0.6),
+                                                  ("RoofWater", sheet(pools(), 0.10, 0.0060), (0.14, 0.15, 0.18), 0.05)):
+        me = bpy.data.meshes.new(name + "Mesh")
+        me.from_pydata(verts, [], faces)
+        layer = me.uv_layers.new(name="UVMap")
+        for c in me.loops:
+            layer.data[c.index].uv = uvs[c.vertex_index]
+        # Flat as it is: with every face flat the file has one normal a face, which RealityKit can't read, and water without any mirrors nothing.
+        me.shade_smooth()
+        add(name, me, flat_material(name, rgb, roughness=rough, metallic=1.0))
     print(f"BUILT CityRoof: {sum(model_kit.tris(o) for o in home.objects if o.type == 'MESH')} tris in {len(home.objects) - 1} parts")
     return home
 
@@ -521,14 +611,17 @@ def look_at(folder, walls):
 
 def main():
     out = sys.argv[sys.argv.index("--") + 1]
-    only = os.environ.get("ONLY", "steel,roof,traffic").split(",")
+    only = os.environ.get("ONLY", "steel,water,mirror,roof,traffic").split(",")
     look, walls = os.environ.get("LOOK"), os.environ.get("WALLS")
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o, do_unlink=True)
     os.makedirs(out, exist_ok=True)
     if "steel" in only:
         steel(out)
+    if "water" in only:
         water(out)
+    if "mirror" in only:
+        mirror(out)
     if "light" in only:
         light(walls, out)
     if "studio" in only:

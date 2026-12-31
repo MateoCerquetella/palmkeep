@@ -26,13 +26,16 @@ import render_film as rf  # noqa: E402
 import render_key as rk  # noqa: E402
 from model_kit import Shape  # noqa: E402
 from render_cards import CYAN, GUNMETAL, ICE, K, RED, lamp, link, material, nudge, wardrobe  # noqa: E402
+from render_ending import inside  # noqa: E402
 from render_film import dimmer, each, moves, stood, streaks  # noqa: E402
-from rig_kit import Pose, hump, jolt, track, turned  # noqa: E402
+from rig_kit import Pose, hump, jolt, track, turned, wave  # noqa: E402
+from robots_swarm import LEGS  # noqa: E402
 
 SIZE = (480, 320)
 FRAMES, ACROSS, PACE = 36, 6, 15
 QUALITY = {"block": (240, 10, 1), "look": (480, 28, 1), "final": (960, 44, 2)}      # how wide, samples, how much that's shrunk
 AMBER = ((0.70, 0.10, 0.01), (1.0, 0.42, 0.05), (1.0, 0.82, 0.46))                  # a flick's light, from cold to hot
+BLOOD = ((0.45, 0.0, 0.01), (1.0, 0.06, 0.045), (1.0, 0.58, 0.46))                   # a crawler's
 GOLD = (1.0, 0.56, 0.10)
 
 
@@ -47,6 +50,11 @@ FLICKED = dict(index=(-10, 10, 6), middle=(0, 5, 3), ring=(4, 14, 8), little=(-4
 REACH = dict(index=(20, 24, 12), middle=(30, 34, 18), ring=(38, 42, 22), little=(42, 44, 24), thumb=(-42, 98, -66), spread=(-8, -1, 5, 11))
 PLATE = dict(index=(40, 38, 18), middle=(48, 46, 24), ring=(56, 54, 28), little=(60, 56, 30), thumb=(-24, 113, -72), spread=(-7, -1, 5, 11))
 PEBBLE = dict(index=(36, 36, 20), middle=(46, 48, 26), ring=(54, 56, 30), little=(58, 58, 30), thumb=(-24, 100, -79), spread=(-7, -1, 5, 11))
+# A hand that isn't yours for the moment, one going to and fro, a fist, and all of it back.
+CRAMPED = dict(index=(2, 48, 34), middle=(-4, 54, 38), ring=(2, 52, 36), little=(-6, 50, 32), thumb=(-52, 78, -40), spread=(-13, -3, 8, 20))
+LOOSE = dict(index=(4, 20, 12), middle=(8, 24, 14), ring=(12, 28, 16), little=(10, 28, 16), thumb=(-52, 90, -30), spread=(-10, -2, 7, 16))
+FIST = dict(index=(62, 74, 40), middle=(66, 76, 42), ring=(68, 76, 42), little=(66, 72, 40), thumb=(-20, 78, -50), spread=(-5, -1, 4, 8))
+WIDE = dict(index=(-8, 6, 4), middle=(-4, 6, 4), ring=(-2, 8, 5), little=(-8, 8, 6), thumb=(-66, 84, -18), spread=(-14, -3, 9, 22))
 # What's between the fingertips then, in the hand's own space (mm).
 HOLD, CARD, SHOT = (-4, 101, -80), (-24, 121, -70), (-24, 118.5, -69)
 
@@ -69,13 +77,13 @@ def held(at, point, way, back):
 
 class Glove:
     """Your right hand: place(f) is held()'s, pose(f) posed()'s. The two fingers it takes, thumb and `finger`, turn from your light to
-    gold as the game's own glove does: gold(f), 0 to 1."""
+    gold as the game's own glove does: gold(f), 0 to 1. forearm(f): where the elbow is, in the hand's own space."""
 
-    def __init__(self, place, pose, finger, gold, cuts=4, forearm=(4, -240, -6)):
+    def __init__(self, place, pose, finger, gold, cuts=4, forearm=lambda f: (4, -240, -6)):
         self.place, self.pose, self.forearm = place, pose, forearm
         pivots = {node[0]: Vector(node[1]) for node in own_gloves.glove()[0].nodes if node}
         parts = rf.cast("Glove", cuts)[0]
-        rest, busy = wardrobe(side=CYAN, glow=0.9), wardrobe(side=CYAN, glow=0.9)
+        rest, busy = self.looks = wardrobe(side=CYAN, glow=0.9), wardrobe(side=CYAN, glow=0.9)
         whose = [None] * 3 + [n for n in (*FINGERS, "thumb") for _ in range(3)]      # wear()'s order
         self.objects = []
         for (name, _), mine in zip(self.worn(0), whose):
@@ -93,7 +101,7 @@ class Glove:
             paint(rf.between(CYAN, (1.0, 0.50, 0.06), k), 1.0 + 0.8 * k)
 
     def worn(self, f):
-        return own_gloves.wear(own_gloves.hand(**self.pose(f)), self.forearm)
+        return own_gloves.wear(own_gloves.hand(**self.pose(f)), self.forearm(f))
 
     def spot(self, f, point):
         return self.place(f) @ Vector(point)
@@ -108,9 +116,9 @@ def night(lens, level, glows=(), light=0.16):
                glows=glows, density=0.012, start=10.0, fill=(0.22, 0.25, 0.52), light=light, seed=47.0, cloudy=(0.80, 1.22))
 
 
-def board(far, wide=(-12, 12), near=-6, glow=1.0, tint=(0.060, 0.064, 0.084)):
+def board(far, wide=(-12, 12), near=-6, glow=1.0, tint=(0.060, 0.064, 0.084), wet=0.0):
     """The board's plates, and its far edge: a striped rim with a lit line in it. Beyond that there's nothing to stand on."""
-    rc.deck(seed=9, wet=0.0, tint=tint, x=wide, y=(near, far))
+    rc.deck(seed=9, wet=wet, tint=tint, x=wide, y=(near, far))
     s = Shape(5)
     long = (wide[1] - wide[0]) / K
     s.box(long, 16, 13, "dark", bevel=1.2)
@@ -528,9 +536,170 @@ def sling():
     rf.Camera(path, 56, lambda f: rest + Vector((0.3, -0.3, 0)), 6.0)
 
 
+# MARK: Shake one off
+
+def shake():
+    """One of them is on your hand: its lamps go, and nothing works. To and fro, hard, and it's gone."""
+    night(62, 0.08, glows=((0.20, 0.72, 0.34, 0.24, (0.34, 0.05, 0.13), 0.2), (0.86, 0.84, 0.44, 0.34, (0.05, 0.12, 0.36), 0.2)))
+    board(9.0, wide=(-16, 14), near=-1.0, wet=-1.0)
+    lands, off, big = 5.2, 21.4, 1.95                           # it's on, it's off, and larger than life
+    ahead, back = Vector((-0.50, 0.62, 0.55)).normalized(), Vector((-0.10, -0.70, 0.70)).normalized()
+    calm = held((-0.05, 0.3, 2.20), (1, 44, 17), ahead, back)
+    elbow = calm @ Vector((4, -240, -6))
+
+    def swing(f):
+        """Your forearm, in degrees about the elbow: the last one throws it to the right and away."""
+        return track(f, (11, 0.0), (12.5, -5.0), (15, 11.0), (17.5, -12.0), (20, 12.0), (22.5, -15.0), (28, 0.0))
+
+    def place(f):
+        """The hand comes after the arm, and goes further."""
+        wrist = elbow + Matrix.Rotation(math.radians(swing(f)), 3, back) @ (calm.translation - elbow)
+        shock = 0.011 * track(f, (lands, 0), (lands + 1, 1), (11, 1), (12, 0))
+        dip = -0.16 * jolt(f, lands, 0.5, 0.22) if f >= lands else 0.0
+        wrist += Vector((shock * math.sin(7.9 * f), 0, shock * math.sin(9.7 * f) + dip + 0.03 * wave(f / FRAMES)))
+        late = swing(f - 0.6)
+        return Matrix.Translation(wrist) @ Matrix.Rotation(math.radians(1.45 * late), 4, back) @ Matrix.Rotation(math.radians(-0.9 * late), 4, ahead) @ calm.to_3x3().to_4x4()
+    hand = Glove(place, lambda f: posed(f, (lands - 0.2, REST), (lands + 1, CRAMPED, "out"), (11, CRAMPED), (12.5, LOOSE), (off, LOOSE), (24, WIDE, "out"), (27, FIST), (28, FIST), (30, WIDE, "back"), (35, REST)),
+                 "index", lambda f: 0.0, forearm=lambda f: place(f).inverted() @ elbow)
+
+    # Its lamps: red and failing while it's there, and yours again.
+    paints = [rf.repaint(look) for look in hand.looks]
+
+    def live(f):
+        """How much current there is, in fits and starts: never more than three a second."""
+        return track(f, (lands, 0), (lands + 0.6, 1), (off - 0.4, 1), (off, 0)) * (1 - max(hump(f, a, a + 2.2) for a in (6.4, 11.4, 16.4)))
+
+    @each
+    def lamps(f):
+        mine = track(f, (off + 0.8, 0), (off + 2.0, 1.7), (off + 4.5, 1.0)) if f > off else 1.0 - track(f, (lands, 0), (lands + 0.5, 1))
+        for paint in paints:
+            paint(rf.between(RED, CYAN, 1.0 if mine > 0.05 else 0.0), max(mine, 1.25 * live(f), 0.04))
+
+    # The crawler.
+    me = rf.Puppet("Crawler", lambda p, f: Matrix(), cuts=3, look=wardrobe(side=RED, armour=GUNMETAL, glow=1.1))
+    leg, bite, pairs = inside(me.clips["idle"][1], "leg", "bite", "pairs")
+    slips = {"L1": 0.16, "R1": 0.30, "R2": 0.52, "L2": 0.66, "L3": 0.92, "R3": 1.0}      # the order its claws go in
+
+    def seat(f):
+        """On the back of your hand, its face to you."""
+        return hand.place(f) @ hand.worn(f)[0][1] @ Matrix.Translation((1, 44, 15.2)) @ Matrix.Scale(big, 4)
+
+    def thrown(f):
+        """Which way it's being swung, on its own X: -1 to 1."""
+        a, b, c = (seat(f + d) for d in (-0.6, 0, 0.6))
+        way = (a.translation + c.translation - 2 * b.translation) / 0.36
+        return max(-1.0, min(1.0, -way.dot(b.to_3x3().col[0].normalized()) / 1.9))
+
+    def stabs(f):
+        """Its jaws: in from 0 to 1, out again, and in for good."""
+        return track(f, (lands + 0.4, 0), (lands + 1.2, 1, "in"), (7.4, 1), (8.4, 0), (9.2, 1, "in"), (11, 1), (12.5, 0))
+
+    def clings(p, f):
+        q, pull, lost, deep = Pose(p.bones), thrown(f), track(f, (14, 0), (off, 1, "linear")), stabs(f)
+        q.wants = {}
+        hum = wave(f / 2.7) * deep
+        squash = jolt(f, lands, 0.7, 0.25)
+        q.move("Body", x=3.4 * pull, y=0.9 - 1.6 * deep, z=-1.0 - 1.4 * deep - 1.6 * squash + 6.5 * lost ** 2 + 0.1 * hum)
+        q.turn("Body", pitch=-6 + 12 * deep - 42 * lost ** 2, roll=26 * pull + 1.6 * hum, yaw=14 * pull)
+        for side, m, i in pairs:
+            x, y, _ = LEGS[i][2]
+            hold = q.world("Body").inverted() @ Vector((x * m, y, -0.7))
+            k = min(1.0, max(0.0, (lost - slips[f"{side}{i}"] + 0.12) * 8))
+            free = Vector(((x + 2.5) * m, y - 1.5, 8.0 + 3.6 * wave(f / 4.4, 1, 0.17 * i + (0.5 if m < 0 else 0))))
+            spot = hold.lerp(free, k)
+            leg(q, side, i, on="Body", at=(spot.x * m, spot.y, spot.z), bend=(0.8, 0.3 * (i - 2), 1.0))
+        up = 1 - deep
+        q.turn("Head", pitch=-22 * up + 14 * deep + 3 * hum, yaw=-12 * pull, roll=-10 * pull)
+        bite(q, 30 * up - 3 * deep + 10 * lost)
+        q.turn("Tail", pitch=6 + 10 * deep, yaw=20 * pull)
+        q.turn("Shell", pitch=4 + 12 * deep * live(f))
+        fright = 1 + 0.30 * track(f, (12, 0), (14, 1, "back"))
+        q.grow("Eyes", fright)
+        for side in "LR":
+            q.turn(f"Feeler{side}", pitch=-20 * lost, yaw=24 * pull)
+        q.solve()
+        for bone in p.bones.order:
+            p.fixed[bone] = q.local(bone)
+
+    gone, way, middle = seat(off), Vector((0.43, 0.02, 0.42)), Vector((0, 0, 4.5))
+
+    def flown(x):
+        """Up off your hand, and then away over the board."""
+        return way * (1 - math.exp(-0.06 * x)) / 0.06 + Vector((0, 0.034 * x * x, -0.013 * x * x))
+
+    def act(p, f):
+        if f < lands:
+            me.play(p, "fly", f / 7)
+            k, there = ((f + 1.5) / (lands + 1.5)) ** 1.35, seat(lands)
+            at, q, size = there.decompose()
+            start = Matrix.Rotation(math.radians(130), 3, "Z").to_quaternion()
+            spot = (at + Vector((-2.5, 0.5, -1.5))).lerp(at, k) + Vector((0, 0, 0.95 * math.sin(math.pi * k)))
+            return Matrix.LocRotScale(spot, rf.slerped(start, q, k ** 1.5), size)
+        if f < off:
+            clings(p, f)
+            return seat(f)
+        x = f - off
+        me.play(p, "fly", x / 5)
+        spin = Matrix.Rotation(math.radians(-41) * x, 4, Vector((0.5, 0.8, 0.3)).normalized())
+        return Matrix.Translation(flown(x)) @ gone @ Matrix.Translation(middle) @ spin @ Matrix.Translation(-middle)
+    me.act = act
+
+    # What it does to the glove: lightning from its jaws to your knuckles, and out along your fingers.
+    def jaws(f):
+        return seat(f) @ Vector((0, -13, 1.5))
+
+    def shorts(f):
+        k = live(f)
+        if k < 0.1 or f >= off:
+            return []
+        rng, chains, m = random.Random(int(f)), own_gloves.hand(**hand.pose(f)), hand.place(f)
+        out = []
+        for name in rng.sample([*FINGERS, "thumb"], 3):
+            stops = [jaws(f)] + [m @ (at + Vector((0, 0, 14 - 2 * i))) for i, at in enumerate(chains[name][:rng.choice((2, 3, 3, 4))])]
+            for i, (a, b) in enumerate(zip(stops, stops[1:])):
+                out.append((rc.zigzag(a, b, 0.20, rng, 4), 0.0105 * k * 0.8 ** i * rng.uniform(0.7, 1.2), k * rng.uniform(0.65, 1.0)))
+        return out + [(points, width, heat * k) for points, width, heat in rf.arcs(rng, jaws(f), 0.16, round(5 * k * stabs(f)), width=0.0070)]
+    streaks("Shorts", rc.hot(BLOOD, 34.0, "Shorts"), shorts)
+
+    def tail(f):
+        first, last = max(off, f - 7.5), min(f, off + 14)
+        if f <= off or last <= first:
+            return []
+        n = 14
+        line = [gone @ middle + flown(first + (last - first) * i / n - off) for i in range(n + 1)]
+        return [((line[i], line[i + 1]), 0.070 * ((i + 1) / n) ** 0.6, 0.10 + 0.72 * ((i + 1) / n) ** 1.7) for i in range(n)]
+    streaks("Tail", rc.hot(AMBER, 13.0, "Tail"), tail)
+    rng, bits, spray = random.Random(12), rf.Sprays(fall=0.014, drag=0.12, width=0.010, shortest=0.03), rf.Sprays(fall=0.012, drag=0.10, width=0.011, shortest=0.03)
+    for when in (lands + 1.2, 9.2):
+        for _ in range(30):
+            bits.add(when, jaws(when), rc.cone(rng, back + Vector((0, 0, 0.5)), 80) * rng.uniform(0.05, 0.26), rng.uniform(3, 7), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.3))
+    for _ in range(54):
+        spray.add(off - 0.2, gone @ middle, rc.cone(rng, way, 60) * rng.uniform(0.08, 0.50), rng.uniform(3, 8), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.4))
+    streaks("Bite sparks", rc.hot(BLOOD, 40.0, "Bite"), lambda f: bits.items(f))
+    streaks("Sparks", rc.hot(AMBER, 30.0, "Sparks"), lambda f: spray.items(f))
+    glow = rc.glint(calm.translation, 1, (1.0, 0.07, 0.05), 0.08)
+    moves([glow], lambda f: [Matrix.Translation(jaws(min(f, off)) + back * 0.35)])
+    dimmer(glow, lambda f: 20 * live(f) * (0.45 + 0.55 * stabs(f)) if f < off else 0.0)
+    flash = rc.glint(gone @ middle + Vector((0.3, -0.4, 0.2)), 1, GOLD, 0.08)
+    dimmer(flash, lambda f: 110 * max(0.0, 1 - (f - off) / 2.5) if f >= off else 0.0)
+
+    lamp((-3.6, -5.2, 7.0), (0, 0.3, 2.2), 2.6, 640, (1.0, 0.95, 0.90))
+    lamp((2.8, -6.2, 4.4), (0.3, 0, 2.2), 2.4, 200, (0.86, 0.90, 1.0), floor=False)
+    lamp((4.8, 3.4, 5.2), (0.3, 0.3, 2.2), 0.8, 640, (0.20, 0.62, 1.0), tall=3.0, floor=False)
+    lamp((-4.8, 2.8, 3.4), (-0.4, 0.3, 2.2), 0.7, 420, (0.62, 0.22, 1.0), tall=2.2, floor=False)
+    lamp((-3.0, 8.0, 5.0), (0, 6.0, 0), 2.4, 160, (0.30, 0.55, 1.0))
+
+    def path(f):
+        kick = jolt(f, off, 0.42, 0.30) if f >= off else 0.0
+        near = track(f, (3, 0.0), (11, 1.0), (off, 1.0), (30, 0.0))
+        after = track(f, (off, 0.0), (off + 4, 0.30, "out"), (34, 0.0))
+        return Vector((0.20, -7.7 + 0.5 * near, 3.60)), Vector((0.02 + after + 0.05 * kick, 0.4, 2.30 + 0.05 * kick)), 0.6 * kick
+    rf.Camera(path, 62, lambda f: seat(min(f, off)).translation, 5.0)
+
+
 # MARK: Taking the pictures
 
-LESSONS = {"drag": drag, "flick": flick, "sling": sling}
+LESSONS = {"drag": drag, "flick": flick, "sling": sling, "shake": shake}
 
 
 def filmed(name, frames, quality):

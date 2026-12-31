@@ -452,7 +452,9 @@ extension GameController {
         }
         effects.sparks(at: c.position, color: Palette.red, count: 6, speed: 0.14)
         play(.crawlerLatch, at: c.position)
-        if first { popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.8) }
+        guard first else { return }
+        popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.8)
+        if !Prefs.bool(Prefs.freedHand, default: false) { remind(.shake, "SHAKE IT OFF", "or slap it with your other hand", life: Tuning.crawlerHold) }
     }
 
     /// Every frame, paused or not: the ones at a hand or on it stay with it as it moves.
@@ -584,12 +586,20 @@ extension GameController {
             c.entity.removeFromParent()
             setState(c, .dead)
         }
-        if !isJammed(i) { hands[i].rest = Tuning.crawlerRest }
+        clear(i)
+    }
+
+    /// The last one's off that hand: it gets a rest from them, and the film of how to do it goes.
+    private func clear(_ i: Int) {
+        guard !isJammed(i) else { return }
+        hands[i].rest = Tuning.crawlerRest
+        for p in popups where p.lesson == .shake { removePopup(p.id) }
     }
 
     private func freed(_ n: Int, _ word: String, from i: Int, at p: SIMD3<Float>) {
         stats.crawlers += n
-        if !isJammed(i) { hands[i].rest = Tuning.crawlerRest }
+        if !Prefs.bool(Prefs.freedHand, default: false) { UserDefaults.standard.set(true, forKey: Prefs.freedHand) }
+        clear(i)
         hitStop(0.06)
         popup(n > 1 ? "\(word) ×\(n)" : word, at: p + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .cyan, life: 1)
     }

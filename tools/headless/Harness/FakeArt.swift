@@ -53,7 +53,7 @@ enum FakeArt {
                          "CityTraffic": ["Close", "Low", "High", "Top"].flatMap { [$0, $0 + "Heads", $0 + "Tails"] },
                          "SkyTrain": ["Train", "Track"],
                          "BombPack": ["BombLamp"],
-                         "CityRoof": ["RoofSatin", "RoofWater"]]
+                         "CityRoof": ["RoofSatin", "RoofWater", "RoofDamp"]]
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)
     private static func model(_ name: String, rootName: String? = nil,
