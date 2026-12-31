@@ -1079,6 +1079,55 @@ func bombChecks() {
           "a flicked carrier blows up its own side where it lands (\(lost))")
     check(lost[2] < 1, "only what's in range")
     check(g.stats.bombTosses == 1 && g.popups.contains { $0.text == "BOMB TOSS" }, "and that's a BOMB TOSS")
+    check(!w.board.descendants().contains { $0.name == "bomb" }, "nothing is left of a bomb that went off, or of who carried it")
+
+    // On its back: fixed to its chest, through whatever clip that's in.
+    w.setUp(level: 6)
+    w.fight()
+    g.ai.enabled = false
+    let strapped = g.spawn(.scrappers, team: .enemy, at: SIMD3(0, 0, -0.25), cardLevel: 1, count: 1).first!
+    g.addBomb(strapped)
+    g.breakShield(strapped)
+    strapped.stats.speed = 0
+    w.idle(0.7)
+    let back = strapped.bombPack!, body = strapped.visual.descendants().compactMap { $0 as? ModelEntity }.first { !$0.jointNames.isEmpty }!
+    let stood = back.position
+    check(simd_distance(stood, SIMD3(0, 0.029, -0.0116)) < 1e-4 && abs(back.orientation.real) > 0.999, "it sits on the carrier's back (\(stood))")
+    // The chest a centimetre lower and bent forward by a quarter turn: what was above it is in front of it.
+    body.jointTransforms[1].translation.z -= 0.01
+    body.jointTransforms[2].rotation = simd_quatf(angle: .pi / 2, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: .pi / 2, axis: SIMD3(1, 0, 0))
+    w.step()
+    check(simd_distance(back.position, SIMD3(0, 0.008 + 0.0116, 0.011)) < 1e-4, "and goes where its chest goes (\(back.position))")
+
+    // It flashes once a second out there, and up to three times next to your turret, where you hear it as well.
+    func flashes(over seconds: Float) -> (count: Int, beeps: Int) {
+        let heard = headlessAudioLog.count
+        var count = 0, lit = strapped.bombLamp!.isEnabled
+        for _ in 0..<Int(seconds * 90) {
+            w.step()
+            if strapped.bombLamp!.isEnabled && !lit { count += 1 }
+            lit = strapped.bombLamp!.isEnabled
+        }
+        return (count, headlessAudioLog.dropFirst(heard).filter { $0.contains("bombBeep") }.count)
+    }
+    for c in g.combatants where c !== strapped { c.stun = 100; g.setState(c, .stunned) }
+    let far1 = flashes(over: 4)
+    let post = g.combatants.first { $0.team == .player && $0.role == .tower(lane: 0) }!
+    strapped.position = post.position - SIMD3(0, 0, post.stats.radius + strapped.stats.radius + 0.05)
+    strapped.stun = 100
+    g.setState(strapped, .stunned)
+    let near1 = flashes(over: 4)
+    check((3...5).contains(far1.count) && far1.beeps == 0, "far off it flashes once a second, and is silent (\(far1) in 4 s)")
+    check((8...12).contains(near1.count) && near1.beeps == near1.count, "next to your turret faster, never over three a second, and beeps (\(near1) in 4 s)")
+
+    // Shot down it's a dud: it goes down with the robot, dark.
+    strapped.stun = 0
+    g.setState(strapped, .moving)
+    g.kill(strapped, by: nil)
+    check(back.parent === strapped.visual && !strapped.bombLamp!.isEnabled && strapped.entity.parent != nil, "shot down, it's a dud: still on its back, dark")
+    body.jointTransforms[1].translation.z = 0.004
+    w.step()
+    check(simd_distance(back.position, SIMD3(0, 0.012 + 0.0116, 0.011)) < 1e-4, "and falls with it (\(back.position))")
 }
 
 @MainActor

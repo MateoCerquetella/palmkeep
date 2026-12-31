@@ -15,6 +15,11 @@ enum FakeArt {
             let file = model(name, joints: [])
             let end = ArtClips.table[name]?.values.map(\.end).max() ?? 1
             file.availableAnimations = [AnimationResource(definition: HeadlessClip(name: "timeline", duration: end))]
+            // As Blender writes them: the chest's own axes are the robot's.
+            (file.findEntity(named: name + "Mesh") as? ModelEntity)?.headlessSkeleton(["root", "root/Hips", "root/Hips/Chest"], [
+                Transform(), Transform(translation: SIMD3(0, 0, 0.01)),
+                Transform(rotation: simd_quatf(angle: .pi / 2, axis: SIMD3(1, 0, 0)), translation: SIMD3(0, 0, 0.008)),
+            ])
             Art.install(file, as: name)
         }
         // The turret's gun swivels on its own joint.
@@ -47,6 +52,7 @@ enum FakeArt {
                          "ArenaCore": ["ShaftCollar", "ReactorHall", "ReactorCore"],
                          "CityTraffic": ["Close", "Low", "High", "Top"].flatMap { [$0, $0 + "Heads", $0 + "Tails"] },
                          "SkyTrain": ["Train", "Track"],
+                         "BombPack": ["BombLamp"],
                          "CityRoof": ["RoofSatin", "RoofWater"]]
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)

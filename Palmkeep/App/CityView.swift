@@ -33,7 +33,7 @@ struct CityView: View {
                 let dt = Float(event.deltaTime)
                 MainActor.assumeIsolated {
                     city.audible = appModel.game.soundEffectsOn
-                    city.update(dt: dt)
+                    if !appModel.game.photoFreeze { city.update(dt: dt) }
                     if throughWalls { city.follow(roomWalls) }
                 }
             }

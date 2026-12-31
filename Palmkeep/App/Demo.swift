@@ -278,7 +278,7 @@ enum Demo {
     private static func fall(_ game: GameController) async {
         guard let robot = game.spawn(.troopers, team: .enemy, at: SIMD3<Float>(0.02, 0, -0.09), cardLevel: 1, count: 1).first else { return }
         robot.stats.speed = 0
-        robot.bomb = false
+        game.disarm(robot)
         game.breakShield(robot)
         try? await Task.sleep(for: .seconds(0.7))
         guard game.depths != nil else { return }
@@ -590,7 +590,7 @@ enum Demo {
             // Up their end of the right edge.
             tough.stats.speed = 0
             tough.elite = true
-            tough.bomb = false
+            game.disarm(tough)
             game.breakShield(tough)
             // The simulator's stand-in table runs past the board, so a robot knocked off lands on
             // it; with the board at the table's edge (as on most real tables) it drops to the floor.

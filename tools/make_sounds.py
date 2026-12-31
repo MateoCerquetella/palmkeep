@@ -741,6 +741,15 @@ def s_crawlerBite():
     return finish(reverb(x, wet=0.05, size=0.2, decay=0.6, tail=0.02), D, loud=-19, sat=1.4, fade=0.02)
 
 
+def s_bombBeep():
+    """A bomb on somebody's back, close to your turret: a hard little beep out of a cheap buzzer, with the relay of its lamp in front."""
+    D = 0.16
+    on = seg([(0, 0), (0.002, 1), (0.07, 0.9), (0.078, 0), (D, 0)], D)
+    tone = mul(mix((osc(2093, D, "square"), 1.0), (osc(3136, D), 0.55), (osc(1046.5, D), 0.3)), on)
+    x = mix((norm(svf(svf(tone, 900, 0.8, "hp"), 5200, 0.9, "lp")), 1.0), (tick(2900, 0.03), 0.35))
+    return finish(reverb(x, wet=0.08, size=0.25, decay=0.6, tail=0.05), D, loud=-17, sat=1.2, fade=0.02)
+
+
 def s_click():
     D = 0.06
     x = mix((mul(osc(1900, D), perc(D, 0.0004, 0.006)), 1.0),
@@ -1036,7 +1045,7 @@ SOUNDS = {
     "shockCharge3": s_shockCharge3, "shockCrackle": s_shockCrackle, "shockLaunch": s_shockLaunch, "shockHit": s_shockHit,
     "botReady": s_botReady, "botHeavy": s_botHeavy, "foeReady": s_foeReady, "botYelp1": s_botYelp1, "botYelp2": s_botYelp2,
     "botYelp3": s_botYelp3, "botDown": s_botDown,
-    "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite,
+    "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite, "bombBeep": s_bombBeep,
 }
 
 if __name__ == "__main__":

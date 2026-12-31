@@ -136,7 +136,8 @@ final class Depths {
         }
         let heart: Entity
         if let piece = art.flatMap({ Models.piece("ReactorCore", of: $0) }) {
-            Art.unlit(piece)
+            // Toned down like the rest of the picture, white-hot is the cream of an egg.
+            Art.unlit(piece, asRendered: true)
             heart = piece
         } else {
             heart = Entity()
@@ -145,11 +146,12 @@ final class Depths {
         heart.position = SIMD3<Float>(0, -0.06, 0)
         world.addChild(heart)
         reactor = heart
-        // White-hot, and the well full of its light.
-        for (color, across) in [(UIColor(red: 1, green: 0.5, blue: 0.16, alpha: 1), Float(0.17)), (UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), 0.075)] {
-            let bloom = Models.facing(.glow, color, across: across, strength: 0.9)
+        // The well is full of its light. (A glow has all but gone halfway out, and the ball is 4 cm across.)
+        for (color, across) in [(UIColor(red: 1, green: 0.42, blue: 0.1, alpha: 1), Float(0.26)), (UIColor(red: 1, green: 0.56, blue: 0.2, alpha: 1), 0.17),
+                                (UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), 0.1)] {
+            let bloom = Models.facing(.glow, color, across: across)
             bloom.children.first?.position.z = 0.03
-            bloom.position = heart.position
+            bloom.position = heart.position + SIMD3<Float>(0, 0.0135, 0)
             world.addChild(bloom)
         }
         light(at: SIMD3<Float>(0, -0.06, 0), color: UIColor(red: 1, green: 0.6, blue: 0.25, alpha: 1), intensity: 120, reach: 0.5)

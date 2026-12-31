@@ -15,7 +15,8 @@ extension Demo {
         try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 2))
         let scenes: [(name: String, play: (GameController) async -> Void)] = [
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
-            ("flinch", flinch), ("flick", flick), ("crawlers", crawlers), ("hole", hole), ("gate", gate), ("lastBlow", lastBlow),
+            ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
+            ("lastBlow", lastBlow),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -63,7 +64,7 @@ extension Demo {
         _ = send(.troopers, .enemy, at: SIMD3<Float>(left + 0.04, 0, -0.15), game) + send(.drones, .player, at: SIMD3<Float>(left + 0.02, 0, 0.02), game)
         _ = send(.crusher, .enemy, at: SIMD3<Float>(right, 0, 0.0), game) + send(.scrappers, .enemy, at: SIMD3<Float>(right - 0.03, 0, -0.1), game)
         _ = send(.crusher, .player, at: SIMD3<Float>(right - 0.01, 0, 0.11), game)
-        game.cityOut?.ride = 4.6    // the train comes by behind them
+        game.cityOut?.ride = 3.1    // the train comes by behind them
         await wait(1.6, game)
         for _ in 0..<60 where game.projectiles.count < 4 { await wait(0.04, game) }
         await shot("o-fight", game)
@@ -113,6 +114,25 @@ extension Demo {
         func isHalfway(_ team: Team) -> Bool { game.projectiles.contains { $0.kind == .shell && $0.team == team && (0.35...0.7).contains($0.age / $0.duration) } }
         for _ in 0..<800 where !(isHalfway(.player) && isHalfway(.enemy)) { await wait(0.01, game) }
         await still("c-shells", game, on: SIMD3<Float>(0.01, 0.035, 0.01), away: 0.36, down: 0.3, round: 1.0)
+    }
+
+    /// Three of theirs on their way to you with a bomb on their back, from the front and from behind, and then shot down.
+    private static func bombs(_ game: GameController) async {
+        await stage(.docks, game)
+        let one = send(.troopers, .enemy, at: SIMD3<Float>(-0.03, 0, 0), game, count: 1) + send(.scrappers, .enemy, at: SIMD3<Float>(0.015, 0, 0.01), game, count: 1)
+            + send(.hazmat, .enemy, at: SIMD3<Float>(0.06, 0, -0.005), game, count: 1)
+        for c in one { game.addBomb(c) }
+        for _ in 0..<100 where one.contains(where: { $0.state == .spawning }) { await wait(0.1, game) }
+        await wait(0.9, game)
+        for c in one { c.bombLamp?.isEnabled = true }
+        for c in one { print("Palmkeep: \(c.puppet?.name ?? "-")'s bomb is at \(c.bombPack?.position ?? .zero)") }
+        await still("c-bombs", game, on: SIMD3<Float>(0.015, 0.025, 0.01), away: 0.34, down: 0.45, round: 0.25)
+        await wait(0.6, game)
+        for c in one { c.bombLamp?.isEnabled = true }
+        await still("c-bombs-behind", game, on: SIMD3<Float>(0.015, 0.025, 0.02), away: 0.34, down: 0.35, round: .pi - 0.6)
+        for c in one { game.kill(c, by: nil) }
+        await wait(1.3, game)
+        await still("c-bombs-duds", game, on: SIMD3<Float>(0.015, 0.012, 0.03), away: 0.34, down: 0.5, round: 0.5)
     }
 
     /// The Overlord, its hammer up, in the middle of your robots.
@@ -433,8 +453,7 @@ extension Demo {
         let made = game.spawn(card, team: team, at: p, cardLevel: 1, toughness: 6, count: count)
         for c in made {
             game.breakShield(c)
-            c.bomb = false
-            c.bombLight?.removeFromParent()
+            game.disarm(c)
         }
         return made
     }

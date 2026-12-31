@@ -14,11 +14,12 @@ enum Art {
                         "Foreman", "Architect", "Overlord",
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: the gloves, the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
-    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, the Last Stand gate, the results' stars; Neon City round the menu.
+    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, bombs, the Last Stand gate, the results' stars; Neon City round
+    /// the menu.
     static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "GateFrame", "TrophyStar",
+                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar",
                             "CityNear", "CityTraffic", "SkyTrain", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
@@ -268,6 +269,8 @@ final class Puppet {
     private var paced = Puppet.pace
     /// The walk's ground speed at 1x (m/s at export size), when the importer measured one.
     let gait: Float?
+    /// What one of its joints carries (`carry`): where the robot's mesh is from there, and the joints from its root to that one.
+    private var load: (thing: Entity, body: ModelEntity, base: Transform, joints: [Int], at: SIMD3<Float>)?
 
     /// Nil when the model has no animation (procedural fallbacks, a failed load).
     init?(_ model: Entity, name: String) {
@@ -357,6 +360,40 @@ final class Puppet {
             paced = Self.pace
             setSpeed(speed)
         }
+        moveLoad()
+    }
+
+    /// Fixes something beside the model to one of its joints, `at` from it on the robot's own axes (at the model's size): from now on it
+    /// goes where that goes, through every clip and from one into the next.
+    func carry(_ thing: Entity, on joint: String, at: SIMD3<Float>) {
+        guard let body = Puppet.skinned(in: target), let parent = thing.parent,
+              let path = body.jointNames.first(where: { $0.hasSuffix("/" + joint) }) else { return }
+        // A joint's name is the way to it: "root/Hips/Chest".
+        let steps = path.split(separator: "/")
+        let joints = steps.indices.compactMap { i in body.jointNames.firstIndex(of: steps[...i].joined(separator: "/")) }
+        load = (thing, body, Transform(rotation: body.orientation(relativeTo: parent), translation: body.position(relativeTo: parent)), joints, at)
+        moveLoad()
+    }
+
+    private func moveLoad() {
+        guard let load else { return }
+        let pose = load.body.jointTransforms
+        var turn = load.base.rotation, spot = load.base.translation
+        for joint in load.joints where joint < pose.count {
+            spot += turn.act(pose[joint].translation)
+            turn = turn * pose[joint].rotation
+        }
+        load.thing.orientation = turn
+        load.thing.position = spot + turn.act(load.at)
+    }
+
+    /// The mesh with the skeleton in it.
+    private static func skinned(in entity: Entity) -> ModelEntity? {
+        if let model = entity as? ModelEntity, !model.jointNames.isEmpty { return model }
+        for child in entity.children {
+            if let found = skinned(in: child) { return found }
+        }
+        return nil
     }
 
     func setPaused(_ pause: Bool) {

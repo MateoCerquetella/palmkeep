@@ -6,7 +6,7 @@ enum Sound: String, CaseIterable {
     case deploy, cardLift, cardDrop, nope, laser, cannon, flame, zap, orbitalCharge, orbitalBoom
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
     case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
-    case cityRise, tyrantFalls, powerOut
+    case cityRise, tyrantFalls, powerOut, bombBeep
     /// The bosses' own.
     case foremanHorn, clawGrab, clawThrow, architectVoice, weld
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
@@ -18,7 +18,7 @@ enum Sound: String, CaseIterable {
         switch self {
         case .laser, .hit: return -14
         case .punch, .flame, .cannon: return -9
-        case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite: return -8
+        case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite, .bombBeep: return -8
         case .shockCrackle, .weld: return -12
         case .botHeavy, .botDown: return -10
         case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3: return -7

@@ -104,6 +104,7 @@ final class Effects {
             live[i].age += dt
             let item = live[i]
             item.clip?.tempo = tempo
+            item.clip?.tick(dt: dt)
             if item.age >= item.life {
                 retire(item)
                 live.remove(at: i)

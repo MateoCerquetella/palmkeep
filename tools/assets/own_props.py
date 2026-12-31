@@ -6,6 +6,7 @@ too, and the star brings two golds of its own.
 import bmesh
 import math
 from contextlib import contextmanager
+from mathutils import Vector
 
 import model_kit
 from model_kit import FRONT, Shape, facing
@@ -507,5 +508,60 @@ def arrow(r, w, start, sweep, n=6):
     return [[inner[i], outer[i], outer[i + 1], inner[i + 1]] for i in range(n)] + [head]
 
 
+def bomb():
+    """The charge some of their robots carry: a fat round bomb in the grip of three claws, striped round its waist, with a lamp
+    on top that shows over the carrier's shoulder. Its origin is where it meets the robot's back, and it sits behind that (+Y).
+    BombLamp is a part of its own, lit: with that hidden there's a dark one under it."""
+    s = Shape(61)
+    middle, r = Vector((0, 10.0, 1.6)), 8.4
+
+    def stripe(a, b, paint, n=3, lean=17, inner=7.6, outer=9.15, half=2.5):
+        """A piece of the band round its waist, from angle a to b, leaning like the stripes on a barrier."""
+        verts, faces = [], []
+        for i in range(n + 1):
+            t = a + (b - a) * i / n
+            for reach, z in ((inner, -half), (outer, -half), (outer, half), (inner, half)):
+                turn = math.radians(t + lean * z / half)
+                verts.append((reach * math.cos(turn), reach * math.sin(turn), z))
+        for i in range(n):
+            faces += [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for j in range(4)]
+        s.solid(verts, faces + [(0, 1, 2, 3), tuple(4 * n + j for j in range(4))], paint, bevel=0)
+
+    with s.at(*middle):
+        s.pod(r, r, r, "dark", n=18, rings=10, bevel=0)
+        for i in range(12):
+            stripe(30 * i, 30 * (i + 1), "hazard" if i % 2 else "rubber")
+        for z in (-3.3, 2.5):  # the hoops that hold the band on
+            with s.at(z=z):
+                s.ring(18, 7.2, 8.9, 0.8, "steel", bevel=0)
+        # The crown: a collar bolted on, and the lamp in it.
+        with s.at(z=7.2):
+            s.lathe([(5.0, 0), (5.0, 1.1), (4.3, 1.7), (4.3, 2.7), (3.5, 3.1), (3.2, 2.7), (0, 2.7)], 14, ["steel", "steel", "grey", "grey", "dark", "dark"], bevel=0)
+            for _ in s.around(6, start=30):
+                s.bolt(4.55, 0, 1.0, r=0.62, h=0.75)
+            s.lathe([(2.9, 2.6), (3.0, 4.0), (2.5, 5.7), (1.4, 6.7), (0, 7.0)], 12, "glass", bevel=0)
+            for _ in s.around(3, start=90):  # what keeps it from being knocked off
+                s.bar((3.95, 0, 2.2), (3.6, 0, 5.4), 0.9, 0.8, "steel", up=(1, 0, 0), bevel=0)
+            with s.child("BombLamp", (0, middle.y, middle.z + 10.5)):
+                s.lathe([(3.1, 2.7), (3.25, 4.1), (2.7, 5.95), (1.5, 7.0), (0, 7.3)], 12, "light", bevel=0)
+
+    # The harness: a plate on the back, two claws under the bomb and one over its shoulder, all hooked round behind it.
+    with s.at(0, 0.7, -5.2):
+        s.box(9.4, 3.0, 11.6, "dark", top=(0.86, 0.9, 0, 0), bevel=0.7, foot=True)
+    for side in (-1, 1):
+        with s.at(side * 3.7), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):
+            talon(s, [(0.8, -2.6, 2.6, 2.8), (4.2, -7.0, 2.8, 3.0), (10.0, -9.0, 2.6, 2.8), (15.8, -7.0, 2.3, 2.4), (19.4, -2.2, 1.7, 1.8), (19.6, 1.4, 0.4, 0.5)], "grey")
+        with s.at(side * 3.7, 0.2, 2.4), s.frame(*BACK):
+            s.bolt(0, 0, 1.9, r=1.0, h=0.7)
+    # Two wires, from the crown to the plate.
+    s.tube([(3.0, 7.6, 10.2), (6.0, 3.4, 10.0), (5.4, 0.6, 7.4), (3.4, 0.8, 4.6)], 0.62, "copper", sides=5, smooth=3)
+    s.tube([(-3.0, 7.6, 10.2), (-6.0, 3.6, 9.4), (-5.6, 0.8, 6.8), (-3.4, 0.8, 4.2)], 0.62, "rubber", sides=5, smooth=3)
+    # How long it has: a row of lamps on a box behind it.
+    with s.at(0, middle.y + 8.2, middle.z), s.frame(*BACK):
+        s.box(8.4, 4.4, 1.7, "dark", top=(0.92, 0.88, 0, 0), bevel=0.5, foot=True)
+        decal(s, [[(x - 0.75, -1.05), (x + 0.75, -1.05), (x + 0.75, 1.05), (x - 0.75, 1.05)] for x in (-2.4, 0, 2.4)], "light", 1.75)
+    return s, dict(texture=512, ao=5.0, roughness=0.4, metallic=0.35, floor=False)
+
+
 MODELS = {"PropPod": drop_pod, "PropAntenna": antenna, "Buzzsaw": buzzsaw, "ClimbHook": claw, "TrophyStar": star, "GateFrame": portal_gate,
-          "HandleCorner": corner, "HandleBar": bar, "HandleTurn": knob, "CityStand": stand}
+          "HandleCorner": corner, "HandleBar": bar, "HandleTurn": knob, "CityStand": stand, "BombPack": bomb}

@@ -107,11 +107,14 @@ final class Combatant {
     var shieldBubble: Entity?
     /// Carries a bomb (GameController+Bombs): goes off on a turret it reaches, or where it's flicked to.
     var bomb = false
+    /// The bomb on its back, the lamp on that, and the flashes it has made.
+    var bombPack: Entity?
+    var bombLamp: Entity?
+    var bombClock: Float = 0
     /// A Gauntlet elite: tougher, gold, and worth a lot off the table.
     var elite = false
     /// The fight's over and its side won.
     var cheers = false
-    var bombLight: Entity?
     /// Hacked (GameController+Hack): the side it really belongs to, and seconds left.
     var hackedFrom: Team?
     var hackTime: Float = 0

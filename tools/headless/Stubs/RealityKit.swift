@@ -619,6 +619,7 @@ open class Entity: Identifiable {
         copy.isEnabled = isEnabled
         copy.components = components
         copy.availableAnimations = availableAnimations
+        if let from = self as? ModelEntity, let to = copy as? ModelEntity { to.headlessSkeleton(from.jointNames, from.jointTransforms) }
         if recursive {
             for child in children { copy.addChild(child.clone(recursive: true)) }
         }
@@ -675,6 +676,11 @@ open class ModelEntity: Entity {
         super.init()
         model = ModelComponent(mesh: mesh, materials: materials)
     }
+
+    /// A skinned mesh's joints ("root/Hips/Chest"), each from its parent. Headless: nothing moves them but the harness.
+    public private(set) var jointNames: [String] = []
+    public var jointTransforms: [Transform] = []
+    public func headlessSkeleton(_ names: [String], _ transforms: [Transform]) { (jointNames, jointTransforms) = (names, transforms) }
 }
 
 public struct AnchoringComponent: Component {

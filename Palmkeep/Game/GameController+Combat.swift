@@ -166,10 +166,10 @@ extension GameController {
                     // (Their crawlers only want your hands.)
                     thinkUnit(c, dt: dt)
                 }
-                if c.bomb { tickBomb(c) }
             case .dead:
                 break
             }
+            if c.bomb && c.isAlive { tickBomb(c, dt: dt) }
             if c.burn > 0 && c.isAlive { tickBurn(c, dt: dt) }
             if let life = c.lifetime, c.isAlive {
                 c.lifetime = life - dt
@@ -646,6 +646,8 @@ extension GameController {
                 }
                 puppet.once(.die, blend: 0.05)
                 play(.botDown, at: p)
+                // Its bomb goes down with it, a dud.
+                c.bombLamp?.isEnabled = false
                 c.underglow?.removeFromParent()
                 // A flyer drops the little it hovers on top of the clip's own fall.
                 let height = c.isFlying ? c.visual.position.y : 0
