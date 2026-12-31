@@ -22,7 +22,7 @@ import numpy as np
 from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
 
 ATLAS = {2: 256, 1: 128}   # the lamps' picture and the panels', in pixels a side. One for both would bleed white into the lamps from afar.
-SPILL = 256          # the light on the armour
+SPILL = (256, 512)   # the light on the armour: a building's or a prop's, and a robot's, whose thousands of faces need the room
 GAP = 2              # pixels between two pieces in a picture
 RIM = 0.00045        # what you see of a lamp this near to what you don't is its rim (metres)
 FIRST = Usd.TimeCode.EarliestTime()
@@ -72,6 +72,13 @@ class Part:
         self.tri, self.area = tri, size / 2
         self.normal = n / np.maximum(size, 1e-15)[:, None]
         if np.linalg.det(m[:3, :3]) < 0: self.normal = -self.normal
+        # As it's shaded: a normal for each corner. Light by the flat ones changes in steps, from facet to facet.
+        self.bend = np.repeat(self.normal[:, None], 3, 1)
+        soft = np.array(self.mesh.GetNormalsAttr().Get(FIRST) or [], float).reshape(-1, 3) @ m[:3, :3]
+        soft = soft.reshape(-1, 3, 3) if len(soft) == 3 * len(self.faces) else soft[self.faces] if len(soft) == len(p) and len(p) else None
+        if soft is not None and len(soft):
+            soft /= np.maximum(np.linalg.norm(soft, axis=2), 1e-12)[..., None]
+            ok = (soft * self.normal[:, None]).sum(2).min(1) > 0.2; self.bend[ok] = soft[ok]
 
     def uv(self):
         st = UsdGeom.PrimvarsAPI(self.prim).GetPrimvar("st")
@@ -243,6 +250,25 @@ def raster(uv, size):
     return x[inside], y[inside], u[inside], v[inside]
 
 
+def touched(uv, size, reach=1.0):
+    """The pixels whose middle is within `reach` of a triangle of pixel coordinates, the spot in it that's nearest to each, and how
+    far off that is. raster() leaves out the pixels a narrow one only grazes, and those are what it's drawn with."""
+    lo = np.maximum(np.floor(uv.min(0) - 0.5 - reach).astype(int), 0); hi = np.minimum(np.ceil(uv.max(0) + 0.5 + reach).astype(int), size - 1)
+    if (hi < lo).any(): return None
+    x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1)); x, y = x.ravel(), y.ravel()
+    p = np.stack([x + 0.5, y + 0.5], 1); far = np.full(len(p), np.inf); spot = np.zeros((len(p), 3))
+    for i in range(3):
+        j = (i + 1) % 3; e = uv[j] - uv[i]; t = np.clip((p - uv[i]) @ e / max(e @ e, 1e-12), 0, 1)
+        d = np.linalg.norm(p - uv[i] - t[:, None] * e, axis=1); better = d < far
+        far[better] = d[better]; spot[better] = 0; spot[better, i] = 1 - t[better]; spot[better, j] = t[better]
+    a, b, c = uv; e1, e2 = b - a, c - a; det = e1[0] * e2[1] - e1[1] * e2[0]
+    if abs(det) > 1e-12:
+        q = p - a; u = (q[:, 0] * e2[1] - q[:, 1] * e2[0]) / det; v = (e1[0] * q[:, 1] - e1[1] * q[:, 0]) / det
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1); far[inside] = 0; spot[inside] = np.stack([1 - u - v, u, v], 1)[inside]
+    near = far < reach
+    return x[near], y[near], spot[near], far[near]
+
+
 def spread(value, known, rounds):
     """Carries the edge pixels outwards, so no seam shows when the picture is drawn small."""
     for _ in range(rounds):
@@ -347,30 +373,34 @@ def light(path, out, pictures=None):
     for part in parts: part.set_uv(uvs[id(part)]) if part.kind.any() else None
 
     # The light on the armour round the lamps.
-    across = SPILL; glow, gknown = np.zeros((across, across)), np.zeros((across, across), bool)
+    across = SPILL[int(sum((p.kind == 0).sum() for p in parts) > 3000)]; glow, count = np.zeros((across, across)), np.zeros((across, across))
     lp = np.concatenate([l[0] for l in lamps]); ln = np.concatenate([l[1] for l in lamps]); lw = np.concatenate([l[2] for l in lamps])
-    keep = np.arange(len(lp)); step = max(len(keep) // 6000, 1); lp, ln, lw = lp[::step], ln[::step], lw[::step] * step
+    keep = np.arange(len(lp)); step = max(len(keep) // 4000, 1); lp, ln, lw = lp[::step], ln[::step], lw[::step] * step
     for part in parts if pictures else []:
         uv = uvs[id(part)] if part.kind.any() else part.uv()
-        body = np.nonzero(part.kind == 0)[0]; near = nearest(part.tri[body].mean(1), lp) < 0.012
+        body = np.nonzero(part.kind == 0)[0]
+        if not len(body): continue
+        corners = np.concatenate([part.tri[body], part.tri[body].mean(1, keepdims=True)], 1)
+        near = nearest(corners.reshape(-1, 3), lp).reshape(-1, 4).min(1) < 0.0105
         wide = np.stack([uv[body][..., 0] % 1.0000001, 1 - uv[body][..., 1] % 1.0000001], -1) * across
-        spotted, at, facing = [], [], []
+        spotted, at, facing, counts = [], [], [], []
         for f, t, close in zip(body, wide, near):
-            got = raster(t, across)
-            if got is None or len(got[0]) == 0: continue
-            x, y, u, v = got; gknown[y, x] = True
+            got = touched(t, across)
+            if got is None: continue
+            x, y, spot, far = got; much = np.where(far > 0, 0.02 * (1 - far) ** 2, 1.0) + 1e-9     # a pixel is its own face's first
+            np.add.at(count, (y, x), much)
             if not close: continue
-            tri = part.tri[f]; spotted.append(np.stack([x, y], 1)); at.append(tri[0] + u[:, None] * (tri[1] - tri[0]) + v[:, None] * (tri[2] - tri[0]))
-            facing.append(np.repeat(part.normal[f][None], len(x), 0))
+            spotted.append(np.stack([x, y], 1)); at.append(spot @ part.tri[f]); facing.append(spot @ part.bend[f]); counts.append(much)
         if not spotted: continue
-        spotted, at, facing = np.concatenate(spotted), np.concatenate(at), np.concatenate(facing); got = np.empty(len(at))
+        spotted, at, facing, counts = (np.concatenate(v) for v in (spotted, at, facing, counts)); got = np.empty(len(at))
+        facing /= np.maximum(np.linalg.norm(facing, axis=1), 1e-9)[:, None]
         for s in range(0, len(at), 1024):
             way = lp[None] - at[s:s + 1024, None]; r2 = (way * way).sum(2); r = np.sqrt(np.maximum(r2, 1e-12))
             sees = np.clip((way * facing[s:s + 1024, None]).sum(2) / r * 0.7 + 0.35, 0, 1)     # some of it is haze: flat armour beside a flat lens still gets a little
             shows = np.clip(-(way * ln[None]).sum(2) / r * 0.7 + 0.35, 0, 1)
             got[s:s + 1024] = (lw[None] * sees * shows / (math.pi * (r2 + 0.0005 ** 2)) * np.clip(1 - r / 0.010, 0, 1)).sum(1)
-        glow[spotted[:, 1], spotted[:, 0]] = got
-    glow = spread(1 - np.exp(-6 * glow), gknown, 4)
+        np.add.at(glow, (spotted[:, 1], spotted[:, 0]), (1 - np.exp(-6 * got)) * counts)
+    gknown = count > 0; glow = spread(glow / np.maximum(count, 1e-12), gknown, 4)
     if pictures: png(os.path.join(pictures, f"spill_{name}.png"), glow)
 
     # Into the materials.

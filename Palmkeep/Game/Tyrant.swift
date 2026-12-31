@@ -31,8 +31,8 @@ final class Tyrant {
 
     /// Degrees to the right of straight ahead, and up, and how many degrees the glow there is across: his core, then his eyes.
     static let emberSpots: [(at: SIMD2<Float>, across: Float)] = [(SIMD2(37.2, 9.1), 13), (SIMD2(38.6, 16.6), 5), (SIMD2(40.5, 15.9), 4)]
-    /// Where his face and his core are on the picture ahead of you, for each metre it's off (FACE in tools/assets/render_city.py).
-    private static let face = (x: Float(0.59)...Float(0.97), y: Float(0.05)...Float(0.51))
+    /// Where his horns, his face and his core are on the picture ahead of you, for each metre it's off (FACE in tools/assets/render_city.py).
+    private static let face = (x: Float(0.55)...Float(1), y: Float(0.05)...Float(0.79))
     /// What goes up when he's beaten: after how long (s), where on him (across, up) and how big. The big one is his core: that's
     /// when his lights go. (tools/make_sounds.py has the same times.)
     private static let finale: [(after: Float, at: SIMD2<Float>, size: Float)] = [

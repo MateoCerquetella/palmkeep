@@ -1,9 +1,10 @@
 """Neon City as you see it from your rooftop while the menu is open. What is too far off to have depth is rendered once, as the
 walls of a box round your head: city-front, city-right, city-back, city-left, city-up and city-down. The nearest towers are
 real, for they move against the rest when you do: CityNear.usdz, wearing the picture of themselves from where you stand.
-city-beaten is a piece of city-front to lay over it: their tyrant with the power gone from his eyes and his core.
+city-beaten is a piece of city-front to lay over it: their tyrant with the power gone from his eyes and his core. (rival renders
+that same piece as he is, and lays it into the city-front the game has: for a change to him alone.)
 
-    blender -b --factory-startup -noaudio --python tools/assets/render_city.py -- <folder> <wall, near or beaten>[,...] [draft|half|final]
+    blender -b --factory-startup -noaudio --python tools/assets/render_city.py -- <folder> <wall, near, beaten or rival>[,...] [draft|half|final]
 
 draft and half are for looking at: <folder>/look. What's finished goes to <folder>/out. The towers, the robots, the light and the
 developing are the key art's own (render_key.py, render_cards.py), so the city round you is the one in the pictures.
@@ -28,6 +29,7 @@ import model_kit  # noqa: E402
 import own_depths  # noqa: E402
 import render_cards as rc  # noqa: E402
 import render_key as rk  # noqa: E402
+import robots_heavy  # noqa: E402
 from render_cards import RED, Actor, link, material, wardrobe  # noqa: E402
 from rig_kit import turned  # noqa: E402
 
@@ -323,6 +325,20 @@ def built():
     print(f"BUILT {len(plain)} plain blocks, {sum(o.name.startswith('Tower') for o in bpy.data.objects)} towers")
 
 
+def horned():
+    """From the streets the two blades at his temples are a cat's ears. Up there he gets a bull's horns in their place: out, up, and
+    forward over his eyes."""
+    plain = robots_heavy.horn
+
+    def horn(s, path, *rest, **kw):
+        if path[0][:3] == (4.5, -3.5, 3.4):
+            path = [(4.0, -1.2, 2.6, 4.2, 3.9), (7.0, -0.8, 6.0, 4.0, 3.7), (8.7, -1.8, 10.4, 3.3, 3.1), (8.5, -4.6, 14.6, 2.4, 2.3), (6.9, -8.2, 17.8, 1.4, 1.4),
+                    (5.0, -11.6, 19.2, 0.3, 0.4)]
+            kw = {"bevel": 0.45, "pieces": 3, "inlay": ("accent", 0.2, 0.86, 0.36, -1)}
+        plain(s, path, *rest, **kw)
+    robots_heavy.horn = horn
+
+
 def rival(power=1.0):
     """The one who runs this town stands over it: their tyrant, as tall as a hill, up to its knees in the haze."""
     far, tall = 540.0, 380.0
@@ -331,7 +347,9 @@ def rival(power=1.0):
     look = wardrobe(side=RED, size=size, dim=0.22, glow=0.55, wet=0.35, grain=2.2)
     if power < 1:       # his eyes and his core: red glass with the lamp behind it out
         look[2] = rc.glowing("Out", (0.05, 0.004, 0.006), RED, 7.0 * 0.55 * power)
-    Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2, look=look)
+    horned()
+    head = Actor("Overlord", (at.x, at.y, STREET - 6), yaw=-RIVAL + 16, size=size, clip="idle", t=0.15, cuts=2, look=look).points(only=["Head"])
+    print("HIS HEAD goes from", *(f"{f(head[:, 0] / head[:, 1]):.3f}, {f(head[:, 2] / head[:, 1]):.3f}" for f in (np.min, np.max)), "on the wall")
 
 
 def sun(az, el, power, colour, soft):
@@ -420,27 +438,55 @@ def grained(rgb):
     return rgb + (np.random.default_rng(1).random(rgb.shape[:2], dtype=np.float32)[..., None] - 0.5) / 255 * 1.6
 
 
-# Where his face and his core are on the front wall, in slopes: from the left, from below (City.swift has them too).
-FACE = ((0.59, 0.97), (0.05, 0.51))
+# Where his horns, his face and his core are on the front wall, in slopes: from the left, from below (Tyrant.swift has them too).
+FACE = ((0.55, 1.00), (0.05, 0.79))
 SOFT = 0.06             # how far the piece fades out at its edges
 
 
-def beaten(folder, quality):
-    """That piece of the front wall once he has lost his power, and how solid it is (white: all of it)."""
+def solid(n):
+    """How solid that piece is, n pixels to a unit of slope: it fades out at its edges."""
+    x, y = ((np.arange(round((b - a) * n)) + 0.5) / n for a, b in FACE)
+    fade = [rc.eased(np.minimum(v, size - v), 1 / n, SOFT) for v, size in ((x, FACE[0][1] - FACE[0][0]), (y, FACE[1][1] - FACE[1][0]))]
+    return (fade[1][:, None] * fade[0][None, :]).astype(np.float32)[..., None]
+
+
+def face(quality, power):
+    """That piece of the front wall, and how many pixels a unit of slope is."""
     scale, samples = SHOTS[quality]
-    city(power=0.012)
+    city(power)
     n = fine("front", scale)
     (x0, x1), (y0, y1) = FACE
-    w, h = 2 * round(n * (x1 - x0) / 2), 2 * round(n * (y1 - y0) / 2)
-    img = seen("front", ((x0 + x1) / 2, (y0 + y1) / 2), w, h, n, samples)
-    out = "out" if quality == "final" else "look"
-    rc.save(os.path.join(folder, out, "city-beaten.jpg"), grained(developed(img, n)), 88)
+    return grained(developed(seen("front", ((x0 + x1) / 2, (y0 + y1) / 2), 2 * round(n * (x1 - x0) / 2), 2 * round(n * (y1 - y0) / 2), n, samples), n)), n
+
+
+def beaten(folder, quality):
+    """It once he has lost his power, and how solid it is (white: all of it)."""
+    out = os.path.join(folder, "out" if quality == "final" else "look")
+    rc.save(os.path.join(out, "city-beaten.jpg"), face(quality, 0.012)[0], 88)
     # Coarse is fine for that: it's all one soft edge.
-    mw, mh = round((x1 - x0) * 240), round((y1 - y0) * 240)
-    x, y = (np.arange(mw) + 0.5) / 240, (np.arange(mh) + 0.5) / 240
-    fade = [rc.eased(np.minimum(v, size - v), 1 / 240, SOFT) for v, size in ((x, x1 - x0), (y, y1 - y0))]
-    solid = (fade[1][:, None] * fade[0][None, :]).astype(np.float32)
-    rc.save(os.path.join(folder, out, "city-beaten-mask.png"), np.repeat(solid[..., None], 3, axis=2), most=10 ** 9)
+    rc.save(os.path.join(out, "city-beaten-mask.png"), np.repeat(solid(240), 3, axis=2), most=10 ** 9)
+
+
+def again(folder, quality):
+    """city-front.jpg with him painted anew."""
+    img, n = face(quality, 1.0)
+    rc.save(os.path.join(folder, "look", "rival.jpg"), img, 90)
+    if quality != "final":
+        return
+    wall = bpy.data.images.load(os.path.join(HERE, "../../Palmkeep/Resources/Pictures/city-front.jpg"))
+    w, h = wall.size
+    old = np.empty(w * h * 4, dtype=np.float32)
+    wall.pixels.foreach_get(old)
+    old = old.reshape(h, w, 4)[::-1, :, :3]
+    # (Its own edge is a little past the wall's: KEEP.)
+    left, top = round(w / 2 + n * FACE[0][0]), round(h / 2 + n * ((UP - DOWN) / 2 - FACE[1][1]))
+    ph, pw = min(img.shape[0], h - top), min(img.shape[1], w - left)
+    k = solid(n)
+    k = np.pad(k, ((0, max(0, ph - k.shape[0])), (0, max(0, pw - k.shape[1])), (0, 0)))[:ph, :pw]
+    there = old[top:top + ph, left:left + pw]
+    print(f"LAID IN at {left}, {top}: {pw} x {ph} of {w} x {h}, off by {np.abs(there - img[:ph, :pw])[k[..., 0] < 0.5].mean():.4f} at the edges")
+    old[top:top + ph, left:left + pw] = there * (1 - k) + img[:ph, :pw] * k
+    rc.save(os.path.join(folder, "out", "city-front.jpg"), old, 90)
 
 
 # MARK: The nearest towers
@@ -602,8 +648,8 @@ def main():
     for wall in walls.split(","):
         rk.fresh((64, 64))
         tower.__kwdefaults__["kept"].clear()
-        if wall in ("near", "beaten"):
-            (near if wall == "near" else beaten)(folder, quality)
+        if wall in ("near", "beaten", "rival"):
+            {"near": near, "beaten": beaten, "rival": again}[wall](folder, quality)
             continue
         city()
         img, cut, n = shot(wall, scale, samples)
