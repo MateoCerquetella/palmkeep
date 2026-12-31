@@ -277,7 +277,7 @@ struct MenuBar: View {
 
     private func item(_ item: AppModel.LauncherTab) -> some View {
         let on = item == tab
-        let ready = item == .deck ? game.upgradesReady.count : 0
+        let ready = item == .deck && game.nextUpgrade != nil
         return Button {
             UISounds.play(.click, volume: 0.6)
             tab = item
@@ -294,12 +294,13 @@ struct MenuBar: View {
                     }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if ready > 0 {
-                        Text("\(ready)").font(Look.digits(14)).foregroundStyle(Menu.ink)
-                            .frame(width: 22, height: 20)
+                    if ready {
+                        // The same mark as on the card it's about.
+                        Image(systemName: "arrow.up").font(.system(size: 11, weight: .black)).foregroundStyle(Menu.ink)
+                            .frame(width: 20, height: 20)
                             .background { Look.gold.clipShape(Cut(corner: 5)) }
                             .offset(x: 2, y: 6)
-                            .accessibilityLabel("\(ready) upgrades ready")
+                            .accessibilityLabel("Upgrade ready")
                     }
                 }
                 .contentShape(.hoverEffect, Cut(corner: 14))

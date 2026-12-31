@@ -211,7 +211,7 @@ struct Scoreboard: View {
             HStack(spacing: 6) {
                 if let run = game.siege {
                     // Last Stand: the stars you still hold, one per building standing.
-                    side("Holding", stars: max(0, 3 - game.enemyStars), color: Look.cyan)
+                    side("Still standing", stars: max(0, 3 - game.enemyStars), color: Look.cyan)
                     middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
                 } else {
                     side("You", stars: game.starsShown, color: Look.cyan)

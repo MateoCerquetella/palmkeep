@@ -45,9 +45,9 @@ extension GameController {
 
     static func comboName(_ step: Int) -> String {
         switch step {
-        case 1: return "RING OUT"
-        case 2: return "DOUBLE OUT"
-        case 3: return "TRIPLE OUT"
+        case 1: return "OFF THE BOARD"
+        case 2: return "DOUBLE"
+        case 3: return "TRIPLE"
         default: return "RAMPAGE ×\(step)"
         }
     }

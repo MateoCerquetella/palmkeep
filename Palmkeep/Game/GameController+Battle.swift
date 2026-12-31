@@ -247,11 +247,11 @@ extension GameController {
         play(.countdown, at: .zero)
         powerUp()
         // The arena's one rule, over the middle of the board, through the countdown.
-        if !(level.tutorial && !progress.tutorialDone) {
+        if !lessonAhead {
             popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .docks ? .cyan : .gold,
                   detail: mapLayout.note, life: Tuning.countdown)
         }
-        if level.tutorial && !progress.tutorialDone {
+        if lessonAhead {
             beginTutorial()
         } else if !Prefs.bool(Prefs.usedSling, default: false) {
             // Until you've shot one: what's on top of your core.
@@ -489,7 +489,7 @@ extension GameController {
         let state: Bool?
         switch level.challenge {
         case .ringOuts(let n):
-            line = "RING OUTS \(min(n, stats.ringOuts))/\(n)"
+            line = "OFF THE BOARD \(min(n, stats.ringOuts))/\(n)"
             state = stats.ringOuts >= n ? true : nil
         case .strikes(let n):
             line = "STRIKES \(min(n, stats.strikes))/\(n)"
@@ -747,6 +747,11 @@ extension GameController {
     /// A card in your deck one affordable upgrade short of its mod.
     var modReady: CardKind? {
         upgradesReady.first { progress.level(of: $0) == CardKind.modLevel - 1 }
+    }
+
+    /// The one to spend your scrap on next: one that brings a mod, or else the one that's furthest behind.
+    var nextUpgrade: CardKind? {
+        modReady ?? upgradesReady.min { progress.level(of: $0) < progress.level(of: $1) }
     }
 
     func upgrade(_ card: CardKind) {

@@ -51,13 +51,13 @@ struct DeckScreen: View {
         .frame(width: Menu.width, height: Menu.height)
         .overlay(alignment: .topLeading) {
             if RobotStage.has(picked, team: .player) {
-                RobotStage(card: picked, team: .player, tall: 248, wide: 303, floor: 128, out: 240, yaw: 0.35, turns: true)
+                RobotStage(card: picked, team: .player, tall: 248, wide: 303, floor: 128, out: 240, yaw: 0.1, turns: true)
                     .frame(width: 430, height: 330)
                     .padding(.leading, 72)
                     .padding(.top, 104)
             }
         }
-        .onAppear { picked = game.modReady ?? game.upgradesReady.first ?? deck.first ?? .troopers }
+        .onAppear { picked = game.nextUpgrade ?? deck.first ?? .troopers }
         .onDisappear { game.modUnlocked = nil }
     }
 
@@ -67,7 +67,7 @@ struct DeckScreen: View {
             tap(card)
         } label: {
             CardFace(card: card, level: open ? game.progress.level(of: card) : 0, picked: card == picked,
-                     upgrade: game.upgradesReady.contains(card), width: width, height: height)
+                     upgrade: card == game.nextUpgrade, width: width, height: height)
         }
         .buttonStyle(.plain)
         .leansIn()

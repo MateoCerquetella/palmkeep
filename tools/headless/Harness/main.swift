@@ -372,10 +372,12 @@ func flickChecks() {
     }
     check(robot.state == .airborne || robot.state == .falling, "a middle-finger snap next to a robot flicks it")
     check(g.flickCharges == Tuning.flickCharges - 1, "a flick uses a charge")
+    var fall = 0
+    while g.stats.ringOuts == 0, fall < 200 { w.idle(0.02); fall += 1 }
+    check(g.popups.contains { $0.text == "OFF THE BOARD" }, "off the board, and it says so")
     w.idle(2)
     check(!robot.isAlive, "flicked off the table: gone (\(robot.state) at \(robot.position))")
     check(g.stats.ringOuts == 1 && g.energy >= energy0 + 0.99, "a ring-out pays 1 energy")
-    check(g.popups.contains { $0.text == "RING OUT" } || true, "and says so")
 
     // A landing on the board hurts but doesn't kill a sturdy one.
     let gunbot = g.spawn(.troopers, team: .enemy, at: SIMD3(0, 0, 0.0), cardLevel: 1).first!
@@ -638,7 +640,7 @@ func challengeChecks() {
     w.setUp(level: 2)
     let g = w.game
     w.fight()
-    check(g.challengeLine == "RING OUTS 0/4" && g.challengeState == nil, "the scoreboard tracks the goal")
+    check(g.challengeLine == "OFF THE BOARD 0/4" && g.challengeState == nil, "the scoreboard tracks the goal")
     g.stats.ringOuts = 4
     w.step()
     check(g.challengeState == true && g.popups.contains { $0.text == "BONUS DONE" }, "meeting it gets a callout")
@@ -776,9 +778,9 @@ func dropChecks() {
     let afterOne = g.energy
     ringOut(at: 0.12)
     check(abs(afterOne - 1) < 0.05 && abs(g.energy - afterOne - 2) < 0.05, "a second ring-out in a row pays 2 (\(afterOne), \(g.energy))")
-    check(g.flickCharges == 1 && g.popups.contains { $0.text == "DOUBLE OUT" }, "a DOUBLE OUT pays energy, not a flick")
+    check(g.flickCharges == 1 && g.popups.contains { $0.text == "DOUBLE" }, "a DOUBLE pays energy, not a flick")
     ringOut(at: 0.14)
-    check(g.combo == 3 && g.stats.bestCombo == 3 && g.popups.contains { $0.text == "TRIPLE OUT" }, "three in a row is a TRIPLE OUT")
+    check(g.combo == 3 && g.stats.bestCombo == 3 && g.popups.contains { $0.text == "TRIPLE" }, "three in a row is a TRIPLE")
     check(g.flickCharges == 2, "and gives a flick back")
     w.idle(Tuning.comboWindow + 0.2)
     check(g.combo == 0, "the combo runs out after \(Int(Tuning.comboWindow)) s")
@@ -3008,6 +3010,12 @@ func modChecks() {
     p.scrap = Tuning.upgradeCost(toLevel: 3)
     g.progress = p
     check(g.modReady == .troopers && g.upgradesReady.contains(.scrappers), "with enough, the next mod in reach is named")
+    check(g.nextUpgrade == .troopers, "and that's the one card marked in your deck")
+    var even = p
+    even.cardLevels = [.troopers: 3, .hazmat: 4]
+    g.progress = even
+    check(g.modReady == nil && g.nextUpgrade == .scrappers, "with no mod in reach it's the card that's furthest behind")
+    g.progress = p
     g.upgrade(.troopers)
     check(g.progress.level(of: .troopers) == 3 && g.modUnlocked == .troopers, "and the upgrade that turns it on is celebrated")
 }

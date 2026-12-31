@@ -105,10 +105,10 @@ struct MenuBackdrop<Shade: View>: View {
     }
 }
 
-/// A darker backdrop for the screens you read.
+/// The backdrop for the screens you read: only a hint of the city's colour, nothing that shows between the words.
 struct QuietBackdrop: View {
     var body: some View {
-        MenuBackdrop(name: "key-heights") { Menu.ink.opacity(0.84) }
+        MenuBackdrop(name: "key-heights") { Menu.ink.opacity(0.965) }
     }
 }
 

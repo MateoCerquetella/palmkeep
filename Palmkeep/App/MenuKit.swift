@@ -85,7 +85,7 @@ private struct MenuButtonBody: View {
     }
 }
 
-private struct MenuButtonFill: View {
+struct MenuButtonFill: View {
     let main: Bool
 
     var body: some View {
@@ -276,14 +276,14 @@ struct Foe: Identifiable {
     let picture: UIImage?
     /// While there's no picture.
     let symbol: String
-    var isPower = false
+    /// Something they do to you, not someone.
+    var power: CardKind?
 }
 
 extension CardKind {
     /// It, on their side.
     @MainActor var foe: Foe {
-        let robot = !artName(for: .enemy).isEmpty
-        return Foe(id: title(for: .enemy), picture: robot ? Pictures.portrait(self) : Pictures.card(self), symbol: symbol, isPower: !robot)
+        Foe(id: title(for: .enemy), picture: Pictures.portrait(self), symbol: symbol, power: artName(for: .enemy).isEmpty ? self : nil)
     }
 }
 
@@ -295,10 +295,10 @@ extension Level {
     /// Their robots, the crawlers and the boss, then the powers they use.
     @MainActor var foes: [Foe] {
         let cards = enemyDeck.map { $0.foe }
-        var all = cards.filter { !$0.isPower }
+        var all = cards.filter { $0.power == nil }
         if hasCrawlers { all.append(Foe(id: "Crawlers", picture: Pictures.image("portrait-Crawler"), symbol: "ant.fill")) }
         all += (id == Siege.levelID ? (1...Siege.waves).compactMap(Siege.boss) : boss.map { [$0.who] } ?? []).map(\.foe)
-        return all + cards.filter { $0.isPower }
+        return all + cards.filter { $0.power != nil }
     }
 }
 
@@ -323,8 +323,8 @@ struct FoeChip: View {
 
     var body: some View {
         Group {
-            if let picture = foe.picture, foe.isPower {
-                Image(uiImage: picture).resizable().scaledToFill().saturation(0).colorMultiply(Look.red)
+            if let power = foe.power {
+                PowerMark(card: power, size: size)
             } else if let picture = foe.picture {
                 Image(uiImage: picture).resizable().scaledToFit()
             } else {
@@ -338,5 +338,25 @@ struct FoeChip: View {
         }
         .clipShape(Cut(corner: size * 0.17))
         .accessibilityLabel(foe.id)
+    }
+}
+
+/// One of their powers, simple enough to read at this size: its card's picture would be a red blur.
+private struct PowerMark: View {
+    let card: CardKind
+    let size: CGFloat
+
+    var body: some View {
+        let light = Color(red: 1, green: 0.82, blue: 0.8)
+        if card == .orbital {
+            // The beam, and the crosshair it comes down on.
+            ZStack {
+                LinearGradient(colors: [light, Look.red], startPoint: .top, endPoint: .bottom)
+                    .frame(width: size * 0.17, height: size * 0.66).offset(y: -size * 0.17)
+                Image(systemName: "scope").font(.system(size: size * 0.52, weight: .bold)).foregroundStyle(light).offset(y: size * 0.16)
+            }
+        } else {
+            Image(systemName: card == .emp ? "bolt.fill" : card.symbol).font(.system(size: size * 0.52, weight: .bold)).foregroundStyle(light)
+        }
     }
 }

@@ -9,17 +9,18 @@ struct ModesScreen: View {
     var body: some View {
         let progress = game.progress
         let held = progress.siegeBest >= Siege.waves
+        let today = progress.dailyBest(on: Gauntlet.today())
         ZStack(alignment: .topLeading) {
             QuietBackdrop()
             HStack(spacing: 20) {
                 Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
-                       best: "Best: \(rounds(progress.gauntletBest))", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel, main: true) { game.startGauntlet(); play() }
+                       best: progress.gauntletBest > 0 ? "Best: \(rounds(progress.gauntletBest))" : nil, lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(); play() }
                 Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
-                       best: "Today: \(rounds(progress.dailyBest(on: Gauntlet.today())))", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
+                       best: today > 0 ? "Today: \(rounds(today))" : nil, none: "Not played yet today", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
                 Poster(picture: "poster-siege", title: "LAST STAND", text: "\(Siege.waves) waves come through one gate. Hold your core.",
-                       best: held ? "All \(Siege.waves) waves held" : "Best: \(waves(progress.siegeBest))", lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
+                       best: held ? "All \(Siege.waves) waves held" : progress.siegeBest > 0 ? "Best: \(waves(progress.siegeBest))" : nil, lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
                 Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practice on it.",
-                       best: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
+                       best: nil, none: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
             }
             .padding(.horizontal, Menu.margin)
             .padding(.top, Menu.top)
@@ -33,10 +34,11 @@ private struct Poster: View {
     let picture: String
     let title: String
     let text: String
-    let best: String
+    /// How far you've got, once you've played it, and what it says until then.
+    let best: String?
+    var none = "Not played yet"
     /// The mission to win first, if it's still shut.
     let lock: Int?
-    var main = false
     var action = "START"
     var start: () -> Void
 
@@ -53,7 +55,7 @@ private struct Poster: View {
                 Text(title).font(Look.logo(27)).foregroundStyle(.white)
                 Text(text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.84))
                     .lineLimit(3, reservesSpace: true).padding(.top, 8)
-                Text(best).font(Look.font(16, .semibold)).foregroundStyle(Look.gold).padding(.top, 10)
+                Text(best ?? none).font(Look.font(16, .semibold)).foregroundStyle(best == nil ? Menu.soft : Look.gold).padding(.top, 10)
                 if let lock {
                     Label("Win mission \(lock)", systemImage: "lock.fill").font(Look.font(18, .semibold)).foregroundStyle(Menu.soft)
                         .frame(maxWidth: .infinity, minHeight: 64)
@@ -64,7 +66,7 @@ private struct Poster: View {
                         UISounds.play(.horn, volume: 0.5)
                         start()
                     }
-                    .buttonStyle(MenuButtonStyle(kind: main ? .main : .quiet, size: 20, height: 64, wide: true))
+                    .buttonStyle(MenuButtonStyle(kind: .main, size: 20, height: 64, wide: true))
                     .padding(.top, 14)
                 }
             }
@@ -83,7 +85,7 @@ struct FeatsScreen: View {
 
     var body: some View {
         let done = Feat.allCases.filter { game.progress.feats.contains($0) }.count
-        // The ones you're nearest to first, the finished ones last.
+        // What you've done, then the ones you're nearest to.
         let feats = Feat.allCases.sorted { rank($0) > rank($1) }
         ZStack(alignment: .topLeading) {
             QuietBackdrop()
@@ -91,7 +93,7 @@ struct FeatsScreen: View {
                 HStack(alignment: .firstTextBaseline) {
                     Look.title("\(done) OF \(Feat.allCases.count) DONE", 32).foregroundStyle(.white)
                     Spacer()
-                    Text("Each one pays scrap once, whatever you're playing").font(Look.font(17)).foregroundStyle(Menu.soft)
+                    Text("Each one pays its scrap once").font(Look.font(17)).foregroundStyle(Menu.soft)
                 }
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
@@ -108,9 +110,10 @@ struct FeatsScreen: View {
         .frame(width: Menu.width, height: Menu.height)
     }
 
-    private func rank(_ feat: Feat) -> Double { game.progress.feats.contains(feat) ? -1 : Double(game.progress.progress(of: feat)) }
+    private func rank(_ feat: Feat) -> Double { game.progress.feats.contains(feat) ? 2 : Double(game.progress.progress(of: feat)) }
 }
 
+/// A feat with its picture: grey until it's done, then in colour.
 private struct FeatRow: View {
     let feat: Feat
     let progress: Progress
@@ -118,19 +121,23 @@ private struct FeatRow: View {
     var body: some View {
         let done = progress.feats.contains(feat)
         let share = min(max(Double(progress.progress(of: feat)), 0), 1)
-        HStack(alignment: .top, spacing: 16) {
-            Image(systemName: done ? "checkmark" : feat.symbol)
-                .font(.system(size: 21, weight: .bold))
-                .foregroundStyle(done ? Menu.ink : Color.white.opacity(0.9))
-                .frame(width: 52, height: 52)
-                .background { (done ? Look.gold : Color.white.opacity(0.1)).clipShape(Cut(corner: 10)) }
+        HStack(alignment: .center, spacing: 16) {
+            FeatPicture(feat: feat)
+                .saturation(done ? 1 : 0)
+                .opacity(done ? 1 : 0.5)
+                .overlay(alignment: .bottomTrailing) {
+                    if done {
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Menu.ink)
+                            .frame(width: 28, height: 28)
+                            .background { Look.gold.clipShape(Cut(corner: 7)) }
+                            .offset(x: 6, y: 6)
+                    }
+                }
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(feat.title.sentenceCased).font(Look.font(18, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 8)
-                    if done {
-                        Text("Done").font(Look.font(16, .semibold)).foregroundStyle(Look.gold)
-                    } else {
+                    if !done {
                         HStack(spacing: 5) {
                             ScrapIcon().font(.system(size: 13))
                             Text("\(feat.reward)")
@@ -138,24 +145,76 @@ private struct FeatRow: View {
                         .font(Look.font(16, .semibold)).foregroundStyle(Menu.scrap).fixedSize()
                     }
                 }
-                Text(feat.text).font(Look.font(15)).foregroundStyle(Color.white.opacity(0.72)).lineLimit(2, reservesSpace: true)
+                Text(feat.text).font(Look.font(15)).foregroundStyle(Color.white.opacity(done ? 0.86 : 0.72)).lineLimit(2, reservesSpace: true)
                 HStack(spacing: 10) {
-                    GeometryReader { space in
-                        ZStack(alignment: .leading) {
-                            Rectangle().fill(Color.white.opacity(0.13))
-                            Rectangle().fill(done ? Look.gold : Look.cyan).frame(width: space.size.width * share)
+                    if done {
+                        Text("Done").font(Look.font(15, .semibold)).foregroundStyle(Look.gold)
+                    } else {
+                        GeometryReader { space in
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(Color.white.opacity(0.13))
+                                Rectangle().fill(Look.cyan).frame(width: space.size.width * share)
+                            }
                         }
+                        .frame(height: 7)
+                        Text("\(min(progress.lifetime(feat.goal.stat), feat.goal.target)) / \(feat.goal.target)")
+                            .font(Look.font(15, .semibold)).foregroundStyle(Menu.soft).fixedSize()
                     }
-                    .frame(height: 7)
-                    Text("\(min(progress.lifetime(feat.goal.stat), feat.goal.target)) / \(feat.goal.target)")
-                        .font(Look.font(15, .semibold)).foregroundStyle(Menu.soft).fixedSize()
                 }
-                .padding(.top, 4)
+                .frame(height: 20)
             }
         }
-        .padding(18)
-        .menuPanel()
+        .padding(14)
+        .menuPanel(fill: done ? Look.gold.opacity(0.1) : Menu.panel)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Who or what a feat is about: one of theirs on red, or a piece of one of the game's pictures.
+private struct FeatPicture: View {
+    let feat: Feat
+
+    var body: some View {
+        let robot = feat.picture.hasPrefix("portrait-")
+        Group {
+            if let image = Pictures.image(feat.picture) {
+                if robot { Image(uiImage: image).resizable().scaledToFit() } else { Image(uiImage: image).resizable().scaledToFill() }
+            } else {
+                Image(systemName: feat.symbol).font(.system(size: 30, weight: .bold)).foregroundStyle(.white)
+            }
+        }
+        .frame(width: 88, height: 88, alignment: feat.picture == "key-core" ? .trailing : .center)
+        .background {
+            LinearGradient(colors: [Color(red: 0.36, green: 0.09, blue: 0.16), Color(red: 0.14, green: 0.05, blue: 0.1)],
+                           startPoint: .topTrailing, endPoint: .bottomLeading)
+        }
+        .clipShape(Cut(corner: 14))
+        .accessibilityHidden(true)
+    }
+}
+
+private extension Feat {
+    var picture: String {
+        switch self {
+        case .firstOut: "portrait-Scrapper"
+        case .sweeper: "portrait-Gunbot"
+        case .gravity: "portrait-Crusher"
+        case .bowler: "card-buzzsaw"
+        case .returnToSender: "portrait-Hazmat"
+        case .netrunner: "card-hack"
+        case .bountyHunter: "portrait-Mech"
+        case .chain: "card-orbital"
+        case .scavenger: "card-gunship"
+        case .veteran: "card-troopers"
+        case .runner: "poster-gauntlet"
+        case .legend: "card-titan"
+        case .fullMarks: "key-title"
+        case .parry: "portrait-Overlord"
+        case .pitfall: "key-core"
+        case .firstSpark: "card-emp"
+        case .overload: "poster-lab"
+        case .handsOff: "portrait-Crawler"
+        }
     }
 }
 

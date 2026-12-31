@@ -18,7 +18,7 @@ struct RobotStage: View {
     let out: CGFloat
     /// Which way it looks, in radians from straight at you.
     var yaw: Float = -0.45
-    /// Turns slowly, to show every side of it.
+    /// Swings slowly to its left and right, to show itself off. Never its back.
     var turns = false
 
     @State private var stage = Stage()
@@ -123,7 +123,7 @@ struct RobotStage: View {
         func tick(_ dt: Float) {
             age += dt
             visual?.scale = SIMD3<Float>(repeating: size * min(1, 0.02 + age / 0.12))
-            turner.orientation = simd_quatf(angle: turns && !UIAccessibility.isReduceMotionEnabled ? yaw + age * 0.5 : yaw + 0.06 * sin(age * 0.5), axis: SIMD3<Float>(0, 1, 0))
+            turner.orientation = simd_quatf(angle: turns && !UIAccessibility.isReduceMotionEnabled ? yaw + 0.7 * sin(age * 0.55) : yaw + 0.06 * sin(age * 0.5), axis: SIMD3<Float>(0, 1, 0))
             for (i, fan) in fans.enumerated() { fan.orientation = simd_quatf(angle: age * (i == 0 ? 24 : -24), axis: SIMD3<Float>(0, 1, 0)) }
             if puppet == nil, flies {
                 // A ship has no clips: it hangs there and rolls a little.

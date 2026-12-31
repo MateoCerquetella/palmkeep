@@ -88,7 +88,7 @@ extension GameController {
     func dealHand() {
         var pool = progress.activeDeck.shuffled()
         // The tutorial deals Troopers first, so the first drag is the simplest card.
-        if level.tutorial && !progress.tutorialDone, let i = pool.firstIndex(of: .troopers) { pool.swapAt(0, i) }
+        if lessonAhead, let i = pool.firstIndex(of: .troopers) { pool.swapAt(0, i) }
         hand = Array(pool.prefix(4)).map { Optional($0) }
         deck = Array(pool.dropFirst(4))
         nextCard = deck.first

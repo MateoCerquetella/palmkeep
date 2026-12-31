@@ -64,7 +64,7 @@ snipers, bombs, shields, climbers and hover traffic at 5; drop pods at 9.
   dies out in a quarter of a second. Picture and sound start on the same frame.
 - **Answers.** Everything you can take hold of tells you before you do: the shockbot wakes, turns its
   eye to your fingers and chirps, a card lifts, a handle lights up.
-- **Words.** Short, and only when something happened: RING OUT, TOWER DOWN, INTERRUPTED. Real text, never under
+- **Words.** Short, and only when something happened: OFF THE BOARD, TOWER DOWN, INTERRUPTED. Real text, never under
   12 pt, never colour alone.
 - **Sound.** A synth voice for everything on the board (each robot says something as it lands, flies or falls, never
   quite the same twice), three states of music: menu, battle, overtime.

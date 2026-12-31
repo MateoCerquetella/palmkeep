@@ -62,14 +62,20 @@ extension GameController {
         SIMD3<Float>(Float(i - 1) * 0.068, i == 1 ? 0.012 : 0, 0)
     }
 
-    /// Sits on the results panel's top edge, a little in front of it.
+    /// The boss a campaign win just put down: that's what its results are about.
+    var bossBeaten: Boss? {
+        guard let r = result, r.won, !lab, r.gauntletRound == nil, r.siegeWaves == nil else { return nil }
+        return level.boss?.who
+    }
+
+    /// Sits on the results panel's top edge, a little in front of it. Bigger for a boss.
     func placeTrophy() {
         guard let trophy, let panel = mounted["panel"] else { return }
         let box = panel.visualBounds(relativeTo: panel)
         let top = box.max.y > box.min.y ? box.max.y : 0.16
         // Sized to the panel: the row spans about two fifths of it.
         let width = box.max.x - box.min.x
-        let size = width > 0.01 ? min(max(width / 0.5, 0.6), 1.6) : 1
+        let size = (width > 0.01 ? min(max(width / 0.5, 0.6), 1.6) : 1) * (bossBeaten == nil ? 1 : 1.6)
         trophy.root.scale = SIMD3<Float>(repeating: size)
         trophy.root.position = panel.position + panel.orientation.act(SIMD3<Float>(0, top + 0.006 * size, 0.03))
         trophy.root.orientation = panel.orientation

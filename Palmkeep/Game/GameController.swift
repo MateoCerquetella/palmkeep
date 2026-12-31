@@ -9,7 +9,7 @@ import simd
 struct Popup: Identifiable, Equatable {
     static let maxCallouts = 4
     enum Style: Equatable {
-        /// A punchy word: "RING OUT", "+1".
+        /// A punchy word: "OFF THE BOARD", "+1".
         case callout
         /// A big centred title: "FIGHT!", "OVERDRIVE".
         case banner
@@ -699,9 +699,11 @@ final class GameController {
                 entity.orientation = panelTurn
                 entity.isEnabled = phase == .battle && !paused
             case "panel":
-                // Stands behind the far edge like a big screen, its lower edge clear of the board.
-                // Centred high enough that their core hides nothing of the tallest (a Gauntlet brief, ~0.55 m).
-                entity.position = SIMD3<Float>(0, 0.36, -Layout.halfDepth - 0.04)
+                // Stands behind the far edge like a big screen, on a foot that clears their core: what opens in it pushes it
+                // up. (The tallest, a Gauntlet brief with the board's settings open, goes a little lower instead of over your head.)
+                let box = entity.visualBounds(relativeTo: entity)
+                let half = box.max.y > box.min.y ? (box.max.y - box.min.y) / 2 : 0.2
+                entity.position = SIMD3<Float>(0, min(0.115 + half, 0.37), -Layout.halfDepth - 0.04)
                 entity.orientation = panelTurn
                 entity.isEnabled = phase == .ready || phase == .results || paused
             case "tray":

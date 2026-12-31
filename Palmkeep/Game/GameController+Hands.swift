@@ -284,7 +284,7 @@ extension GameController {
                 flickCharges += 1
                 detail += ", +1 flick"
             }
-            popup(GameController.comboName(step), at: edge, style: .callout, tone: step >= 3 ? .magenta : .gold, detail: detail)
+            popup(GameController.comboName(step), at: edge, style: .callout, tone: .gold, detail: detail)
             if step >= 3 {
                 play(.star, at: .zero)
                 if slowMo.left <= 0 { slowMo = (0.3, 0.4) }

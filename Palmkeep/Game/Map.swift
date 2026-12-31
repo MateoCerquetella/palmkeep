@@ -30,10 +30,10 @@ enum MapLayout: String, CaseIterable, Equatable {
     /// The arena's one rule, shown on the brief and as the fight starts.
     var note: String {
         switch self {
-        case .docks: "Open sides. Flick them off the edge."
-        case .heights: "Two bridges. Knock them into the gap."
-        case .core: "One shaft. Drop them in the reactor."
-        case .gate: "They come through the gate. Drop them in the reactor."
+        case .docks: "No walls. Flick their robots off the edge."
+        case .heights: "Two bridges. Knock their robots into the gap."
+        case .core: "One pit. Drop their robots in the reactor."
+        case .gate: "They all come through the gate. Drop them in the reactor."
         }
     }
 

@@ -30,6 +30,9 @@ extension GameController {
     /// Where the films are shown: always beside their half, clear of their towers.
     static var lessonSpot: SIMD3<Float> { SIMD3<Float>(-Layout.halfWidth - 0.075, 0.15, -0.12) }
 
+    /// This fight starts with the lesson: mission 1, until you've been through it.
+    var lessonAhead: Bool { level.tutorial && !progress.tutorialDone }
+
     func beginTutorial() {
         tutorialStep = 0
         lessonTime = 0

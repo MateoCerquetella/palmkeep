@@ -65,7 +65,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .returnToSender: return "Toss \(n) bomb carriers back at their own side."
         case .netrunner: return "Hack \(n) of their robots."
         case .bountyHunter: return "Flick \(n) Gauntlet elites off the board."
-        case .chain: return "Ring out \(n) in a row."
+        case .chain: return "Flick \(n) robots off the board in a row."
         case .scavenger: return "Grab \(n) supply drops."
         case .veteran: return "Win \(n) battles."
         case .runner, .legend: return "Clear \(n) Gauntlet rounds in one run."

@@ -35,6 +35,7 @@ private func ready(_ boss: Combatant, in w: World) {
 @MainActor
 func bossChecks() {
     print("Bosses")
+    beatenChecks()
     // Out of its pod, in any of the three: who it is, what it does, a taunt, and then its first trick.
     for who in Boss.allCases {
         let w = quietFight(level: 9)
@@ -82,6 +83,23 @@ func bossChecks() {
     w.game.finish(won: true)
     w.idle(0.6)
     check(had && held.state != .gripped && boss.haul == nil, "at the end of a fight the Foreman puts your robot down")
+}
+
+/// A campaign win over a boss is about the boss: the results panel says so, and the stars are bigger.
+@MainActor
+func beatenChecks() {
+    for (level, who) in [(4, Boss.foreman), (8, .architect), (2, nil)] as [(Int, Boss?)] {
+        let w = quietFight(level: level), g = w.game
+        check(g.bossBeaten == nil, "level \(level): nobody's beaten yet")
+        g.finish(won: true)
+        w.idle(3)
+        check(g.phase == .results && g.bossBeaten == who, "won: \(who?.name ?? "nobody") is beaten")
+        check((g.trophy?.root.scale.x ?? 0) >= (who == nil ? 0.6 : 0.95), "with the stars to match")
+    }
+    let w = quietFight(level: 4), g = w.game
+    g.finish(won: false)
+    w.idle(3)
+    check(g.phase == .results && g.bossBeaten == nil, "and not if you lost")
 }
 
 @MainActor

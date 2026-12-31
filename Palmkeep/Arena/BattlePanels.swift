@@ -39,12 +39,12 @@ private struct Fact<Content: View>: View {
 
 // MARK: - Before
 
-/// What this place is like, who's coming, and one big button. Under that, the board on your table.
+/// What this place is like, who's coming, and one big button. The board's own settings are a button away.
 struct BriefView: View {
     let game: GameController
 
     var body: some View {
-        let level = game.level
+        let level = game.level, first = game.lessonAhead
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Look.cyan)
@@ -53,24 +53,29 @@ struct BriefView: View {
             Look.title((game.siege == nil ? level.name : "Last Stand").uppercased(), 46)
                 .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.top, 12)
-            Text(game.lab ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
-                .font(Look.font(21)).foregroundStyle(Color.white.opacity(0.86))
+            // Your very first fight: what to do, and the button. Everything else can wait.
+            Text(first ? "Flick their robots off the board." : game.lab ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
+                .font(Look.font(first ? 26 : 21)).foregroundStyle(Color.white.opacity(0.86))
                 .lineLimit(2)
-            if let twist = game.gauntlet?.twist { TwistLine(twist: twist).padding(.top, 18) }
-            facts.padding(.top, 22)
+            if !first {
+                if let twist = game.gauntlet?.twist { TwistLine(twist: twist).padding(.top, 18) }
+                facts.padding(.top, 22)
+            }
             HStack(spacing: 14) {
                 Button("FIGHT") { game.startBattle() }
                     .buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true))
-                    .frame(width: 262)
-                Segments(label: "Difficulty", options: Difficulty.allCases, title: \.title,
-                         selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
+                    .frame(width: first ? nil : 262)
+                if !first {
+                    Segments(label: "Difficulty", options: Difficulty.allCases, title: \.title,
+                             selection: Binding(get: { game.difficulty }, set: { game.difficulty = $0 }), height: 76)
+                }
             }
-            .padding(.top, 26)
+            .padding(.top, first ? 30 : 26)
             if game.tracking.handsRefused { HandsOff().padding(.top, 18) }
-            BoardControls(game: game).padding(.top, 28)
+            if !first { PlaceRow(game: game).padding(.top, 22) }
         }
         .padding(38)
-        .frame(width: 700, alignment: .leading)
+        .frame(width: first ? 600 : 700, alignment: .leading)
         .roomPanel(corner: 34)
         .panelEntrance()
     }
@@ -94,7 +99,7 @@ struct BriefView: View {
                 Fact(title: run.daily == nil ? "Best run" : "Today's best") {
                     Text(rounds(run.daily.map { progress.dailyBest(on: $0) } ?? progress.gauntletBest))
                 }
-                if !run.augments.isEmpty { Fact(title: "You carry") { AugmentRow(run: run) } }
+                if !run.augments.isEmpty { Fact(title: "Your augments") { AugmentRow(run: run) } }
             } else if !game.lab {
                 Fact(title: "Bonus") {
                     Text(level.challenge.text)
@@ -184,44 +189,62 @@ private struct AugmentRow: View {
     }
 }
 
-/// The board on your table, as buttons (its corners, bar and knob do the same by hand), and where the fight is.
-struct BoardControls: View {
+/// Your room or the city, and a way to the board's size and place.
+private struct PlaceRow: View {
     let game: GameController
+    /// With the board's controls always there.
+    var opened = false
+    @State private var open = false
     private enum Place: String, CaseIterable, Identifiable {
         case room = "Your room", city = "Neon City"
         var id: String { rawValue }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Your board").font(Look.font(20, .semibold)).foregroundStyle(.white)
-                Spacer(minLength: 12)
-                Text("Or pinch a corner, the bar or the knob").font(Look.font(17)).foregroundStyle(Menu.soft)
+        VStack(alignment: .leading, spacing: 14) {
+            if opened { BoardControls(game: game).padding(.bottom, 4) }
+            HStack(spacing: 16) {
+                if game.progress.nextLevel > 1 {
+                    Text("Fight in").font(Look.font(20, .semibold)).foregroundStyle(.white)
+                    Segments(label: "Fight in", options: Place.allCases, title: \.rawValue,
+                             selection: Binding(get: { game.roomLight == .city ? .city : .room }, set: { game.fight(inCity: $0 == .city) }))
+                }
+                Spacer(minLength: 0)
+                if !opened {
+                    Button { open.toggle() } label: { Label("Board", systemImage: open ? "chevron.up" : "slider.horizontal.3") }
+                        .buttonStyle(MenuButtonStyle(size: 19))
+                        .accessibilityLabel(open ? "Hide the board's settings" : "The board's size and place")
+                }
             }
+            if game.roomLight == .city {
+                Text("The city hides your room: clear your table first.").font(Look.font(17)).foregroundStyle(Look.gold)
+            }
+            if open, !opened { BoardControls(game: game).padding(.top, 4) }
+        }
+    }
+}
+
+/// The board on your table, as buttons: its corners, bar and knob do the same by hand.
+private struct BoardControls: View {
+    let game: GameController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 step("minus", "Smaller board") { game.setBoardSize(game.boardSize - 0.1) }
                 Text("\(game.boardSpan.x) x \(game.boardSpan.y) cm")
                     .font(Look.font(19, .semibold)).monospacedDigit().foregroundStyle(.white).lineLimit(1)
-                    .frame(width: 114)
+                    .frame(width: 124)
                 step("plus", "Bigger board") { game.setBoardSize(game.boardSize + 0.1) }
-                step("rotate.left", "Turn the board left") { game.turnBoard(by: 0.26) }.padding(.leading, 8)
+                step("rotate.left", "Turn the board left") { game.turnBoard(by: 0.26) }.padding(.leading, 14)
                 step("rotate.right", "Turn the board right") { game.turnBoard(by: -0.26) }
-                Spacer(minLength: 0)
-                if game.phase == .ready { Button("Fit") { game.fitToTable() }.accessibilityLabel("Fit the board to your table") }
-                Button(game.boardFloats ? "Land" : "Float") { game.floatBoard(!game.boardFloats) }
-                    .accessibilityLabel(game.boardFloats ? "Set the board down" : "Float the board")
+            }
+            HStack(spacing: 8) {
+                if game.phase == .ready { Button("Fit to table") { game.fitToTable() } }
+                Button(game.boardFloats ? "Set it down" : "Float in the air") { game.floatBoard(!game.boardFloats) }
             }
             .buttonStyle(MenuButtonStyle(size: 19, height: 60))
-            if game.progress.nextLevel > 1 {
-                HStack(spacing: 16) {
-                    Text("Fight in").font(Look.font(20, .semibold)).foregroundStyle(.white)
-                    Segments(label: "Fight in", options: Place.allCases, title: \.rawValue,
-                             selection: Binding(get: { game.roomLight == .city ? .city : .room }, set: { game.fight(inCity: $0 == .city) }))
-                    Text("The city hides your room: clear your table first").font(Look.font(16)).foregroundStyle(Menu.soft).lineLimit(2)
-                }
-                .padding(.top, 10)
-            }
+            Text("Or pinch a corner of the board, its bar or its knob.").font(Look.font(17)).foregroundStyle(Menu.soft).padding(.top, 2)
         }
     }
 
@@ -248,7 +271,7 @@ struct PauseView: View {
                     .accessibilityHint("Closes the battle and opens the campaign")
             }
             .padding(.top, 20)
-            BoardControls(game: game).padding(.top, 28)
+            PlaceRow(game: game, opened: true).padding(.top, 28)
         }
         .padding(38)
         .frame(width: 660)
@@ -269,6 +292,21 @@ struct ResultsView: View {
     private var trophy: Bool { result.won && result.gauntletRound == nil && result.siegeWaves == nil }
 
     var body: some View {
+        Group {
+            if result.won, result.gauntletRound != nil, let run = game.gauntlet {
+                AugmentDraft(game: game, run: run, result: result, quit: quit)
+            } else if let boss = game.bossBeaten {
+                beaten(boss)
+            } else {
+                receipt
+            }
+        }
+        .roomPanel(corner: 34)
+        .panelEntrance()
+        .onAppear { rowsIn = true }
+    }
+
+    private var receipt: some View {
         VStack(spacing: 22) {
             VStack(spacing: 10) {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Color.white.opacity(0.7))
@@ -282,27 +320,47 @@ struct ResultsView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(result.stars) of 3 stars")
             }
-            HStack(alignment: .top, spacing: 18) {
-                if let card = result.unlocked { newCard(card) }
-                VStack(spacing: 6) {
-                    ForEach(Array(rewards.enumerated()), id: \.offset) { i, reward in
-                        RewardRow(reward: reward)
-                            .opacity(rowsIn ? 1 : 0)
-                            .offset(x: rowsIn ? 0 : 24)
-                            .animation(Look.panelIn.delay(0.15 + 0.08 * Double(i)), value: rowsIn)
-                    }
-                }
-            }
+            earnings
             Text(stats).font(Look.font(18)).foregroundStyle(Menu.soft).lineLimit(1).minimumScaleFactor(0.8)
-            if result.won, result.gauntletRound != nil, let run = game.gauntlet { AugmentDraft(game: game, run: run) }
             buttons
         }
         .padding(38)
         .padding(.top, trophy ? 14 : 0)
         .frame(width: 700)
-        .roomPanel(corner: 34)
-        .panelEntrance()
-        .onAppear { rowsIn = true }
+    }
+
+    /// A boss is down, and that's all this one is about: its name, your stars (over the panel), and the way on.
+    private func beaten(_ boss: Boss) -> some View {
+        VStack(spacing: 0) {
+            Text(boss.name.uppercased()).font(Look.logo(40)).foregroundStyle(.white)
+            Text("BEATEN").font(Look.logo(112)).lineLimit(1)
+                .foregroundStyle(LinearGradient(colors: Look.metal(.gold), startPoint: .top, endPoint: .bottom))
+                .scaleEffect(rowsIn ? 1 : 1.5)
+                .opacity(rowsIn ? 1 : 0)
+                .animation(.spring(duration: 0.4, bounce: 0.3).delay(0.1), value: rowsIn)
+            earnings.padding(.top, 14)
+            buttons.padding(.top, 26)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(boss.name) beaten, \(result.stars) of 3 stars")
+        .padding(38)
+        .padding(.top, 46)
+        .frame(width: 700)
+    }
+
+    /// What you got for it, one thing under the other, with a new card beside them.
+    private var earnings: some View {
+        HStack(alignment: .top, spacing: 18) {
+            if let card = result.unlocked { newCard(card) }
+            VStack(spacing: 6) {
+                ForEach(Array(rewards.enumerated()), id: \.offset) { i, reward in
+                    RewardRow(reward: reward)
+                        .opacity(rowsIn ? 1 : 0)
+                        .offset(x: rowsIn ? 0 : 24)
+                        .animation(Look.panelIn.delay(0.15 + 0.08 * Double(i)), value: rowsIn)
+                }
+            }
+        }
     }
 
     private var eyebrow: String {
@@ -336,20 +394,17 @@ struct ResultsView: View {
             }
             if trophy { Button("Replay") { game.retry() }.buttonStyle(MenuButtonStyle(size: 20, height: 76)) }
             if shut == nil {
-                // (With an augment to pick, that's what you're here for.)
-                Button(next == nil && !trophy ? "End the run" : "Leave") { quit() }
-                    .buttonStyle(MenuButtonStyle(size: 20, height: next == nil && !trophy ? 60 : 76))
+                Button("Leave") { quit() }.buttonStyle(MenuButtonStyle(size: 20, height: 76))
                     .accessibilityHint("Closes the battle and opens the campaign")
             }
         }
     }
 
-    /// The bright button: what you'd want to do now. None after a Gauntlet round won: you pick an augment.
+    /// The bright button: what you'd want to do now.
     private var next: (title: String, act: () -> Void)? {
         if result.siegeWaves != nil { return (title: result.won ? "PLAY AGAIN" : "TRY AGAIN", act: { game.startSiege() }) }
         if result.gauntletRound != nil {
             let daily = game.gauntlet?.daily != nil
-            if result.won { return nil }
             return (title: daily ? "TRY AGAIN" : "NEW RUN", act: { game.startGauntlet(daily: daily) })
         }
         guard result.won, !game.lab else { return (title: "TRY AGAIN", act: { game.retry() }) }
@@ -375,10 +430,12 @@ struct ResultsView: View {
         var missed = false
     }
 
-    /// What this battle earned: the bonus goal, scrap, a new mode, feats, and what the scrap can buy now.
+    /// What this battle earned: the bonus goal, scrap, a new mode, feats, and what the scrap can buy now. After a boss only
+    /// what's new.
     private var rewards: [Reward] {
         var all: [Reward] = []
-        if trophy, !game.lab {
+        let boss = game.bossBeaten != nil
+        if trophy, !game.lab, !boss {
             all.append(Reward(symbol: result.challengeMet ? "checkmark" : "xmark", title: game.level.challenge.text,
                               value: result.challengeNew ? "+\(Challenge.reward)" : result.challengeMet ? "Done" : "", missed: !result.challengeMet))
         }
@@ -387,6 +444,7 @@ struct ResultsView: View {
         if let shut {
             all.append(Reward(symbol: "lock.fill", title: "\(shut.district) opens with \(shut.stars == 1 ? "1 more star" : "\(shut.stars) more stars")", tint: Look.cyan))
         }
+        if boss { return all }
         for feat in result.feats.prefix(2) { all.append(Reward(symbol: feat.symbol, title: feat.title.sentenceCased, value: "+\(feat.reward)")) }
         if result.feats.count > 2 {
             let rest = result.feats.dropFirst(2)
@@ -394,11 +452,9 @@ struct ResultsView: View {
                               value: "+\(rest.map(\.reward).reduce(0, +))"))
         }
         if !game.lab {
-            if let card = game.modReady {
-                all.append(Reward(symbol: "bolt.shield.fill", title: "You can afford \(card.mod.name) for your \(card.title())", value: "Deck", tint: Look.cyan))
-            } else if !game.upgradesReady.isEmpty {
-                let n = game.upgradesReady.count
-                all.append(Reward(symbol: "arrow.up", title: n == 1 ? "1 upgrade you can afford" : "\(n) upgrades you can afford", value: "Deck", tint: Look.cyan))
+            if let card = game.nextUpgrade {
+                all.append(Reward(symbol: "arrow.up", title: game.modReady == card ? "New upgrade ready: \(card.mod.name) (\(card.title()))"
+                                      : "Upgrade ready: \(card.title())", value: "Deck", tint: Look.cyan))
             }
         }
         if result.siegeWaves != nil {
@@ -459,34 +515,78 @@ private struct RewardRow: View {
     }
 }
 
-/// Pick one of three: what a Gauntlet round won gives you.
+/// A Gauntlet round won: one of three comes with you into the next. That's all there is to do here.
 private struct AugmentDraft: View {
     let game: GameController
     let run: GauntletRun
+    let result: BattleResult
+    var quit: () -> Void
+    /// You said you want out: asked once more, because the whole run goes with it.
+    @State private var leaving = false
 
     var body: some View {
-        VStack(spacing: 14) {
-            Text("Take one with you into round \(run.round + 1)").font(Look.font(21, .semibold)).foregroundStyle(.white)
-            HStack(spacing: 12) { ForEach(run.offer) { choice($0) } }
+        VStack(spacing: 0) {
+            HStack(spacing: 20) {
+                Text("Round \(run.round) cleared").foregroundStyle(Look.cyan)
+                if result.scrap > 0 {
+                    HStack(spacing: 6) {
+                        ScrapIcon()
+                        Text("+\(result.scrap)")
+                    }
+                    .foregroundStyle(Menu.scrap)
+                }
+                if let feat = result.feats.first {
+                    HStack(spacing: 6) {
+                        Image(systemName: "trophy.fill")
+                        Text(result.feats.count == 1 ? feat.title.sentenceCased : "\(result.feats.count) feats")
+                    }
+                    .foregroundStyle(Look.gold)
+                }
+                Spacer(minLength: 0)
+                if leaving {
+                    Button("End it") { quit() }.buttonStyle(MenuButtonStyle(kind: .danger, size: 17, height: 52))
+                        .accessibilityHint("Closes the battle and opens the campaign")
+                    Button("Keep going") { leaving = false }.buttonStyle(MenuButtonStyle(size: 17, height: 52)).padding(.leading, -8)
+                } else {
+                    Button("End the run") { leaving = true }.buttonStyle(MenuButtonStyle(size: 17, height: 52))
+                }
+            }
+            .font(Look.font(20, .semibold))
+            .lineLimit(1)
+            Text(leaving ? "END THE RUN?" : "PICK AN AUGMENT").font(Look.logo(46)).foregroundStyle(.white).padding(.top, 20)
+            Text(leaving ? "You start again from round 1, without your augments." : "It's yours until the run ends.")
+                .font(Look.font(21)).foregroundStyle(Color.white.opacity(0.86)).padding(.top, 2)
+            HStack(spacing: 16) { ForEach(run.offer) { choice($0) } }
+                .opacity(leaving ? 0.35 : 1)
+                .disabled(leaving)
+                .padding(.top, 26)
         }
+        .padding(38)
+        .frame(width: 792)
     }
 
     private func choice(_ a: Augment) -> some View {
-        Button { game.pickAugment(a) } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: a.symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(Look.green)
-                    Spacer()
-                    if run.count(a) > 0 { Text("You have \(run.count(a))").font(Look.font(15)).foregroundStyle(Menu.soft) }
-                }
-                .frame(height: 40)
-                Text(a.title.sentenceCased).font(Look.font(20, .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
-                Text(a.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).lineLimit(3, reservesSpace: true).minimumScaleFactor(0.85)
+        let held = run.count(a)
+        return Button { game.pickAugment(a) } label: {
+            VStack(spacing: 0) {
+                Image(systemName: a.symbol).font(.system(size: 60, weight: .semibold)).foregroundStyle(Look.cyan)
+                    .frame(height: 118)
+                Text(a.title.sentenceCased).font(Look.font(23, .bold)).foregroundStyle(.white)
+                Text(a.text).font(Look.font(18)).foregroundStyle(Color.white.opacity(0.86))
+                    .multilineTextAlignment(.center).lineLimit(3, reservesSpace: true)
+                    .padding(.horizontal, 16).padding(.top, 6)
+                Text("TAKE").font(Look.logo(20)).foregroundStyle(Menu.ink).offset(y: 2)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background { MenuButtonFill(main: true) }
+                    .padding(.top, 14)
             }
-            .padding(18)
-            .frame(width: 200, alignment: .leading)
-            .menuPanel(corner: 18, fill: Color.white.opacity(0.1))
-            .contentShape(Cut(corner: 18))
+            .frame(width: 228)
+            .background { Color.white.opacity(0.11) }
+            .overlay(alignment: .topTrailing) {
+                if held > 0 { Text("You have \(held)").font(Look.font(15, .semibold)).foregroundStyle(Look.green).padding(12) }
+            }
+            .clipShape(Cut(corner: 22))
+            .contentShape(Cut(corner: 22))
         }
         .buttonStyle(.plain)
         .leansIn()
