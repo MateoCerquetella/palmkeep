@@ -14,6 +14,7 @@
   fx_ring.png, fx_scorch.png               dust racing outward and a burn mark, seen from above (how solid they are)
   fx_shade.png                             the dark round the foot of a building (how solid it is)
   fx_stand_color.jpg / fx_stand_alpha.png  the dark under a robot's feet, in a ring of light: colour (white, to be tinted) and how solid
+  fx_lit_color.jpg, fx_lit_alpha.png       the same in a strong light
 
 ONLY=blast,ring makes a few of them. DRAFT=1 renders every fourth frame of a coarse simulation, for a look at it.
 Every picture with frames also gets a sheet on dark steel in <out>/look.
@@ -344,13 +345,21 @@ def shade():
     save("fx_shade.png", 0.85 * (1 - smooth(0.62, 1, r)))
 
 
-def stand():
+def stand(name="stand", reach=1, strong=0):
+    # `reach`: how far out the dark and its ring go. `strong`: how much of fx_glow's light lies over the two.
     r, _ = polar(256)
-    dark = 0.85 * (1 - smooth(0.24, 0.66, r))
-    light = 0.08 * smooth(0.3, 0.6, r) * np.clip((1 - r) / 0.4, 0, 1) ** 1.6
+    out = r / reach
+    dark = 0.85 * (1 - smooth(0.24, 0.66, out))
+    light = 0.08 * smooth(0.3, 0.6, out) * np.clip((1 - out) / 0.4, 0, 1) ** 1.6
     solid = 1 - (1 - dark) * (1 - light)
-    save("fx_stand_color.jpg", (light / np.maximum(solid, 1e-4)) ** (1 / 2.2) * (r < 1))
-    save("fx_stand_alpha.png", solid)
+    light = np.clip(light + strong * np.clip(1 - r, 0, 1) ** (2.6 * 2.2), 0, 1)
+    solid = np.maximum(solid, light)
+    save(f"fx_{name}_color.jpg", (light / np.maximum(solid, 1e-4)) ** (1 / 2.2) * (r < 1))
+    save(f"fx_{name}_alpha.png", solid)
+
+
+def lit():
+    stand("lit", 0.88, 1)
 
 
 # ---------------------------------------------------------------- simulated
@@ -558,7 +567,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

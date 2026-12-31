@@ -617,10 +617,11 @@ enum Models {
         return root
     }
 
-    /// What a robot stands in: the dark under its feet, and its side's light spilling out round that.
-    static func stand(_ color: UIColor, radius: Float) -> Entity {
+    /// What a robot stands in: the dark under its feet, and its side's light spilling out round that. `lit`: a strong light. (One picture
+    /// either way: in a crowd every layer under a robot is another seventy to draw.)
+    static func stand(_ color: UIColor, radius: Float, lit: Bool = false) -> Entity {
         let root = Entity()
-        lay(.stand, color, SIMD2(repeating: radius * 2), y: 0.0005, on: root)
+        lay(lit ? .lit : .stand, color, SIMD2(repeating: radius * 2), y: 0.0005, on: root)
         return root
     }
 

@@ -60,8 +60,8 @@ extension GameController {
         } else if c.modded || c.elite && side == .enemy {
             look = (c.modded ? "mod" : "elite", Palette.gold)
         }
-        let glow = Models.stand(look.color, radius: c.stats.radius * 2 + 0.004)
-        if look.name != "side" { glow.addChild(Models.pool(look.color, radius: c.stats.radius * 2 + 0.008, strength: 1)) }
+        let lit = look.name != "side"
+        let glow = Models.stand(look.color, radius: c.stats.radius * 2 + (lit ? 0.008 : 0.004), lit: lit)
         glow.name = look.name
         c.underglow?.removeFromParent()
         c.entity.addChild(glow)

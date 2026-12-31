@@ -649,7 +649,7 @@ func performanceChecks() {
     // What the GPU draws: every visible model is a draw call (more for multi-mesh models on device),
     // and see-through ones are drawn back to front, on top of each other.
     var models = 0, seeThrough = 0
-    var byName: [String: Int] = [:]
+    var byName: [String: Int] = [:], clearByName: [String: Int] = [:]
     func walk(_ e: Entity, faded: Bool) {
         guard e.isEnabled else { return }
         let fades = faded || (e.components[OpacityComponent.self].map { $0.opacity < 0.999 } ?? false)
@@ -660,16 +660,21 @@ func performanceChecks() {
                 if let blend, case .transparent = blend { return true }
                 return false
             }
-            if clear { seeThrough += 1 }
             var top: Entity = e
             while let up = top.parent, up !== g.root, up.parent != nil, up !== g.board { top = up }
             byName[top.name.isEmpty ? "?" : top.name, default: 0] += 1
+            if clear {
+                seeThrough += 1
+                clearByName[(top.name.isEmpty ? "?" : top.name) + "/" + (e.name.isEmpty ? "?" : e.name), default: 0] += 1
+            }
         }
         for c in e.children { walk(c, faded: fades) }
     }
     walk(g.root, faded: false)
     print("    draws: \(models) models, \(seeThrough) see-through; biggest: " +
           byName.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+    print("    see-through: " +
+          clearByName.sorted { $0.value > $1.value }.prefix(12).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
     check(models < 450, "the busiest moment draws under 450 models (\(models)), short of the ~500 a full space can take")
     check(seeThrough < 140, "and under 140 see-through ones, which stack up on the GPU (\(seeThrough))")
     let fx = g.effects.root.children.filter { $0 !== g.effects.flare }
