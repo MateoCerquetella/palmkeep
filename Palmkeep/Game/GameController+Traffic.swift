@@ -4,11 +4,11 @@ import UIKit
 import simd
 
 /// Hover traffic (a grid event from Skyline on): the city's cars cut across your table. A lane
-/// lights up amber and blinks, then a hover car screams through it low over the board and knocks
-/// every robot in its path off the side, theirs and yours. Clear your robots out of a lit lane,
-/// or herd theirs into it. Later districts send more cars.
+/// lights up between hazard tape and red runs down it; as it reaches the end a hover car screams through,
+/// low over the board, and knocks every robot in its path off the side, theirs and yours. Clear your robots
+/// out of a lit lane, or herd theirs into it. Later districts send more cars.
 extension Tuning {
-    /// Seconds a lane blinks before its car comes, and the car's crossing.
+    /// Seconds a lane is lit before its car comes, and the car's crossing.
     static let trafficWarning: Float = 2.2
     static let trafficCross: Float = 0.9
     /// Half a lane's depth: a robot this close to the car's line (plus its own radius) is hit.
@@ -23,7 +23,7 @@ extension Tuning {
     static let trafficStagger: Float = 1.6
 }
 
-/// One car's run: its lane (z), which way it flies (+1: toward +x), and when it starts blinking.
+/// One car's run: its lane (z), which way it flies (+1: toward +x), and when its lane lights up.
 struct TrafficRun {
     let z: Float
     let way: Float
@@ -93,20 +93,18 @@ extension GameController {
                     let car = makeCar(way: run.way)
                     board.addChild(car)
                     run.car = car
+                    if let lane = run.lane { Models.fillLane(lane, 1, of: Layout.halfWidth * 2) }
                     play(.whoosh, at: SIMD3<Float>(x, 0.02, run.z))
                 }
                 run.car?.position = SIMD3<Float>(x, Tuning.trafficHeight, run.z)
-                run.lane?.isEnabled = true
                 hitTraffic(&run, x: x)
             } else if local >= Tuning.trafficWarning + Tuning.trafficCross {
                 run.car?.removeFromParent()
                 run.car = nil
                 run.lane?.removeFromParent()
                 run.lane = nil
-            } else {
-                // The warning: the lane blinks, faster as the car gets close.
-                let rate: Float = local > Tuning.trafficWarning * 0.6 ? 12 : 6
-                run.lane?.isEnabled = Int(local * rate) % 2 == 0
+            } else if let lane = run.lane {
+                Models.fillLane(lane, local / Tuning.trafficWarning, of: Layout.halfWidth * 2)
             }
             traffic[i] = run
         }
@@ -134,27 +132,11 @@ extension GameController {
         }
     }
 
-    /// The lit lane: an amber strip across the board, and chevrons pointing the car's way.
     private func makeLane(z: Float, way: Float) -> Entity {
-        let lane = Entity()
+        let lane = Models.lane(Layout.halfWidth * 2, depth: Tuning.trafficReach * 2)
         lane.name = "trafficLane"
-        let width = Layout.halfWidth * 2
-        let depth = Tuning.trafficReach * 2
-        Models.add(lane, Models.box(width, 0.0006, depth), Models.glow(Palette.gold, opacity: 0.22), at: SIMD3<Float>(0, 0.0012, z))
-        for edge: Float in [-1, 1] {
-            Models.add(lane, Models.box(width, 0.0008, 0.0016), Models.glow(Palette.gold, opacity: 0.9),
-                       at: SIMD3<Float>(0, 0.0014, z + edge * depth / 2))
-        }
-        // Chevrons: two short bars meeting in a point, every few centimetres along the lane.
-        let count = Int(width / 0.06)
-        for k in 0..<count {
-            let x = -width / 2 + 0.03 + Float(k) * 0.06
-            for side: Float in [-1, 1] {
-                let bar = Models.add(lane, Models.box(0.018, 0.0008, 0.003), Models.glow(Palette.orange, opacity: 0.85),
-                                     at: SIMD3<Float>(x, 0.0016, z + side * 0.006))
-                bar.orientation = yawRotation(way * side * .pi / 5)
-            }
-        }
+        lane.position.z = z
+        lane.orientation = yawRotation(way > 0 ? 0 : .pi)
         return lane
     }
 
@@ -174,7 +156,7 @@ extension GameController {
             Models.add(holder, Models.box(length, length * 0.25, length * 0.4), Models.metal(Palette.steel, roughness: 0.3, metallic: 0.8),
                        at: .zero)
         }
-        let wake = Models.wake(Palette.gold, length: length * 2.2)
+        let wake = Models.wake(Palette.red, length: length * 2.2)
         wake.position.x = -way * length * 0.4
         wake.orientation = yawRotation(way * .pi / 2) * wake.orientation
         holder.addChild(wake)
@@ -241,8 +223,8 @@ extension GameController {
             Models.add(holder, Models.box(Tuning.flybyCarLength * 0.4, Tuning.flybyCarLength * 0.25, Tuning.flybyCarLength),
                        Models.metal(Palette.steel, roughness: 0.3, metallic: 0.8), at: .zero)
         }
-        // Its light, behind it (the model's nose is +z).
-        let wake = Models.wake([Palette.cyan, Palette.magenta, Palette.gold][Int.random(in: 0..<3)], length: Tuning.flybyCarLength * 2.6)
+        // Its tail lights (the model's nose is +z), like every car's in the city. Gold or blue, it looks like something you've flicked.
+        let wake = Models.wake(Palette.red.dimmed(0.7), length: Tuning.flybyCarLength * 1.5)
         wake.position = SIMD3<Float>(0, 0.002, -Tuning.flybyCarLength * 0.4)
         holder.addChild(wake)
         holder.orientation = yawRotation(atan2(along.x, along.z))

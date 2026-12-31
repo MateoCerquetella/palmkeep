@@ -6,7 +6,7 @@ import UIKit
 @MainActor
 func blastChecks() {
     print("Blasts")
-    check(Sprites.loadedCount == 20, "every picture for fire, smoke, light and shadow is in the app (\(Sprites.loadedCount) of 20)")
+    check(Sprites.loadedCount == 22, "every picture for fire, smoke, light and shadow is in the app (\(Sprites.loadedCount) of 22)")
     let w = quietFight(level: 1)
     let g = w.game
     let fx = g.effects

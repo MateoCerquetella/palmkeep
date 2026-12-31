@@ -681,7 +681,18 @@ def gate():
 
 RIGHT = ((0, 1, 0), (0, 0, 1), (1, 0, 0))
 BACK = ((-1, 0, 0), (0, 0, 1), (0, 1, 0))
-add_paints({"cab": ((0.74, 0.35, 0.03), 0.6), "rust": ((0.42, 0.115, 0.055), 0.6)}, {})
+add_paints({"cab": ((0.74, 0.35, 0.03), 0.6), "rust": ((0.42, 0.115, 0.055), 0.6),
+            # The steel of what stands on your roof, like the deck it stands on and the board's frame.
+            "plate": ((0.150, 0.158, 0.176), 1.0), "iron": ((0.048, 0.051, 0.060), 0.8)}, {})
+
+
+def rounded(w, d, r, n=5):
+    """The outline of a block w wide and d deep, its corners round."""
+    return [(x * (w / 2 - r) + r * math.cos(math.radians(start + 90 * i / (n - 1))), y * (d / 2 - r) + r * math.sin(math.radians(start + 90 * i / (n - 1))))
+            for x, y, start in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for i in range(n)]
+
+
+SOFT = dict(curved=True, sharp=50, segments=2)  # for a block with round corners
 
 
 def stripes(s, x0, x1, y0, y1, n, paint="deep", z=0.12):
@@ -692,168 +703,214 @@ def stripes(s, x0, x1, y0, y1, n, paint="deep", z=0.12):
               for i in range(n)], paint, z)
 
 
-def fan(s, n=14, bevel=0.45):
-    """A big fan in a wall, in a FRONT frame, 15 mm across: coils glowing behind the blades, a guard over them."""
-    s.ring(n, 5.7, 7.4, 3.4, "trim", top0=6.0, top1=6.9, bevel=bevel)
-    s.prism(n, 5.8, 0.3, "deep", bevel=0)
-    panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.5, math.sqrt(5.2 ** 2 - y * y), y + 0.5) for y in (-3.3, -1.1, 1.1, 3.3)], "warm", 0.45)
-    for _ in s.around(5, start=20):
-        with s.at(3.2, 0, 1.0, pitch=28):
-            s.box(4.8, 3.0, 0.5, "deep", top=(1, 0.8, 0, 0), bevel=0)
-    s.prism(8, 1.7, 2.6, "trim", top=0.7, bevel=min(bevel, 0.35))
-    for yaw in (0, 90):
-        with s.at(0, 0, 3.0, yaw=yaw + 45):
-            s.box(12.6, 0.6, 0.6, "trim", bevel=0)
+def fan(s):
+    """A big fan in a wall, in a FRONT frame, 15 mm across: coils glowing behind the blades, a wire guard over them."""
+    s.ring(40, 5.8, 7.6, 3.2, "plate", top0=6.2, top1=7.0, bevel=0.35, segments=2)
+    s.prism(40, 5.9, 0.3, "iron", bevel=0)
+    panes(s, [(-math.sqrt(5.2 ** 2 - y * y), y - 0.42, math.sqrt(5.2 ** 2 - y * y), y + 0.42) for y in (-3.6, -1.8, 0, 1.8, 3.6)], "warm", 0.45)
+    for _ in s.around(7, start=20):
+        with s.at(3.4, 0, 1.0, pitch=30):
+            s.box(4.7, 2.9, 0.45, "steel", top=(1, 0.8, 0, 0), bevel=0.12)
+    s.lathe([(1.8, 0), (1.8, 1.7), (1.4, 2.3), (0, 2.6)], 24, "plate", bevel=0)
+    for r in (1.7, 3.0, 4.3, 5.6):
+        with s.at(z=3.0):
+            s.ring(36, r - 0.13, r + 0.13, 0.26, "plate", bevel=0)
+    for _ in s.around(6):
+        with s.at(4.0, 0, 2.95):
+            s.box(4.9, 0.34, 0.34, "plate", bevel=0)
+    for _ in s.around(6, start=30):
+        s.bolt(6.9, 0, 2.7, r=0.42, h=0.5)
 
 
 def air_con():
     """A cooling unit: a big fan turning in front of its hot coils, louvres, a cowl on top and hoses down to the roof."""
     s = Shape(41)
-    s.night = True
-    for x in (-11.5, 11.5):
+    s.night = 0.25
+    for x in (-11.5, 11.5):  # the rails it stands on
         with s.at(x):
-            s.box(4.4, 25, 2.6, "deep", bevel=0)
+            s.box(4.6, 25, 0.8, "iron", bevel=0.2)
+            s.box(1.6, 25, 2.4, "iron", bevel=0)
     with s.at(z=2.2):
-        s.extrude(square(33, 2.6, 20), 14.2, "trim", bevel=1.0, foot=True)
-    with s.at(z=15.4):
-        s.extrude(square(35, 3.4, 22), 2.8, "wall", bevel=0.9, foot=True)
+        s.extrude(rounded(33, 20, 3.0), 14.2, "plate", bevel=0.5, foot=True, **SOFT)
+    with s.at(z=15.2):
+        s.extrude(rounded(33.8, 20.8, 3.4), 0.9, "iron", bevel=0, curved=True)
+    with s.at(z=15.9):
+        s.extrude(rounded(35, 22, 3.8), 2.3, "plate", top=0.985, bevel=0.7, foot=True, **SOFT)
+    for x in (-15.0, 15.0):
+        for y in (-8.4, 8.4):
+            s.bolt(x, y, 18.1, r=0.7)
     with s.at(0, -10.2, 4.0), s.frame(*FRONT):  # a kick plate with stripes on it
-        s.box(31, 3.0, 0.9, "hazard", bevel=0.3)
-        stripes(s, -15.0, 14.6, -1.2, 1.2, 9, z=1.0)
+        s.extrude(rounded(31, 3.2, 0.7, 4), 0.9, "hazard", bevel=0.25, **SOFT)
+        stripes(s, -14.6, 14.4, -1.25, 1.25, 11, z=1.0, paint="iron")
 
-    with s.at(-5.6, -9.9, 10.2), s.frame(*FRONT):
+    # Its front is in two plates: the fan's, and the one with the louvres over a panel of lamps.
+    for x, w in ((-5.6, 17.4), (9.4, 11.6)):
+        with s.at(x, -9.95, 10.9), s.frame(*FRONT):
+            s.extrude(rounded(w, 9.4, 0.8, 4), 0.5, "plate", bevel=0.2, **SOFT)
+            for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+                s.bolt(a * (w / 2 - 0.9), b * 3.9, 0.45, r=0.42, h=0.3)
+    with s.at(-5.6, -10.3, 10.4), s.frame(*FRONT):
         fan(s)
-
-    # The other half of its front: louvres over a panel of lamps.
-    with s.at(9.4, -9.9, 11.6):
-        s.vent(8.6, 4.8, 3, depth=1.2, frame="wall", blade="trim", rim=0.8)
-    with s.at(9.4, -10.0, 7.0), s.frame(*FRONT):
-        s.box(10.0, 2.5, 0.9, "deep", bevel=0.3)
-        panes(s, [(-4.0, -0.5, 1.2, 0.5)], "cyan", 1.02)
-        panes(s, [(2.0, -0.5, 3.0, 0.5)], "magenta", 1.02)
+    with s.at(9.4, -10.3, 12.6):
+        s.vent(8.4, 3.9, 5, depth=1.0, frame="plate", blade="steel", rim=0.6)
+    with s.at(9.4, -10.4, 8.0), s.frame(*FRONT):
+        s.extrude(rounded(9.8, 2.3, 0.5, 4), 0.8, "iron", bevel=0.2, **SOFT)
+        panes(s, [(-4.0, -0.4, 0.6, 0.4)], "cyan", 0.92)
+        decal(s, [blob(1.9, 0, 0.42, 20)], "magenta", 0.92)
+        decal(s, [blob(3.4, 0, 0.42, 20)], "steel", 0.92)
 
     # Louvres on one flank and behind; hoses out of the other.
-    with s.at(yaw=-90), s.at(0, -16.4, 9.6):
-        s.vent(12, 7.6, 3, depth=1.2, frame="wall", blade="trim", rim=0.9)
-    with s.at(yaw=180), s.at(0, -9.9, 9.6):
-        s.vent(20, 7.6, 3, depth=1.2, frame="wall", blade="trim", rim=0.9)
+    with s.at(yaw=-90), s.at(0, -16.4, 9.8):
+        s.vent(12, 7.4, 7, depth=1.1, frame="plate", blade="steel", rim=0.8)
+    with s.at(yaw=180), s.at(0, -9.9, 9.8):
+        s.vent(20, 7.4, 7, depth=1.1, frame="plate", blade="steel", rim=0.8)
     with s.at(16.2, 0, 11.4), s.frame(*RIGHT):
-        s.box(12.5, 5.2, 1.4, "wall", bevel=0.4)
-    for y, r, paint in ((-3.2, 1.35, "copper"), (3.0, 1.7, "deep")):
-        s.tube([(15.8, y, 11.4), (18.6, y, 11.2), (20.0, y * 1.1, 8.0), (20.2, y * 1.2, 3.6), (20.2, y * 1.2, 0)], r, paint, sides=7, smooth=2)
+        s.extrude(rounded(12.5, 5.4, 1.4), 1.2, "plate", bevel=0.35, **SOFT)
+        for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            s.bolt(a * 5.4, b * 1.9, 1.15, r=0.42, h=0.3)
+    for y, r, paint in ((-3.2, 1.3, "copper"), (3.0, 1.7, "rubber")):
+        s.tube([(15.8, y, 11.4), (18.6, y, 11.2), (20.0, y * 1.1, 8.0), (20.2, y * 1.2, 3.6), (20.2, y * 1.2, 0)], r, paint, sides=18, smooth=6)
+        with s.at(17.2, y, 11.35), s.frame(*RIGHT):
+            s.ring(24, r - 0.1, r + 0.55, 0.9, "steel", bevel=0.15)
         with s.at(20.2, y * 1.2):
-            s.prism(7, r + 1.2, 1.2, "trim", bevel=0.25)
+            s.prism(24, r + 1.2, 0.8, "plate", bevel=0.25)
 
-    # The cowl on top.
+    # The cowl on top, and a hatch.
     with s.at(6.6, 1.0, 18.0):
-        s.lathe([(4.6, 0), (4.2, 1.3), (5.8, 1.5), (5.8, 2.4), (3.4, 4.0)], 12, ["trim", "cyan", "wall", "wall"], bevel=0)
+        s.lathe([(4.7, 0), (4.7, 0.5), (4.2, 0.7), (4.2, 1.6), (5.7, 1.9), (5.8, 2.5), (5.2, 3.4), (3.4, 4.1), (0, 4.3)], 36,
+                ["plate", "plate", "cyan", "iron", "plate", "plate", "plate", "plate"], bevel=0)
     with s.at(-7.6, 1.0, 18.0):
-        s.box(13.5, 12, 1.6, "trim", top=(0.92, 0.9, 0, 0), bevel=0.5)
-        for x in (-3.6, 0, 3.6):
-            with s.at(x, 0, 1.4):
-                s.box(1.7, 8.4, 0.5, "deep", bevel=0)
-    return s, dict(texture=512, ao=9.0, roughness=0.7, metallic=0.0)
+        s.extrude(rounded(13.5, 12, 1.6), 1.3, "plate", top=(0.95, 0.94, 0, 0), bevel=0.35, **SOFT)
+        for x in (-4.2, -2.1, 0, 2.1, 4.2):
+            with s.at(x, 0, 1.2):
+                s.extrude(rounded(0.9, 8.6, 0.42, 5), 0.3, "iron", bevel=0, curved=True)
+    return s, dict(texture=1024, ao=7.0, roughness=0.46, metallic=0.6)
 
 
 def pipes():
     """A run of pipes across the roof: a fat main with a sight glass full of light, a feed beside it, and a manifold
     with two valve wheels where they meet."""
     s = Shape(42)
-    s.night = True
+    s.night = 0.25
     for x in (-19.5, -4.6):  # the saddles they lie in
         with s.at(x, -0.6):
-            s.box(4.2, 18, 3.4, "trim", bevel=0.7)
+            s.box(4.2, 18, 3.4, "plate", bevel=0.5, segments=2)
+            s.box(5.6, 19.6, 0.8, "iron", bevel=0.2)
 
     # The main: flanges, the lit glass in its cage, an elbow down into the roof (a little thinner, so that it slips inside).
     with s.at(-18.6, 3.6, 7.6), s.frame(*RIGHT):
-        s.lathe([(4.3, 0), (4.3, 5.0), (5.2, 5.2), (5.2, 7.0), (3.3, 7.2), (3.3, 15.4), (5.2, 15.6), (5.2, 17.4), (4.3, 17.6), (4.3, 25)], 10,
-                ["wall", "trim", "trim", "trim", "cyan", "trim", "trim", "trim", "wall"], bevel=0)
-        for _ in s.around(4, start=45):
-            with s.at(4.0, 0, 6.6):
-                s.box(1.0, 1.0, 9.6, "trim", bevel=0)
-    s.tube([(-17.8, 3.6, 7.6), (-20.4, 3.6, 7.6), (-22.0, 3.6, 6.0), (-22.0, 3.6, 0.4)], 4.0, "wall", sides=10, smooth=2)
+        s.lathe([(4.3, 0), (4.3, 5.0), (5.2, 5.1), (5.3, 5.4), (5.3, 6.7), (5.2, 7.0), (3.3, 7.1), (3.3, 15.5), (5.2, 15.6), (5.3, 15.9), (5.3, 17.2),
+                 (5.2, 17.5), (4.3, 17.6), (4.3, 25)], 40,
+                ["plate", "steel", "steel", "steel", "steel", "plate", "cyan", "plate", "steel", "steel", "steel", "steel", "plate"], bevel=0)
+        for z in (4.75, 17.45):  # the bolts round its flanges
+            for _ in s.around(10):
+                s.bolt(4.8, 0, z, r=0.42, h=0.45)
+        for _ in s.around(6, start=30):
+            with s.at(4.1, 0, 6.6):
+                s.prism(10, 0.45, 9.6, "plate", bevel=0)
+    s.tube([(-17.8, 3.6, 7.6), (-20.4, 3.6, 7.6), (-22.0, 3.6, 6.0), (-22.0, 3.6, 0.4)], 4.0, "plate", sides=36, smooth=8)
     with s.at(-22.0, 3.6):
-        s.prism(10, 5.4, 1.6, "trim", bevel=0.35)
+        s.prism(36, 5.4, 1.1, "iron", bevel=0.3)
 
     # The feed, banded.
     with s.at(-19.4, -5.4, 6.0), s.frame(*RIGHT):
-        s.lathe([(2.75, 0), (2.75, 5.2), (2.9, 5.2), (2.9, 7.2), (2.75, 7.2), (2.75, 11.4), (3.6, 11.5), (3.6, 13.1), (2.75, 13.2), (2.75, 26)], 8,
-                ["hazard", "deep", "deep", "deep", "hazard", "trim", "trim", "trim", "hazard"], bevel=0)
-    s.tube([(-18.8, -5.4, 6.0), (-21.0, -5.4, 6.0), (-22.4, -5.4, 4.6), (-22.4, -5.4, 0.4)], 2.5, "hazard", sides=8, smooth=2)
+        s.lathe([(2.75, 0), (2.75, 5.2), (2.8, 5.2), (2.8, 7.2), (2.75, 7.2), (2.75, 11.4), (3.5, 11.5), (3.6, 11.8), (3.6, 12.8), (3.5, 13.1), (2.75, 13.2), (2.75, 26)], 32,
+                ["hazard", "iron", "iron", "iron", "hazard", "steel", "steel", "steel", "steel", "steel", "hazard"], bevel=0)
+    s.tube([(-18.8, -5.4, 6.0), (-21.0, -5.4, 6.0), (-22.4, -5.4, 4.6), (-22.4, -5.4, 0.4)], 2.5, "hazard", sides=30, smooth=8)
     with s.at(-22.4, -5.4):
-        s.prism(8, 3.7, 1.4, "trim", bevel=0.3)
+        s.prism(30, 3.7, 1.0, "iron", bevel=0.25)
 
     # The manifold: gauges on its face, two wheels on top, two legs down the far side.
     with s.at(11.2, -0.8):
-        s.box(15.5, 18.4, 2.0, "deep", bevel=0.5)
-        with s.at(z=1.6):
-            s.extrude(square(14, 2.2, 17), 12.0, "trim", top=0.94, bevel=1.0)
-        with s.at(0, -8.3, 8.0, pitch=-2), s.frame(*FRONT):
-            s.box(10.8, 8.0, 0.9, "wall", bevel=0.35)
-            s.prism(10, 2.9, 1.7, "deep", bevel=0)
-            decal(s, [blob(0, 0, 2.2, 10)], "warm", 1.82)
-            decal(s, [stroke(0, -0.3, 1.1, 1.3, 0.55)], "deep", 1.95)
-            panes(s, [(-4.6, -3.2, -3.8, 3.2)], "cyan", 1.02)
-            panes(s, [(3.8, 0.4, 4.6, 3.2)], "magenta", 1.02)
+        s.extrude(rounded(16.4, 19.4, 1.4), 1.2, "iron", bevel=0.3, **SOFT)
+        with s.at(z=1.1):
+            s.extrude(rounded(14, 17, 2.0), 12.4, "plate", top=0.96, bevel=0.7, **SOFT)
+        for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            s.bolt(a * 4.9, b * 6.4, 13.4, r=0.6)
+        with s.at(0, -8.35, 7.7, pitch=-1.5), s.frame(*FRONT):
+            s.extrude(rounded(10.8, 8.0, 0.9), 0.8, "iron", bevel=0.25, **SOFT)
+            s.ring(36, 2.5, 3.1, 1.3, "steel", bevel=0.2)
+            decal(s, [blob(0, 0, 2.52, 36)], "warm", 0.9)
+            for _ in s.around(9, start=-30, sweep=240 * 9 / 8):
+                decal(s, [stroke(1.85, 0, 2.3, 0, 0.2)], "iron", 0.96)
+            decal(s, [stroke(-0.3, -0.3, 1.15, 1.35, 0.3), blob(0, 0, 0.42, 16)], "iron", 1.0)
+            panes(s, [(-4.5, -3.0, -3.9, 3.0)], "cyan", 0.92)
+            decal(s, [blob(4.2, 2.4, 0.5, 20)], "magenta", 0.92)
+            decal(s, [blob(4.2, y, 0.5, 20) for y in (0.8, -0.8, -2.4)], "steel", 0.92)
         for y, h in ((-3.9, 3.6), (4.1, 5.2)):
             with s.at(0, y, 13.2):
-                s.prism(6, 1.5, h, "deep", bevel=0)
-                with s.at(z=h - 0.4):
-                    s.ring(9, 3.0, 4.3, 1.4, "rust", bevel=0, curved=True, sharp=50)
+                s.lathe([(2.3, 0), (2.2, 0.8), (1.3, 1.1), (1.3, h)], 24, "plate", bevel=0)
+                with s.at(z=h - 0.1):
+                    # A wheel: a round rim, three spokes and a nut.
+                    s.lathe([(3.55, 0.45), (3.75, 0.05), (4.15, 0), (4.45, 0.25), (4.5, 0.6), (4.35, 0.95), (4.0, 1.1), (3.65, 0.9), (3.55, 0.45)], 40, "rust", bevel=0)
                     for _ in s.around(3, start=30):
-                        with s.at(1.7, 0, 0.2):
-                            s.box(3.2, 1.0, 0.9, "rust", bevel=0)
-                    s.prism(6, 1.2, 1.9, "trim", bevel=0)
-    for y, r, paint in ((3.8, 3.0, "wall"), (-5.0, 2.2, "hazard")):
-        s.tube([(17.6, y, 7.0), (19.8, y, 7.0), (21.4, y, 5.4), (21.4, y, 0.4)], r, paint, sides=8, smooth=2)
+                        with s.at(2.2, 0, 0.2):
+                            s.box(3.4, 0.8, 0.7, "rust", bevel=0.15)
+                    s.lathe([(1.25, 0), (1.25, 1.0), (0.9, 1.3)], 24, "rust", bevel=0)
+                    s.bolt(0, 0, 1.25, r=0.75, h=0.6)
+    for y, r, paint in ((3.8, 3.0, "plate"), (-5.0, 2.2, "hazard")):
+        with s.at(17.4, y, 7.0), s.frame(*RIGHT):
+            s.ring(30, r - 0.1, r + 0.8, 0.9, "steel", bevel=0.2)
+        s.tube([(17.0, y, 7.0), (19.8, y, 7.0), (21.4, y, 5.4), (21.4, y, 0.4)], r, paint, sides=30, smooth=8)
         with s.at(21.4, y):
-            s.prism(8, r + 1.3, 1.5, "trim", bevel=0)
+            s.prism(30, r + 1.2, 1.0, "iron", bevel=0.25)
     # A thin line taking the long way round over the top of them.
-    s.tube([(5.0, 1.4, 11.0), (1.0, 0.6, 14.4), (-6.0, -1.0, 14.8), (-11.5, -1.0, 13.6), (-13.8, -1.0, 9.0), (-13.8, -1.0, 0.3)], 1.15, "copper", sides=5, smooth=2)
-    return s, dict(texture=512, ao=8.0, roughness=0.7, metallic=0.0)
+    s.tube([(5.0, 1.4, 11.0), (1.0, 0.6, 14.4), (-6.0, -1.0, 14.8), (-11.5, -1.0, 13.6), (-13.8, -1.0, 9.0), (-13.8, -1.0, 0.3)], 0.95, "copper", sides=16, smooth=8)
+    for x, z in ((-0.6, 14.55), (-9.0, 14.45)):
+        with s.at(x, -0.6, z), s.frame(*RIGHT):
+            s.ring(20, 0.9, 1.35, 0.8, "steel", bevel=0.1)
+    return s, dict(texture=1024, ao=7.0, roughness=0.42, metallic=0.6)
 
 
 def street_lamp():
     """A lamp that looks where it shines: a hooded head on a bent neck, and a tube of neon up its pole."""
     s = Shape(43)
-    s.night = True
-    s.prism(8, 9.0, 3.2, "trim", turn=22.5, bevel=0.9)
-    for _ in s.around(4):
-        s.bolt(6.9, 0, 3.2, r=1.1, h=0.7, paint="deep")
-    with s.at(z=3.0):
-        s.prism(8, 5.6, 7.0, "wall", top=0.74, turn=22.5, bevel=0.7)
+    s.night = 0.3
+    s.prism(32, 9.0, 1.4, "iron", bevel=0.35)
+    with s.at(z=1.3):
+        s.prism(32, 7.4, 1.6, "plate", top=0.9, bevel=0.35)
+    for _ in s.around(8):
+        s.bolt(8.1, 0, 1.4, r=0.6, h=0.6)
+    with s.at(z=2.6):
+        s.lathe([(5.4, 0), (5.2, 0.8), (4.2, 6.2), (3.9, 7.2)], 32, "plate", bevel=0)
     with s.at(z=9.6):
-        s.prism(8, 4.6, 2.2, "hazard", turn=22.5, bevel=0.4, foot=True)
-    with s.at(z=11.4):
-        s.prism(8, 2.5, 49, "trim", top=0.84, turn=22.5, bevel=0)
-    with s.at(0, -2.2, 5.6), s.frame(*FRONT):  # a hatch in its foot
-        s.box(4.2, 4.6, 3.2, "deep", bevel=0.4)
-        panes(s, [(-1.2, -1.3, 1.2, -0.5)], "cyan", 3.32)
+        s.lathe([(4.1, 0), (4.4, 0.25), (4.4, 1.9), (4.1, 2.15)], 32, "hazard", bevel=0)
+    with s.at(z=11.6):
+        s.prism(28, 2.4, 49, "plate", top=0.84, bevel=0)
+    for z in (26.0, 43.0):
+        with s.at(z=z):
+            s.lathe([(2.2, 0), (2.9, 0.3), (2.9, 1.5), (2.2, 1.8)], 28, "steel", bevel=0)
+    with s.at(0, -3.4, 5.7), s.frame(*FRONT):  # a hatch in its foot
+        s.extrude(rounded(4.0, 4.6, 0.7), 2.0, "iron", bevel=0.25, **SOFT)
+        panes(s, [(-1.2, -1.3, 1.2, -0.7)], "cyan", 2.12)
 
     # The tube, held off the pole by three clips.
     with s.at(0, -4.6, 14.4):
-        s.prism(8, 1.15, 39.5, "magenta", bevel=0)
-        for z in (3.0, 13.4, 31.6):
+        s.lathe([(0.7, 0), (1.05, 0.4), (1.05, 39.1), (0.7, 39.5)], 20, "magenta", bevel=0)
+        for z in (2.6, 19.4, 36.0):
             with s.at(0, 1.3, z):
-                s.box(3.6, 5.6, 2.4, "wall", bevel=0.5, foot=True)
+                s.extrude(rounded(3.2, 5.6, 1.2), 1.6, "iron", bevel=0.25, foot=True, **SOFT)
 
     # The neck and the head.
-    s.tube([(0, 0, 57.8), (0, 0, 64.8), (0, -1.8, 69.8), (0, -6.0, 72.0), (0, -10.5, 71.2)], 1.9, "trim", sides=8, smooth=2)
-    with s.at(0, 0, 58.8):
-        s.prism(8, 3.2, 3.2, "wall", turn=22.5, bevel=0.5, foot=True)
+    s.tube([(0, 0, 57.8), (0, 0, 64.8), (0, -1.8, 69.8), (0, -6.0, 72.0), (0, -10.5, 71.2)], 1.9, "plate", sides=28, smooth=8)
+    with s.at(0, 0, 59.0):
+        s.lathe([(2.2, 0), (3.0, 0.3), (3.0, 2.5), (2.2, 2.8)], 28, "steel", bevel=0)
     with s.at(0, -13.6, 68.0, pitch=-42):
-        s.pod(6.8, 6.8, 6.6, "wall", n=12, rings=3, square=0.2, low=0, bevel=0)
+        s.pod(6.8, 6.8, 6.6, "plate", n=40, rings=9, square=0.2, low=0, bevel=0)
         with s.at(z=-2.0):
-            s.ring(12, 5.4, 7.8, 2.4, "trim", top0=5.4, top1=7.2, bevel=0.5, foot=True)
+            s.ring(40, 5.6, 7.7, 2.4, "iron", top0=5.4, top1=7.2, bevel=0.35, segments=2, foot=True)
         with s.at(z=-0.9):
-            s.prism(12, 5.6, 0.5, "warm", bevel=0)
+            s.prism(40, 5.7, 0.5, "warm", bevel=0)
+        for _ in s.around(12):  # fins, to lose its heat
+            with s.at(5.3, 0, 3.4, pitch=0):
+                s.box(2.2, 0.45, 2.6, "iron", top=(0.3, 1, -0.9, 0), bevel=0)
         with s.at(0, 0.6, 5.2):
-            s.box(4.2, 5.4, 2.6, "trim", top=0.7, bevel=0.5)
+            s.extrude(rounded(4.2, 5.4, 1.2), 2.6, "iron", top=0.7, bevel=0.35, **SOFT)
         for x in (-1, 1):  # ears
             with s.at(x * 6.2, 0, 1.4), s.frame((0, x, 0), (0, 0, 1), (x, 0, 0)):
-                s.prism(8, 2.2, 1.7, "trim", bevel=0.35)
-    s.tube([(3.2, 3.2, 3.2), (4.6, 4.4, 9.0), (3.4, 3.4, 20.0), (2.6, 2.0, 30.0), (1.8, 1.2, 33.0)], 0.75, "deep", sides=5, smooth=3)
-    return s, dict(texture=512, ao=8.0, roughness=0.7, metallic=0.0)
+                s.lathe([(2.2, 0), (2.2, 1.2), (1.8, 1.6), (0.8, 1.7)], 24, "steel", bevel=0)
+    s.tube([(3.2, 3.2, 3.2), (4.6, 4.4, 9.0), (3.4, 3.4, 20.0), (2.6, 2.0, 30.0), (1.8, 1.2, 33.0)], 0.6, "rubber", sides=12, smooth=6)
+    return s, dict(texture=1024, ao=6.0, roughness=0.44, metallic=0.6)
 
 
 # MARK: In the air

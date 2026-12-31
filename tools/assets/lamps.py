@@ -1,10 +1,13 @@
 """Paints light into a finished model's lamps.
 
 The lamps and painted panels of our models are materials of their own ("Light" and "Accent"), one even colour each: up
-close they looked like stickers. This gives every one of their faces a place in a small picture of its own, and paints
-that picture from the model's shape: dark where a lamp meets the armour, its colour further in, white-hot in the
-middle. A second small picture puts some of that light on the armour round the lamp. Both are grey: the game gives them
+close they looked like stickers. This gives every one of their faces a place in a small picture and paints it from the
+model's shape: for the lamps how white-hot they are, only in the middle; for the panels the shade in their corners. A
+third one, Resources/Textures/spill_<model>.png, is the light on the armour round the lamps. All are grey: the game has
 the side's colour (Art.recolor).
+
+RealityKit adds a material's glowing colour and its glowing picture, it doesn't multiply them. So a lamp's picture is what
+comes on top of its colour, a panel's goes to its paint, and the game colours the armour's itself.
 
 It changes nothing else in the file, so it needs no Blender, only Blender's own Python (numpy and pxr). About half a
 minute a model:
@@ -18,9 +21,9 @@ import math, os, struct, sys, tempfile, zlib
 import numpy as np
 from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
 
-ATLAS = 256          # the lamps' picture, in pixels a side
-SPILL = 512          # the light on the armour, at most: never more than the model's own picture
-GAP = 2              # pixels between two pieces in the lamps' picture
+ATLAS = {2: 256, 1: 128}   # the lamps' picture and the panels', in pixels a side. One for both would bleed white into the lamps from afar.
+SPILL = 256          # the light on the armour
+GAP = 2              # pixels between two pieces in a picture
 RIM = 0.00045        # what you see of a lamp this near to what you don't is its rim (metres)
 FIRST = Usd.TimeCode.EarliestTime()
 
@@ -31,9 +34,9 @@ def smooth(a, b, x):
 
 
 def lamp_light(h):
-    """How bright a lamp is, 0 to 1, a share h of the way from its rim to its middle. The game multiplies it (Art.lampHeat)
-    so far that the middle burns out to white; the ring round it keeps the side's colour."""
-    return 0.014 + 0.13 * smooth(0.02, 0.5, h) + 0.856 * smooth(0.5, 1.0, h) ** 2
+    """How white-hot a lamp is, 0 to 1, a share h of the way from its rim to its middle. The game adds it to the side's colour
+    (Art.lampHeat): only the middle burns out to white, so a lamp still has its colour from your seat."""
+    return smooth(0.5, 1.0, h) ** 2
 
 
 def panel_light(free):
@@ -263,17 +266,8 @@ def png(path, light):
 
 # --- one model ------------------------------------------------------------------------------------------------------
 
-def side(jpeg):
-    """How many pixels across a JPEG is."""
-    at = 2
-    while at < len(jpeg) - 9 and jpeg[at] == 0xFF:
-        if 0xC0 <= jpeg[at + 1] <= 0xC2: return int.from_bytes(jpeg[at + 7:at + 9], "big")
-        at += 2 + int.from_bytes(jpeg[at + 2:at + 4], "big")
-    return SPILL
-
-
-def light(path, out, armour=True):
-    """`armour`: some of the light lies on it too."""
+def light(path, out, pictures=None):
+    """`pictures`: the folder for the light on the armour. None: there isn't any."""
     work = tempfile.mkdtemp(prefix="lamps-"); name = os.path.splitext(os.path.basename(path))[0]
     package = Sdf.ZipFile.Open(path); files = package.GetFileNames()
     for f in files:
@@ -304,7 +298,7 @@ def light(path, out, armour=True):
                 if len(rim) == 0 or len(ends) == 0 and seen.mean() > 0.85: rim = bends if len(bends) else rim if len(rim) else s[:1]
                 far = nearest(s, rim); top = max(np.percentile(far[seen], 98), 1e-5)
                 shine[id(part), group[0]] = lambda at, rim=rim, top=top: lamp_light(np.clip(nearest(at, rim) / top, 0, 1))
-                lamps.append((s[seen], sn[seen], sa[seen] * lamp_light(np.clip(far[seen] / top, 0, 1))))
+                lamps.append((s[seen], sn[seen], sa[seen] * (0.08 + 0.9 * lamp_light(np.clip(far[seen] / top, 0, 1)))))
             else:
                 shine[id(part), group[0]] = lambda at, s=s, free=free: panel_light(blend(at, s, free))
             shown = set(group[np.unique(on[free > 0.02])])
@@ -312,47 +306,48 @@ def light(path, out, armour=True):
                 if shown.isdisjoint(faces): dark.append((part, faces))
                 else: pieces.append((part, faces, u, v, group[0]))
 
-    # As many pixels as fit, lamps twice as many as the painted panels, and the small ones more than their share.
-    flat = []
-    for part, faces, u, v, _ in pieces:
-        q = part.tri[faces].reshape(-1, 3); xy = np.stack([q @ u, q @ v], 1); flat.append((xy - xy.min(0)).reshape(-1, 3, 2))
-    keen = []
-    for (part, faces, _, _, _), f in zip(pieces, flat):
-        big = max(f.reshape(-1, 2).max(), 1e-6); keen.append((2.0 if part.kind[faces[0]] == 2 else 1.0) * (0.004 / big) ** 0.45)
-    def room(scale): return [tuple(int(math.ceil(x)) + 1 + 2 * GAP for x in f.reshape(-1, 2).max(0) * scale * k) for f, k in zip(flat, keen)]
-    lo, hi = 10.0, 3e5
-    for _ in range(40):
-        mid = math.sqrt(lo * hi)
-        if pack(room(mid), ATLAS): lo = mid
-        else: hi = mid
-    sizes, scales = room(lo), [lo * k for k in keen]; spots = pack(sizes, ATLAS)
-
-    value, known = np.zeros((ATLAS, ATLAS)), np.zeros((ATLAS, ATLAS), bool)
-    uvs = {id(p): p.uv() for p in parts}
-    for part, faces in dark: uvs[id(part)][faces] = (2 / ATLAS, 1 - 2 / ATLAS)
-    for (part, faces, _, _, lamp), xy, scale, spot in zip(pieces, flat, scales, spots):
-        pix = xy * scale + np.array(spot) + GAP + 0.5
-        uvs[id(part)][faces] = np.stack([pix[..., 0] / ATLAS, 1 - pix[..., 1] / ATLAS], -1)
-        where, at, by = [], [], []
-        for f, t in zip(faces, pix):
-            got = raster(t, ATLAS)
-            if got is None or len(got[0]) == 0: continue
-            x, y, u, v = got; tri = part.tri[f]
-            where.append(np.stack([x, y], 1)); at.append(tri[0] + u[:, None] * (tri[1] - tri[0]) + v[:, None] * (tri[2] - tri[0]))
-        if not where:   # thinner than a pixel
-            x, y = np.clip(pix.reshape(-1, 2).astype(int).T, 0, ATLAS - 1); where, at = [np.stack([x, y], 1)], [part.tri[faces].reshape(-1, 3)]
-        where, at = np.concatenate(where), np.concatenate(at)
-        value[where[:, 1], where[:, 0]] = shine[id(part), lamp](at)
-        known[where[:, 1], where[:, 0]] = True
-    known[:4, :4] = True; picture = spread(value, known, GAP + 2)
+    uvs = {id(p): p.uv() for p in parts}; paper, fine = {}, 0
+    for sort, size in ATLAS.items():
+        mine = [p for p in pieces if p[0].kind[p[4]] == sort]
+        for part, faces in dark:
+            if part.kind[faces[0]] == sort: uvs[id(part)][faces] = (2 / size, 1 - 2 / size)
+        if not mine and not any(part.kind[faces[0]] == sort for part, faces in dark): continue
+        # As many pixels as fit, and the small ones more than their share.
+        flat = []
+        for part, faces, u, v, _ in mine:
+            q = part.tri[faces].reshape(-1, 3); xy = np.stack([q @ u, q @ v], 1); flat.append((xy - xy.min(0)).reshape(-1, 3, 2))
+        keen = [(0.004 / max(f.max(), 1e-6)) ** 0.45 for f in flat]
+        def room(scale): return [tuple(int(math.ceil(x)) + 1 + 2 * GAP for x in f.reshape(-1, 2).max(0) * scale * k) for f, k in zip(flat, keen)]
+        lo, hi = 10.0, 3e5
+        for _ in range(40):
+            mid = math.sqrt(lo * hi)
+            if pack(room(mid), size): lo = mid
+            else: hi = mid
+        spots = pack(room(lo), size)
+        value, known = np.zeros((size, size)), np.zeros((size, size), bool)
+        for (part, faces, _, _, lamp), xy, k, spot in zip(mine, flat, keen, spots or []):
+            pix = xy * lo * k + np.array(spot) + GAP + 0.5
+            uvs[id(part)][faces] = np.stack([pix[..., 0] / size, 1 - pix[..., 1] / size], -1)
+            where, at = [], []
+            for f, t in zip(faces, pix):
+                got = raster(t, size)
+                if got is None or len(got[0]) == 0: continue
+                x, y, u, v = got; tri = part.tri[f]
+                where.append(np.stack([x, y], 1)); at.append(tri[0] + u[:, None] * (tri[1] - tri[0]) + v[:, None] * (tri[2] - tri[0]))
+            if not where:   # thinner than a pixel
+                x, y = np.clip(pix.reshape(-1, 2).astype(int).T, 0, size - 1); where, at = [np.stack([x, y], 1)], [part.tri[faces].reshape(-1, 3)]
+            where, at = np.concatenate(where), np.concatenate(at)
+            value[where[:, 1], where[:, 0]] = shine[id(part), lamp](at)
+            known[where[:, 1], where[:, 0]] = True
+        known[:4, :4] = True; paper[sort] = spread(value, known, GAP + 2)
+        if sort == 2: fine = lo * 0.004
     for part in parts: part.set_uv(uvs[id(part)]) if part.kind.any() else None
 
     # The light on the armour round the lamps.
-    across = min([SPILL] + [side(package.GetFile(f)) // 2 for f in files if f.endswith("_body.jpg")])
-    glow, gknown = np.zeros((across, across)), np.zeros((across, across), bool)
+    across = SPILL; glow, gknown = np.zeros((across, across)), np.zeros((across, across), bool)
     lp = np.concatenate([l[0] for l in lamps]); ln = np.concatenate([l[1] for l in lamps]); lw = np.concatenate([l[2] for l in lamps])
     keep = np.arange(len(lp)); step = max(len(keep) // 6000, 1); lp, ln, lw = lp[::step], ln[::step], lw[::step] * step
-    for part in parts if armour else []:
+    for part in parts if pictures else []:
         uv = uvs[id(part)] if part.kind.any() else part.uv()
         body = np.nonzero(part.kind == 0)[0]; near = nearest(part.tri[body].mean(1), lp) < 0.012
         wide = np.stack([uv[body][..., 0] % 1.0000001, 1 - uv[body][..., 1] % 1.0000001], -1) * across
@@ -373,23 +368,23 @@ def light(path, out, armour=True):
             got[s:s + 1024] = (lw[None] * sees * shows / (math.pi * (r2 + 0.0005 ** 2)) * np.clip(1 - r / 0.010, 0, 1)).sum(1)
         glow[spotted[:, 1], spotted[:, 0]] = got
     glow = spread(1 - np.exp(-6 * glow), gknown, 4)
+    if pictures: png(os.path.join(pictures, f"spill_{name}.png"), glow)
 
     # Into the materials.
     folder = os.path.join(work, "textures"); os.makedirs(folder, exist_ok=True)
-    names = {"lamps": f"textures/{name}_lamps.png"}; png(os.path.join(work, names["lamps"]), picture)
-    if armour: names["spill"] = f"textures/{name}_spill.png"; png(os.path.join(work, names["spill"]), glow)
+    names = {sort: f"textures/{name}_{what}.png" for sort, what in ((2, "lamps"), (1, "panels")) if sort in paper}
+    for sort, file in names.items(): png(os.path.join(work, file), paper[sort])
     for prim in stage.Traverse():
         if not prim.IsA(UsdShade.Material): continue
-        kind = "lamps" if prim.GetName().startswith(("Light", "Accent")) else "spill"
+        sort = 2 if prim.GetName().startswith("Light") else 1 if prim.GetName().startswith("Accent") else 0
         shader = next((UsdShade.Shader(q) for q in Usd.PrimRange(prim) if q.IsA(UsdShade.Shader) and UsdShade.Shader(q).GetIdAttr().Get() == "UsdPreviewSurface"), None)
-        if shader is None or kind not in names: continue
-        if kind == "spill" and not shader.GetInput("diffuseColor").HasConnectedSource(): continue
+        if shader is None or sort not in names: continue
         reader = UsdShade.Shader.Define(stage, prim.GetPath().AppendChild("LampUV")); reader.CreateIdAttr("UsdPrimvarReader_float2")
         reader.CreateInput("varname", Sdf.ValueTypeNames.String).Set("st"); reader.CreateOutput("result", Sdf.ValueTypeNames.Float2)
         picture_ = UsdShade.Shader.Define(stage, prim.GetPath().AppendChild("LampPicture")); picture_.CreateIdAttr("UsdUVTexture")
-        picture_.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath("./" + names[kind]))
+        picture_.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath("./" + names[sort]))
         picture_.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("sRGB")
-        for wrap in ("wrapS", "wrapT"): picture_.CreateInput(wrap, Sdf.ValueTypeNames.Token).Set("clamp" if kind == "lamps" else "repeat")
+        for wrap in ("wrapS", "wrapT"): picture_.CreateInput(wrap, Sdf.ValueTypeNames.Token).Set("clamp")
         picture_.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(reader.ConnectableAPI(), "result")
         picture_.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
         emit = shader.GetInput("emissiveColor") or shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f)
@@ -400,10 +395,11 @@ def light(path, out, armour=True):
     with Sdf.ZipFileWriter.CreateNew(temp) as z:
         for f in order: z.AddFile(os.path.join(work, f), f)
     os.replace(temp, out)
-    print(f"{name}: {len(lamps)} lamps, {len(pieces)} pieces, a 4 mm lamp {lo * 2 * 0.004:.0f} px wide, glow on {(glow > 0.02).sum() / max(gknown.sum(), 1) * 100:.1f} % of the armour (most {glow.max():.2f}), {os.path.getsize(out) // 1000} kB")
+    print(f"{name}: {len(lamps)} lamps, {len(pieces)} pieces, a 4 mm lamp {fine:.0f} px wide, glow on {(glow > 0.02).sum() / max(gknown.sum(), 1) * 100:.1f} % of the armour (most {glow.max():.2f}), {os.path.getsize(out) // 1000} kB")
 
 
 if __name__ == "__main__":
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]; into = None
-    if "--into" in args: i = args.index("--into"); into = args[i + 1]; del args[i:i + 2]
-    for path in args: light(path, os.path.join(into, os.path.basename(path)) if into else path)
+    # (The gloves light nothing: their armour is a hand's width from your eyes, and the light would only blur it.)
+    textures = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Palmkeep", "Resources", "Textures")
+    for path in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]:
+        light(path, path, None if os.path.basename(path) == "Glove.usdz" else textures)

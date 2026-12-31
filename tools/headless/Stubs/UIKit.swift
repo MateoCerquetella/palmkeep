@@ -43,11 +43,18 @@ public final class CGImage {
 }
 
 /// Drawing: nothing is drawn here, it's for the launcher's type checks.
-public final class UIGraphicsImageRendererFormat { public var scale: CGFloat = 1; public init() {} }
+public final class UIGraphicsImageRendererFormat {
+    public enum Range { case unspecified, automatic, extended, standard }
+    public var scale: CGFloat = 1
+    public var opaque = false
+    public var preferredRange = Range.unspecified
+    public init() {}
+}
+public enum CGBlendMode { case normal, multiply }
 public final class UIGraphicsImageRendererContext { public func fill(_ rect: CGRect) {} }
 public final class UIGraphicsImageRenderer {
     public init(size: CGSize, format: UIGraphicsImageRendererFormat) {}
-    public func image(actions: (UIGraphicsImageRendererContext) -> Void) -> UIImage { UIImage() }
+    public func image(actions: (UIGraphicsImageRendererContext) -> Void) -> UIImage { UIImage(contentsOfFile: "drawn") ?? UIImage() }
 }
 
 public final class UIImage {
@@ -61,4 +68,6 @@ public final class UIImage {
     }
     public init?(contentsOfFile path: String) { cgImage = CGImage(path: path) }
     public func byPreparingForDisplay() async -> UIImage? { self }
+    public var size: CGSize { .zero }
+    public func draw(in rect: CGRect, blendMode: CGBlendMode, alpha: CGFloat) {}
 }

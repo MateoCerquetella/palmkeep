@@ -28,6 +28,8 @@ enum Palette {
     static let cyan = UIColor(red: 0.20, green: 0.90, blue: 1.00, alpha: 1)
     static let red = UIColor(red: 1.00, green: 0.24, blue: 0.32, alpha: 1)
     static let gold = UIColor(red: 1.00, green: 0.80, blue: 0.30, alpha: 1)
+    /// Hazard tape, with black: nobody's colour.
+    static let hazard = UIColor(red: 1.00, green: 0.74, blue: 0.04, alpha: 1)
     static let magenta = UIColor(red: 1.00, green: 0.30, blue: 0.85, alpha: 1)
     static let lime = UIColor(red: 0.55, green: 1.00, blue: 0.40, alpha: 1)
     static let orange = UIColor(red: 1.00, green: 0.55, blue: 0.18, alpha: 1)

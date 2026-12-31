@@ -84,6 +84,7 @@ extension GameController {
             for k in 0..<2 {
                 let y = -perch.stack + layer * Float(k)
                 if let crate = Art.instance("SupplyCrate", team: .enemy) {
+                    Art.armour(crate, tint: Art.enemyCrate)
                     crate.scale = SIMD3<Float>(repeating: layer / 0.0222)
                     crate.position = SIMD3<Float>(0, y, 0)
                     crate.orientation = yawRotation(k == 0 ? 0.2 : 0.2 + .pi / 2)

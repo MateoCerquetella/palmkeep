@@ -542,16 +542,19 @@ def wreck():
                            ([(1, 3, 5.5), (4, 8, 15.5), (6, 14, 13.0), (5.5, 18.5, 5.5)], "rubber")):
         s.tube(points, 0.75, colour, sides=5, smooth=3)
 
-    # What came down: a length of the shaft, half the platform against the stump, two leg plates, scrap.
+    # What came down: a length of the shaft, the platform in pieces round the stump, two leg plates, scrap.
     with s.at(-15.5, -13.0, 6.2, yaw=52, pitch=90), s.at(z=-8):
         s.ring(8, 5.0, 6.7, 16, "dark", turn=22.5, bevel=0.5, curved=False)
         s.prism(8, 5.4, 11, "rubber", turn=22.5, bevel=0)
         with s.at(z=6.0):
             s.ring(8, 6.4, 7.6, 3.2, "grey", turn=22.5, bevel=0.4, curved=False)
-    with s.at(19.0, 5.5, 7.1, yaw=14, roll=38):
-        slab = [polar(15.5, a) for a in (-67.5, -22.5, 22.5, 67.5)] + [(2.5, 10.5), (0.5, 5.0), (3.2, 0.5), (-0.5, -5.0), (3.0, -10.0)]
-        with s.at(-6):
-            s.extrude(slab, 3.0, "grey", bevel=0.5, foot=True, shade=0.75, inset=[(facing((0, 0, 1)), 1.8, -0.5, "dark")])
+    # (In one piece, leaning there with its rim, half the platform looked like a pair of lips.)
+    for x, y, z, yaw, roll, pitch, slab in ((17.0, -2.5, 4.6, 6, 27, 8, [(-6.5, -8.0), (4.0, -9.5), (8.5, -3.0), (6.0, 2.0), (7.5, 5.5), (0.5, 7.5), (-3.0, 3.5), (-7.5, 4.0)]),
+                                            (12.5, 13.5, 2.0, 40, 11, -6, [(-6.0, -4.5), (1.5, -6.0), (7.0, -2.5), (4.5, 1.0), (5.5, 4.5), (-2.0, 5.5), (-4.0, 1.5)])):
+        with s.at(x, y, z, yaw=yaw, roll=roll, pitch=pitch), s.at(z=-1.4):
+            s.extrude(slab, 2.6, "dark", top=0.93, bevel=0.45, foot=True, shade=0.9)
+            for u, v in ((slab[0][0] * 0.6, slab[0][1] * 0.6), (slab[2][0] * 0.6, slab[2][1] * 0.6)):
+                s.bolt(u, v, 2.5, r=0.7)
     with s.at(-19.5, 9.0, 1.4, yaw=-28, pitch=6):
         s.extrude([(-7.5, -3.6), (5.0, -4.4), (8.6, -1.0), (6.0, 4.0), (-6.5, 3.2)], 2.6, "dark", top=0.88, bevel=0.5, foot=True)
     with s.at(4.5, -21.5, 0.9, yaw=12, roll=-7):

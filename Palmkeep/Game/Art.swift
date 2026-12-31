@@ -42,9 +42,10 @@ enum Art {
     static func preload() async {
         if loading == nil {
             loading = Task { @MainActor in
+                Halo.registerComponent()
                 for name in names where templates[name] == nil {
                     do {
-                        templates[name] = try await Entity(named: name, in: Bundle.main)
+                        keep(try await Entity(named: name, in: Bundle.main), as: name)
                     } catch {
                         print("Palmkeep: \(name).usdz unavailable, using the procedural model (\(error))")
                     }
@@ -56,6 +57,11 @@ enum Art {
             }
         }
         await loading?.value
+    }
+
+    private static func keep(_ template: Entity, as name: String) {
+        Halo.give(to: template, of: name)
+        templates[name] = template
     }
 
     /// Both sides' colours on every robot, its clips cut, and the cards effects are played on: a bit at a time, while the film
@@ -76,7 +82,7 @@ enum Art {
 
     #if DEBUG
     /// Test hook: register a template without touching the bundle.
-    static func install(_ template: Entity, as name: String) { templates[name] = template }
+    static func install(_ template: Entity, as name: String) { keep(template, as: name) }
     static func removeAll() { templates.removeAll(); tinted.removeAll() }
     #endif
 
@@ -113,6 +119,9 @@ enum Art {
     /// Your core and your towers: a grey between your white robots and their gunmetal, so a robot stands out in front of them.
     static let yourSteel = UIColor(red: 0.62, green: 0.65, blue: 0.7, alpha: 1)
 
+    /// The crates their sniper builds with: nearly black. In white and gold they're a drop of yours, something to collect.
+    static let enemyCrate = UIColor(red: 0.15, green: 0.14, blue: 0.16, alpha: 1)
+
     /// Puts a robot in its side's armour. Their lamps alone, a few pixels from your seat, don't tell the two apart.
     static func armour(_ entity: Entity, of team: Team) { armour(entity, tint: team == .enemy ? enemyArmour : .white) }
 
@@ -136,13 +145,11 @@ enum Art {
         if recolor(entity, to: color, panels: panels ?? color) == 0 { wash(entity, with: color) }
     }
 
-    /// A lamp's picture has its light in it, from a dark rim to the middle (tools/assets/lamps.py). Turned up this far the middle
-    /// burns out to white, and the ring round it keeps its colour.
-    static let lampHeat: Float = 8
-    /// What of it lies on the armour next to it.
+    /// How bright a lamp is: its colour all over, and on top of that, with its picture (tools/assets/lamps.py), white heat in the
+    /// middle. (RealityKit adds a glowing colour and a glowing picture. With the armour's in the lamps' colour, all of it glowed.)
+    static let lampHeat: Float = 4
+    /// The light they throw on the armour round them.
     private static let spill: Float = 1.2
-    /// One without a picture is the same all over.
-    private static let eyeGlow: Float = 1.5
     private static let panelGlow: Float = 0.5
 
     /// A colour as paint on a model: purer, every channel squared. The renderer washes a bright one out (their red came out pink).
@@ -152,25 +159,20 @@ enum Art {
         return UIColor(red: r * r, green: g * g, blue: b * b, alpha: a)
     }
 
-    /// The colour of a lamp that hot: a pure one would never go white, however bright.
-    static func hot(_ paint: UIColor) -> UIColor {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        paint.getRed(&r, green: &g, blue: &b, alpha: &a)
-        let most = max(r, g, b), white = most * 0.3
-        return UIColor(red: max(r, white), green: max(g, white), blue: max(b, white), alpha: a)
-    }
-
     /// A lamp in that colour: white-hot in the middle with its picture, or the same all over without one.
     static func lamp(_ color: UIColor, _ picture: TextureResource?) -> any RealityKit.Material {
-        let paint = Self.paint(color)
-        guard let picture else { return Models.glow(paint) }
+        guard let picture else { return Models.glow(Self.paint(color)) }
         var made = PhysicallyBasedMaterial()
-        made.baseColor = .init(tint: paint)
         made.roughness = 0.4
         made.metallic = 0.0
-        made.emissiveColor = .init(color: hot(paint), texture: .init(picture))
-        made.emissiveIntensity = lampHeat
+        light(&made, Self.paint(color), .init(picture))
         return made
+    }
+
+    private static func light(_ lamp: inout PhysicallyBasedMaterial, _ paint: UIColor, _ picture: MaterialParameters.Texture?) {
+        lamp.baseColor = .init(tint: paint)
+        lamp.emissiveColor = .init(color: paint.dimmed(0.64), texture: picture)
+        lamp.emissiveIntensity = lampHeat
     }
 
     /// A model's lamps, eyes and painted panels: the saturated colours in its file.
@@ -186,29 +188,31 @@ enum Art {
     private static func recolor(_ entity: Entity, to color: UIColor, panels: UIColor) -> Int {
         var count = 0
         let paint = Self.paint(color), trim = Self.paint(panels)
+        var bright: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.getRed(&bright, green: &g, blue: &b, alpha: &a)
+        // In a dark colour the lamps are out: no heat in them, no light on the armour.
+        let isLit = max(bright, g, b) > 0.2
         if var model = entity.components[ModelComponent.self] {
+            let halo = entity.components[Halo.self], glow = isLit ? halo?.picture(in: paint) : nil
             model.materials = model.materials.map { material in
                 guard var pbr = material as? PhysicallyBasedMaterial else { return material }
-                let picture = pbr.emissiveColor.texture
                 guard isAccent(material) else {
-                    guard let picture else { return material }
-                    pbr.emissiveColor = .init(color: paint, texture: picture)
+                    guard halo != nil, pbr.baseColor.texture != nil else { return material }
+                    // (Never a colour of its own: that's added all over it.)
+                    pbr.emissiveColor = .init(texture: glow.map { .init($0) })
                     pbr.emissiveIntensity = spill
                     return pbr
                 }
                 var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
                 pbr.baseColor.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
                 // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel is paint, with a little light in it.
-                let isEye = g < 0.05 && b < 0.05 || [eyeGlow, lampHeat].contains(pbr.emissiveIntensity)
-                if isEye, let picture {
-                    pbr.baseColor.tint = paint
-                    pbr.emissiveColor = .init(color: hot(paint), texture: picture)
-                    pbr.emissiveIntensity = lampHeat
+                if g < 0.05 && b < 0.05 || pbr.emissiveIntensity == lampHeat {
+                    light(&pbr, paint, isLit ? pbr.emissiveColor.texture : nil)
                 } else {
-                    let coat = isEye ? paint : trim
-                    pbr.baseColor = .init(tint: coat, texture: picture)
-                    pbr.emissiveColor = .init(color: coat, texture: picture)
-                    pbr.emissiveIntensity = isEye ? eyeGlow : panelGlow
+                    // Its picture, the shade in its corners, is where a lamp's is in the file.
+                    pbr.baseColor = .init(tint: trim, texture: pbr.emissiveColor.texture ?? pbr.baseColor.texture)
+                    pbr.emissiveColor = .init(color: trim)
+                    pbr.emissiveIntensity = panelGlow
                 }
                 count += 1
                 return pbr
@@ -257,6 +261,44 @@ enum Art {
             entity.components.set(GroundingShadowComponent(castsShadow: true))
         }
         for child in entity.children { castShadows(child) }
+    }
+}
+
+/// The light a model's lamps throw on its armour: a grey picture (tools/assets/lamps.py) that `Art.tint` lays on it in their colour.
+struct Halo: Component {
+    let model: String
+    let grey: UIImage
+
+    /// The coloured ones, by model and colour.
+    @MainActor private(set) static var made: [String: TextureResource] = [:]
+
+    /// Every part of a model carries it, wherever it's hung later.
+    @MainActor static func give(to entity: Entity, of model: String) {
+        guard let grey = UIImage(named: "spill_\(model).png") else { return }
+        func give(_ entity: Entity) {
+            if entity.components.has(ModelComponent.self) { entity.components.set(Halo(model: model, grey: grey)) }
+            entity.children.forEach(give)
+        }
+        give(entity)
+    }
+
+    @MainActor func picture(in paint: UIColor) -> TextureResource? {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let key = "\(model) \(r) \(g) \(b)"
+        if let known = Self.made[key] { return known }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let all = CGRect(origin: .zero, size: grey.size)
+        let coloured = UIGraphicsImageRenderer(size: grey.size, format: format).image { context in
+            paint.setFill()
+            context.fill(all)
+            grey.draw(in: all, blendMode: .multiply, alpha: 1)
+        }
+        Self.made[key] = coloured.cgImage.flatMap { try? TextureResource(image: $0, withName: key, options: .init(semantic: .color)) }
+        return Self.made[key]
     }
 }
 

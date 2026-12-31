@@ -74,8 +74,7 @@ final class Effects {
 
     /// The light a big blast throws on everything round it. One at a time: the last.
     let flare = Entity()
-    private var flash: (left: Float, power: Float, color: UIColor) = (0, 0, .white)
-    private static let flashLength: Float = 0.28
+    private var flash: (left: Float, length: Float, power: Float, color: UIColor) = (0, 1, 0, .white)
 
     init() {
         root = Entity()
@@ -288,16 +287,16 @@ final class Effects {
     }
 
     /// Lights up what's round `p` for a moment, like a blast `size` metres in radius.
-    private func light(at p: SIMD3<Float>, size: Float, _ color: UIColor) {
+    private func light(at p: SIMD3<Float>, size: Float, _ color: UIColor, length: Float = 0.28) {
         flare.position = p + SIMD3<Float>(0, size, 0)
-        flash = (Self.flashLength, 600 * min(size / 0.03, 2), color)
+        flash = (length, length, 600 * min(size / 0.03, 4), color)
         shine()
     }
 
     private func shine() {
         flare.isEnabled = flash.left > 0
         guard flare.isEnabled else { return }
-        let k = flash.left / Self.flashLength
+        let k = flash.left / flash.length
         flare.components.set(PointLightComponent(color: flash.color, intensity: flash.power * k * k, attenuationRadius: 0.4))
     }
 
@@ -350,8 +349,9 @@ final class Effects {
     }
 
     /// Fire that rolls up and turns to smoke, with a flash, sparks, dust along the deck and its light on what's round it.
-    /// `size` is the fireball's radius. Fire looks like fire: `color`, whose it was, is in the glow and the sparks.
-    func explosion(at p: SIMD3<Float>, size: Float, color: UIColor = Palette.orange) {
+    /// `size` is the fireball's radius. Fire looks like fire: `color`, whose it was, is in the glow and the sparks. Without its
+    /// `wave` when there's one already.
+    func explosion(at p: SIMD3<Float>, size: Float, color: UIColor = Palette.orange, wave: Bool = true) {
         let side = size * 3.8
         // The fire starts a little below the middle of its frames.
         show(.blast, air, at: p + SIMD3<Float>(0, side * 0.116, 0), from: side * 0.9, to: side * 1.1, life: min(0.6 + size * 14, 1.3),
@@ -360,13 +360,13 @@ final class Effects {
         show(.flash, at: p, from: size * 2, to: size * 3.4, life: 0.09, strength: SIMD2(1, 0.5), nearer: size * 1.2)
         sparks(at: p, color: Palette.gold, count: 4, speed: size * 9)
         sparks(at: p, color: color, count: 3, speed: size * 7)
-        if abs(p.y) < size * 2, Layout.inBounds(p, margin: 0.02) {
+        if wave, abs(p.y) < size * 2, Layout.inBounds(p, margin: 0.02) {
             shockwave(at: SIMD3<Float>(p.x, 0.001, p.z), radius: size * 2.4, color: Palette.stone)
         }
         if size >= 0.012 { light(at: p, size: size, Palette.orange) }
     }
 
-    /// Dust racing outward along the deck, lit in `color`.
+    /// A wave racing outward along the deck.
     func shockwave(at p: SIMD3<Float>, radius: Float, color: UIColor, life: Float = 0.35) {
         // The ring's crest is at nine tenths of its picture.
         let side = radius * 2 / 0.9
@@ -395,7 +395,8 @@ final class Effects {
 
     /// The teleport-in column for a deploy.
     func beamIn(at p: SIMD3<Float>, color: UIColor, radius: Float = 0.014, height: Float = 0.12) {
-        show(.beam, color, at: p, .upright, from: SIMD2(radius * 3, height), to: SIMD2(radius * 0.5, height * 1.4), life: 0.45, hold: 0.3)
+        // (Fading before it's thin: a hair's width of it looks like a scratch on the picture.)
+        show(.beam, color, at: p, .upright, from: SIMD2(radius * 3, height), to: SIMD2(radius * 1.5, height * 1.4), life: 0.45, hold: 0.2)
         show(.glow, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: radius * 5, to: radius * 3, life: 0.4)
         shockwave(at: p, radius: radius * 2.2, color: color, life: 0.4)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)
@@ -407,16 +408,18 @@ final class Effects {
         let deck = p + SIMD3<Float>(0, 0.002, 0)
         show(.glow, color, at: deck, .flat, from: radius * 1.4, to: radius * 2.4, life: delay, strength: SIMD2(0.15, 0.7))
         show(.mark, color, at: deck, .flat, from: radius * 3, to: radius * 2 / 0.9, life: delay, strength: SIMD2(0.5, 1))
-        show(.beam, color, at: p, .upright, from: SIMD2(0.006, 0.6), to: SIMD2(0.016, 0.6), life: delay, strength: SIMD2(0.4, 1))
+        show(.beam, color, at: p, .upright, from: SIMD2(0.014, 0.6), to: SIMD2(0.024, 0.6), life: delay, strength: SIMD2(0.4, 1))
     }
 
     func orbitalHit(at p: SIMD3<Float>, radius: Float, color: UIColor) {
         // Wide and white-hot for an instant, then it pinches out.
-        show(.beam, color, at: p, .upright, from: SIMD2(radius * 2.6, 0.7), to: SIMD2(radius * 0.3, 0.7), life: 0.45, hold: 0.35)
-        show(.beam, at: p, .upright, from: SIMD2(radius * 1.1, 0.7), to: SIMD2(radius * 0.1, 0.7), life: 0.4, hold: 0.4, nearer: 0.002)
-        show(.glow, color, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius * 3, to: radius * 4, life: 0.45)
+        show(.beam, color, at: p, .upright, from: SIMD2(radius * 2.6, 0.7), to: SIMD2(radius, 0.7), life: 0.5, hold: 0.35)
+        show(.beam, at: p, .upright, from: SIMD2(radius * 1.1, 0.7), to: SIMD2(radius * 0.45, 0.7), life: 0.45, hold: 0.4, nearer: 0.002)
+        // It lights the deck well past what it hits, and everything standing there.
+        show(.glow, color, at: p + SIMD3<Float>(0, 0.003, 0), .flat, from: radius * 5, to: radius * 7, life: 0.7, hold: 0.3)
         shockwave(at: p, radius: radius * 1.4, color: color, life: 0.45)
-        explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45, color: color)
+        explosion(at: p + SIMD3<Float>(0, 0.01, 0), size: radius * 0.45, color: color, wave: false)
+        light(at: p, size: 0.1, color, length: 0.6)
         scorch(at: p, radius: radius * 0.8)
     }
 

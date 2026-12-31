@@ -262,14 +262,15 @@ extension GameController {
 
     private func onArm(_ x: Float, below: Float, scale: Float) -> CardPose {
         let p = local(armDeck.center + armDeck.along * x - SIMD3<Float>(0, below, 0))
-        return CardPose(position: p, orientation: cardFacing(from: p, eye: local(armDeck.eye)), scale: scale / max(boardScale, 0.01))
+        // All at one tilt: turned to you one by one, they're a loose handful.
+        return CardPose(position: p, orientation: cardFacing(from: local(armDeck.center), eye: local(armDeck.eye)), scale: scale / max(boardScale, 0.01))
     }
 
     /// Where the energy bar sits when the cards are on your arm: under the row, facing you.
     var armTrayPose: CardPose? {
         guard armDeck.raised else { return nil }
         let p = local(armDeck.center - SIMD3<Float>(0, 0.058, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
-        return CardPose(position: p, orientation: turnToward(from: p, eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
+        return CardPose(position: p, orientation: turnToward(from: local(armDeck.center), eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
     }
 
     /// Energy you've won: yours at once, and a dart for each point flies to your bar.

@@ -11,7 +11,8 @@
   fx_line.jpg                              light all along something thin and straight (light on black)
   fx_mark.jpg                              a target drawn on the deck in light (light on black)
   fx_bubble.jpg, fx_vortex.jpg             an energy shield, and the storm round a hole in your wall (light on black)
-  fx_ring.png, fx_scorch.png               dust racing outward and a burn mark, seen from above (how solid they are)
+  fx_whirl.jpg                             what turns inside their gate (light on black)
+  fx_ring.png, fx_scorch.png               a wave racing outward and a burn mark, seen from above (how solid they are)
   fx_shade.png                             the dark round the foot of a building (how solid it is)
   fx_stand_color.jpg / fx_stand_alpha.png  the dark under a robot's feet, in a ring of light: colour (white, to be tinted) and how solid
   fx_lit_color.jpg, fx_lit_alpha.png       the same in a strong light
@@ -324,15 +325,27 @@ def vortex():
     save("fx_vortex.jpg", np.clip(light, 0, 1) * smooth(0.47, 0.5, r) * (1 - smooth(0.9, 1, r)))
 
 
-def ring():
-    size = 512
+def whirl():
+    """What turns inside their gate: white-hot in the middle, its arms winding out to nothing."""
+    size = 768
     r, a = polar(size)
-    rng = np.random.default_rng(7)
-    front = 0.86 + 0.05 * around(rng.uniform(-1, 1, 26), a) + 0.03 * around(rng.uniform(-1, 1, 70), a)
-    band = smooth(front - 0.42, front - 0.04, r) * (1 - smooth(front - 0.02, front + 0.07, r))
-    streaks = 0.55 + 0.45 * around(rng.uniform(0, 1, 130), a + 0.12 * fbm(size, 5, 31))
-    clouds = smooth(0.28, 0.68, fbm(size, 9, 12))
-    save("fx_ring.png", np.clip(band * (0.25 + 0.75 * clouds) * streaks, 0, 1) * (1 - smooth(0.95, 1, r)))
+    rng = np.random.default_rng(41)
+    way = np.log(np.maximum(r, 0.02))
+    arms = np.zeros_like(r)
+    for n, bend, weight in ((5, 1.7, 0.5), (13, 2.0, 0.32), (37, 2.3, 0.18)):
+        curl = a + bend * way + 0.22 * fbm(size, 4, n)
+        arms += weight * around(rng.uniform(0, 1, n), curl) * (0.55 + 0.9 * fbm(size, 6, 70 + n))
+    arms = smooth(0.34, 0.8, arms) ** 1.4
+    light = arms * (1 - r) ** 0.8 * 1.25 + 1.1 * np.exp(-(r / 0.13) ** 2) + 0.32 * np.exp(-r / 0.2)
+    save("fx_whirl.jpg", np.clip(light, 0, 1) * (1 - smooth(0.8, 1, r)))
+
+
+def ring():
+    """A wave racing outward: a thin clean crest, at nine tenths of the picture, and a little of what it drags after it."""
+    r, _ = polar(512)
+    crest = np.exp(-((r - 0.9) / 0.013) ** 2)
+    after = 0.3 * smooth(0.55, 0.9, r) ** 2 * (r < 0.9)
+    save("fx_ring.png", np.clip(crest + after, 0, 1) * (1 - smooth(0.95, 1, r)))
 
 
 def scorch():
@@ -574,7 +587,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, fill=fill, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, fill=fill, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, whirl=whirl, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

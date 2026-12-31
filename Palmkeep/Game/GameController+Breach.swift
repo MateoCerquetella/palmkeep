@@ -344,8 +344,10 @@ extension Models {
     /// A hole torn in your wall: white-hot at its edge, with a storm of light streaming into it (two pictures of it that
     /// turn at different speeds), lightning over the plaster round it and sparks falling in. Through the dark (a
     /// RealityKit portal) a tunnel falls away into the Rogue AI's side.
-    /// Local +Z points out of the wall; `r` is the opening's radius (board units).
-    static func breachPortal(radius r: Float) -> Entity {
+    /// Local +Z points out of the wall; `r` is the opening's radius (board units). `storm` and `edge`: the light round it, and at the
+    /// very edge.
+    static func breachPortal(radius r: Float, storm: UIColor = UIColor(red: 0.62, green: 0.16, blue: 1, alpha: 1),
+                             edge: UIColor = UIColor(red: 1, green: 0.5, blue: 0.86, alpha: 1)) -> Entity {
         let hole = Entity()
         hole.name = "breach"
         // Discs and rings are built flat (XZ): stand them up in the wall's plane.
@@ -372,8 +374,7 @@ extension Models {
         let vortex = Entity()
         vortex.name = "portalRim"
         vortex.scale = SIMD3<Float>(repeating: 0.001)
-        for (name, color, z, strength) in [("portalSwirlOuter", UIColor(red: 0.62, green: 0.16, blue: 1, alpha: 1), Float(0.0016), Float(1)),
-                                           ("portalSwirlInner", UIColor(red: 1, green: 0.5, blue: 0.86, alpha: 1), 0.0024, 0.75)] {
+        for (name, color, z, strength) in [("portalSwirlOuter", storm, Float(0.0016), Float(1)), ("portalSwirlInner", edge, 0.0024, 0.75)] {
             let spin = Entity()
             spin.name = name
             hang(.vortex, color, on: spin, across: r * 4, z: z, strength: strength)

@@ -201,13 +201,13 @@ extension GameController {
 
     // MARK: - The gate
 
-    /// The portal at the far end: the breach's black hole in a gate of theirs, stood up on the board's edge and held
+    /// The portal at the far end: a hole like a breach's in a gate of theirs, all red, stood up on the board's edge and held
     /// open, with a pool of light where it meets the deck.
     func buildGate() {
         guard let board else { return }
         board.findEntity(named: "gate")?.removeFromParent()
         let r = Siege.gateRadius
-        let gate = Models.breachPortal(radius: r)
+        let gate = Models.breachPortal(radius: r, storm: Palette.red, edge: UIColor(red: 1, green: 0.56, blue: 0.5, alpha: 1))
         gate.name = "gate"
         gate.position = Siege.gateSpot
         // It's free-standing, not in a wall: no scorch or cracks behind it.
@@ -221,10 +221,15 @@ extension GameController {
             // The storm's light comes from behind it: in the middle of it, it would lie over the back half of every piece.
             gate.findEntity(named: "portalRim")?.position.z = -0.0155
         }
+        // From your seat you look down onto the floor of the tunnel, which is black: their light turns just inside, in front of it.
+        let whirl = Models.whirl(Palette.red, across: r * 3.2)
+        whirl.name = "gateWhirl"
+        whirl.position.z = -r * 0.3
+        gate.findEntity(named: "portalWorld")?.addChild(whirl)
         // Light spilling onto the deck in front of it.
         let spill = Entity()
         spill.name = "gateSpill"
-        let light = Models.pool(UIColor(red: 0.85, green: 0.25, blue: 1, alpha: 1), radius: 1)
+        let light = Models.pool(Palette.red, radius: 1)
         light.scale = SIMD3<Float>(r * 2.2, 1, r * 1.6)
         light.position.z = r * 0.35
         spill.addChild(light)
@@ -240,6 +245,8 @@ extension GameController {
         siegeClock.spin += ((siegeClock.resting ? 0.6 : 1.6) - siegeClock.spin) * min(1, dt * 2)
         siegeClock.turned += dt * siegeClock.spin
         spinVortex(gate, pull: (Siege.gateRadius, siegeClock.turned), age: battleTime, dt: dt, rate: siegeClock.spin)
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        gate.findEntity(named: "gateWhirl")?.orientation = simd_quatf(angle: -siegeClock.turned * 1.3, axis: SIMD3<Float>(0, 0, 1))
     }
 }
 

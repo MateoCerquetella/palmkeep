@@ -633,6 +633,69 @@ enum Models {
         warning.children.first?.scale = SIMD3<Float>(k, 1, k)
     }
 
+    /// A lane something is about to cross the board in, `length` along x and `depth` across: hazard tape down both sides, arrows the
+    /// way it comes (+x), and the same red, running down it (`fillLane`). At the end, it's there.
+    static func lane(_ length: Float, depth: Float) -> Entity {
+        let root = Entity(), red = Entity(), edge: Float = 0.006
+        red.position = SIMD3<Float>(-length / 2, 0.0012, 0)
+        add(red, box(1, 0.0004, 1), glow(Palette.red, opacity: 0.45), at: SIMD3<Float>(0.5, 0, 0), scale: SIMD3<Float>(1, 1, depth - 2 * edge))
+        root.addChild(red)
+        for side: Float in [-1, 1] {
+            let strip = tape(length, depth: edge, lit: true)
+            strip.position = SIMD3<Float>(0, 0.0014, side * (depth - edge) / 2)
+            root.addChild(strip)
+        }
+        add(root, arrows(length, high: depth * 0.36), glow(Palette.hazard), at: SIMD3<Float>(0, 0.0018, 0))
+        fillLane(root, 0, of: length)
+        return root
+    }
+
+    static func fillLane(_ lane: Entity, _ share: Float, of length: Float) {
+        lane.children.first?.scale.x = min(max(share, 0.001), 1) * length
+    }
+
+    /// Hazard tape on the deck, `length` along x and `depth` across: keep off, whoever you are. `lit`: it shines by itself.
+    static func tape(_ length: Float, depth: Float, lit: Bool = false) -> Entity {
+        let root = Entity()
+        for (phase, color) in [(0, lit ? Palette.hazard : Palette.hazard.dimmed(0.62)), (1, UIColor(red: 0.04, green: 0.04, blue: 0.045, alpha: 1))] {
+            add(root, stripes(length, depth, phase: phase), lit ? glow(color) : metal(color, roughness: 0.55, metallic: 0.1), at: .zero)
+        }
+        return root
+    }
+
+    /// Every other one (`phase` 0 or 1) of the slanted stripes of a strip like that, as wide as it's deep.
+    private static func stripes(_ length: Float, _ depth: Float, phase: Int) -> MeshResource {
+        cached("stripes\(length),\(depth),\(phase)") {
+            let half = length / 2
+            return flat((-1...Int(length / (2 * depth))).map { k in
+                let x = Float(2 * k + phase) * depth - half
+                return [(x, depth / 2), (x + depth, depth / 2), (x + 2 * depth, -depth / 2), (x + depth, -depth / 2)]
+                    .map { SIMD3<Float>(min(max($0.0, -half), half), 0, $0.1) }
+            }, name: "stripes")
+        }
+    }
+
+    /// Chevrons lying flat, a hand's width of a robot apart, pointing along +x.
+    private static func arrows(_ length: Float, high: Float) -> MeshResource {
+        cached("arrows\(length),\(high)") {
+            let gap: Float = 0.06, count = max(Int(length / gap), 1), h = high / 2, wide = high * 0.45
+            return flat((0..<count).flatMap { k -> [[SIMD3<Float>]] in
+                let tip = (Float(k) - Float(count - 1) / 2) * gap
+                func at(_ x: Float, _ z: Float) -> SIMD3<Float> { SIMD3<Float>(tip + x, 0, z) }
+                return [[at(-h, -h), at(0, 0), at(wide, 0), at(wide - h, -h)], [at(0, 0), at(-h, h), at(wide - h, h), at(wide, 0)]]
+            }, name: "arrows")
+        }
+    }
+
+    /// Shapes of four corners lying flat (counterclockwise from above), as one mesh.
+    private static func flat(_ shapes: [[SIMD3<Float>]], name: String) -> MeshResource {
+        var d = MeshDescriptor(name: name)
+        d.positions = MeshBuffers.Positions(shapes.flatMap { $0 })
+        d.normals = MeshBuffers.Normals(Array(repeating: SIMD3<Float>(0, 1, 0), count: shapes.count * 4))
+        d.primitives = .triangles((0..<UInt32(shapes.count)).flatMap { k in [0, 1, 2, 0, 2, 3].map { k * 4 + $0 } })
+        return (try? MeshResource.generate(from: [d])) ?? box(0.01, 0.0004, 0.01)
+    }
+
     /// What a robot stands in: the dark under its feet, and its side's light spilling out round that. `lit`: a strong light. (One picture
     /// either way: in a crowd every layer under a robot is another seventy to draw.)
     static func stand(_ color: UIColor, radius: Float, lit: Bool = false) -> Entity {
@@ -692,6 +755,16 @@ enum Models {
             add(root, Sprites.card(sprite, frame: 0), light, at: .zero, scale: SIMD3<Float>(across, across, 1))
         }
         root.components.set(BillboardComponent())
+        return root
+    }
+
+    /// A whirl of light standing up, facing +z, `across` wide: white-hot in the middle.
+    static func whirl(_ color: UIColor, across: Float) -> Entity {
+        let root = Entity()
+        for (sprite, tint, size, z) in [(Sprite.whirl, color, across, Float(0)), (.glow, .white, across * 0.34, 0.001)] {
+            guard let light = Sprites.material(sprite, tint: tint, step: Sprites.step(1)) else { continue }
+            add(root, Sprites.card(sprite, frame: 0), light, at: SIMD3<Float>(0, 0, z), scale: SIMD3<Float>(size, size, 1))
+        }
         return root
     }
 

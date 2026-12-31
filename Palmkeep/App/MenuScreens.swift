@@ -401,7 +401,7 @@ private struct Tip: Identifiable {
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. Big ones only stagger, unless a hole is close."),
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
         Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your furniture and walls. The slingshot reaches them."),
-        Tip(symbol: "star.fill", title: "Win", text: "Every tower you take down is a star. Their core is all three."),
+        Tip(symbol: "star.fill", title: "Stars", text: "Win the battle for one, take both towers for two, destroy their core for all three."),
     ]
 
     static let credits = Credit.all.map { Tip(symbol: $0.symbol, title: $0.title, text: $0.lines.joined(separator: ", ") + ".") }

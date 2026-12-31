@@ -22,9 +22,9 @@ enum Sprite: String, CaseIterable {
     case line
     /// A target drawn on the deck, and what fills it up as a blow comes down on it.
     case mark, fill
-    /// An energy shield, the same from everywhere, and the storm round a hole in your wall.
-    case bubble, vortex
-    /// Dust racing outward, and a burn mark: both seen from above.
+    /// An energy shield, the same from everywhere, the storm round a hole in your wall, and what turns inside their gate.
+    case bubble, vortex, whirl
+    /// A wave racing outward, and a burn mark: both seen from above.
     case ring, scorch
     /// The dark round the foot of a building, the dark under a robot in a ring of light, and the same in a strong light.
     case shade, stand, lit
@@ -35,7 +35,7 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .streak, .line, .mark, .fill, .bubble, .vortex, .ring, .scorch, .shade, .stand, .lit: return 1
+        case .glow, .beam, .streak, .line, .mark, .fill, .bubble, .vortex, .whirl, .ring, .scorch, .shade, .stand, .lit: return 1
         }
     }
     var frames: Int { across * across }

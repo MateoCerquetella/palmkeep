@@ -131,10 +131,11 @@ def antenna():
 
     # The mast, drawn out in three.
     with s.at(z=4):
-        s.lathe([(3.2, 0), (3.0, 2.0), (2.2, 2.8), (2.2, 13.0), (2.9, 13.3), (2.9, 15.6), (1.7, 16.0), (1.7, 28.6), (2.4, 28.9), (2.4, 31.0), (1.2, 31.4), (1.2, 38.6)], 8,
+        s.lathe([(3.2, 0), (3.0, 2.0), (2.2, 2.8), (2.2, 13.0), (2.9, 13.3), (2.9, 15.6), (1.7, 16.0), (1.7, 28.6), (2.4, 28.9), (2.4, 31.0), (1.2, 31.4), (1.2, 38.6)], 20,
                 ["dark", "dark", "steel", "dark", "accent", "dark", "steel", "dark", "accent", "dark", "steel"], bevel=0)
     with s.at(z=42.2):
-        s.lathe([(1.9, 0), (1.9, 1.0), (1.5, 1.1), (1.7, 1.8), (1.5, 4.0), (0.6, 5.8)], 8, ["dark", "dark", "light", "light", "light"], bevel=0)
+        s.lathe([(1.9, 0), (1.9, 1.0), (1.45, 1.1), (1.7, 1.8), (1.72, 2.8), (1.5, 4.0), (1.1, 5.1), (0.5, 5.8)], 20,
+                ["dark", "dark", "light", "light", "light", "light", "light"], bevel=0)
 
     # The set at its foot.
     with s.at(0, -4.4, 4.0):
@@ -147,15 +148,15 @@ def antenna():
     with s.at(0, -2.6, 26.6, pitch=66):
         s.box(4.4, 5.4, 2.6, "dark", bevel=0.5)
         with s.at(z=1.6):
-            s.lathe([(1.4, 0), (4.8, 0.8), (7.4, 2.5), (9.1, 4.9), (9.4, 6.3), (8.4, 6.3), (6.6, 4.0), (4.0, 2.5), (0, 1.9)], 14,
+            s.lathe([(1.4, 0), (4.8, 0.8), (7.4, 2.5), (9.1, 4.9), (9.4, 6.3), (8.4, 6.3), (6.6, 4.0), (4.0, 2.5), (0, 1.9)], 36,
                     ["grey", "grey", "grey", "accent", "accent", "hull", "hull", "hull"], bevel=0)
             for _ in s.around(3, start=-90):
                 s.bar((7.0, 0, 4.4), (0.7, 0, 9.6), 0.9, 0.9, "dark", bevel=0)
             with s.at(z=8.6):
-                s.lathe([(0.9, 0), (1.7, 0.7), (1.7, 2.2), (1.0, 2.8)], 6, "dark", bevel=0, curved=False)
+                s.lathe([(0.9, 0), (1.7, 0.7), (1.7, 2.2), (1.0, 2.8)], 16, "dark", bevel=0)
     with s.at(0, 3.6, 24.6):  # what balances it
         s.box(4.6, 3.6, 5.2, "grey", bevel=0.6, foot=True)
-    s.tube([(0, 5.0, 25.4), (0, 7.0, 21.0), (0.4, 6.2, 12.0), (0.6, 5.0, 4.0)], 0.8, "rubber", sides=5, smooth=3)
+    s.tube([(0, 5.0, 25.4), (0, 7.0, 21.0), (0.4, 6.2, 12.0), (0.6, 5.0, 4.0)], 0.8, "rubber", sides=10, smooth=5)
     for yaw in (25, 155):  # a panel each side, up by the lamp
         with s.at(yaw=yaw), s.at(3.9, 0, 34.4):
             s.box(1.8, 3.4, 7.2, "hull", bevel=0.45, foot=True)

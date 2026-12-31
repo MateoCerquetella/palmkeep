@@ -26,7 +26,7 @@ final class TextureKeeper {
             root.orientation = simd_quatf(angle: -.pi / 2, axis: SIMD3<Float>(1, 0, 0))
             board.addChild(root)
         }
-        let now = Art.loadedCount + Sprites.loadedCount + City.pictures.count
+        let now = Art.loadedCount + Sprites.loadedCount + City.pictures.count + Halo.made.count
         guard now != loaded else { return }
         loaded = now
         for name in Art.names where !models.contains(name) {
@@ -39,7 +39,7 @@ final class TextureKeeper {
                 hold(Models.box(1, 1, 1), material)
             }
         }
-        for (name, picture) in City.pictures where !models.contains(name) {
+        for (name, picture) in City.pictures.merging(Halo.made, uniquingKeysWith: { city, _ in city }) where !models.contains(name) {
             models.insert(name)
             var flat = UnlitMaterial(applyPostProcessToneMap: false)
             flat.color = .init(tint: .white, texture: .init(picture))

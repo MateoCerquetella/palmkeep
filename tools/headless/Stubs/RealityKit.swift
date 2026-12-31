@@ -320,6 +320,7 @@ public struct SpatialAudioComponent: Component {
 // MARK: - Components
 
 public protocol Component {}
+extension Component { public static func registerComponent() {} }
 
 public struct ComponentSet {
     var storage: [ObjectIdentifier: Any] = [:]

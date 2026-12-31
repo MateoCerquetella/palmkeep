@@ -528,7 +528,7 @@ extension GameController {
         play(.crawlerLatch, at: c.position)
         guard first else { return }
         let knows = Prefs.bool(Prefs.freedHand, default: false)
-        popup("HAND JAMMED", at: c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: knows ? "shake it off" : nil, life: 1.8)
+        popup("HAND JAMMED", at: besideWrist(i) ?? c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: knows ? "shake it off" : nil, life: 1.8)
         if !knows { remind(.shake, "SHAKE IT OFF", "or slap it with your other hand", life: Tuning.crawlerHold) }
     }
 
@@ -715,12 +715,19 @@ extension GameController {
     /// Notes whose hand a card is in.
     func noteCarryingHand() { carryingHand = pinchingHand }
 
-    /// Why nothing happened, over that hand.
+    /// Why nothing happened, by that hand.
     func jamHint(_ i: Int) {
-        guard clock - lastJamHint > 1.6, let pose = handPose(i) else { return }
+        guard clock - lastJamHint > 1.6, let p = besideWrist(i) else { return }
         lastJamHint = clock
-        let p = local(pose.middleKnuckle)
-        popup("HAND JAMMED", at: p + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .red, detail: "shake it off", life: 1.2)
+        popup("HAND JAMMED", at: p, style: .callout, tone: .red, detail: "shake it off", life: 1.2)
         play(.nope, at: p)
+    }
+
+    /// Where a label about that hand goes: out beside its wrist, as you see it. Over the hand, the fingers hide it.
+    func besideWrist(_ i: Int) -> SIMD3<Float>? {
+        guard let pose = handPose(i) else { return nil }
+        let right = simd_cross(pose.wrist - viewer().eye, SIMD3<Float>(0, 1, 0))
+        guard simd_length(right) > 1e-3 else { return local(pose.wrist) }
+        return local(pose.wrist + simd_normalize(right) * (i == 0 ? -0.13 : 0.13) + SIMD3<Float>(0, 0.02, 0))
     }
 }

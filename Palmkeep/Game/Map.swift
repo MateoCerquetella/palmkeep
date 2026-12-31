@@ -33,7 +33,7 @@ enum MapLayout: String, CaseIterable, Equatable {
         case .docks: "No walls. Flick their robots off the edge."
         case .heights: "Two bridges. Knock their robots into the gap."
         case .core: "One pit. Drop their robots in the reactor."
-        case .gate: "They all come through the gate. Drop them in the reactor."
+        case .gate: "One gate, one pit. Drop their robots in the reactor."
         }
     }
 

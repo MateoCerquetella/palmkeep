@@ -65,15 +65,24 @@ final class Depths {
             lip.position.z = side * half
             lip.orientation = yawRotation(side > 0 ? 0 : .pi)
             root.addChild(lip)
+            // Hazard tape behind it, where there's no bridge to walk onto.
+            let clear = Tuning.bridgeHalf + 0.003, end = Layout.halfWidth - Slab.edgeBand
+            for (from, to) in [(-end, Layout.lanes[0] - clear), (Layout.lanes[0] + clear, Layout.lanes[2] - clear), (Layout.lanes[2] + clear, end)] where to > from {
+                let tape = Models.tape(to - from, depth: 0.005)
+                tape.name = "gapTape"
+                tape.position = SIMD3<Float>((from + to) / 2, 0.001, side * (half + 0.011))
+                root.addChild(tape)
+            }
         }
         if let wall = art.flatMap({ Models.piece("GapWall", of: $0) }) {
             wall.position.z = -half
             wall.scale.x = width / 0.1
-            Art.unlit(wall)
+            // Darker than the deck, and what's below darker than its own lamps: as bright as the deck it was a carpet.
+            Art.unlit(wall, tint: UIColor(white: 0.62, alpha: 1))
             world.addChild(wall)
         }
         if let city = Art.instance("CityBelow", shadows: false) {
-            Art.unlit(city)
+            Art.unlit(city, tint: UIColor(white: 0.68, alpha: 1))
             world.addChild(city)
         } else {
             Models.add(world, Models.box(1, 1, 1), Models.glow(UIColor(red: 0.1, green: 0.03, blue: 0.16, alpha: 1)), at: SIMD3<Float>(0, -1, -1),
