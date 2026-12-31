@@ -51,20 +51,29 @@ extension GameController {
 
     /// Puts away whatever it was up to.
     func dropTrick(_ boss: Combatant) {
-        boss.windup = nil
-        boss.act = nil
-        boss.telegraph?.removeFromParent()
-        boss.telegraph = nil
+        clearWarning(boss)
         dropHaul(boss)
         dropWorks(boss)
     }
 
-    /// It's done what it was going to do, and stands there for `rest` seconds.
-    func finishTrick(_ boss: Combatant, rest: Float) {
+    private func clearWarning(_ boss: Combatant) {
         boss.windup = nil
         boss.act = nil
         boss.telegraph?.removeFromParent()
         boss.telegraph = nil
+        if let cue = boss.cue { removePopup(cue) }
+        boss.cue = nil
+    }
+
+    /// Says over its head what it's up to, until that's over.
+    func warn(_ boss: Combatant, _ text: String, _ detail: String, life: Float) {
+        if let cue = boss.cue { removePopup(cue) }
+        boss.cue = popup(text, over: boss, tone: .red, detail: detail, life: life)
+    }
+
+    /// It's done what it was going to do, and stands there for `rest` seconds.
+    func finishTrick(_ boss: Combatant, rest: Float) {
+        clearWarning(boss)
         boss.tricks += 1
         boss.rooted = rest
     }
@@ -85,7 +94,7 @@ extension GameController {
         setState(boss, .stunned)
         boss.puppet?.once(.hit)
         stats.interrupts += 1
-        popup("INTERRUPTED!", at: boss.aimPoint + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .gold, detail: saved, life: 1.4)
+        popup("INTERRUPTED!", over: boss, tone: .gold, detail: saved, life: 1.4)
         effects.sparks(at: boss.aimPoint, color: Palette.gold, count: 14, speed: 0.18)
         play(.star, at: .zero)
         if slowMo.left <= 0 { slowMo = (0.35, 0.35) }
@@ -142,7 +151,7 @@ extension GameController {
             puppet.once(.attack, speed: (contact - Tuning.stompFall) / (Tuning.stompWindup - Tuning.stompFall), blend: 0.2)
         }
         mark(boss, on: boss.entity)
-        popup("STOMP!", at: boss.aimPoint + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .red, detail: "FLICK IT TO STOP IT", life: 1.2)
+        warn(boss, "STOMP!", "FLICK IT TO STOP IT", life: 1.2)
         play(.alarm, at: boss.position)
     }
 

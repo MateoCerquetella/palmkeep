@@ -26,7 +26,7 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
 | Gloves | Settings > Armored gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
 | Leaning in | Put your face right up to the board | The robots stay solid and grow. (A glove or a card held at your nose can still fade: visionOS does that) |
-| Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand. The first time, a film beside the board shows how; once you've done it, it doesn't come back |
+| Crawlers | Room Lab > Crawlers, your hands anywhere you like | They run for the nearest hand and leap at it, off the board if they have to, and never touch your base. Your guns don't shoot them. They grip, standing on your hand and never in it; turn your hand over and they run round its edge. That hand can't flick, shoot or take cards. Shaking gets them off; so does the other hand. The first time, a film beside the board shows how; once you've done it, it doesn't come back |
 | Explosions | Drop a tower | Fire, then smoke, a flash that lights the board, a short shake. No square edges on any of it |
 | Holes | Missions 5 and 9 | Look down past the rim: the city, or the reactor, deep below your table |
 | Breach | Mission 2, or Room Lab | A hole in your wall with robots coming through it. A pinch or a touch seals it |

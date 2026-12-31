@@ -106,7 +106,7 @@ extension GameController {
         roomStats.nests += 1
         effects.beamIn(at: perch.spot, color: Palette.red, radius: 0.018, height: 0.12)
         popup("SNIPER NEST", at: perch.spot + SIMD3<Float>(0, 0.07, 0), style: .callout, tone: .red,
-              detail: perch.furniture || !tracking.handTrackingAvailable ? "TAP IT, OR HIT IT WITH A SHOCKBOT" : "FLICK IT OFF, OR HIT IT WITH A SHOCKBOT", life: 3)
+              detail: perch.furniture || !tracking.handTrackingAvailable ? "TAP IT, OR USE A SHOCKBOT" : "FLICK IT, OR USE A SHOCKBOT", life: 3)
         play(.alarm, at: perch.spot)
     }
 
@@ -179,8 +179,8 @@ extension GameController {
         // A sniper never climbs back (it would bring its rifle's reach onto the board).
         c.survivedFall = true
         roomStats.snipers += 1
-        popup("SNIPER DOWN", at: c.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, life: 1.6)
         if let nest, nest.sniper === c { clearNest() }
+        popup("SNIPER DOWN", over: c, tone: .gold, life: 1.6)
     }
 
     func clearNest() {
@@ -188,6 +188,7 @@ extension GameController {
         endAim(nest)
         effects.puff(at: nest.props.position, color: Palette.smoke, count: 5, size: 0.006, speed: 0.05)
         nest.props.removeFromParent()
+        hush("SNIPER NEST")
         self.nest = nil
         nextNest = battleTime + Tuning.nestEvery
     }

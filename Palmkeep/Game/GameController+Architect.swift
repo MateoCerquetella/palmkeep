@@ -88,8 +88,7 @@ extension GameController {
         boss.blow = nil
         boss.act = count > 1 ? .twin : .weld
         boss.puppet?.loop(boss.act!, cutIn: true)
-        popup(count > 1 ? "TWO TURRETS!" : "BUILDING!", at: boss.aimPoint + SIMD3<Float>(0, 0.07, 0), style: .callout, tone: .red,
-              detail: "FLICK THE ARCHITECT TO STOP IT", life: 1.5)
+        warn(boss, count > 1 ? "TWO TURRETS!" : "BUILDING!", "FLICK IT TO STOP IT", life: 1.5)
         play(.alarm, at: boss.position)
         play(.weld, at: spots[0])
     }

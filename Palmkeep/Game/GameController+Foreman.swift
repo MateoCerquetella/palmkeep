@@ -104,8 +104,7 @@ extension GameController {
         if passes(Tuning.clawShuts) {
             mark(boss, on: board ?? boss.entity)
             effects.sparks(at: shut, color: Palette.orange, count: 8, speed: 0.16)
-            popup(haul.prey == nil ? "CARGO!" : "GOT ONE!", at: boss.aimPoint + SIMD3<Float>(0, 0.09, 0), style: .callout, tone: .red,
-                  detail: "FLICK THE FOREMAN BEFORE IT THROWS", life: 1.6)
+            warn(boss, haul.prey == nil ? "CARGO!" : "GOT ONE!", "FLICK IT BEFORE IT THROWS", life: 1.6)
             play(.clawGrab, at: shut)
         }
         if passes(Tuning.clawUp) { boss.act = .hoist }
@@ -156,7 +155,7 @@ extension GameController {
         boss.blow = nil
         boss.puppet?.once(.grab, blend: 0.2)
         mark(boss, on: board ?? boss.entity, at: (prey?.position ?? target.position).flat)
-        popup("GRAB!", at: boss.aimPoint + SIMD3<Float>(0, 0.05, 0), style: .callout, tone: .red, detail: "FLICK IT TO STOP IT", life: 1.2)
+        warn(boss, "GRAB!", "FLICK IT TO STOP IT", life: 1.2)
         play(.alarm, at: boss.position)
     }
 

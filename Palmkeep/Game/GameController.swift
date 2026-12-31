@@ -30,6 +30,11 @@ struct Popup: Identifiable, Equatable {
     /// A hint's moving picture of the move it asks for.
     var lesson: Lesson?
     var attachmentID: String { "pop-\(id)" }
+    /// Half a callout's plate, across and up, on the board: 1,360 points to the metre, about 15 of them to a letter and 10 to one
+    /// of its second line's.
+    var half: SIMD2<Float> {
+        SIMD2<Float>(max(Float(text.count) * 15, Float(detail?.count ?? 0) * 10) + 44, detail == nil ? 57 : 85) / 2720
+    }
 }
 
 struct BattleResult: Equatable {
@@ -537,6 +542,9 @@ final class GameController {
         if style == .banner {
             for old in popups where old.style == .banner { removePopup(old.id) }
         }
+        // Said again in the same place, it's one label, not two.
+        if style == .callout, let same = popups.first(where: { $0.text == text && $0.style == style
+            && simd_distance(popupAnchors[$0.id]?.entity.position ?? p, p) < 0.1 }) { removePopup(same.id) }
         // Keep the scene readable (and light: every label is a SwiftUI attachment): at most a
         // few callouts at once, the oldest giving way.
         let small = popups.filter { $0.style == .callout }
@@ -546,15 +554,7 @@ final class GameController {
         let anchor = Entity()
         anchor.name = "popup-\(id)"
         anchor.components.set(BillboardComponent())
-        var start = p
-        // Stack labels that start close together.
-        for other in popupAnchors.values where other.age < 0.4 && style != .banner {
-            let q = other.entity.position
-            if simd_distance(SIMD2(q.x, q.z), SIMD2(p.x, p.z)) < 0.03 && abs(q.y - start.y) < 0.012 {
-                start.y = q.y + 0.013
-            }
-        }
-        anchor.position = start
+        anchor.position = p
         board.addChild(anchor)
         let lifetime: Float
         let rise: Float
@@ -563,9 +563,36 @@ final class GameController {
         case .banner: lifetime = life ?? 1.8; rise = 0.004
         case .hint: lifetime = life ?? 3600; rise = 0
         }
+        let label = Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime, lesson: lesson)
+        if style == .callout { anchor.position.y += lift(label, at: p) }
         popupAnchors[id] = PopupAnchor(entity: anchor, life: lifetime, rise: rise)
-        popups.append(Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime, lesson: lesson))
+        popups.append(label)
         return id
+    }
+
+    /// A callout about a robot, over its head: any lower and a big one's own body hides it.
+    @discardableResult
+    func popup(_ text: String, over c: Combatant, tone: Popup.Tone, detail: String? = nil, life: Float? = nil) -> Int {
+        popup(text, at: c.position + SIMD3<Float>(0, c.crown + (detail == nil ? 0.022 : 0.032), 0), tone: tone, detail: detail, life: life)
+    }
+
+    /// How far up a callout at `p` has to go so it covers none that's already there, as you see them.
+    private func lift(_ label: Popup, at p: SIMD3<Float>) -> Float {
+        let eye = effects.eye, far = simd_distance(eye, p), back = (eye - p) / max(far, 0.001)
+        let across = simd_normalize(simd_cross(SIMD3<Float>(0, 1, 0), back)), up = simd_cross(back, across)
+        // The others as they stand on this one's own plane, the lowest first.
+        let others = popups.compactMap { other -> (at: SIMD2<Float>, half: SIMD2<Float>)? in
+            guard other.style == .callout, !other.leaving, let q = popupAnchors[other.id]?.entity.position else { return nil }
+            let scale = far / max(simd_dot(eye - q, back), 0.05)
+            return (SIMD2<Float>(simd_dot(q - p, across), simd_dot(q - p, up)) * scale, other.half * scale)
+        }.sorted { $0.at.y < $1.at.y }
+        var high: Float = 0
+        for other in others {
+            let room = other.half + label.half, over = other.at.y - high
+            // New ones rise faster, so one that starts under another needs a little more room.
+            if abs(other.at.x) < room.x, over < room.y + 0.012, over > -room.y { high = other.at.y + room.y + 0.003 }
+        }
+        return high / max(up.y, 0.3)
     }
 
     func removePopup(_ id: Int) {
@@ -574,6 +601,9 @@ final class GameController {
         popups.removeAll { $0.id == id }
         mounted["pop-\(id)"] = nil
     }
+
+    /// What it was about is over.
+    func hush(_ text: String) { popups.filter { $0.text == text }.forEach { removePopup($0.id) } }
 
     private func tickPopups(dt: Float) {
         var expired: [Int] = []

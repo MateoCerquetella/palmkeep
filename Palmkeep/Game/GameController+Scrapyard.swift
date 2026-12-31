@@ -110,8 +110,8 @@ extension GameController {
         setState(c, .climbing)
         effects.puff(at: c.position, color: Palette.smoke, count: 6, size: 0.008, speed: 0.06)
         play(.thud, at: c.position)
-        popup("IT'S CLIMBING BACK", at: edgePoint(near: c.position) + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .red,
-              detail: "FLICK IT AGAIN", life: 2.2)
+        c.cue = popup("IT'S CLIMBING BACK", at: edgePoint(near: c.position) + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .red,
+                      detail: "FLICK IT AGAIN", life: 2.2)
     }
 
     /// Across the floor to the foot of the table, up its side, over the tabletop to the board and

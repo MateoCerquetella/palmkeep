@@ -93,7 +93,11 @@ final class World {
         frames += 1
         checkInvariants()
         World.watch?.look(at: game)
+        seen?(game)
     }
+
+    /// Looks at every frame of this one.
+    var seen: (@MainActor (GameController) -> Void)?
 
     /// Where your hands are, at that time, while nothing else says so.
     var resting: (@MainActor (Double) -> (left: HandPose?, right: HandPose?))?
@@ -2567,6 +2571,7 @@ func main() {
             ("leaving", leavingChecks),
             ("float", floatChecks),
             ("popup", popupChecks),
+            ("labels", labelChecks),
             ("battle", battleChecks),
             ("overtime", overtimeChecks),
             ("flick", flickChecks),

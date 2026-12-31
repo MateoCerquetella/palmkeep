@@ -118,7 +118,7 @@ extension GameController {
         roomStats.breaches += 1
         effects.shockwave(at: wall.spot, radius: r * 1.6, color: Palette.magenta, life: 0.5)
         popup(inCity ? "BREACH" : "WALL BREACH", at: SIMD3<Float>(0, 0.09, -0.05), style: .banner, tone: .magenta,
-              detail: "TAP IT (1 FLICK) OR SHOOT A SHOCKBOT IN TO SEAL IT", life: 2.2)
+              detail: "TAP IT, OR SHOOT A SHOCKBOT IN", life: 2.2)
         popup("BREACH", at: wall.spot + wall.normal * 0.02 + SIMD3<Float>(0, r + 0.02, 0), style: .callout, tone: .magenta, life: 2.5)
         play(.alarm, at: wall.spot)
         play(.zap, at: wall.spot)
@@ -148,6 +148,7 @@ extension GameController {
     /// Seals the breach (you pinched it for a flick charge, or put a shockbot into it), or it ran out of robots.
     func closeBreach(sealed: Bool) {
         guard let breach else { return }
+        hush("BREACH")
         if sealed {
             roomStats.sealed += 1
             effects.shockwave(at: breach.wall.spot, radius: Tuning.breachSize / max(boardScale, 0.01), color: Palette.cyan, life: 0.45)

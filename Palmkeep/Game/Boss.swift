@@ -62,6 +62,15 @@ enum Boss: String, CaseIterable {
     /// Next to a Titan of yours. The last one has the Titan's body, and towers over it.
     var size: Float { self == .overlord ? 1.32 : 1.15 }
 
+    /// How high its model gets at its trick, halo, crane or hammer and all.
+    var reach: Float {
+        switch self {
+        case .foreman: return 0.079
+        case .architect: return 0.066
+        case .overlord: return 0.064
+        }
+    }
+
     /// From the blow that fells it to the blast it goes up in, in the effects' time: slow motion stretches the first moments.
     var end: Float {
         switch self {

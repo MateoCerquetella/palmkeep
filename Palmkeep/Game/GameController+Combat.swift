@@ -206,7 +206,11 @@ extension GameController {
     func setState(_ c: Combatant, _ state: Combatant.State) {
         guard c.state != state else { return }
         // Knocked off the cable (or the battle's over): the hook drops away with it.
-        if c.state == .climbing, c.hook != nil { stowHook(c) }
+        if c.state == .climbing {
+            if c.hook != nil { stowHook(c) }
+            if let cue = c.cue { removePopup(cue) }
+            c.cue = nil
+        }
         // Stunned, flicked or gone in the middle of a swing: it never lands.
         if state != .moving && state != .attacking { c.blow = nil }
         c.state = state

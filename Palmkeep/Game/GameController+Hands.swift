@@ -105,7 +105,7 @@ extension GameController {
     func tapFlick(_ c: Combatant) {
         guard c.team == .enemy, c.role == .unit, c.isTargetable, phase == .battle, countdown == nil, endTimer == nil else { return }
         guard flickCharges > 0 || zeroG else {
-            popup("RECHARGING", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .magenta, life: 0.8)
+            popup("RECHARGING", over: c, tone: .magenta, life: 0.8)
             play(.nope, at: c.position)
             return
         }
@@ -140,7 +140,7 @@ extension GameController {
                 if wasInRoom { c.position += dir * 0.01 } else { shove(c, by: dir * 0.01) }
                 c.stun = 0.5
                 setState(c, .stunned)
-                popup("SHIELD DOWN", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .cyan, detail: "flick again", life: 1)
+                popup("SHIELD DOWN", over: c, tone: .cyan, detail: "flick again", life: 1)
                 return
             }
         }
@@ -160,7 +160,7 @@ extension GameController {
                 c.stun = brink ? Tuning.brinkStun : 0.6
                 setState(c, .stunned)
                 damage(c, flickDamage, from: nil, team: c.team.opponent)
-                popup("STAGGER", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: brink ? .gold : .white,
+                popup("STAGGER", over: c, tone: brink ? .gold : .white,
                       detail: brink ? "flick again" : nil, life: brink ? Tuning.brinkStun : 0.9)
                 return
             }
@@ -226,7 +226,7 @@ extension GameController {
             }
             if c.bowled.count == 2 && c.team == .enemy {
                 stats.strikes += 1
-                popup("STRIKE!", at: other.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .gold)
+                popup("STRIKE!", over: other, tone: .gold)
             }
         }
         checkCrateHit(c)

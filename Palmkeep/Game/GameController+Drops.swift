@@ -118,7 +118,7 @@ extension GameController {
         supply?.ring = ring
         effects.beamIn(at: spot, color: Palette.gold, radius: 0.016, height: 0.2)
         popup("SUPPLY DROP", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .gold,
-              detail: "+\(Int(Tuning.supplyEnergy)) energy. Pinch it before their robots get there", life: 3)
+              detail: "Pinch it first: +\(Int(Tuning.supplyEnergy)) energy", life: 3)
         play(.whoosh, at: spot)
     }
 
@@ -136,6 +136,7 @@ extension GameController {
 
     func claimSupply(for team: Team) {
         guard let crate = supply else { return }
+        removeSupply()
         let top = crate.spot + SIMD3<Float>(0, 0.03, 0)
         if team == .player {
             winEnergy(Tuning.supplyEnergy, from: top)
@@ -148,7 +149,6 @@ extension GameController {
             play(.nope, at: crate.spot)
         }
         effects.sparks(at: top, color: team == .player ? Palette.cyan : Palette.red, count: 8)
-        removeSupply()
     }
 
     /// A flicked robot crashing into the crate sets it off.
@@ -161,6 +161,7 @@ extension GameController {
     /// Sets the crate off (a flicked robot or a shockbot hit it): a blast through `side`, and the energy is yours.
     func bombCrate(against side: Team) {
         guard let crate = supply else { return }
+        removeSupply()
         let at = crate.spot + SIMD3<Float>(0, 0.012, 0)
         effects.explosion(at: at, size: 0.05, color: Palette.gold)
         effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: Tuning.supplyBlastRadius, color: Palette.gold)
@@ -174,11 +175,11 @@ extension GameController {
         stats.crateBombs += 1
         winEnergy(Tuning.supplyEnergy, from: at)
         popup("CRATE BOMB!", at: at + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .gold, detail: "+\(Int(Tuning.supplyEnergy)) energy")
-        removeSupply()
     }
 
     func removeSupply() {
         supply?.entity.removeFromParent()
         supply = nil
+        hush("SUPPLY DROP")
     }
 }

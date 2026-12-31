@@ -87,6 +87,8 @@ final class Combatant {
     var bossClock: Float = 0
     var windup: Float?
     var telegraph: Entity?
+    /// The label that says what it's up to.
+    var cue: Int?
     var tricks = 0
     var enraged = false
     /// A clip of its own that a boss keeps up while it's at its trick.
@@ -198,6 +200,11 @@ final class Combatant {
         case .unit: height = crawler != nil ? 0.007 : (stats.flying ? 0.05 : 0.022) * stats.scale
         }
         return entity.position + SIMD3<Float>(0, height, 0)
+    }
+    /// How high it reaches: its health bar, or a boss's arm at the top of its swing.
+    var crown: Float {
+        guard role == .unit, crawler == nil else { return aimPoint.y - entity.position.y }
+        return (boss?.reach ?? (stats.flying ? 0.07 : 0.056)) * stats.scale + 0.005
     }
     /// Where its next shot leaves it.
     var muzzle: SIMD3<Float> {

@@ -38,7 +38,7 @@ extension GameController {
         dress(victim)
         effects.stunSparks(at: victim.aimPoint, color: Palette.magenta)
         stats.hacks += 1
-        popup("HACKED", at: victim.aimPoint + SIMD3<Float>(0, 0.04, 0), style: .callout, tone: .magenta,
+        popup("HACKED", over: victim, tone: .magenta,
               detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
@@ -85,6 +85,6 @@ extension GameController {
         dress(c)
         if c.state == .attacking { setState(c, .moving) }
         effects.sparks(at: c.aimPoint, color: Palette.red, count: 6, speed: 0.1)
-        popup("REBOOTED", at: c.aimPoint + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, life: 0.9)
+        popup("REBOOTED", over: c, tone: .red, life: 0.9)
     }
 }

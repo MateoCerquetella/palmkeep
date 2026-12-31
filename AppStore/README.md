@@ -83,7 +83,7 @@ App Store Connect asks which accessibility features the app supports. Answering 
 
 Apple takes 1 to 10 screenshots at 3840 × 2160, and one optional preview video. The ten in `AppStore/screenshots/` are straight from the Apple Vision Pro simulator, numbered in the order to upload them.
 
-To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `rooftop` for 1, 3 and 9, `closeups` for 2, 4 and 7, `hands` for 5 and 8, `bosses` for 6, `city` for 10.
+To take them again, run the `Preview` workflow (`gh workflow run preview.yml -f stage=…`) and get `shots/` from its artifact: `closeups` for 1, 2, 4, 5 and 7, `rooftop` for 3 and 9, `bosses` for 6, `hands` for 8, `city` for 10.
 
 The simulator has no hands, so those in the pictures are posed by the demo. Your own look better: press the Digital Crown and the top button together. Apple wants a real, tidy room behind the app.
 
