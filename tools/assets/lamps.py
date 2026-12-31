@@ -317,6 +317,7 @@ def light(path, out, pictures=None):
     if not any((p.kind == 2).any() for p in parts): return print(name, "has no lamps")
 
     everything = np.concatenate([p.tri for p in parts]); own = np.concatenate([np.full(len(p.tri), i) for i, p in enumerate(parts)]); number = np.concatenate([np.arange(len(p.tri)) for p in parts])
+    lid = np.array(["/Lid" in str(p.prim.GetPath()) for p in parts])      # these swing open: what's behind one isn't hidden
     pieces, lamps = [], []   # (part, faces, u, v, lamp), and each lamp's hot points
     dark = []                # what nobody can see: it gets one black corner of the picture between it
     shine = {}               # a lamp's first face -> how to light any place on it
@@ -325,7 +326,7 @@ def light(path, out, pictures=None):
             lamp = part.kind[group[0]] == 2
             size = math.sqrt(part.area[group].sum()); s, sn, sa, on = sample(part.tri[group], part.normal[group], min(max(size / 30, 0.0002), 0.0008))
             lo, hi = s.min(0) - 0.006, s.max(0) + 0.006
-            close = ((everything.max(1) >= lo) & (everything.min(1) <= hi)).all(1) & ~((own == i) & np.isin(number, group))
+            close = ((everything.max(1) >= lo) & (everything.min(1) <= hi)).all(1) & ~((own == i) & np.isin(number, group)) & ((own == i) | ~lid[own])
             free = openness(s, sn, everything[close]); seen = free > 0.12
             if not seen.any(): seen[:] = True
             if lamp:
