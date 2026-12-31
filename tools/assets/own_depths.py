@@ -770,6 +770,7 @@ def arena_heights(draft=False):
 STREET = -950.0                      # how far down the streets are
 CLEAR, FOG = 440.0, 1650.0           # how much air (see murk) before haze begins, and before it's all there is
 HAZE, THICK = (0.10, 0.03, 0.16), 1.6  # its colour, and how late it closes in
+SIDES = 2600.0                       # how far the town goes to the left and right before there's only haze
 STOREY, STOREYS = 20.0, 60
 TALL = STOREY * STOREYS
 PHOTO, DENSE = 2048, 1.25            # its size, and its pixels per mm
@@ -811,6 +812,11 @@ lay_out()
 def murk(z, ahead):
     """How much air there is before something: its depth, and half of how far ahead of you it is."""
     return min(max(-z + max(ahead, 0) / 2, CLEAR), FOG - 6)
+
+
+def beyond(x, y):
+    """How far ahead something at x, y counts as being, for the air before it: what's far to the side is as hazy as what's far ahead."""
+    return max(y, (abs(x) - 700) * 1.2)
 
 
 # Walls, sixty storeys hung from the origin, w wide, facing up at the camera. share: how much of it is lit.
@@ -1294,7 +1300,7 @@ class Town:
     # The five towers, and the crowd
 
     def spire(self, x, y, w, top):
-        a = y - w / 2
+        a = beyond(x, y - w / 2)
         z1, z2 = self.storey(top - 230, a), self.storey(top - 110, a)
         self.block(x, y, w, w, STREET, z1, a, "fins")
         for k in (-1, 1):
@@ -1317,7 +1323,7 @@ class Town:
         self.slab(x, y, 7, 7, z3 + 27, z3 + 31, a, "magenta", "magenta", "magenta")
 
     def twins(self, x, y, w, top):
-        a, d = y - w / 2, w
+        a, d = beyond(x, y - w / 2), w
         for k, high in ((-1, top), (1, top - 60)):
             high = self.storey(high, a)
             low, wide, cx = high - 34, w * 0.46, x + k * w * 0.27
@@ -1339,7 +1345,7 @@ class Town:
         self.spike(x, y - 8, 3, z + 24, top + 40, a, "magenta")
 
     def globe(self, x, y, w, top):
-        a, r = y - w / 2, w * 0.5
+        a, r = beyond(x, y - w / 2), w * 0.5
         z = self.storey(top - 118, a)
         self.drum(x, y, r, r, STREET, z, a, ("front", "swirl"))
         for k in (1, 2):
@@ -1363,7 +1369,7 @@ class Town:
         self.spike(x, y, 2.5, c + g * 0.8, top + 26, a)
 
     def capsules(self, x, y, w, top):
-        a = y - w / 2
+        a = beyond(x, y - w / 2)
         neck = self.storey(top - 124, a, 2 * STOREY)
         for k in range(9):
             z, dx, dy = neck - 40 * k, self.rng.uniform(-5, 5), self.rng.uniform(-5, 5)
@@ -1394,7 +1400,7 @@ class Town:
         self.tank(x + w * 0.25, y + 6, w * 0.15, z1, a)
 
     def gate(self, x, y, w, top):
-        a = y - w / 2
+        a = beyond(x, y - w / 2)
         z = self.storey(top - 170, a)
         self.block(x, y, w, w, STREET, z, a, "braces", roof=False)
         for k, high in ((-1, top), (1, top - 40)):
@@ -1412,7 +1418,7 @@ class Town:
 
     def plain(self, x, y, w, d, top):
         """One of the crowd: a block, stepped or not, a pair of slabs or a drum, in one of the five coats."""
-        rng, a, look = self.rng, y - d / 2, self.rng.choice(LOOKS)
+        rng, a, look = self.rng, beyond(x, y - d / 2), self.rng.choice(LOOKS)
         z, k = self.storey(top, a), rng.random()
         if k < 0.34:  # two or three steps
             steps = [z - 20 * rng.randint(4, 9)]
@@ -1428,7 +1434,8 @@ class Town:
             side, low = rng.choice((-1, 1)), z - 20 * rng.randint(3, 8)
             self.block(x + side * w * 0.26, y, w * 0.46, d, STREET, z, a, look)
             self.block(x - side * w * 0.26, y, w * 0.46, d * 0.9, STREET, low, a, rng.choice(LOOKS))
-            self.flat([(x - 2.4, a + 5, low - 260), (x + 2.4, a + 5, low - 260), (x + 2.4, a + 5, low), (x - 2.4, a + 5, low)], rng.choice(("cyan", "magenta", "warm")), a)
+            f = y - d / 2 + 5
+            self.flat([(x - 2.4, f, low - 260), (x + 2.4, f, low - 260), (x + 2.4, f, low), (x - 2.4, f, low)], rng.choice(("cyan", "magenta", "warm")), a)
             x, w = x + side * w * 0.26, w * 0.46
         elif k < 0.64:  # a drum
             r = min(w, d) * 0.52
@@ -1490,12 +1497,25 @@ def lay_streets(t):
             for side in (-1, 1):
                 x0, x1 = sorted((side * (50 + 145 * i), side * (50 + 145 * (i + 1))))
                 t.face([(x0, y - 21, STREET + 1.5), (x1, y - 21, STREET + 1.5), (x1, y + 21, STREET + 1.5), (x0, y + 21, STREET + 1.5)], [(a, top + wide), (b, top + wide), (b, top), (a, top)])
-    for i in range(6):
+    for side in (-1, 1):
+        # Out to the sides: the ground in pieces, so the haze can thicken along it, and the street that runs away from you once
+        # more for the ones that run off to the left and right.
+        for a, b in ((1230, 1900), (1900, SIDES)):
+            for y0, y1 in ((-260, 0), (0, 1380), (1380, 2670)):
+                x0, x1 = sorted((side * a, side * b))
+                loop = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+                t.face([(x, y, STREET) for x, y in loop], [(SPOT["alley"][0] + 6, murk(STREET, beyond(x, y)) - CLEAR) for x, y in loop])
+        for y, half, xs in [(500, 60, (1230, SIDES))] + [(y, 21, (1210, SIDES)) for y in LANES]:
+            x0, x1 = sorted(side * x for x in xs)
+            u, v = (left + (beyond(x, y) + 250) / 2850 * long for x in (x0, x1))
+            t.face([(x0, y - half, STREET + 1.5), (x1, y - half, STREET + 1.5), (x1, y + half, STREET + 1.5), (x0, y + half, STREET + 1.5)],
+                   [(u, top + wide), (v, top + wide), (v, top), (u, top)])
+    for i in range(-1, 7):
         x = -1230 + 410 * i
         if abs(x + 205) > 255:
             t.patch([(x, 572, STREET), (x + 410, 572, STREET), (x + 410, 572, STREET + 62), (x, 572, STREET + 62)], "shops")
     end = FOG - CLEAR - 8
-    for a, b in (((-1230, 2670), (1230, 2670)), ((1230, 2670), (1230, -260)), ((-1230, -260), (-1230, 2670))):
+    for a, b in (((-SIDES, 2670), (SIDES, 2670)), ((SIDES, 2670), (SIDES, -260)), ((-SIDES, -260), (-SIDES, 2670))):
         u = SPOT["wall"][0] + 6
         t.face([(*a, STREET), (*b, STREET), (*b, -120), (*a, -120)], [(u, end)] * 4)
 
@@ -1512,7 +1532,7 @@ LANES = (736, 929, 1131, 1349, 1583)
 def settle_town(t):
     """Streets, and a tower on every plot. The five you know stand where you look, two of a kind as far apart as can be."""
     lay_streets(t)
-    known = {build: [] for build in (t.spire, t.twins, t.globe, t.capsules, t.gate)}
+    known, ends = {build: [] for build in (t.spire, t.twins, t.globe, t.capsules, t.gate)}, []
     for row, (y, d, widths, gaps, tops, out) in enumerate(ROWS):
         for side in (-1, 1):
             x, before = 58.0, None
@@ -1532,6 +1552,19 @@ def settle_town(t):
                     build(at, y, w * (0.86 if row == 6 else 0.94), top)
                 else:
                     t.plain(at, y, w, d, top)
+            ends.append((row, side, x))
+    # The rest of town, which you see from beside the board: wider spread, and tall enough to be seen from there.
+    for row, side, x in ends:
+        y, d, widths, gaps, (low, high), _ = ROWS[row]
+        while x < SIDES - 180:
+            w = t.rng.uniform(*widths) * 1.2
+            top = t.rng.uniform(low, high) + (130 if row < 4 else 0)
+            build = t.rng.choice(list(known)) if 1 < row < 6 and t.rng.random() < 0.3 else None
+            if build:
+                build(side * (x + w / 2), y, w * 0.8, top)
+            else:
+                t.plain(side * (x + w / 2), y, w, d, top)
+            x += w + t.rng.uniform(*gaps) * 1.5
 
 
 def city_below(draft=False):
