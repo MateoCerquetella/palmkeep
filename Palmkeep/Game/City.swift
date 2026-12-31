@@ -523,8 +523,9 @@ final class City {
         light.components.set(SpotLightComponent(color: warm, intensity: 30_000, innerAngleInDegrees: 25, outerAngleInDegrees: 58, attenuationRadius: 8))
         light.look(at: post.position + ahead * 3.2, from: head, relativeTo: nil)
         roof.addChild(light)
-        let haze = Models.facing(.glow, warm, across: 1.2, strength: 0.8)
-        haze.position = head
+        // Clear of the front of its hood: a picture that turns to you would cut through it.
+        let haze = Models.facing(.glow, warm, across: 2.6, strength: 0.6)
+        haze.position = head + ahead * 0.36
         roof.addChild(haze)
 
         let twin = post.clone(recursive: true)
