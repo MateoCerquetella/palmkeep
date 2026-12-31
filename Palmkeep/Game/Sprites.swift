@@ -20,8 +20,8 @@ enum Sprite: String, CaseIterable {
     case beam, streak
     /// Light all along something thin and straight.
     case line
-    /// A target drawn on the deck.
-    case mark
+    /// A target drawn on the deck, and what fills it up as a blow comes down on it.
+    case mark, fill
     /// An energy shield, the same from everywhere, and the storm round a hole in your wall.
     case bubble, vortex
     /// Dust racing outward, and a burn mark: both seen from above.
@@ -35,14 +35,14 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .streak, .line, .mark, .bubble, .vortex, .ring, .scorch, .shade, .stand, .lit: return 1
+        case .glow, .beam, .streak, .line, .mark, .fill, .bubble, .vortex, .ring, .scorch, .shade, .stand, .lit: return 1
         }
     }
     var frames: Int { across * across }
     /// Its frames are a film, not a choice of pictures.
     var plays: Bool { self == .blast || self == .smoke }
     /// Light is added to what's behind it. The others are laid over it, some with a picture for their colour too.
-    var isLight: Bool { ![.blast, .smoke, .ring, .scorch, .shade, .stand, .lit].contains(self) }
+    var isLight: Bool { ![.blast, .smoke, .fill, .ring, .scorch, .shade, .stand, .lit].contains(self) }
     var hasColor: Bool { plays || self == .stand || self == .lit }
 }
 

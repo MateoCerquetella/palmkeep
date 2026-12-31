@@ -129,10 +129,11 @@ enum Art {
         for child in entity.children { armour(child, tint: tint) }
     }
 
-    static func tint(_ entity: Entity, to color: UIColor) {
+    /// `panels`: another colour for the painted ones than for the lamps.
+    static func tint(_ entity: Entity, to color: UIColor, panels: UIColor? = nil) {
         // Saturated accents (panels, eyes, stripes) take the team colour. A model with none, like a
         // textured grey robot, gets a wash of it instead so you can still tell the sides apart.
-        if recolor(entity, to: color) == 0 { wash(entity, with: color) }
+        if recolor(entity, to: color, panels: panels ?? color) == 0 { wash(entity, with: color) }
     }
 
     /// A lamp's picture has its light in it, from a dark rim to the middle (tools/assets/lamps.py). Turned up this far the middle
@@ -169,9 +170,9 @@ enum Art {
     }
 
     @discardableResult
-    private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
+    private static func recolor(_ entity: Entity, to color: UIColor, panels: UIColor) -> Int {
         var count = 0
-        let paint = Self.paint(color)
+        let paint = Self.paint(color), trim = Self.paint(panels)
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
                 guard var pbr = material as? PhysicallyBasedMaterial else { return material }
@@ -191,8 +192,9 @@ enum Art {
                     pbr.emissiveColor = .init(color: hot(paint), texture: picture)
                     pbr.emissiveIntensity = lampHeat
                 } else {
-                    pbr.baseColor = .init(tint: paint, texture: picture)
-                    pbr.emissiveColor = .init(color: paint, texture: picture)
+                    let coat = isEye ? paint : trim
+                    pbr.baseColor = .init(tint: coat, texture: picture)
+                    pbr.emissiveColor = .init(color: coat, texture: picture)
                     pbr.emissiveIntensity = isEye ? eyeGlow : panelGlow
                 }
                 count += 1
@@ -200,7 +202,7 @@ enum Art {
             }
             entity.components.set(model)
         }
-        for child in entity.children { count += recolor(child, to: color) }
+        for child in entity.children { count += recolor(child, to: color, panels: panels) }
         return count
     }
 

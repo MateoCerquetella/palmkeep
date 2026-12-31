@@ -36,7 +36,7 @@ extension GameController {
             c.head = made.head
             c.cardLevel = cardLevel
             c.modded = modded
-            if modded { made.root.addChild(Models.pool(Palette.gold, radius: stats.radius * 2 + 0.008)) }
+            if modded && team == .player { Art.tint(made.root, to: team.color, panels: Palette.gold) }
             made.root.addChild(Models.shade(0.05, 0.05))
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
             c.position = landing(stats, 0, of: 1, at: p)
@@ -61,7 +61,7 @@ extension GameController {
             c.modded = modded
             c.position = landing(stats, k, of: n, at: p)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
-            light(c)
+            if modded && team == .player { dress(c) } else { light(c) }
             if team == .enemy {
                 // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
                 // glow: on the board they're flicked, not pinched.

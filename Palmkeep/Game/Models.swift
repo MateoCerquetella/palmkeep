@@ -617,6 +617,22 @@ enum Models {
         return root
     }
 
+    /// Where a blow is going to land, radius 1: a red ring as wide as it will reach, and inside it a disc that `fill`s it up as the
+    /// blow comes. Full, it hits.
+    static func warning() -> Entity {
+        let root = Entity(), disc = Entity()
+        lay(.fill, Palette.red, SIMD2(2, 2) / 0.94, y: 0.0006, on: disc)
+        root.addChild(disc)
+        lay(.mark, Palette.red, SIMD2(2, 2) / 0.9, y: 0.0008, on: root)
+        fill(root, 0)
+        return root
+    }
+
+    static func fill(_ warning: Entity, _ share: Float) {
+        let k = min(max(share, 0.02), 1)
+        warning.children.first?.scale = SIMD3<Float>(k, 1, k)
+    }
+
     /// What a robot stands in: the dark under its feet, and its side's light spilling out round that. `lit`: a strong light. (One picture
     /// either way: in a crowd every layer under a robot is another seventy to draw.)
     static func stand(_ color: UIColor, radius: Float, lit: Bool = false) -> Entity {
@@ -625,11 +641,11 @@ enum Models {
         return root
     }
 
-    /// The dark round the foot of something `width` wide and `depth` deep.
-    static func shade(_ width: Float, _ depth: Float) -> Entity {
+    /// The dark round the foot of something `width` wide and `depth` deep, or under something in the air.
+    static func shade(_ width: Float, _ depth: Float, strength: Float = 1) -> Entity {
         let root = Entity()
         // The foot takes up this much of the picture.
-        lay(.shade, .black, SIMD2(width, depth) / 0.72, y: 0.0004, on: root)
+        lay(.shade, .black, SIMD2(width, depth) / 0.72, strength: strength, y: 0.0004, on: root)
         return root
     }
 

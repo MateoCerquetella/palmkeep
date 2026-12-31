@@ -37,20 +37,15 @@ extension GameController {
         boss.bossClock >= (boss.tricks == 0 ? first : every + (level.district == 0 ? Tuning.bossSlack : 0))
     }
 
-    /// The red ring that says where it's going to hurt, `radius` wide once it does.
-    func mark(_ boss: Combatant, on parent: Entity, at p: SIMD3<Float> = .zero) {
+    /// The red ring that says where it's going to hurt, `radius` wide.
+    func mark(_ boss: Combatant, on parent: Entity, at p: SIMD3<Float> = .zero, radius: Float) {
         boss.telegraph?.removeFromParent()
-        let ring = Models.ring(Palette.red, fill: 0.9)
+        let ring = Models.warning()
         ring.name = "bossMark"
         ring.position = p
-        ring.scale = SIMD3<Float>(0.001, 1, 0.001)
+        ring.scale = SIMD3<Float>(radius, 1, radius)
         parent.addChild(ring)
         boss.telegraph = ring
-    }
-
-    func growMark(_ boss: Combatant, _ k: Float, to radius: Float) {
-        let r = radius * (0.25 + 0.75 * min(max(k, 0), 1))
-        boss.telegraph?.scale = SIMD3<Float>(r, 1, r)
     }
 
     /// Puts away whatever it was up to.
@@ -146,7 +141,7 @@ extension GameController {
             if isDue(boss, first: Tuning.firstStomp, every: boss.enraged ? Tuning.stompEveryEnraged : Tuning.stompEvery) { windUp(boss) }
             return
         }
-        growMark(boss, 1 - left / Tuning.stompWindup, to: Tuning.stompRadius)
+        if let ring = boss.telegraph { Models.fill(ring, 1 - left / Tuning.stompWindup) }
         boss.windup = left - dt
         if left > Tuning.stompFall && left - dt <= Tuning.stompFall { boss.puppet?.pace(1, busy: Tuning.stompFall + Tuning.stompRest) }
         if left - dt <= 0 { stomp(boss) }
@@ -159,7 +154,7 @@ extension GameController {
         if let puppet = boss.puppet, let contact = Combatant.blows[puppet.name]?.time {
             puppet.once(.attack, speed: (contact - Tuning.stompFall) / (Tuning.stompWindup - Tuning.stompFall), blend: 0.2)
         }
-        mark(boss, on: boss.entity)
+        mark(boss, on: boss.entity, radius: Tuning.stompRadius)
         warn(boss, "STOMP!", "FLICK IT TO STOP IT", life: 1.2)
         play(.alarm, at: boss.position)
     }

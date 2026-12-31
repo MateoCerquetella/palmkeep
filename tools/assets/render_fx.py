@@ -219,6 +219,13 @@ def mark():
     save("fx_mark.jpg", np.clip(drawn + glow, 0, 1) * (1 - smooth(0.96, 1, r)))
 
 
+def fill():
+    # What fills a warning up: thickest at its edge, which runs outward to the ring.
+    r, _ = polar(256)
+    soft = 3 / 256
+    save("fx_fill.png", (0.3 + 0.5 * np.clip(r / 0.94, 0, 1) ** 5) * (1 - smooth(0.94 - soft, 0.94 + soft, r)))
+
+
 def flash():
     cells = []
     for v in range(4):
@@ -567,7 +574,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, fill=fill, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

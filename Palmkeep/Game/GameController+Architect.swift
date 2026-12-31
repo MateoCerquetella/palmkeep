@@ -21,7 +21,6 @@ final class Blueprint {
     let spot: SIMD3<Float>
     let entity = Entity()
     private let solid: Entity
-    private let ring = Models.ring(Palette.red, fill: 0.9)
 
     init(at spot: SIMD3<Float>, team: Team) {
         self.spot = spot
@@ -31,15 +30,11 @@ final class Blueprint {
         let drawing = Models.turret(team).root
         Models.paint(drawing, Models.glow(team.color, opacity: 0.3))
         solid = Models.turret(team).root
-        for part in [drawing, solid, ring] { entity.addChild(part) }
+        for part in [drawing, solid] { entity.addChild(part) }
         grow(0)
     }
 
-    func grow(_ k: Float) {
-        solid.scale = SIMD3<Float>(1, max(k, 0.01), 1)
-        let r = 0.03 * (0.5 + 0.5 * k)
-        ring.scale = SIMD3<Float>(r, 1, r)
-    }
+    func grow(_ k: Float) { solid.scale = SIMD3<Float>(1, max(k, 0.01), 1) }
 }
 
 /// Where the Architect is at work: which way it stands to it, what it's putting up, and when the next spark flies.

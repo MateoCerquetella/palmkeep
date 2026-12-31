@@ -61,6 +61,9 @@ extension GameController {
         pods.removeAll { $0.entity.parent == nil }
     }
 
+    /// How far round it a pod's landing hurts.
+    private static func podReach(_ boss: Boss?) -> Float { Tuning.podRadius * (boss == nil ? 1 : 1.3) }
+
     /// Where a boss comes down: beside its core, on the way to yours.
     var bossSpot: SIMD3<Float> { SIMD3<Float>((Bool.random() ? 1 : -1) * Layout.lanes[2] * 0.47, 0, -0.2) }
 
@@ -96,10 +99,10 @@ extension GameController {
         board.addChild(hatch)
 
         // The target on the board.
-        let marker = Models.ring(Palette.red, fill: 0.5)
+        let marker = Models.warning(), reach = Self.podReach(boss)
         marker.name = "podMarker"
         marker.position = SIMD3<Float>(spot.x, 0.001, spot.z)
-        marker.scale = SIMD3<Float>(repeating: 0.001)
+        marker.scale = SIMD3<Float>(reach, 1, reach)
         board.addChild(marker)
 
         pods.append(DropPod(entity: pod, hatch: hatch, marker: marker, spot: spot, boss: boss))
@@ -116,11 +119,10 @@ extension GameController {
     private func tickPod(_ pod: DropPod, dt: Float) {
         pod.age += dt
         let s = max(boardScale, 0.01)
-        let r = Tuning.podRadius * (pod.boss == nil ? 1 : 1.3)
         if !pod.landed {
             let warn = min(1, pod.age / Tuning.podWarning)
             pod.hatch.scale = SIMD3<Float>(repeating: (0.1 / s) * (0.3 + 0.7 * warn))
-            pod.marker.scale = SIMD3<Float>(repeating: r * (0.3 + 0.7 * warn))
+            Models.fill(pod.marker, pod.age / (Tuning.podWarning + Tuning.podFall))
             guard pod.age >= Tuning.podWarning else { return }
             pod.entity.isEnabled = true
             let k = min(1, (pod.age - Tuning.podWarning) / Tuning.podFall)
@@ -130,7 +132,7 @@ extension GameController {
                 effects.streak(at: pod.entity.position + SIMD3<Float>(0, 0.06, 0), velocity: SIMD3<Float>(0, -2 * k * room.ceilingY / Tuning.podFall, 0),
                                color: Palette.orange, width: 0.08)
             }
-            if k >= 1 { land(pod, radius: r) }
+            if k >= 1 { land(pod, radius: Self.podReach(pod.boss)) }
             return
         }
         // Landed: the hatch closes, the pod lingers, then sinks into the board.

@@ -102,7 +102,7 @@ extension GameController {
             effects.bolt(from: claw, to: prey.aimPoint, color: boss.team.color, strikes: 1)
         }
         if passes(Tuning.clawShuts) {
-            mark(boss, on: board ?? boss.entity)
+            mark(boss, on: board ?? boss.entity, at: haul.target.position.flat, radius: Tuning.throwRing)
             effects.sparks(at: shut, color: Palette.orange, count: 8, speed: 0.16)
             warn(boss, haul.prey == nil ? "CARGO!" : "GOT ONE!", "FLICK IT BEFORE IT THROWS", life: 1.6)
             play(.clawGrab, at: shut)
@@ -115,12 +115,9 @@ extension GameController {
         if haul.isHolding { face(boss, toward: haul.target.position, rate: 4 * dt) }
         carry(haul, boss, shut: shut)
         // Whose turn it is to worry: the robot it's after, then the building.
-        if haul.isHolding {
-            boss.telegraph?.position = haul.target.position.flat
-            growMark(boss, 0.5 + 0.5 * (now - Tuning.clawShuts) / (haul.length - Tuning.clawShuts), to: Tuning.throwRing)
-        } else {
-            boss.telegraph?.position = (haul.prey?.position ?? shut).flat
-            growMark(boss, now / Tuning.clawShuts, to: 0.026)
+        if let ring = boss.telegraph {
+            ring.position = (haul.isHolding ? haul.target.position : haul.prey?.position ?? shut).flat
+            Models.fill(ring, haul.isHolding ? (now - Tuning.clawShuts) / (haul.length - Tuning.clawShuts) : now / Tuning.clawShuts)
         }
         if now >= haul.length { hurl(boss, haul) }
     }
@@ -154,7 +151,7 @@ extension GameController {
         boss.bossClock = 0
         boss.blow = nil
         boss.puppet?.once(.grab, blend: 0.2)
-        mark(boss, on: board ?? boss.entity, at: (prey?.position ?? target.position).flat)
+        mark(boss, on: board ?? boss.entity, at: (prey?.position ?? target.position).flat, radius: 0.026)
         warn(boss, "GRAB!", "FLICK IT TO STOP IT", life: 1.2)
         play(.alarm, at: boss.position)
     }

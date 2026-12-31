@@ -19,7 +19,7 @@ import numpy as np
 from pxr import Sdf, Usd, UsdGeom, UsdShade, Vt
 
 ATLAS = 256          # the lamps' picture, in pixels a side
-SPILL = 512          # the light on the armour
+SPILL = 512          # the light on the armour, at most: never more than the model's own picture
 GAP = 2              # pixels between two pieces in the lamps' picture
 RIM = 0.00045        # what you see of a lamp this near to what you don't is its rim (metres)
 FIRST = Usd.TimeCode.EarliestTime()
@@ -262,7 +262,17 @@ def png(path, light):
 
 # --- one model ------------------------------------------------------------------------------------------------------
 
-def light(path, out):
+def side(jpeg):
+    """How many pixels across a JPEG is."""
+    at = 2
+    while at < len(jpeg) - 9 and jpeg[at] == 0xFF:
+        if 0xC0 <= jpeg[at + 1] <= 0xC2: return int.from_bytes(jpeg[at + 7:at + 9], "big")
+        at += 2 + int.from_bytes(jpeg[at + 2:at + 4], "big")
+    return SPILL
+
+
+def light(path, out, armour=True):
+    """`armour`: some of the light lies on it too."""
     work = tempfile.mkdtemp(prefix="lamps-"); name = os.path.splitext(os.path.basename(path))[0]
     package = Sdf.ZipFile.Open(path); files = package.GetFileNames()
     for f in files:
@@ -337,16 +347,17 @@ def light(path, out):
     for part in parts: part.set_uv(uvs[id(part)]) if part.kind.any() else None
 
     # The light on the armour round the lamps.
-    glow, gknown = np.zeros((SPILL, SPILL)), np.zeros((SPILL, SPILL), bool)
+    across = min([SPILL] + [side(package.GetFile(f)) // 2 for f in files if f.endswith("_body.jpg")])
+    glow, gknown = np.zeros((across, across)), np.zeros((across, across), bool)
     lp = np.concatenate([l[0] for l in lamps]); ln = np.concatenate([l[1] for l in lamps]); lw = np.concatenate([l[2] for l in lamps])
     keep = np.arange(len(lp)); step = max(len(keep) // 6000, 1); lp, ln, lw = lp[::step], ln[::step], lw[::step] * step
-    for part in parts:
+    for part in parts if armour else []:
         uv = uvs[id(part)] if part.kind.any() else part.uv()
         body = np.nonzero(part.kind == 0)[0]; near = nearest(part.tri[body].mean(1), lp) < 0.012
-        wide = np.stack([uv[body][..., 0] % 1.0000001, 1 - uv[body][..., 1] % 1.0000001], -1) * SPILL
+        wide = np.stack([uv[body][..., 0] % 1.0000001, 1 - uv[body][..., 1] % 1.0000001], -1) * across
         spotted, at, facing = [], [], []
         for f, t, close in zip(body, wide, near):
-            got = raster(t, SPILL)
+            got = raster(t, across)
             if got is None or len(got[0]) == 0: continue
             x, y, u, v = got; gknown[y, x] = True
             if not close: continue
@@ -364,13 +375,13 @@ def light(path, out):
 
     # Into the materials.
     folder = os.path.join(work, "textures"); os.makedirs(folder, exist_ok=True)
-    names = {"lamps": f"textures/{name}_lamps.png", "spill": f"textures/{name}_spill.png"}
-    png(os.path.join(work, names["lamps"]), picture); png(os.path.join(work, names["spill"]), glow)
+    names = {"lamps": f"textures/{name}_lamps.png"}; png(os.path.join(work, names["lamps"]), picture)
+    if armour: names["spill"] = f"textures/{name}_spill.png"; png(os.path.join(work, names["spill"]), glow)
     for prim in stage.Traverse():
         if not prim.IsA(UsdShade.Material): continue
         kind = "lamps" if prim.GetName().startswith(("Light", "Accent")) else "spill"
         shader = next((UsdShade.Shader(q) for q in Usd.PrimRange(prim) if q.IsA(UsdShade.Shader) and UsdShade.Shader(q).GetIdAttr().Get() == "UsdPreviewSurface"), None)
-        if shader is None: continue
+        if shader is None or kind not in names: continue
         if kind == "spill" and not shader.GetInput("diffuseColor").HasConnectedSource(): continue
         reader = UsdShade.Shader.Define(stage, prim.GetPath().AppendChild("LampUV")); reader.CreateIdAttr("UsdPrimvarReader_float2")
         reader.CreateInput("varname", Sdf.ValueTypeNames.String).Set("st"); reader.CreateOutput("result", Sdf.ValueTypeNames.Float2)

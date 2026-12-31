@@ -42,32 +42,27 @@ extension GameController {
               detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
-    /// Puts a robot in the colour of the side it's on, gold for an elite of theirs. `home`: the side a hacked one is really on.
+    /// Puts a robot in the colour of the side it's on: gold for an elite of theirs, and gold panels on one of yours that has its upgrade.
+    /// `home`: the side a hacked one is really on.
     func dress(_ c: Combatant, home: Bool = false) {
         let side = home ? c.hackedFrom ?? c.team : c.team
         let color = c.elite && side == .enemy ? Palette.gold : side.color
-        Art.tint(c.visual, to: color)
+        Art.tint(c.visual, to: color, panels: c.modded && side == .player ? Palette.gold : color)
         for part in c.visual.children where part !== c.bombPack { Art.armour(part, of: side) }
         lightBomb(c, color)
         light(c, home: home)
     }
 
-    /// What a robot stands in: the dark under it, and softly its side's colour. Strong and gold, it's an elite of theirs or one of
-    /// yours with its mod; magenta, it's hacked.
+    /// What a robot stands in: its shadow, softer under one in the air. Light on the deck is for what's about to hurt, and for a
+    /// robot that's hacked.
     func light(_ c: Combatant, home: Bool = false) {
-        let side = home ? c.hackedFrom ?? c.team : c.team
-        var look = (name: "side", color: side.color)
-        if c.hackedFrom != nil && !home {
-            look = ("hacked", Palette.magenta)
-        } else if c.modded || c.elite && side == .enemy {
-            look = (c.modded ? "mod" : "elite", Palette.gold)
-        }
-        let lit = look.name != "side"
-        let glow = Models.stand(look.color, radius: c.stats.radius * 2 + (lit ? 0.008 : 0.004), lit: lit)
-        glow.name = look.name
+        let hacked = c.hackedFrom != nil && !home, foot = c.stats.radius * 2.6
+        let mark = hacked ? Models.stand(Palette.magenta, radius: c.stats.radius * 2 + 0.008, lit: true)
+            : Models.shade(foot, foot, strength: c.isFlying ? 0.45 : 0.9)
+        mark.name = hacked ? "hacked" : "shadow"
         c.underglow?.removeFromParent()
-        c.entity.addChild(glow)
-        c.underglow = glow
+        c.entity.addChild(mark)
+        c.underglow = mark
     }
 
     func tickHack(_ c: Combatant, dt: Float) {
