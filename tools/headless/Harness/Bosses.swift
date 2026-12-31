@@ -114,10 +114,12 @@ func overlordChecks() {
     w.idle(Tuning.stompWindup + 0.2)
     check(boss.tricks == 1, "and the stomp never lands")
 
-    // Overdrive at half health.
+    // Overdrive at half health: not while it reels, and then it roars before it does anything else.
     let enemies = w.enemies.count
     boss.hp = boss.maxHP * 0.45
-    w.step()
+    check(boss.state == .stunned && !boss.enraged, "it's still reeling")
+    w.idle(Tuning.interruptStun)
+    check(boss.puppet?.current == .taunt && boss.rooted > 0 && boss.windup == nil, "then it stands and roars")
     check(boss.enraged && w.enemies.count > enemies, "at half health it goes into Overdrive and calls escorts (\(enemies) -> \(w.enemies.count))")
     g.kill(boss, by: nil)
     w.step()
@@ -257,7 +259,7 @@ func architectChecks() {
 
     // Two at once in Overdrive, up to three.
     boss.hp = boss.maxHP * 0.45
-    w.step()
+    ready(boss, in: w)
     ready(boss, in: w)
     check(boss.enraged && boss.site?.works.count == 2 && boss.puppet?.current == .twin, "in Overdrive it builds two at once, one with each torch")
     w.idle(Tuning.buildTime + 0.1)

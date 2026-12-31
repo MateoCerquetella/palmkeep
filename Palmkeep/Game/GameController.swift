@@ -663,6 +663,9 @@ final class GameController {
         layoutPanels()
     }
 
+    /// The most the scoreboard ever fills, in points.
+    static let scoreboardHeight: Float = 320
+
     /// How many times bigger than its plate a card's picture is laid out, so it's sharp when you lean in.
     static let cardDetail: Float = 2
 
@@ -680,8 +683,9 @@ final class GameController {
         for (id, entity) in mounted where !id.hasPrefix("pop-") && !id.hasPrefix("face-") {
             switch id {
             case "scoreboard":
-                // High enough to clear their core and its health bar; hidden under the pause panel.
-                entity.position = SIMD3<Float>(0, 0.21, -Layout.halfDepth - 0.03)
+                // High enough to clear their core and its health bar; hidden under the pause panel. It stands on its lower
+                // edge: what joins it pushes it up, not down over a boss.
+                entity.position = SIMD3<Float>(0, 0.169 + Self.scoreboardHeight / 2720, -Layout.halfDepth - 0.03)
                 entity.orientation = panelTurn
                 entity.isEnabled = phase == .battle && !paused
             case "panel":

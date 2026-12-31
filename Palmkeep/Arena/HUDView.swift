@@ -195,7 +195,7 @@ struct Scoreboard: View {
                     side("Them", stars: game.enemyStars, color: Look.red, mirrored: true)
                 }
             }
-            if let boss = game.bossUp { BossBar(boss: boss) }
+            if let boss = game.bossUp { BossBar(boss: boss).transition(.opacity) }
             if let line = game.eventLine {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20, weight: .bold))
@@ -205,9 +205,16 @@ struct Scoreboard: View {
                 .padding(.horizontal, 22)
                 .frame(height: 48)
                 .roomPanel(corner: 12)
+                .transition(.opacity)
             }
+            // Room for what a boss is up to, over its head.
+            if game.bossUp != nil { Color.clear.frame(width: 1, height: 48) }
         }
         .fixedSize()
+        .frame(height: CGFloat(GameController.scoreboardHeight), alignment: .bottom)
+        .animation(.spring(duration: 0.45, bounce: 0.1), value: game.bossUp?.who)
+        .animation(.spring(duration: 0.3, bounce: 0), value: game.eventLine == nil)
+        .allowsHitTesting(false)
     }
 
     private func side(_ name: String, stars: Int, color: Color, mirrored: Bool = false) -> some View {

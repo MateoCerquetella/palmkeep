@@ -13,11 +13,15 @@ extension GameController {
                 dropTrick(boss)
                 continue
             }
-            if !boss.enraged && boss.hp < boss.maxHP * Tuning.enrageAt { enrage(boss, who) }
             // Anything that stuns it stops it: an EMP does as well as a finger.
             if boss.windup != nil && boss.state == .stunned { interrupt(boss) }
             if boss.windup == nil {
                 guard boss.state == .moving || boss.state == .attacking, boss.rooted <= 0 else { continue }
+                // On its feet and up to nothing else: the moment is its own.
+                if !boss.enraged && boss.hp < boss.maxHP * Tuning.enrageAt {
+                    enrage(boss, who)
+                    continue
+                }
                 boss.bossClock += dt
             }
             switch who {
@@ -106,8 +110,13 @@ extension GameController {
         boss.stats.speed *= Tuning.enrageSpeed
         // (Its next one's nearly due.)
         boss.bossClock = max(boss.bossClock, 3.5)
-        popup("OVERDRIVE", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: who.overdrive, life: 2)
+        popup("OVERDRIVE", at: Boss.titleSpot, style: .banner, tone: .red, detail: who.overdrive, life: 2)
         play(who.voice, at: boss.position)
+        // It stops and roars about it.
+        if let puppet = boss.puppet {
+            puppet.once(.taunt, blend: 0.2)
+            boss.rooted = puppet.length(of: .taunt)
+        }
         effects.shockwave(at: SIMD3<Float>(boss.position.x, 0.002, boss.position.z), radius: 0.05, color: Palette.magenta, life: 0.5)
         if who == .overlord { callEscorts(boss) }
     }

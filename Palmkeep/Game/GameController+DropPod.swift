@@ -107,7 +107,7 @@ extension GameController {
         if boss == nil {
             popup("DROP POD", at: spot + SIMD3<Float>(0, 0.06, 0), style: .callout, tone: .red, detail: "GET CLEAR", life: 2)
         } else {
-            popup("BOSS INCOMING", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: "LOOK UP", life: 1.8)
+            popup("BOSS INCOMING", at: Boss.titleSpot, style: .banner, tone: .red, detail: "LOOK UP", life: 1.8)
         }
         play(.alarm, at: SIMD3<Float>(spot.x, room.ceilingY, spot.z))
         play(.orbitalCharge, at: spot)
@@ -188,7 +188,7 @@ extension GameController {
     /// A boss gets up out of its pod, and lets you know what you're in for.
     private func stepOut(_ who: Boss, at p: SIMD3<Float>) {
         guard let boss = spawnBoss(who, at: p) else { return }
-        popup(who.name, at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .red, detail: who.warning, life: 3)
+        popup(who.name, at: Boss.titleSpot, style: .banner, tone: .red, detail: who.warning, life: 3)
         effects.later(0.75) { [weak boss] in
             guard let boss, boss.isAlive, let puppet = boss.puppet else { return }
             puppet.once(.taunt, blend: 0.2)
