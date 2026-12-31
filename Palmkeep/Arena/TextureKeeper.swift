@@ -34,8 +34,8 @@ final class TextureKeeper {
             models.insert(name)
             // Pictures are told apart by address, so they all have to be around at once: a freed one's address is used again.
             let materials = Self.textured(model)
-            let pictures = materials.map { $0.baseColor.texture?.resource }
-            for (k, material) in materials.enumerated() where !pictures[..<k].contains(where: { $0 === pictures[k] }) {
+            let pictures = materials.map { [$0.baseColor.texture?.resource, $0.emissiveColor.texture?.resource] }
+            for (k, material) in materials.enumerated() where !pictures[..<k].contains(where: { zip($0, pictures[k]).allSatisfy { $0 === $1 } }) {
                 hold(Models.box(1, 1, 1), material)
             }
         }
@@ -64,7 +64,7 @@ final class TextureKeeper {
 
     private static func textured(_ entity: Entity) -> [PhysicallyBasedMaterial] {
         (entity.components[ModelComponent.self]?.materials ?? []).compactMap { $0 as? PhysicallyBasedMaterial }
-            .filter { $0.baseColor.texture != nil } + entity.children.flatMap(textured)
+            .filter { $0.baseColor.texture != nil || $0.emissiveColor.texture != nil } + entity.children.flatMap(textured)
     }
 
     private func hold(_ mesh: MeshResource, _ material: any RealityKit.Material) {

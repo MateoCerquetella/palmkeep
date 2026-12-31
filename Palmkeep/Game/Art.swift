@@ -100,6 +100,7 @@ enum Art {
         guard let base = instance(name, shadows: false) else { return nil }
         tint(base, to: team.color)
         if ArtClips.table[name] != nil || name == "Turret" { armour(base, of: team) }
+        if team == .player && ["Core", "GunTower"].contains(name) { armour(base, tint: yourSteel) }
         tinted[key] = base
         let copy = base.clone(recursive: true)
         if shadows { castShadows(copy) }
@@ -109,14 +110,17 @@ enum Art {
     /// The armour of their robots and turrets: gunmetal, like their towers. Yours is as white as the file has it.
     static let enemyArmour = UIColor(red: 0.42, green: 0.4, blue: 0.43, alpha: 1)
 
+    /// Your core and your towers: a grey between your white robots and their gunmetal, so a robot stands out in front of them.
+    static let yourSteel = UIColor(red: 0.62, green: 0.65, blue: 0.7, alpha: 1)
+
     /// Puts a robot in its side's armour. Their lamps alone, a few pixels from your seat, don't tell the two apart.
     static func armour(_ entity: Entity, of team: Team) { armour(entity, tint: team == .enemy ? enemyArmour : .white) }
 
     static func armour(_ entity: Entity, tint: UIColor) {
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
-                // (The armour is what has a picture on it: the lamps and panels are plain colours.)
-                guard var pbr = material as? PhysicallyBasedMaterial, pbr.baseColor.texture != nil else { return material }
+                // (The armour is what has a picture of its own; the lamps and panels are coloured.)
+                guard var pbr = material as? PhysicallyBasedMaterial, pbr.baseColor.texture != nil, !isAccent(material) else { return material }
                 pbr.baseColor.tint = tint
                 return pbr
             }
@@ -131,6 +135,12 @@ enum Art {
         if recolor(entity, to: color) == 0 { wash(entity, with: color) }
     }
 
+    /// A lamp's picture has its light in it, from a dark rim to the middle (tools/assets/lamps.py). Turned up this far the middle
+    /// burns out to white, and the ring round it keeps its colour.
+    static let lampHeat: Float = 8
+    /// What of it lies on the armour next to it.
+    private static let spill: Float = 1.2
+    /// One without a picture is the same all over.
     private static let eyeGlow: Float = 1.5
     private static let panelGlow: Float = 0.5
 
@@ -139,6 +149,14 @@ enum Art {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         color.getRed(&r, green: &g, blue: &b, alpha: &a)
         return UIColor(red: r * r, green: g * g, blue: b * b, alpha: a)
+    }
+
+    /// The colour of a lamp that hot: a pure one would never go white, however bright.
+    static func hot(_ paint: UIColor) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let most = max(r, g, b), white = most * 0.3
+        return UIColor(red: max(r, white), green: max(g, white), blue: max(b, white), alpha: a)
     }
 
     /// A model's lamps, eyes and painted panels: the saturated colours in its file.
@@ -156,14 +174,27 @@ enum Art {
         let paint = Self.paint(color)
         if var model = entity.components[ModelComponent.self] {
             model.materials = model.materials.map { material in
-                guard var pbr = material as? PhysicallyBasedMaterial, isAccent(material) else { return material }
+                guard var pbr = material as? PhysicallyBasedMaterial else { return material }
+                let picture = pbr.emissiveColor.texture
+                guard isAccent(material) else {
+                    guard let picture else { return material }
+                    pbr.emissiveColor = .init(color: paint, texture: picture)
+                    pbr.emissiveIntensity = spill
+                    return pbr
+                }
                 var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
                 pbr.baseColor.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
-                // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel keeps some of its shading.
-                let isEye = g < 0.05 && b < 0.05 || pbr.emissiveIntensity == eyeGlow
-                pbr.baseColor.tint = paint
-                pbr.emissiveColor = .init(color: paint)
-                pbr.emissiveIntensity = isEye ? eyeGlow : panelGlow
+                // An eye (pure red in the file, or one that's been tinted before) glows hard; a panel is paint, with a little light in it.
+                let isEye = g < 0.05 && b < 0.05 || [eyeGlow, lampHeat].contains(pbr.emissiveIntensity)
+                if isEye, let picture {
+                    pbr.baseColor.tint = paint
+                    pbr.emissiveColor = .init(color: hot(paint), texture: picture)
+                    pbr.emissiveIntensity = lampHeat
+                } else {
+                    pbr.baseColor = .init(tint: paint, texture: picture)
+                    pbr.emissiveColor = .init(color: paint, texture: picture)
+                    pbr.emissiveIntensity = isEye ? eyeGlow : panelGlow
+                }
                 count += 1
                 return pbr
             }
