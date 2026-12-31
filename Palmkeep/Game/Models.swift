@@ -588,7 +588,7 @@ enum Models {
         let lamps = Entity()
         lamps.name = "lamps"
         let shoulder = SIMD3<Float>(-0.7, 1.2, 0.8)
-        for (from, color, lux) in inCity ? [(shoulder, UIColor(red: 0.95, green: 0.97, blue: 1, alpha: 1), Float(2000))]
+        for (from, color, lux) in inCity ? [(shoulder, UIColor(red: 0.95, green: 0.97, blue: 1, alpha: 1), Float(2500))]
                                          : [(shoulder, UIColor(red: 1, green: 0.93, blue: 0.84, alpha: 1), Float(1800)),
                                             (SIMD3<Float>(0.6, 0.36, -1.2), UIColor(red: 0.66, green: 0.82, blue: 1, alpha: 1), Float(2600))] {
             let lamp = Entity()

@@ -112,8 +112,11 @@ func slingChecks() {
     check(w.sling.grip == nil, "an open hand round the shockbot doesn't take it")
     check(w.sling.bots[0].entity.scale.x > 1.1 && w.sling.bots[0].heat == .warm, "but it swells and warms up, so you know you're on it")
     check(w.sling.bots[0].open > 0.9 && w.sling.bots[1].open < 0.5, "and it stares at you, wide open, while the others wait half shut (\(w.sling.bots.map(\.open)))")
+    check(w.sling.halo.isEnabled, "a light behind it says it's the one to take")
     w.takeBot()
     check(w.sling.grip == .hand(1) && w.sling.aim == nil, "closing thumb and index finger on it does")
+    w.pullBot(to: rest + SIMD3(0, 0, 0.004))
+    check(!w.sling.halo.isEnabled, "which goes once you have it")
     /// So many metres of your room back from the pouch's rest.
     func pulled(_ metres: Float, x: Float = 0) -> SIMD3<Float> { rest + SIMD3(x, -0.01, metres) / g.boardScale }
     let back = pulled(0.05)
@@ -138,7 +141,7 @@ func slingChecks() {
     let flicks = g.flickCharges
     w.pullBot(to: g.slingDraw(for: spot))
     let seen = w.sling.aim!
-    check(seen.mark != nil && w.sling.reticle.isEnabled, "near a robot, brackets close on it")
+    check(seen.mark != nil && w.sling.ring.isEnabled && !w.sling.reticle.isEnabled, "near a robot, the ring closes in on it: one mark, not two")
     w.letGo(at: g.slingDraw(for: spot))
     check(places()[0] == .air && g.stats.shockbots == 1 && w.sling.grip == nil, "opening your fingers shoots it")
     w.idle(0.12)
@@ -184,6 +187,15 @@ func slingChecks() {
     w.letGo(at: rest)
     w.idle(0.9)
     check(places()[1] == .pouch && g.stats.shockbots == 5 && simd_distance(w.sling.pouch.position, rest) < 0.001, "taken and let go without a pull, it stays")
+    let flyer = w.target(.drones, at: SIMD3(0.05, 0, -0.1))[0]
+    w.takeBot()
+    w.pullBot(to: g.slingDraw(for: flyer.position.flat))
+    check(w.sling.aim?.mark == .foe(flyer.id) && w.sling.reticle.isEnabled && !w.sling.ring.isEnabled, "one in the air gets brackets instead of the ring on the floor")
+    w.pullBot(to: rest)
+    w.letGo(at: rest)
+    for c in g.combatants where c.team == .enemy && c.role == .unit { g.kill(c, by: nil) }
+    w.idle(0.9)
+    check(places()[1] == .pouch && g.stats.shockbots == 5, "and brought back to the fork, it isn't shot")
     w.takeBot()
     w.pullBot(to: rest + SIMD3(0, 0, -0.08))
     check(w.sling.aim == nil && !w.sling.ring.isEnabled, "pushed toward them, it isn't aimed")

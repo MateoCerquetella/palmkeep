@@ -44,6 +44,16 @@ func rooftopChecks() {
     w.idle(Tuning.cityRise)
     check(!city.root.components.has(OpacityComponent.self), "all the way")
     check(g.board!.transform == place, "and the board hasn't moved")
+    // The city keeps back while you fight.
+    func light() -> CGFloat {
+        guard let front = city.world.findEntity(named: "city-front"), let paint = front.components[ModelComponent.self]?.materials.first as? UnlitMaterial else { return -1 }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        paint.color.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return max(r, g, b)
+    }
+    w.idle(2)
+    let low = light()
+    check(low > 0 && city.glare == City.fightGlare, "its lights go down for the fight (\(low))")
     // Where it all is.
     let eye = g.viewer().eye, deck = city.root.position
     check(abs(deck.y - floor) < 1e-4 && simd_length((deck - eye).flat) < 1e-4, "your feet are on its deck, where you are")
@@ -97,6 +107,7 @@ func rooftopChecks() {
     w.idle(6)
     check(g.phase == .results && g.inCity && city.squad.allSatisfy { $0.puppet.current == .cheer }, "a win: you stay out there, and your robots cheer")
     check(city.tyrant.down && city.tyrant.dark == 1, "their tyrant's lights are out")
+    check(city.glare == 1 && light() > low, "and the city has all its lights back")
     g.prepareLevel(9)
     w.idle(1)
     check(g.inCity && g.phase == .ready && !city.cheering && city.tyrant.down, "so you do for the next brief, and he for that long")

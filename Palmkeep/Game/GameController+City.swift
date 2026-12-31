@@ -36,6 +36,7 @@ extension GameController {
         city.carry(board, lift: deckLift)
         if photoFreeze { return }
         city.cheering = phase == .results && result?.won == true
+        city.keepsBack = phase == .battle && endTimer == nil
         tell(city.tyrant, on: city, board)
         city.audible = soundEffectsOn
         city.update(dt: dt)
@@ -83,6 +84,7 @@ extension GameController {
         if let city = cityOut, city.root.parent === root { city.root.removeFromParent() }
         root.components.remove(ImageBasedLightReceiverComponent.self)
         cityOut?.sparing = false
+        cityOut?.keepsBack = false
         cityOut = nil
         inCity = false
         surroundingsChanged()

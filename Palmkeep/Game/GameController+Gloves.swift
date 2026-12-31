@@ -8,10 +8,11 @@ import simd
 /// flicks left, sputtering red while a crawler jams it.
 @MainActor
 final class Glove {
-    /// A surface that lights up: whose, and which of its materials.
+    /// A surface that lights up: whose, which of its materials, and the picture its light is in (tools/assets/lamps.py).
     struct Lamp {
         let entity: Entity
         let slot: Int
+        let picture: TextureResource?
     }
 
     let root = Entity()
@@ -56,7 +57,7 @@ final class Glove {
         var found: [Lamp] = []
         if let model = entity.components[ModelComponent.self] {
             for (slot, material) in model.materials.enumerated() where Art.isAccent(material) {
-                found.append(Lamp(entity: entity, slot: slot))
+                found.append(Lamp(entity: entity, slot: slot, picture: (material as? PhysicallyBasedMaterial)?.emissiveColor.texture?.resource))
             }
         }
         for child in entity.children { found += lamps(in: child) }
@@ -67,10 +68,9 @@ final class Glove {
     fileprivate func light(_ group: Int, _ color: UIColor) {
         guard shown[group] != color else { return }
         shown[group] = color
-        let paint = Models.glow(Art.paint(color))
         for lamp in lamps[group] {
             guard var model = lamp.entity.components[ModelComponent.self] else { continue }
-            model.materials[lamp.slot] = paint
+            model.materials[lamp.slot] = Art.lamp(color, lamp.picture)
             lamp.entity.components.set(model)
         }
     }

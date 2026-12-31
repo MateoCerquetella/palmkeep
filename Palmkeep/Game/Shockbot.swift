@@ -96,7 +96,13 @@ final class Shockbot {
     // MARK: - What it does with itself
 
     /// Nobody has it: it looks at `p`, or round about, and blinks. `keen` (0 to 1): your fingers are round it.
-    func wait(watching p: SIMD3<Float>, keen: Float, dt: Float) {
+    /// `dozing`: it isn't its turn, so its lids are down to a slit and it keeps still.
+    func wait(watching p: SIMD3<Float>, keen: Float, dozing: Bool = false, dt: Float) {
+        if dozing {
+            turn(to: yawRotation(atan2((p - position).x, (p - position).z)) * Self.tilted(-0.35), dt: dt * 0.4)
+            part(0.1, dt: dt)
+            return
+        }
         nextGlance -= dt
         if nextGlance < 0 {
             nextGlance = .random(in: 1.2...3.6)

@@ -85,10 +85,12 @@ final class Sling {
     let bands: [ModelEntity]
     /// The light round each band.
     let rays = [Ray(), Ray()]
-    /// The path, the ring where it comes down, and the brackets round what it's going for.
+    /// The path, the ring where it comes down, and the brackets round something that isn't on the floor.
     let dots: [ModelEntity]
     let ring: Entity
     let reticle: Entity
+    /// The light behind the one that's loaded: that's the one to take.
+    let halo: Entity
     let bots: [Shockbot]
 
     var grip: Grip?
@@ -126,16 +128,18 @@ final class Sling {
         pouch = Models.slingPouch()
         root.addChild(pouch)
         bands = (0..<2).map { _ in ModelEntity(mesh: Models.box(1, 1, 1), materials: [Models.glow(Palette.cyan)]) }
-        dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0014), materials: [Models.glow(.white)]) }
+        dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0024), materials: [Models.glow(.white)]) }
         ring = Models.ring(Palette.gold, fill: 0.5)
         ring.name = "slingRing"
         reticle = Models.slingReticle()
+        halo = Models.facing(.glow, Palette.cyan, across: 0.075, strength: 0.8)
+        halo.name = "slingHalo"
         bots = (0..<Tuning.shockbots).map { i in
             i == 0 ? Shockbot(place: .pouch, at: Layout.slingRest) : Shockbot(place: .cup(i - 1), at: Layout.slingCup(i - 1))
         }
         (bands + rays.map(\.entity) + dots).forEach { root.addChild($0) }
-        ([ring, reticle] + bots.map(\.entity)).forEach { root.addChild($0) }
-        (dots + [ring, reticle]).forEach { $0.isEnabled = false }
+        ([ring, reticle, halo] + bots.map(\.entity)).forEach { root.addChild($0) }
+        (dots + [ring, reticle, halo]).forEach { $0.isEnabled = false }
     }
 
     /// The bot in the pouch, once it's settled there.
@@ -516,12 +520,14 @@ extension GameController {
         if let crate = supply, crate.landed, simd_distance(crate.ground, p.xz) < Tuning.shockRadius { bombCrate(against: .enemy) }
 
         let boost = (flickDamage / Tuning.flickDamage) * (full ? Tuning.shockFullBoost : 1)
+        // The ring you saw was round the one you aimed at: so is the blast, not round the spot on its shoulder that it hit.
+        let heart = struck.flatMap { $0.isStructure ? nil : $0.aimPoint } ?? p
         var kills = 0
         for c in combatants where c.team == .enemy && c.isTargetable {
             let hit = c === struck
             if !hit {
                 // The blast is a ball on the board: a drone over it is out of reach, a sniper on your shelf too.
-                let off = c.isStructure ? simd_distance(c.flat, p.xz) : simd_distance(c.aimPoint, p)
+                let off = c.isStructure ? simd_distance(c.flat, heart.xz) : simd_distance(c.aimPoint, heart)
                 guard !c.inRoom, off - c.stats.radius < Tuning.shockRadius else { continue }
             }
             struckAt.append(c.aimPoint)
@@ -530,7 +536,7 @@ extension GameController {
                 detonate(c, flicked: true)
                 continue
             }
-            var out = hit ? way : (c.position - p).flat
+            var out = hit ? way : (c.position - heart).flat
             out = simd_length(out) > 1e-4 ? simd_normalize(out) : way
             // Out in your room (on a perch, on its cable) the knock is what does it.
             if !c.inRoom && (full || !c.shield) {
@@ -574,7 +580,8 @@ extension GameController {
         }
         let watched = sling.watched ?? effects.eye
         for bot in sling.bots {
-            if case .cup = bot.place { bot.wait(watching: watched, keen: 0, dt: dt) }
+            // (They all wake up for a hand on its way to them.)
+            if case .cup = bot.place { bot.wait(watching: watched, keen: 0, dozing: sling.watched == nil, dt: dt) }
             guard bot.place == .pouch else { continue }
             let k = min(bot.time / Tuning.slingReload, 1), eased = k * k * (3 - 2 * k)
             bot.position = lerp(bot.from, at, eased) + SIMD3<Float>(0, 0.02 * sin(k * .pi), 0)
@@ -582,6 +589,8 @@ extension GameController {
             if k < 1 {
                 bot.hop(eased, dt: dt)
             } else if sling.grip == nil {
+                // Its turn: it can't sit still.
+                bot.position.y += 0.0018 * abs(sin(Float(clock.truncatingRemainder(dividingBy: 200)) * 3.4)) * (1 - sling.swell)
                 bot.wait(watching: watched, keen: sling.swell, dt: dt)
             } else {
                 bot.charge(facing: turn, power: sling.aim?.power ?? 0, dt: dt)
@@ -589,6 +598,12 @@ extension GameController {
             }
         }
         drawAim(sling)
+        let calls = sling.grip == nil && sling.loaded != nil && canShoot
+        if sling.halo.isEnabled != calls { sling.halo.isEnabled = calls }
+        if calls {
+            sling.halo.position = at
+            sling.halo.scale = SIMD3<Float>(repeating: 1 + 0.14 * sin(Float(clock.truncatingRemainder(dividingBy: 200)) * 3.4) + 0.3 * sling.swell)
+        }
         let look = sling.left == 0 ? "empty" : sling.aim.map { $0.isFull ? "full" : "aim" } ?? "ready"
         guard look != sling.look else { return }
         sling.look = look
@@ -600,7 +615,7 @@ extension GameController {
         }
         for dot in sling.dots {
             dot.children.first?.removeFromParent()
-            dot.addChild(Models.facing(.glow, color, across: 0.011))
+            dot.addChild(Models.facing(.glow, color, across: 0.017))
         }
     }
 
@@ -614,7 +629,8 @@ extension GameController {
         play(.shockCrackle, at: bot.position)
     }
 
-    /// Dots running along the path, a ring as wide as the blast, and brackets on what it's going for.
+    /// Dots running along the path, and one mark at the end of it: a ring on the floor as wide as the blast, or brackets round
+    /// something in the air or on your wall. It closes in on what it's going for.
     private func drawAim(_ sling: Sling) {
         guard let aim = sling.aim else {
             if sling.ring.isEnabled || sling.reticle.isEnabled || sling.dots[0].isEnabled {
@@ -636,26 +652,26 @@ extension GameController {
             // Fades in at the fork and out at the end.
             dot.scale = SIMD3<Float>(repeating: (1 - 0.45 * k) * min(1, k * 8, (1 - k) * 8))
         }
-        let onBoard = Layout.inBounds(goal, margin: 0.02)
-        sling.ring.isEnabled = onBoard
-        sling.ring.position = SIMD3<Float>(goal.x, 0.002, goal.z)
-        sling.ring.scale = SIMD3<Float>(Tuning.shockRadius, 1, Tuning.shockRadius)
-        sling.reticle.isEnabled = mark != nil
-        guard let mark else { return }
-        var size: Float = 0.026
+        var size: Float?
         switch aim.mark {
         case .foe(let id):
-            if let c = combatants.first(where: { $0.id == id }) { size = c.isStructure ? 0.04 : max(c.stats.radius * 1.7, 0.018) }
+            if let c = combatants.first(where: { $0.id == id }), c.isFlying || c.inRoom { size = max(c.stats.radius * 1.7, 0.018) }
         case .breach:
             size = breach?.radius ?? 0.05
         default:
             break
         }
-        // Closes in on a new mark.
-        let k = min(sling.lockTime / 0.14, 1)
+        let k = min(sling.lockTime / 0.14, 1), closing = 1.9 - 0.9 * k * (2 - k)
+        let onFloor = size == nil && Layout.inBounds(goal, margin: 0.02)
+        if sling.ring.isEnabled != onFloor { sling.ring.isEnabled = onFloor }
+        sling.ring.position = SIMD3<Float>(goal.x, 0.002, goal.z)
+        let wide = Tuning.shockRadius * (mark == nil ? 1 : closing)
+        sling.ring.scale = SIMD3<Float>(wide, 1, wide)
+        if sling.reticle.isEnabled != (size != nil) { sling.reticle.isEnabled = size != nil }
+        guard let size, let mark else { return }
         let eye = local(viewer().eye)
         sling.reticle.position = mark + simd_normalize(eye - mark) * size
-        sling.reticle.scale = SIMD3<Float>(repeating: size * (1.9 - 0.9 * k * (2 - k)))
+        sling.reticle.scale = SIMD3<Float>(repeating: size * closing)
     }
 }
 

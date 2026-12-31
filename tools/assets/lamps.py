@@ -72,13 +72,14 @@ class Part:
 
     def uv(self):
         st = UsdGeom.PrimvarsAPI(self.prim).GetPrimvar("st")
+        if not st.IsDefined(): return np.zeros((len(self.faces), 3, 2))   # (a lamp that never had a picture was never unwrapped)
         values = np.array(st.Get(FIRST), float).reshape(-1, 2)
         index = st.GetIndices(FIRST) if st.IsIndexed() else None
         if index is not None and len(index): values = values[np.array(index, int)]
         return values.reshape(-1, 3, 2)
 
     def set_uv(self, uv):
-        st = UsdGeom.PrimvarsAPI(self.prim).GetPrimvar("st")
+        st = UsdGeom.PrimvarsAPI(self.prim).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.faceVarying)
         flat = np.round(uv.reshape(-1, 2), 6).astype(np.float32)
         values, index = np.unique(flat, axis=0, return_inverse=True)
         st.GetAttr().Clear(); st.GetIndicesAttr().Clear()

@@ -160,6 +160,19 @@ enum Art {
         return UIColor(red: max(r, white), green: max(g, white), blue: max(b, white), alpha: a)
     }
 
+    /// A lamp in that colour: white-hot in the middle with its picture, or the same all over without one.
+    static func lamp(_ color: UIColor, _ picture: TextureResource?) -> any RealityKit.Material {
+        let paint = Self.paint(color)
+        guard let picture else { return Models.glow(paint) }
+        var made = PhysicallyBasedMaterial()
+        made.baseColor = .init(tint: paint)
+        made.roughness = 0.4
+        made.metallic = 0.0
+        made.emissiveColor = .init(color: hot(paint), texture: .init(picture))
+        made.emissiveIntensity = lampHeat
+        return made
+    }
+
     /// A model's lamps, eyes and painted panels: the saturated colours in its file.
     static func isAccent(_ material: any RealityKit.Material) -> Bool {
         guard let pbr = material as? PhysicallyBasedMaterial else { return false }

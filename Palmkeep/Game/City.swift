@@ -54,6 +54,15 @@ final class City {
     private var stand: (foot: Entity, post: Entity, head: Entity)?
     /// You've won a fight out here: your robots cheer.
     var cheering = false
+    /// You're fighting out here: the city turns its lights down, so that what shines is the board.
+    var keepsBack = false
+    /// How much of its light it has now, and in what step that's shown.
+    private(set) var glare: Float = 1
+    private var glareStep = glareSteps
+    static let fightGlare: Float = 0.45
+    private static let glareSteps = 16
+    /// What shines out there, and in what: the pictures, the nearest towers, the train, the cars' lamps, and all that in the puddles.
+    private var shining: [(part: Entity, looks: [any RealityKit.Material])] = []
     /// Rain falls (CityView), and leaves rings on the puddles.
     var raining = false {
         didSet {
@@ -312,7 +321,7 @@ final class City {
     func build() {
         guard !built else { return }
         built = true
-        for (lamp, air, exponent) in [(light, Self.air, Float(1.5)), (fightLight, Self.studio, 2.5)] {
+        for (lamp, air, exponent) in [(light, Self.air, Float(1.5)), (fightLight, Self.studio, 2.7)] {
             guard let air else { continue }
             var sky = ImageBasedLightComponent(source: .single(air), intensityExponent: exponent)
             sky.inheritsRotation = true
@@ -332,6 +341,37 @@ final class City {
         buildTraffic()
         buildTrain()
         buildRoof()
+        for part in [world, below] { gather(part) }
+    }
+
+    /// Everything that shines by itself, but for what has a rhythm of its own (their tyrant, the red lamps) and the lamps on your roof.
+    private func gather(_ entity: Entity) {
+        guard entity !== tyrant.root, !entity.name.contains("PropStreetLamp"), !lamps.contains(where: { $0.set === entity }) else { return }
+        if let model = entity.components[ModelComponent.self], model.materials.contains(where: { $0 is UnlitMaterial }) {
+            shining.append((entity, model.materials))
+        }
+        for child in entity.children { gather(child) }
+    }
+
+    /// Two seconds down, or back up.
+    private func dim(dt: Float) {
+        let goal = keepsBack ? Self.fightGlare : 1
+        guard glare != goal else { return }
+        glare = goal < glare ? max(goal, glare - 0.3 * dt) : min(goal, glare + 0.3 * dt)
+        let step = Int((glare * Float(Self.glareSteps)).rounded())
+        guard step != glareStep else { return }
+        glareStep = step
+        // (A picture's numbers aren't light: half of that is 0.73 of them.)
+        let share = CGFloat(pow(Float(step) / Float(Self.glareSteps), 1 / 2.2))
+        for (part, looks) in shining {
+            part.components[ModelComponent.self]?.materials = looks.map { look in
+                guard var paint = look as? UnlitMaterial else { return look }
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                paint.color.tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+                paint.color.tint = UIColor(red: r * share, green: g * share, blue: b * share, alpha: a)
+                return paint
+            }
+        }
     }
 
     /// One side of the picture, as far off as it hangs.
@@ -682,6 +722,7 @@ final class City {
             for lane in traffic { lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation }
         }
         moveTrain(dt: still ? 0 : dt, still: still)
+        dim(dt: dt)
         if raining, !still { rain(dt: dt) }
         tyrant.update(dt: dt, still: still)
         for k in lamps.indices {
