@@ -27,6 +27,7 @@ struct CityView: View {
                 emitter.emitterShapeSize = SIMD3<Float>(14, 1, 14)
                 rain.components.set(emitter)
                 city.world.addChild(rain)
+                city.raining = !throughWalls
             }
             #endif
             city.subscription = content.subscribe(to: SceneEvents.Update.self) { event in

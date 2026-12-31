@@ -107,7 +107,7 @@ PARTS = {
 WATER = ((-2.6, 2.55, 1.15, 0.55), (1.25, 2.95, 1.55, 0.42), (2.9, 2.3, 0.7, 0.5), (5.2, 1.1, 1.0, 1.1), (-5.9, 0.9, 1.4, 0.8), (0.35, 1.55, 0.42, 0.26),
          (-1.2, -2.6, 1.4, 0.6), (7.2, -1.7, 0.8, 1.1), (-6.6, -2.6, 1.1, 0.7), (3.6, -3.1, 0.9, 0.5))
 WIDE, AHEAD, BEHIND = 9.0, 3.85, -4.30
-DEPTH = 0.85        # how much of the steel under it the water hides (City.swift has it too)
+DEPTH = 0.42        # how much of what a puddle mirrors is lost in it
 WET = 5            # which of the noise it follows: this one has water where the moon and their tyrant are mirrored
 
 
@@ -166,7 +166,8 @@ def wet(across=2048):
 
 
 def water(out):
-    rc.save(os.path.join(out, "roof_water.png"), np.repeat(wet()[..., None], 3, 2), most=10 ** 9)
+    """How much of a puddle's floor covers what it mirrors: all of it at the shore, and out in the water no more than DEPTH."""
+    rc.save(os.path.join(out, "roof_water.png"), np.repeat(1 - (1 - DEPTH) * rc.eased(wet(), 0.10, 0.55)[..., None], 3, 2), most=10 ** 9)
 
 
 def puddles(cell=0.075, shore=0.10):
@@ -489,7 +490,8 @@ def look_at(folder, walls):
     mask = bpy.data.images.load(os.path.join(folder, "roof_water.png"))
     mask.colorspace_settings.name = "Non-Color"
     s2 = model_kit.Nodes(m.node_tree)
-    m.node_tree.links.new(s2.math("MULTIPLY", s2.add("TexImage", image=mask), DEPTH), own_city.shader(m).inputs["Alpha"])
+    # (Here the water itself mirrors: it's as strong as the picture is thin.)
+    m.node_tree.links.new(s2.math("SUBTRACT", 1.0, s2.add("TexImage", image=mask)), own_city.shader(m).inputs["Alpha"])
     pictures = {k: bpy.data.images.load(os.path.join(folder, f"roof_{k}.jpg")) for k in ("albedo", "normal", "rough")}
     for k in ("normal", "rough"):
         pictures[k].colorspace_settings.name = "Non-Color"

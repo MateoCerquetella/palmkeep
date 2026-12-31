@@ -22,6 +22,8 @@ final class City {
     let roof = Entity()
     /// The windows in your walls.
     let windows = Entity()
+    /// The city upside down: what the puddles on the roof mirror.
+    let upside = Entity()
     /// The nearest towers. (Through the walls there are none: up close to a window you'd see that they have no foot.)
     private(set) var near = Entity()
     /// The rings of traffic: each turns about you, at its own speed (rad/s).
@@ -52,6 +54,14 @@ final class City {
     private var stand: (foot: Entity, post: Entity, head: Entity)?
     /// You've won a fight out here: your robots cheer.
     var cheering = false
+    /// Rain falls (CityView), and leaves rings on the puddles.
+    var raining = false {
+        didSet {
+            guard !raining else { return }
+            for ripple in ripples where ripple.ring.isEnabled { ripple.ring.isEnabled = false }
+        }
+    }
+    private(set) var ripples: [(ring: ModelEntity, age: Float, step: Int)] = []
     private(set) var built = false
     private(set) var throughWalls = false
     private var age: Float = 0
@@ -81,7 +91,8 @@ final class City {
         world.name = "cityWorld"
         roof.name = "cityRoof"
         windows.name = "cityWindows"
-        for part in [world, roof, windows] { root.addChild(part) }
+        upside.name = "cityUpside"
+        for part in [world, roof, windows, upside] { root.addChild(part) }
     }
 
     /// Round the menu: through your walls, or all round you.
@@ -93,7 +104,10 @@ final class City {
         stand?.foot.removeFromParent()
         cheering = false
         tyrant.reset()
-        world.findEntity(named: "rain")?.isEnabled = true
+        if let rain = world.findEntity(named: "rain") {
+            rain.isEnabled = true
+            raining = true
+        }
         if on {
             world.components.set(WorldComponent())
         } else {
@@ -112,6 +126,7 @@ final class City {
         show(throughWalls: false)
         // (Rain would come down through the board.)
         world.findEntity(named: "rain")?.isEnabled = false
+        raining = false
         root.transform = Transform(rotation: yawRotation(yaw), translation: seat)
         parent.addChild(root)
         if Self.studio != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: fightLight)) }
@@ -303,13 +318,7 @@ final class City {
             lamp.components.set(sky)
             world.addChild(lamp)
         }
-        for side in Self.sides {
-            // Before its picture (or without it): the colour of the haze.
-            var paint = UnlitMaterial(applyPostProcessToneMap: false)
-            paint.color = .init(tint: UIColor(red: 0.12, green: 0.05, blue: 0.2, alpha: 1))
-            if let picture = Self.pictures[side.picture] { paint.color = .init(tint: .white, texture: .init(picture)) }
-            Models.add(world, Self.sheet(side.corners), paint, at: SIMD3<Float>(0, Self.eye, 0), scale: SIMD3<Float>(repeating: Self.far)).name = side.picture
-        }
+        for side in Self.sides { Self.hang(side, on: world) }
         if let towers = Art.instance("CityNear", shadows: false) {
             Art.unlit(towers, asRendered: true)
             towers.position.y = Self.eye
@@ -322,6 +331,15 @@ final class City {
         buildTraffic()
         buildTrain()
         buildRoof()
+    }
+
+    /// One side of the picture, as far off as it hangs.
+    private static func hang(_ side: (picture: String, corners: [SIMD3<Float>]), on parent: Entity) {
+        // Before its picture (or without it): the colour of the haze.
+        var paint = UnlitMaterial(applyPostProcessToneMap: false)
+        paint.color = .init(tint: UIColor(red: 0.12, green: 0.05, blue: 0.2, alpha: 1))
+        if let picture = pictures[side.picture] { paint.color = .init(tint: .white, texture: .init(picture)) }
+        Models.add(parent, sheet(side.corners), paint, at: SIMD3<Float>(0, eye, 0), scale: SIMD3<Float>(repeating: far)).name = side.picture
     }
 
     /// Where things are in the pictures: degrees to the right of straight ahead, and up. The lamps on the masts, as
@@ -441,19 +459,8 @@ final class City {
     /// Your rooftop: a steel landing deck with last night's rain on it, what stands at the back of it, and three of your robots.
     private func buildRoof() {
         if let deck = Art.instance("CityRoof", shadows: false) {
-            let sheet = deck.findEntity(named: "RoofWater")
-            if let sheet, let water = Self.pictures["water"] {
-                Self.each(sheet) { model in
-                    model.materials = model.materials.map { material in
-                        guard var pbr = material as? PhysicallyBasedMaterial else { return material }
-                        pbr.blending = .transparent(opacity: .init(scale: 0.85, texture: .init(water)))
-                        // See-through or not, it mirrors as much as its colour says: none where there's no water.
-                        pbr.baseColor.texture = .init(water)
-                        return pbr
-                    }
-                }
-            } else {
-                sheet?.removeFromParent()
+            if let sheet = deck.findEntity(named: "RoofWater") {
+                if let water = Self.pictures["water"] { flood(sheet, water) } else { sheet.removeFromParent() }
             }
             Self.each(deck) { model in model.materials = model.materials.map(Self.steel) }
             shine(deck)
@@ -497,6 +504,90 @@ final class City {
         }
     }
 
+    /// Makes the sheet of water mirror the city: it's a hole in the deck, cut to the outline of the puddles, with the city upside down
+    /// under it. Over that lies the water, `water` thick: at its shore nothing shows through. (A metal that mirrors would show your
+    /// own room out here: the city has no light it could give it.)
+    private func flood(_ sheet: Entity, _ water: TextureResource) {
+        var paint = UnlitMaterial(applyPostProcessToneMap: false)
+        paint.color = .init(tint: UIColor(red: 0.09, green: 0.085, blue: 0.11, alpha: 1))
+        paint.blending = .transparent(opacity: .init(scale: 1, texture: .init(water)))
+        let film = sheet.clone(recursive: true)
+        film.name = "RoofFilm"
+        film.position.y += 0.001
+        Self.each(film) { $0.materials = $0.materials.map { _ in paint } }
+        sheet.parent?.addChild(film)
+
+        upside.components.set(WorldComponent())
+        let turned = Entity()
+        turned.scale = SIMD3<Float>(1, -1, 1)
+        upside.addChild(turned)
+        for side in Self.sides where side.picture != "city-down" { Self.hang(side, on: turned) }
+        if let towers = Art.instance("CityNear", shadows: false) {
+            Art.unlit(towers, asRendered: true)
+            towers.position.y = Self.eye
+            turned.addChild(towers)
+        }
+        if let dark = tyrant.twin() { turned.addChild(dark) }
+        // Turned over, what was the front of a face is its back.
+        Self.each(turned) { model in
+            model.materials = model.materials.map { material in
+                guard var paint = material as? UnlitMaterial else { return material }
+                paint.faceCulling = .none
+                return paint
+            }
+        }
+        func open(_ entity: Entity) {
+            if entity.components.has(ModelComponent.self) {
+                entity.components[ModelComponent.self]?.materials = [PortalMaterial()]
+                entity.components.set(PortalComponent(target: upside))
+            }
+            for child in entity.children { open(child) }
+        }
+        open(sheet)
+
+        for k in 0..<7 {
+            let ring = Models.add(roof, Self.ripple, Models.glow(Self.pale, opacity: 0.4), at: .zero)
+            ring.name = "ripple"
+            ring.isEnabled = false
+            ripples.append((ring, -0.2 * Float(k), 0))
+        }
+    }
+
+    private static let ripple = Models.annulus(inner: 0.9, outer: 1, segments: 40, name: "ripple")
+    private static let pale = UIColor(red: 0.8, green: 0.76, blue: 1, alpha: 1)
+    /// Where there's water all round a drop (right, back), on the side you face.
+    static let drops: [SIMD2<Float>] = [
+        SIMD2(0.2, -3.16), SIMD2(0.62, -3.1), SIMD2(1.83, -3.09), SIMD2(-0.19, -2.89), SIMD2(-2.79, -2.75), SIMD2(1.34, -2.61), SIMD2(0.8, -2.58),
+        SIMD2(-1.76, -2.57), SIMD2(3.04, -2.43), SIMD2(-2.47, -2.42), SIMD2(3.51, -2.33), SIMD2(0.21, -2.22), SIMD2(-2.13, -2.17),
+        SIMD2(2.36, -2.13), SIMD2(0.58, -2.0), SIMD2(0.19, -1.64), SIMD2(0.63, -1.56), SIMD2(3.76, -3.13),
+    ]
+
+    /// Each ring widens, thins out, and is the next drop's.
+    private func rain(dt: Float) {
+        for i in ripples.indices {
+            ripples[i].age += dt
+            let ring = ripples[i].ring
+            guard ripples[i].age >= 0 else { continue }
+            let k = ripples[i].age / 0.7
+            guard k < 1 else {
+                ring.isEnabled = false
+                ripples[i].age = -Float.random(in: 0...0.6)
+                continue
+            }
+            if !ring.isEnabled {
+                let spot = Self.drops.randomElement() ?? .zero
+                ring.position = SIMD3<Float>(spot.x + Float.random(in: -0.03...0.03), 0.0045, spot.y + Float.random(in: -0.03...0.03))
+                ring.isEnabled = true
+            }
+            ring.scale = SIMD3<Float>(repeating: 0.012 + 0.088 * k.squareRoot())
+            let step = Int((5 * (1 - k)).rounded(.up))
+            if step != ripples[i].step {
+                ripples[i].step = step
+                ring.model?.materials = [Models.glow(Self.pale, opacity: 0.08 * Float(step))]
+            }
+        }
+    }
+
     /// Somewhere a metre off: degrees to the right of straight ahead, and up.
     static func toward(_ right: Float, up: Float) -> SIMD3<Float> {
         let a = right * .pi / 180, e = up * .pi / 180
@@ -537,6 +628,7 @@ final class City {
             for lane in traffic { lane.ring.orientation = yawRotation(lane.speed * dt) * lane.ring.orientation }
         }
         moveTrain(dt: still ? 0 : dt, still: still)
+        if raining, !still { rain(dt: dt) }
         tyrant.update(dt: dt, still: still)
         for k in lamps.indices {
             // On at once, then it dies away.

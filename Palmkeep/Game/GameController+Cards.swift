@@ -308,7 +308,7 @@ extension GameController {
         }
     }
 
-    private func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool, shown: Bool) {
+    func showGhost(for kind: CardKind, at p: SIMD3<Float>, valid: Bool, shown: Bool) {
         guard let board else { return }
         let modded = progress.level(of: kind) >= CardKind.modLevel
         if ghost?.kind != kind || ghost?.root.parent !== board {
@@ -342,7 +342,7 @@ extension GameController {
         ghost.path?.position = SIMD3<Float>(0, 0.0015, Team.player.forward * reach / 2)
     }
 
-    private func hideGhost() {
+    func hideGhost() {
         ghost?.root.isEnabled = false
     }
 }

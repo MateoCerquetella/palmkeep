@@ -749,12 +749,18 @@ enum Models {
         return root
     }
 
-    /// The tutorial's ghost fingertip: a bright dot with a halo.
-    static func ghostFinger() -> Entity {
+    /// The first lesson's light, which goes where your hand should.
+    static func guide() -> Entity {
+        let root = spark(Palette.gold, across: 0.12)
+        root.name = "guide"
+        return root
+    }
+
+    /// A small light in the air, white in the middle.
+    static func spark(_ color: UIColor, across: Float) -> Entity {
         let root = Entity()
-        root.name = "ghostFinger"
-        add(root, sphere(0.006), glow(.white), at: .zero)
-        add(root, sphere(0.011), glow(Palette.gold, opacity: 0.4), at: .zero)
+        root.addChild(facing(.glow, color, across: across))
+        root.addChild(facing(.glow, .white, across: across * 0.4))
         return root
     }
 }

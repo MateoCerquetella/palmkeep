@@ -166,6 +166,8 @@ struct LauncherView: View {
             try? await Task.sleep(for: .seconds(12))
             await Demo.shot("c-menu", appModel.game)
             outOfTheWay = true
+            // (No rain in the simulator, but its rings on the puddles.)
+            appModel.city.raining = true
             // The simulator's camera can't turn: the city turns round it.
             let ways: [(String, Float, Float)] = [("c-front", 0, 0), ("c-left", 60, 0), ("c-right", -60, 0), ("c-back", 180, 0), ("c-down", 0, 35), ("c-up", 0, -35)]
             for (name, yaw, pitch) in ways {
@@ -235,6 +237,12 @@ struct LauncherView: View {
                 appModel.immersiveState = .open
                 try? await Task.sleep(for: .seconds(2))
                 await Demo.shot("0-modes-setup", appModel.game)
+                appModel.immersiveState = .closed
+                Demo.howToPlay = true
+                appModel.launcherTab = .settings
+                // (The films start as they come up: this is where each has its best moment.)
+                try? await Task.sleep(for: .seconds(6))
+                await Demo.shot("0-how-to-play", appModel.game)
                 print("PALMKEEP_SHOT done")
                 return
             }

@@ -405,10 +405,8 @@ extension Models {
         }
         add(world, box(1, 1, 1), glow(UIColor(red: 0.04, green: 0.03, blue: 0.05, alpha: 1)),
             at: SIMD3<Float>(0, -r * 0.6, -depth / 2), scale: SIMD3<Float>(r * 0.9, r * 0.05, depth))
-        add(world, sphere(1), glow(UIColor(red: 1, green: 0.3, blue: 0.55, alpha: 1)),
-            at: SIMD3<Float>(0, 0, -depth + r * 0.2), scale: SIMD3<Float>(repeating: r * 0.12))
-        add(world, sphere(1), glow(UIColor(red: 0.6, green: 0.1, blue: 0.7, alpha: 1), opacity: 0.3),
-            at: SIMD3<Float>(0, 0, -depth + r * 0.25), scale: SIMD3<Float>(repeating: r * 0.3))
+        hang(.glow, UIColor(red: 0.8, green: 0.2, blue: 1, alpha: 1), on: world, across: r * 2.2, z: -depth + r * 0.2)
+        hang(.glow, UIColor(red: 1, green: 0.55, blue: 0.75, alpha: 1), on: world, across: r * 0.9, z: -depth + r * 0.25)
         hole.addChild(world)
 
         // The opening: a disc that shows the world behind it, clipped at the wall's plane.

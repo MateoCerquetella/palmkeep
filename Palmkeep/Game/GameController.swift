@@ -25,6 +25,8 @@ struct Popup: Identifiable, Equatable {
     var detail: String?
     /// Seconds on screen.
     var life: Float = 1
+    /// A hint's moving picture of the move it asks for.
+    var lesson: Lesson?
     var attachmentID: String { "pop-\(id)" }
 }
 
@@ -221,7 +223,7 @@ final class GameController {
     /// Your hands this frame as they're drawn on (`TrackingService.handsToDraw`).
     @ObservationIgnored var drawnHands: [HandPose?] = [nil, nil]
     /// Without the gloves: a light between thumb and middle finger while a flick is loaded.
-    @ObservationIgnored var flickTips: [ModelEntity?] = [nil, nil]
+    @ObservationIgnored var flickTips: [Entity?] = [nil, nil]
     @ObservationIgnored var boardPose = BoardPose(position: .zero, yaw: 0, scale: 1)
     /// 0 lying on the table, 1 floating, or on its way.
     @ObservationIgnored var floating: Float = 0
@@ -242,6 +244,8 @@ final class GameController {
     /// Off in the headless placement checks, which place the board themselves.
     static var autoPlaces = true
     @ObservationIgnored var tutorialProps: [Entity] = []
+    /// How long the lesson's present step has been going.
+    @ObservationIgnored var tutorialClock: Float = 0
     /// When the tutorial stops waiting for you to use the slingshot.
     @ObservationIgnored var tutorialSlingEnds: Float = 0
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
@@ -525,7 +529,7 @@ final class GameController {
     /// Shows a floating label at a board-local point. Banners replace each other.
     @discardableResult
     func popup(_ text: String, at p: SIMD3<Float>, style: Popup.Style = .callout, tone: Popup.Tone = .white,
-               detail: String? = nil, life: Float? = nil) -> Int {
+               detail: String? = nil, life: Float? = nil, lesson: Lesson? = nil) -> Int {
         guard let board else { return 0 }
         if style == .banner {
             for old in popups where old.style == .banner { removePopup(old.id) }
@@ -557,7 +561,7 @@ final class GameController {
         case .hint: lifetime = life ?? 3600; rise = 0
         }
         popupAnchors[id] = PopupAnchor(entity: anchor, life: lifetime, rise: rise)
-        popups.append(Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime))
+        popups.append(Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime, lesson: lesson))
         return id
     }
 

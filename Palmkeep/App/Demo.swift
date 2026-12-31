@@ -20,6 +20,8 @@ enum Demo {
     static var menuOnly: Bool { enabled && stage == "menu" }
     static var cityOnly: Bool { enabled && stage == "city" }
     static var endingOnly: Bool { enabled && stage == "ending" }
+    /// The settings open on How to play.
+    static var howToPlay = false
     /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false
@@ -376,22 +378,38 @@ enum Demo {
     /// The first mission's lesson, step by step: drag a card, flick a robot, pull the slingshot back.
     private static func lesson(_ game: GameController) async {
         game.progress.tutorialDone = false
+        // The simulator has no hands, and without them there's no flick to teach.
+        game.tracking.injectHandsAuthorized(true)
         placeForCamera(game, level: 1)
         try? await Task.sleep(for: .seconds(2))
         await shot("tut-brief", game)
         begin(game)
-        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.8))
+        await light(at: 0.85, game)
         await shot("tut-card", game)
+        await light(at: 1.35, game)
+        await shot("tut-card-down", game)
         game.debugDeploy(slot: 0, at: SIMD3<Float>(Layout.lanes[1], 0, 0.16))
         await wait(1.8, game)
         await shot("tut-flick", game)
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.tapFlick(robot) }
-        await wait(1.6, game)
+        await wait(1, game)
+        await light(at: 1.02, game)
         await shot("tut-sling", game)
+        await light(at: 1.38, game)
+        await shot("tut-sling-go", game)
         if let robot = game.combatants.first(where: { $0.team == .enemy && $0.role == .unit && $0.isTargetable }) { game.shootBot(at: robot) }
         await wait(1.2, game)
         await shot("tut-core", game)
         print("PALMKEEP_SHOT done")
+    }
+
+    /// Until the lesson's light is this far through its round.
+    private static func light(at t: Float, _ game: GameController) async {
+        for _ in 0..<4000 {
+            let now = game.tutorialClock.truncatingRemainder(dividingBy: Lesson.seconds)
+            if game.tutorialClock > 0, now >= t, now < t + 0.15 { return }
+            try? await Task.sleep(for: .seconds(0.005))
+        }
     }
 
     /// Every blast and burst, with the world stopped at just the right moment.

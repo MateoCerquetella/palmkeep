@@ -1,0 +1,577 @@
+"""The first lesson's moving pictures: our own glove shows what your hands can do. The hint over the board plays them, and so does
+"How to play" (Palmkeep/Arena/LessonLoop.swift).
+
+    blender -b --factory-startup -noaudio --python tools/assets/render_lessons.py -- <folder> <lesson,...> [block|look|final] [frame ...]
+
+A lesson is one sheet of pictures, read like a page: FRAMES of them, ACROSS to a row, played PACE a second. block and look are for
+looking at (<folder>/look, and only the frames you name if you name some); final goes to <folder>/out. The models, their light and
+the way they move are the film's (render_film.py). 50 mm is 1 here, and the camera looks along +Y.
+"""
+import math
+import os
+import random
+import sys
+import time
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+sys.path.insert(0, HERE)  # Blender doesn't look beside the script
+
+import own_gloves  # noqa: E402
+import render_cards as rc  # noqa: E402
+import render_film as rf  # noqa: E402
+import render_key as rk  # noqa: E402
+from model_kit import Shape  # noqa: E402
+from render_cards import CYAN, GUNMETAL, ICE, K, RED, lamp, link, material, nudge, wardrobe  # noqa: E402
+from render_film import dimmer, each, moves, stood, streaks  # noqa: E402
+from rig_kit import Pose, hump, jolt, track, turned  # noqa: E402
+
+SIZE = (480, 320)
+FRAMES, ACROSS, PACE = 36, 6, 15
+QUALITY = {"block": (240, 10, 1), "look": (480, 28, 1), "final": (960, 44, 2)}      # how wide, samples, how much that's shrunk
+AMBER = ((0.70, 0.10, 0.01), (1.0, 0.42, 0.05), (1.0, 0.82, 0.46))                  # a flick's light, from cold to hot
+GOLD = (1.0, 0.56, 0.10)
+
+
+# MARK: The hand
+
+FINGERS = ("index", "middle", "ring", "little")
+REST = dict(index=(14, 22, 12), middle=(18, 26, 14), ring=(22, 30, 16), little=(26, 32, 18), thumb=(-50, 94, -36), spread=(-7, -1, 5, 12))
+# The middle finger held back by the thumb, the others out of the way; and let go.
+LOADED = dict(index=(-8, 14, 8), middle=(58, 52, 26), ring=(8, 20, 12), little=(-2, 16, 10), thumb=(-6, 109, -77), spread=(-10, -1, 7, 17))
+FLICKED = dict(index=(-10, 10, 6), middle=(0, 5, 3), ring=(4, 14, 8), little=(-4, 12, 8), thumb=(-34, 90, -56), spread=(-11, -1, 8, 19))
+# Thumb and index finger round something flat, round a shockbot, and just before.
+REACH = dict(index=(20, 24, 12), middle=(30, 34, 18), ring=(38, 42, 22), little=(42, 44, 24), thumb=(-42, 98, -66), spread=(-8, -1, 5, 11))
+PLATE = dict(index=(40, 38, 18), middle=(48, 46, 24), ring=(56, 54, 28), little=(60, 56, 30), thumb=(-24, 113, -72), spread=(-7, -1, 5, 11))
+PEBBLE = dict(index=(36, 36, 20), middle=(46, 48, 26), ring=(54, 56, 30), little=(58, 58, 30), thumb=(-24, 100, -79), spread=(-7, -1, 5, 11))
+# What's between the fingertips then, in the hand's own space (mm).
+HOLD, CARD, SHOT = (-4, 101, -80), (-24, 121, -70), (-24, 118.5, -69)
+
+
+def posed(f, *keys):
+    """A hand on its way from pose to pose, as own_gloves.hand() wants it: (when, pose[, ease])."""
+    order = (*FINGERS, "thumb", "spread")
+    row = track(f, *((when, tuple(v for part in order for v in pose[part]), *ease) for when, pose, *ease in keys))
+    return dict(curl={n: row[3 * i:3 * i + 3] for i, n in enumerate(FINGERS)}, thumb_to=row[12:15], spread=row[15:19])
+
+
+def held(at, point, way, back):
+    """Where a hand is when `point` of it is at `at`, its fingers point that way and its back faces that way."""
+    y = Vector(way).normalized()
+    z = Vector(back)
+    z = (z - y * z.dot(y)).normalized()
+    turn = Matrix((y.cross(z), y, z)).transposed().to_4x4()
+    return Matrix.Translation(at) @ turn @ Matrix.Scale(K, 4) @ Matrix.Translation(-Vector(point))
+
+
+class Glove:
+    """Your right hand: place(f) is held()'s, pose(f) posed()'s. The two fingers it takes, thumb and `finger`, turn from your light to
+    gold as the game's own glove does: gold(f), 0 to 1."""
+
+    def __init__(self, place, pose, finger, gold, cuts=4, forearm=(4, -240, -6)):
+        self.place, self.pose, self.forearm = place, pose, forearm
+        pivots = {node[0]: Vector(node[1]) for node in own_gloves.glove()[0].nodes if node}
+        parts = rf.cast("Glove", cuts)[0]
+        rest, busy = wardrobe(side=CYAN, glow=0.9), wardrobe(side=CYAN, glow=0.9)
+        whose = [None] * 3 + [n for n in (*FINGERS, "thumb") for _ in range(3)]      # wear()'s order
+        self.objects = []
+        for (name, _), mine in zip(self.worn(0), whose):
+            me = parts[name].copy()
+            me.transform(Matrix.Translation(-pivots[name]))
+            for m in busy if mine in (finger, "thumb") else rest:
+                me.materials.append(m)
+            self.objects.append(link(f"Glove.{name}", me))
+        moves(self.objects, lambda f: [self.place(f) @ m for _, m in self.worn(f)])
+        paint = rf.repaint(busy)
+
+        @each
+        def lit(f):
+            k = gold(f)
+            paint(rf.between(CYAN, (1.0, 0.50, 0.06), k), 1.0 + 0.8 * k)
+
+    def worn(self, f):
+        return own_gloves.wear(own_gloves.hand(**self.pose(f)), self.forearm)
+
+    def spot(self, f, point):
+        return self.place(f) @ Vector(point)
+
+
+# MARK: The set
+
+def night(lens, level, glows=(), light=0.16):
+    """The dark round the board: indigo, with something bright far off. level: where the horizon is, from the top of the picture."""
+    rk.look_from(lens=lens, level=level)
+    rk.set_sky(stops=((0.0, (0.004, 0.005, 0.020)), (0.42, (0.014, 0.012, 0.056)), (0.60, (0.026, 0.018, 0.088)), (1.2, (0.008, 0.010, 0.046))),
+               glows=glows, density=0.012, start=10.0, fill=(0.22, 0.25, 0.52), light=light, seed=47.0, cloudy=(0.80, 1.22))
+
+
+def board(far, wide=(-12, 12), near=-6, glow=1.0, tint=(0.060, 0.064, 0.084)):
+    """The board's plates, and its far edge: a striped rim with a lit line in it. Beyond that there's nothing to stand on."""
+    rc.deck(seed=9, wet=0.0, tint=tint, x=wide, y=(near, far))
+    s = Shape(5)
+    long = (wide[1] - wide[0]) / K
+    s.box(long, 16, 13, "dark", bevel=1.2)
+    with s.at(0, -8.4, 7.2):
+        s.box(long, 1.2, 2.0, "light", bevel=0.2)
+    for i in range(int(long // 24)):
+        with s.at((i - long // 48) * 24, 0, 12.6):
+            s.extrude([(-9, -7), (1, -7), (9, 7), (-1, 7)], 0.9, "hazard", bevel=0.2)
+    rk.put(rk.mesh_of(s, wardrobe(side=CYAN, glow=0.5 * glow), name="Rim"), ((wide[0] + wide[1]) / 2, far + 0.16, -0.06))
+
+
+def burst(f, at, when, rng, n, r):
+    """Lightning out of a point, new for every picture."""
+    k = 1 - (f - when) / 3.2
+    if not 0 < k <= 1:
+        return []
+    return [(rc.zigzag(at, Vector(at) + rc.cone(rng, (0, -0.2, 0.6), 100) * r * rng.uniform(0.5, 1.1), 0.24, rng, 5), 0.014 * k * rng.uniform(0.5, 1.1), k) for _ in range(n)]
+
+
+def ringed(at, r, look, wide=0.05, n=72):
+    """A flat ring on the ground."""
+    me = bpy.data.meshes.new("Ring")
+    me.from_pydata([(q * math.cos(a), q * math.sin(a), 0) for a in (2 * math.pi * i / n for i in range(n)) for q in (r - wide, r)], [],
+                   [(2 * i, 2 * i + 1, (2 * i + 3) % (2 * n), (2 * i + 2) % (2 * n)) for i in range(n)])
+    me.materials.append(look)
+    o = link("Ring", me, Matrix.Translation(at))
+    o.visible_shadow = False
+    return o
+
+
+def light(name, rgb, strength):
+    """Plain light whose brightness is its object's own (rf.shine), and which isn't there at all at 0."""
+    def build(s):
+        k = s.add("SeparateXYZ", {0: s.add("ObjectInfo", out="Color")}, out=0)
+        return s.add("MixShader", {0: s.math("MINIMUM", k, 1.0), 1: s.add("BsdfTransparent"), 2: s.add("Emission", {"Color": (*rgb, 1), "Strength": s.math("MULTIPLY", k, strength)})})
+    return material(name, build)
+
+
+# MARK: Flick
+
+def flick():
+    """Middle finger on the thumb. It builds. Snap: and there's one fewer of them on the board."""
+    night(60, 0.23, glows=((0.20, 0.56, 0.34, 0.26, (0.34, 0.05, 0.13), 0.2), (0.86, 0.72, 0.40, 0.34, (0.05, 0.12, 0.36), 0.2)))
+    board(3.0)
+    snap, off = 17.0, 17.7                                      # the finger goes, and the robot with it
+    home, size, meet = Vector((-1.45, 0.10, 0)), 1.50, Vector((0.02, 0.0, 0.84))
+
+    def place(f):
+        far = track(f, (0, 1.0), (7, 0.0, "out")) + track(f, (25, 0.0), (36, 0.8))
+        draw = track(f, (8, 0.0), (snap - 0.5, 0.20), (snap + 0.6, -0.24, "out"), (snap + 4, 0.62, "out"))
+        tense = 0.007 * track(f, (8, 0), (snap - 0.5, 1), (snap, 0, "linear"))
+        at = meet + Vector((1.5 * far + draw + tense * math.sin(7.9 * f), -0.2 * far, 0.8 * far + 0.25 * draw + tense * math.sin(9.7 * f)))
+        return held(at, HOLD, (-1, 0.24, -0.34 + 0.10 * far), (-0.1, -0.16, 1))
+    hand = Glove(place, lambda f: posed(f, (2, REST), (7, LOADED, "out"), (snap - 0.1, LOADED), (snap + 0.75, FLICKED, "out"), (24, FLICKED), (33, REST)),
+                 "middle", lambda f: track(f, (6, 0), (8, 1), (snap, 1), (snap + 6, 0)))
+
+    # The robot. It has seen this before.
+    robot = rf.Bot(4, wardrobe(side=RED, armour=GUNMETAL, glow=1.0))
+    start = stood(home, yaw=48, size=size)
+    middle = Vector((0, 0.6, 22.0))
+
+    def flown(f):
+        t = max(0.0, f - off)
+        return Vector((-0.46 * t, 0.22 * t, 0.30 * t - 0.038 * t * t))
+
+    def act(p, f):
+        dread = track(f, (5, 0.0), (9, 1.0, "back"))
+        if f < off:
+            robot.play(p, "idle", 0.2 + f / 60)
+            rf.stare(p, start, place(f) @ Vector(HOLD) + Vector((0, 0, 0.35)), 0.55 + 0.45 * dread, 0.95 + 0.30 * dread, (44 + 18 * dread, -44 - 20 * dread))
+            nudge(p, "Chest", pitch=9 * dread)
+            nudge(p, "Hips", roll=1.8 * dread * math.sin(3.1 * f))
+            nudge(p, "ArmR", pitch=14 * dread)
+            hit = track(f, (snap + 0.35, 0), (off, 1))
+            nudge(p, "Chest", pitch=-34 * hit)
+            return start @ Matrix.Translation(Vector((0, 3.0, 1.0)) * hit)
+        x = f - off
+        robot.play(p, "fly", x / 9.0)
+        nudge(p, "ArmL", pitch=34 * rf.wave(x, 0.17, 0.1), roll=-22 * rf.wave(x, 0.21))
+        nudge(p, "ArmR", pitch=30 * rf.wave(x, 0.19, 0.4), roll=24 * rf.wave(x, 0.16, 0.2))
+        nudge(p, "ThighL", pitch=26 * rf.wave(x, 0.18, 0.3), roll=-14)
+        nudge(p, "ThighR", pitch=-26 * rf.wave(x, 0.18, 0.2), roll=14)
+        rf.peep(p, 1.28, lids=(60, -64), pupil=0.6)
+        spin = Matrix.Rotation(math.radians(-34) * x, 4, Vector((0.6, 0.8, 0.15)).normalized())
+        return Matrix.Translation(flown(f)) @ start @ Matrix.Translation(middle) @ spin @ Matrix.Translation(-middle)
+    robot.act = act
+    chest = start @ middle
+
+    # What the finger holds back, the blow, and the streak of light the game draws behind whoever it hits.
+    def held_back(f):
+        k = track(f, (7, 0.0), (snap - 0.5, 1.0), (snap + 0.1, 0.0, "linear"))
+        return rf.arcs(random.Random(int(f)), hand.spot(f, HOLD), 0.17 + 0.05 * k, round(9 * k), width=0.0075) if k > 0.05 else []
+    streaks("Charge", rc.hot(AMBER, 34.0, "Charge"), held_back)
+
+    def tail(f):
+        if f <= off:
+            return []
+        n, last = 14, min(f, off + 12)
+        first = max(off, f - 7.5)
+        if last <= first:
+            return []
+        way = [chest + flown(first + (last - first) * i / n) for i in range(n + 1)]
+        return [((way[i], way[i + 1]), 0.075 * ((i + 1) / n) ** 0.6, 0.10 + 0.72 * ((i + 1) / n) ** 1.7) for i in range(n)]
+    streaks("Tail", rc.hot(AMBER, 13.0, "Tail"), tail)
+    rng, spray = random.Random(4), rf.Sprays(fall=0.012, drag=0.10, width=0.011, shortest=0.03)
+    for _ in range(64):
+        spray.add(snap + 0.4, chest + Vector((0.24, 0, 0)), rc.cone(rng, (-0.7, 0.35, 0.55), 70) * rng.uniform(0.06, 0.42), rng.uniform(3, 8), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.4))
+    streaks("Sparks", rc.hot(AMBER, 30.0, "Sparks"), lambda f: spray.items(f))
+    glow = rc.glint(meet, 1, GOLD, 0.08)
+    moves([glow], lambda f: [Matrix.Translation(hand.spot(f, HOLD) + Vector((-0.12, -0.30, 0.05)) if f < snap + 0.4 else chest + Vector((0.3, -0.3, 0.2)))])
+    dimmer(glow, lambda f: track(f, (7, 0), (snap - 0.5, 26)) if f < snap + 0.3 else 120 * max(0.0, 1 - (f - snap - 0.3) / 2.5))
+
+    lamp((-3.6, -5.2, 6.0), (0, 0, 1.2), 2.6, 640, (1.0, 0.95, 0.90))
+    lamp((2.6, -6.0, 3.0), (0.6, 0, 1.8), 2.4, 210, (0.86, 0.90, 1.0), floor=False)
+    lamp((4.6, 3.4, 4.4), (0.6, 0, 1.8), 0.8, 620, (0.20, 0.62, 1.0), tall=3.0, floor=False)
+    lamp((-4.8, 2.6, 2.6), (-1.0, 0, 0.8), 0.7, 420, (1.0, 0.16, 0.14), tall=2.2, floor=False)
+    lamp((-4.5, 0.8, 4.0), (-2.6, 0.8, 0), 2.4, 90, (1.0, 0.18, 0.16))
+    lamp((1.5, -4.0, -0.4), (0.4, 0, 1.6), 2.0, 60, (0.50, 0.30, 1.0), floor=False)
+
+    def path(f):
+        kick = jolt(f, snap + 0.5, 0.42, 0.30)
+        near = track(f, (4, 0.0), (snap, 1.0), (snap + 5, 0.35), (35, 0.0))
+        # (It looks after what flew, and comes back.)
+        after = track(f, (snap + 0.6, 0.0), (snap + 5, 0.42, "out"), (26, 0.42), (35, 0.0))
+        return Vector((0.10, -7.6 + 0.55 * near, 2.70)), Vector((-0.88 - after + 0.05 * kick, 0.2, 1.32 + 0.06 * kick)), 0.7 * kick
+    rf.Camera(path, 60, lambda f: hand.spot(min(f, snap), HOLD), 4.0)
+
+
+# MARK: Play a card
+
+def picture(name):
+    """A card's own art, as bright as the game shows it."""
+    image = bpy.data.images.load(os.path.join(HERE, "../../Palmkeep/Resources/Pictures", f"card-{name}.jpg"), check_existing=True)
+
+    def build(s):
+        art = s.add("TexImage", out="Color", image=image, extension="EXTEND")
+        return s.add("BsdfPrincipled", {"Base Color": s.mix(1.0, art, (0.25, 0.25, 0.25), "MULTIPLY"), "Roughness": 0.22, "Emission Color": art, "Emission Strength": 1.05})
+    return material(f"Art {name}", build)
+
+
+def card(name, look):
+    """One of yours: a dark plate with a lit edge, its picture and its price tag. 60 x 84 mm, standing up, its face to you."""
+    s = Shape(7)
+    wide, tall, cut = 31.5, 43.5, 9.0
+    outline = [(-wide, -tall), (wide - cut, -tall), (wide, -tall + cut), (wide, tall), (-wide + cut, tall), (-wide, tall - cut)]
+    s.extrude(outline, 3.0, "dark", bevel=0.6)
+    with s.at(0, 0, 1.0):
+        s.extrude([(x * 1.022, y * 1.016) for x, y in outline], 1.0, "light", bevel=0.1)
+    with s.at(-wide + 8.5, tall - 9.5, 3.2):
+        s.extrude([(-7.0, -8.0), (4.5, -8.0), (7.5, -5.0), (7.5, 8.0), (-3.5, 8.0), (-7.0, 4.5)], 1.2, "accent", bevel=0.3)
+    plate = rk.mesh_of(s, look, name=f"Card {name}")
+    face = bpy.data.meshes.new(f"Face {name}")
+    inner = [(x * 0.955, y * 0.965) for x, y in outline]
+    face.from_pydata([(x, y, 3.7) for x, y in inner], [], [tuple(range(6))])
+    uv = face.uv_layers.new(name="UVMap")
+    for i, (x, y) in enumerate(inner):
+        uv.data[i].uv = (0.5 + x / (2 * wide), 0.5 + y / (2 * tall))
+    face.materials.append(picture(name))
+    return [link(plate.name, plate), link(face.name, face)]
+
+
+def ghost():
+    """What a card is about to put down: only its edges, in your light."""
+    def build(s):
+        rim = s.math("POWER", s.add("LayerWeight", {"Blend": 0.35}, out="Facing"), 1.5)
+        k = s.add("SeparateXYZ", {0: s.add("ObjectInfo", out="Color")}, out=0)
+        return s.add("MixShader", {0: s.math("MULTIPLY", s.math("ADD", 0.10, s.math("MULTIPLY", rim, 0.75)), k, clamp=True), 1: s.add("BsdfTransparent"),
+                                   2: s.add("Emission", {"Color": (0.12, 0.62, 1.0, 1), "Strength": 2.2})})
+    return material("Ghost", build)
+
+
+def drag():
+    """Pinch a card, carry it over the board, let go. Where it was going, your robots land."""
+    night(58, -0.71, glows=((0.50, 1.06, 0.70, 0.22, (0.05, 0.10, 0.34), 0.2),))
+    board(5.2, near=-1.15, tint=(0.044, 0.062, 0.092))
+    grab, lift, there, gives, lands = 7.0, 8.5, 20.0, 22.0, 25.0
+    spot = Vector((-1.05, 2.05, 0.02))
+    mine = wardrobe(side=CYAN, glow=1.0)
+
+    # The tray's cards, leaning back; and the one you take.
+    lean = Matrix.Rotation(math.radians(52), 4, "X")
+    slots = [Vector((x, -1.95, 0.42)) for x in (-2.35, -0.80, 0.75)]
+    for at, name in ((slots[0], "scrappers"), (slots[2], "drones")):
+        for o in card(name, wardrobe(side=CYAN, glow=0.35)):
+            o.matrix_world = Matrix.Translation(at) @ lean @ Matrix.Scale(K, 4)
+    taken = card("troopers", wardrobe(side=CYAN, glow=0.9))
+
+    def carried(f):
+        """The card's own place, and how much of it there still is."""
+        k = track(f, (lift - 1, 0.0), (there, 1.0))
+        at = slots[1].lerp(spot + Vector((0.10, -0.35, 1.75)), k) + Vector((0, 0, 0.85 * math.sin(math.pi * k)))
+        pop = track(f, (grab, 0.0), (lift, 0.16, "out"), (there, 0.0))
+        gone = track(f, (gives, 1.0), (gives + 1.6, 0.0, "in"))
+        fall = track(f, (gives, 0.0), (gives + 1.8, -1.2, "in"))
+        tip = Matrix.Rotation(math.radians(52 + 12 * k), 4, "X") @ Matrix.Rotation(math.radians(5 * math.sin(math.pi * k)), 4, "Z")
+        return Matrix.Translation(at + Vector((0, 0, pop + fall))) @ tip, gone
+    moves(taken, lambda f: [carried(f)[0] @ Matrix.Diagonal((K * max(1e-3, carried(f)[1]),) * 3 + (1,)) for _ in taken])
+
+    # Your hand has it by its right edge, thumb on the face.
+    edge = Vector((29.5 * K, 6 * K, 1.5 * K))
+
+    def place(f):
+        body, _ = carried(min(f, gives))
+        turn = body.to_3x3()
+        away = track(f, (0, 1.0), (grab - 0.5, 0.0, "out")) + track(f, (gives + 0.6, 0.0), (33, 1.0))
+        at = body @ edge + Vector((1.7, -0.5, 1.0)) * away
+        return held(at, CARD, turn @ Vector((-0.50, 0.10, -1.0)), turn @ Vector((0.86, 0.40, -0.35)))
+    Glove(place, lambda f: posed(f, (3, REACH), (grab, PLATE), (gives, PLATE), (gives + 1.2, REACH, "out"), (33, REST)), "index",
+          lambda f: track(f, (grab - 1, 0), (grab + 0.5, 1), (gives, 1), (gives + 3, 0)))
+
+    # Where it will come down, and what.
+    ring = ringed(spot + Vector((0, 0, 0.01)), 1.22, light("Landing", (0.10, 0.60, 1.0), 2.6), wide=0.08)
+    inner = ringed(spot + Vector((0, 0, 0.01)), 1.02, light("Landing inner", (0.10, 0.60, 1.0), 1.3), wide=0.025)
+    hologram = [ghost()] * 7
+    two, size = [(Vector((-0.52, 0.12, 0)), 12), (Vector((0.52, -0.12, 0)), -10)], 1.45
+    ghosts = []
+    for off, yaw in two:
+        ghosts += rf.still("Trooper", spot + off, yaw=yaw, size=size, cuts=2, clip="idle", t=0.1, look=hologram).objects.values()
+    for o in ghosts:
+        o.visible_shadow = False
+
+    @each
+    def show(f):
+        k = track(f, (10, 0.0), (13, 1.0), (gives + 0.5, 1.0), (lands, 0.0)) * (0.88 + 0.12 * math.sin(1.4 * f))
+        rf.shine([ring, inner], k)
+        rf.shine(ghosts, 0.9 * k)
+        for o in (ring, inner, *ghosts):
+            o.hide_render = k < 0.01
+        for o in taken:
+            o.hide_render = f > gives + 1.6
+    for i, (off, yaw) in enumerate(two):
+        late = lands + 1.0 * i
+
+        def act(p, f, off=off, yaw=yaw, late=late, i=i):
+            me.play(p, "idle", 0.1 + max(0.0, f - late) / 40)
+            squash = jolt(f, late, 0.55, 0.22) if f >= late else 0.0
+            nudge(p, "Hips", move=(0, 0, -5.0 * squash))
+            drop = track(f, (late - 3.2, 3.4), (late, 0.0, "in"))
+            return stood(spot + off + Vector((0, 0, drop)), yaw=yaw, size=size)
+        me = rf.Puppet("Trooper", act, cuts=3, look=mine)
+        rf.cue(lambda f, late=late: f > late - 3.2, *me.objects.values())
+    rng, spray = random.Random(6), rf.Sprays(fall=0.010, drag=0.14, width=0.010, shortest=0.03)
+    for i, (off, _) in enumerate(two):
+        for _ in range(26):
+            a = rng.uniform(0, 2 * math.pi)
+            spray.add(lands + i - 0.2, spot + off + Vector((0, 0, 0.05)), Vector((math.cos(a), math.sin(a), rng.uniform(0.2, 0.9))) * rng.uniform(0.05, 0.22), rng.uniform(3, 7), rng.uniform(0.5, 1.0))
+    streaks("Landing sparks", rc.hot(ICE, 24.0, "Ice"), lambda f: spray.items(f))
+    glow = rc.glint(spot + Vector((0, -0.4, 0.7)), 1, (0.30, 0.75, 1.0), 0.2)
+    dimmer(glow, lambda f: 7 * track(f, (10, 0), (13, 1), (gives, 1), (lands - 0.5, 0.4)) + (110 * max(0.0, 1 - (f - lands) / 3.5) if f >= lands else 0.0))
+
+    lamp((-4.5, -6.0, 8.0), (0, 0.6, 0.6), 3.4, 1150, (1.0, 0.95, 0.90))
+    lamp((3.0, -7.5, 5.0), (0.8, -0.5, 1.0), 2.4, 260, (0.86, 0.90, 1.0), floor=False)
+    lamp((6.0, 5.5, 5.5), (0.4, 0.6, 1.0), 1.0, 900, (0.24, 0.62, 1.0), tall=3.6, floor=False)
+    lamp((-6.0, 5.0, 3.0), (-0.6, 1.0, 0.8), 1.0, 520, (0.55, 0.30, 1.0), tall=3.0, floor=False)
+    rf.Camera(lambda f: (Vector((0.30, -7.9, 6.9)), Vector((-0.10 - 0.1 * track(f, (6, 0), (26, 1)), 0.24, 0.62)), 0.0), 67, lambda f: Vector((0, 0.2, 0.8)), 8.0)
+
+
+# MARK: Slingshot
+
+def sling():
+    """Thumb and index finger on the shockbot, pull it back, let go."""
+    night(56, 0.03, glows=((0.20, 0.72, 0.34, 0.24, (0.34, 0.05, 0.13), 0.2), (0.86, 0.84, 0.44, 0.34, (0.05, 0.12, 0.36), 0.2)))
+    board(9.0, wide=(-16, 14))
+    grab, drawn, go = 6.5, 15.0, 20.0
+    rest = Vector((-0.55, 0.0, 2.36))
+    yaw = 52.0
+    back = Vector((math.sin(math.radians(yaw)), -math.cos(math.radians(yaw)), 0))     # toward you
+    pull = (back + Vector((0, 0, -0.13))) * 1.75
+    mark = rest - back * 5.0
+    mark.z = 0.0
+    size = 1.70
+    hits = go + 4.0
+    chest = mark + Vector((0, 0, 0.62 * size))
+    base = Matrix.Translation(rest) @ turned(0, 0, yaw) @ Matrix.Scale(K, 4)
+    mine, band = wardrobe(side=CYAN, glow=0.9), wardrobe(side=CYAN, glow=1.0)
+    for name in ("Core", "Sling"):
+        for o in rf.still(name, cuts=3, look=mine).objects.values():
+            o.matrix_world = base @ Matrix.Translation((0, 16, -118))
+
+    def drawn_to(f):
+        """How far back the pouch is, 0-1, and past its rest once it's let go."""
+        if f <= go:
+            return track(f, (grab + 1, 0.0), (drawn, 1.0), (go, 1.04))
+        x = f - go
+        return 1.04 * (1 - x / 0.7) if x < 0.7 else -0.26 * math.exp(-0.55 * (x - 0.7)) * math.sin(2.1 * (x - 0.7))
+
+    def pouch_at(f):
+        k = drawn_to(f)
+        tense = 0.006 * track(f, (drawn, 0), (go, 1), (go + 0.1, 0))
+        return rest + pull * k + Vector((tense * math.sin(8.3 * f), 0, tense * math.sin(9.9 * f)))
+
+    def shot_at(f):
+        """The shockbot: in the pouch, then on its way."""
+        if f <= go + 0.7:
+            return pouch_at(f)
+        k = min(1.0, (f - go - 0.7) / (hits - go - 0.7))
+        return rest.lerp(chest, k) + Vector((0, 0, 0.75 * math.sin(math.pi * k)))
+
+    def turn(f):
+        """It looks at you, then where it's going."""
+        ahead = yaw + 180 - 360
+        look = track(f, (0, 8.0), (grab, 8.0), (drawn, ahead, "smooth"))
+        return Matrix.Translation(shot_at(f)) @ turned(0, 0, look) @ turned(-34 * max(0.0, f - go - 0.7), 0, 0) @ Matrix.Scale(K, 4)
+    keen = lambda f: rf.ajar(track(f, (0, 0.75), (grab, 0.75), (drawn, 1.0), (go, 0.7)))  # noqa: E731
+    rf.shockbot(turn, keen, wardrobe(side=CYAN, glow=1.0))
+    rf.cue(lambda f: f < hits, *[o for o in bpy.data.objects if o.name.startswith("Shockbot")])
+
+    rf.cast("SlingPouch", 4)
+    pouch = rc.Actor("SlingPouch", cuts=4, look=mine).objects
+    moves(pouch.values(), lambda f: [Matrix.Translation(pouch_at(f)) @ turned(-7 * drawn_to(f), 0, yaw) @ Matrix.Scale(K, 4) for _ in pouch])
+    rubber = material("Rubber", lambda s: s.add("BsdfPrincipled", {"Base Color": (0.018, 0.018, 0.022, 1), "Roughness": 0.42}))
+    for m in (-1, 1):
+        def tip(f, m=m):
+            return base @ Vector((27 * m, 6, 10))
+
+        def eye(f, m=m):
+            return Matrix.Translation(pouch_at(f)) @ turned(0, 0, yaw) @ Matrix.Scale(K, 4) @ Vector((11.5 * m, -1, 0))
+        rf.strung("Band", tip, eye, 0.075, 0.026, rubber)
+        rf.strung("Band light", tip, eye, 0.020, 0.032, band[2])
+
+    # Your hand: index finger over the front of it, thumb behind.
+    def place(f):
+        away = track(f, (0, 1.0), (grab - 0.5, 0.0, "out")) + track(f, (go + 2, 0.0), (34, 0.8))
+        at = (pouch_at(f) if f <= go else rest + pull * 1.04 + back * 0.10 * track(f, (go, 0), (go + 1.5, 1, "out"))) + (back * 0.9 + Vector((0.8, 0, 0.7))) * away
+        return held(at, SHOT, -back + Vector((0, 0, -0.30)), (0.10, -0.22, 1.0))
+    Glove(place, lambda f: posed(f, (2, REACH), (grab, PEBBLE), (go, PEBBLE), (go + 0.8, REACH, "out"), (33, REST)), "index",
+          lambda f: track(f, (grab - 1, 0), (grab + 0.5, 1), (go, 1), (go + 5, 0)))
+
+    # The one it's meant for.
+    robot = rf.Bot(3, wardrobe(side=RED, armour=GUNMETAL, glow=1.0))
+    start = stood(mark, yaw=yaw - 8, size=size)
+    middle = Vector((0, 0.6, 22.0))
+
+    def act(p, f):
+        dread = track(f, (drawn - 3, 0.0), (drawn + 1, 1.0, "back"))
+        if f < hits:
+            robot.play(p, "idle", 0.1 + f / 60)
+            rf.stare(p, start, shot_at(f), 0.5 + 0.5 * dread, 0.95 + 0.30 * dread, (44 + 18 * dread, -44 - 20 * dread))
+            nudge(p, "Hips", roll=1.8 * dread * math.sin(3.1 * f))
+            return start
+        x = f - hits
+        robot.play(p, "fly", x / 9.0)
+        rf.peep(p, 1.3, lids=(62, -66), pupil=0.5)
+        t = min(x, 11)
+        spin = Matrix.Rotation(math.radians(-24) * t, 4, Vector((0.75, 0.6, 0)).normalized())
+        return Matrix.Translation(-back * 0.30 * t + Vector((0, 0, 0.36 * t - 0.040 * t * t))) @ start @ Matrix.Translation(middle) @ spin @ Matrix.Translation(-middle)
+    robot.act = act
+
+    # Its way there in dots, and the brackets round whoever has it coming.
+    aim = light("Aim", (0.32, 0.80, 1.0), 5.0)
+    dots = []
+    for i in range(1, 13):
+        k = i / 13
+        dots.append(rc.ball(rest.lerp(chest, k) + Vector((0, 0, 0.75 * math.sin(math.pi * k))), 0.040 * (1 + 0.5 * k), aim, n=12))
+    locked, corners = light("Locked", GOLD, 6.0), []
+    for x in (-1, 1):
+        for z in (-1, 1):
+            me = bpy.data.meshes.new("Bracket")
+            a, b, w = 0.74, 0.30, 0.065
+            me.from_pydata([(x * a, 0, z * (a + 0.1)), (x * (a - b), 0, z * (a + 0.1)), (x * (a - b), 0, z * (a + 0.1 - w)), (x * (a - w), 0, z * (a + 0.1 - w)), (x * (a - w), 0, z * (a + 0.1 - b)), (x * a, 0, z * (a + 0.1 - b))],
+                           [], [(0, 1, 2, 3), (0, 3, 4, 5)])
+            me.materials.append(locked)
+            corners.append(link("Bracket", me))
+    facing = turned(0, 0, 24)
+    moves(corners, lambda f: [Matrix.Translation(chest + Vector((0, -0.1, 0.1))) @ facing @ Matrix.Scale(track(f, (drawn - 2, 1.6), (drawn, 1.0, "out")), 4) for _ in corners])
+    for o in (*dots, *corners):
+        o.visible_shadow = False
+
+    @each
+    def show(f):
+        for i, o in enumerate(dots):
+            k = track(f, (grab + 2 + 0.45 * i, 0.0), (grab + 3.5 + 0.45 * i, 1.0)) * track(f, (go, 1.0), (go + 1.5, 0.0))
+            rf.shine([o], k * (0.75 + 0.25 * math.sin(1.9 * f - 0.9 * i)))
+            o.hide_render = k < 0.01
+        k = track(f, (drawn - 2, 0.0), (drawn, 1.0)) * track(f, (hits, 1.0), (hits + 1, 0.0))
+        rf.shine(corners, k)
+        for o in corners:
+            o.hide_render = k < 0.01
+
+    # Lightning: round it as it charges, all over the one it hits.
+    def crackle(f):
+        rng = random.Random(int(f))
+        if f < hits:
+            k = track(f, (grab + 2, 0.0), (go, 1.0))
+            return rf.arcs(rng, shot_at(f), rf.BALL * 1.05, round(6 * k), width=0.0060) if k > 0.05 else []
+        return burst(f, chest, hits - 0.01, rng, 16, 1.5)
+    streaks("Arcs", rc.hot(ICE, 24.0, "Arcs"), crackle)
+
+    def tail(f):
+        first, last = max(go + 0.7, f - 3.4), min(f, hits)
+        if f <= go + 0.7 or last <= first:
+            return []
+        way = [shot_at(first + (last - first) * i / 10) for i in range(11)]
+        return [((way[i], way[i + 1]), 0.070 * ((i + 1) / 10) ** 0.6, 0.12 + 0.8 * ((i + 1) / 10) ** 1.6) for i in range(10)]
+    streaks("Tail", rc.hot(ICE, 16.0, "Tail"), tail)
+    rng, spray = random.Random(9), rf.Sprays(fall=0.012, drag=0.10, width=0.012, shortest=0.03)
+    for _ in range(80):
+        spray.add(hits - 0.1, chest, rc.cone(rng, -back + Vector((0, 0, 0.8)), 95) * rng.uniform(0.05, 0.36), rng.uniform(3, 9), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.4))
+    streaks("Sparks", rc.hot(ICE, 30.0, "Sparks"), lambda f: spray.items(f))
+    glow = rc.glint(rest, 1, (0.35, 0.80, 1.0), 0.08)
+    moves([glow], lambda f: [Matrix.Translation(shot_at(f) + Vector((0, -0.36, 0.20)))])
+    dimmer(glow, lambda f: 1.5 + 5 * track(f, (grab, 0), (go, 1)) if f < hits else 260 * max(0.0, 1 - (f - hits) / 3.5))
+
+    lamp((-3.6, -5.2, 7.2), (0, 0, 2.2), 2.6, 680, (1.0, 0.95, 0.90))
+    lamp((3.0, -6.4, 5.0), (0.8, -0.4, 2.4), 2.4, 230, (0.86, 0.90, 1.0), floor=False)
+    lamp((5.0, 3.4, 5.4), (0.6, 0, 2.4), 0.8, 620, (0.20, 0.62, 1.0), tall=3.0, floor=False)
+    lamp(mark + Vector((-3.0, 2.4, 2.4)), chest, 0.8, 380, (1.0, 0.16, 0.14), tall=2.2, floor=False)
+    lamp(mark + Vector((-0.6, -3.4, 3.0)), chest, 1.6, 170, (1.0, 0.92, 0.88), floor=False)
+    lamp(mark + Vector((0, 0.6, 4.0)), mark, 2.4, 110, (1.0, 0.18, 0.16))
+
+    def path(f):
+        kick = jolt(f, hits, 0.42, 0.30)
+        near = track(f, (4, 0.0), (go, 1.0), (go + 6, 0.2))
+        return Vector((0.75, -7.4 + 0.4 * near, 4.35)), Vector((-0.55 + 0.05 * kick, 0.4, 2.02 + 0.05 * kick)), 0.6 * kick
+    rf.Camera(path, 56, lambda f: rest + Vector((0.3, -0.3, 0)), 6.0)
+
+
+# MARK: Taking the pictures
+
+LESSONS = {"drag": drag, "flick": flick, "sling": sling}
+
+
+def filmed(name, frames, quality):
+    """The lesson's pictures as they're shown, dark at both ends so that it can begin again."""
+    start = time.time()
+    rf.SIZE = SIZE
+    rk.fresh(SIZE)
+    rf.MOVERS.clear()
+    rf.LIVE.clear()
+    rf.SHELF.clear()
+    LESSONS[name]()
+    rc.finish_lamps()
+    rf.key_all(0, FRAMES - 1)
+    print(f"BUILT {name}, {len(bpy.data.objects)} things, {time.time() - start:.0f} s")
+    wide, samples, small = QUALITY[quality]
+    out = []
+    for f in frames:
+        start = time.time()
+        for fn in rf.LIVE:
+            fn(f)
+        bpy.context.scene.frame_set(f)
+        img = rf.exposed(wide, wide * SIZE[1] // SIZE[0], samples)
+        img = rc.shrunk(img, small) if small > 1 else img
+        dark = track(f, (0, 0.25), (2, 1.0)) * track(f, (FRAMES - 4, 1.0), (FRAMES - 1, 0.12))
+        img = rk.graded(img * dark, {}, vignette=0.30, vivid=1.18, bloom=0.11)
+        out.append(rf.redder(rc.shown(img), img, 0.5))
+        print(f"FRAME {name} {f}: {time.time() - start:.0f} s")
+    return out
+
+
+def main():
+    folder, names, *rest = sys.argv[sys.argv.index("--") + 1:]
+    quality = next((r for r in rest if r in QUALITY), "look")
+    picked = [int(r) for r in rest if r.isdigit()] or range(FRAMES)
+    for name in names.split(","):
+        shots = filmed(name, picked, quality)
+        rows = [np.hstack(shots[i:i + ACROSS] + [np.zeros_like(shots[0])] * (ACROSS - len(shots[i:i + ACROSS]))) for i in range(0, len(shots), ACROSS)]
+        done = quality == "final" and len(shots) == FRAMES
+        rc.save(os.path.join(folder, "out" if done else "look", f"lesson-{name}.jpg"), np.vstack(rows), quality=84 if done else 90, most=4_000_000)
+    print("LESSONS_DONE")
+
+
+if __name__ == "__main__" and bpy.app.background:
+    main()

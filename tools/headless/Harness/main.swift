@@ -414,20 +414,61 @@ func tutorialChecks() {
     w.fight()
     check(g.tutorialStep == 0 && !g.ai.enabled, "level 1 starts by teaching the drag; the AI waits")
     check(g.hand[0] == .troopers, "the first card is Troopers")
-    check(g.popups.contains { $0.style == .hint }, "a hint shows what to do")
-    w.idle(5)
+    check(g.popups.first { $0.style == .hint }?.lesson == .drag, "a hint shows what to do, with a film of it")
+    check(Lesson.allCases.allSatisfy { UIImage(named: $0.sheet + ".jpg") != nil }, "all three films are there")
+    // A light takes the first card over to your side, as often as it takes.
+    let light = g.tutorialProps[0], card = g.cards[0]!.root.position
+    func follow(_ seconds: Float) -> (near: Float, far: SIMD3<Float>, steps: Float) {
+        var near: Float = 1, far = card, longest: Float = 0, last: SIMD3<Float>?
+        for _ in 0..<Int(seconds * 90) {
+            w.step()
+            guard light.isEnabled else { last = nil; continue }
+            near = min(near, simd_distance(light.position, card))
+            if light.position.z < far.z { far = light.position }
+            if let last { longest = max(longest, simd_distance(last, light.position)) }
+            last = light.position
+        }
+        return (near, far, longest)
+    }
+    let trip = follow(Lesson.seconds)
+    check(trip.near < 0.05 && abs(trip.far.x) < 0.01 && abs(trip.far.z - 0.08) < 0.01 && trip.steps < 0.02,
+          "a light goes from the card to your side (from \(trip.near * 1000) mm off it to \(trip.far), \(trip.steps * 1000) mm a step at most)")
+    var stood = false, lit = false
+    for _ in 0..<Int(Lesson.seconds * 90) {
+        w.step()
+        stood = stood || (g.ghost?.root.isEnabled == true && light.isEnabled)
+        lit = lit || g.board?.findEntity(named: "deployZone")?.isEnabled == true
+    }
+    check(stood && lit, "where your robots would stand, with your side lit up")
+    g.dragCard(1, to: w.world(SIMD3(0.05, 0.05, 0.2)))
+    w.step()
+    check(!light.isEnabled && g.ghost?.kind == g.hand[1], "it's out of the way while you carry a card yourself")
+    g.cancelDrag()
+    w.step()
+    check(!light.isEnabled || simd_distance(light.position, card) < 0.05, "and starts over when that one goes back")
+    w.idle(1)
     check(g.energy >= 6, "energy can't run dry before the first card")
     w.drag(0, to: SIMD3(0, 0, 0.16))
     w.step()
     check(g.tutorialStep == 1, "playing a card moves on to the flick")
+    check(light.parent == nil && g.ghost?.root.isEnabled != true && g.board?.findEntity(named: "deployZone")?.isEnabled == false, "and the light and what it showed are gone")
+    check(g.popups.first { $0.style == .hint }?.lesson == (g.tracking.handTrackingAvailable ? .flick : nil), "whose film needs a hand to copy it")
     check(w.enemies.count == 2, "two robots walk in to be flicked")
     w.idle(1)
     if let robot = w.enemies.first {
         g.tapFlick(robot)
         w.step()
     }
-    check(g.tutorialStep == 2 && g.popups.contains { $0.text == "SLINGSHOT" }, "then on to the slingshot")
-    w.idle(2)
+    check(g.tutorialStep == 2 && g.popups.contains { $0.text == "SLINGSHOT" && $0.lesson == .sling }, "then on to the slingshot")
+    let pull = g.tutorialProps[0]
+    var back: Float = 0, off = Float.infinity
+    for _ in 0..<Int(2 * Lesson.seconds * 90) {
+        w.step()
+        guard pull.isEnabled else { continue }
+        back = max(back, pull.position.z - Layout.slingRest.z)
+        for robot in w.enemies { off = min(off, simd_distance(pull.position, robot.aimPoint)) }
+    }
+    check(back > 0.05 && off < 0.03, "the light pulls it back (\(back * 1000) mm) and goes for one of theirs (within \(off * 1000) mm)")
     check(!w.enemies.isEmpty && !g.ai.enabled, "with robots to shoot at, and the AI still waiting")
     if let robot = w.enemies.first { g.shootBot(at: robot) }
     w.step()
@@ -1980,6 +2021,36 @@ func cityChecks() {
         }
     }
     check(resting > 2400 * 3 / 2 && showy.count == 3, "they shift their weight, and each shows off now and then (at rest \(resting / 72)% of the time)")
+    // Its puddles mirror the city: upside down, as deep under the deck as it's high over it.
+    func models(in e: Entity?) -> [ModelEntity] { e.map { ($0 as? ModelEntity).map { [$0] } ?? [] + $0.children.flatMap { models(in: $0) } } ?? [] }
+    let water = models(in: city.roof.findEntity(named: "RoofWater")), film = models(in: city.roof.findEntity(named: "RoofFilm"))
+    check(!water.isEmpty && water.allSatisfy { $0.components[PortalComponent.self]?.target === city.upside && $0.model?.materials.first is PortalMaterial },
+          "the puddles are holes onto the city upside down (\(water.count))")
+    check(film.count == water.count && film.allSatisfy { !$0.components.has(PortalComponent.self) }
+          && film[0].convert(position: .zero, to: nil).y > water[0].convert(position: .zero, to: nil).y, "with water over them")
+    let turned = city.upside.children.first
+    check(City.sides.allSatisfy { side in (turned?.children.contains { $0.name == side.picture } ?? false) == (side.picture != "city-down") } && models(in: turned).allSatisfy {
+        $0.model?.materials.allSatisfy { ($0 as? UnlitMaterial)?.faceCulling == MaterialParameterTypes.FaceCulling.none } ?? true
+    }, "all of it that's over you, and its faces show from behind")
+    func top(_ e: Entity?) -> SIMD3<Float> { e?.convert(position: SIMD3<Float>(0.3, 0.9, -1), to: nil) ?? .zero }
+    let real = top(city.world.findEntity(named: "city-front")), mirrored = top(turned?.findEntity(named: "city-front"))
+    check(real.y > 100 && simd_distance(mirrored, SIMD3(real.x, -real.y, real.z)) < 0.01, "each tower right under itself (\(real) \(mirrored))")
+    for _ in 0..<60 { city.update(dt: 1.0 / 60) }
+    check(!city.ripples.isEmpty && city.ripples.allSatisfy { !$0.ring.isEnabled }, "no rings on the water while it's dry")
+    city.raining = true
+    var rings = 0, widest: Float = 0, stray: Float = 0
+    for _ in 0..<600 {
+        city.update(dt: 1.0 / 60)
+        for ripple in city.ripples where ripple.ring.isEnabled {
+            rings += 1
+            widest = max(widest, ripple.ring.scale.x)
+            let p = ripple.ring.position
+            stray = max(stray, City.drops.map { simd_distance($0, SIMD2(p.x, p.z)) }.min() ?? 1)
+        }
+    }
+    check(rings > 600 && widest + stray < 0.15, "rain leaves rings there, and only there (\(rings / 600) at a time, up to \(widest * 100) cm)")
+    city.raining = false
+    check(city.ripples.allSatisfy { !$0.ring.isEnabled }, "until it stops")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)
@@ -1997,6 +2068,7 @@ func cityChecks() {
     check(him.blasts.count > 0, "then something goes up on him")
     pass(1.6)
     check(him.dark == 1 && out?.isEnabled == true && him.embers.allSatisfy { $0.glow.scale.x < 0.01 }, "and with his core, his lights (\(him.dark))")
+    check(city.upside.findEntity(named: "tyrantOut")?.isEnabled == true, "in the puddles too")
     pass(12)
     check(him.blasts.count > 0 && him.blasts.count < 20, "he stands there smoking (\(him.blasts.count))")
     check(him.rise() && !him.rise(), "he gets up once")

@@ -146,14 +146,15 @@ final class Depths {
         heart.position = SIMD3<Float>(0, -0.06, 0)
         world.addChild(heart)
         reactor = heart
-        // The well is full of its light. (A glow has all but gone halfway out, and the ball is 4 cm across.)
-        for (color, across) in [(UIColor(red: 1, green: 0.42, blue: 0.1, alpha: 1), Float(0.26)), (UIColor(red: 1, green: 0.56, blue: 0.2, alpha: 1), 0.17),
-                                (UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), 0.1)] {
-            let bloom = Models.facing(.glow, color, across: across)
-            bloom.children.first?.position.z = 0.03
-            bloom.position = heart.position + SIMD3<Float>(0, 0.0135, 0)
-            world.addChild(bloom)
+        // The well is full of its light, in layers that lie in it: one that stood up would end in a straight line, where it came
+        // through the deck. (A glow has all but gone halfway out, and the ball is 4 cm across.)
+        for (color, across, up) in [(UIColor(red: 1, green: 0.42, blue: 0.1, alpha: 1), Float(0.3), Float(0.014)), (UIColor(red: 1, green: 0.56, blue: 0.2, alpha: 1), 0.19, 0.022)] {
+            world.addChild(Models.patch(color, size: SIMD2<Float>(repeating: across), fade: across / 2, strength: 1, at: heart.position + SIMD3<Float>(0, up, 0)))
         }
+        let glare = Models.facing(.glow, UIColor(red: 1, green: 0.86, blue: 0.6, alpha: 1), across: 0.1)
+        glare.children.first?.position.z = 0.03
+        glare.position = heart.position + SIMD3<Float>(0, 0.006, 0)
+        world.addChild(glare)
         light(at: SIMD3<Float>(0, -0.06, 0), color: UIColor(red: 1, green: 0.6, blue: 0.25, alpha: 1), intensity: 120, reach: 0.5)
     }
 

@@ -126,7 +126,8 @@ struct PopupView: View {
             .opacity(gone ? 0 : (shown ? 1 : 0))
             .onAppear {
                 withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true }
-                if popup.style != .hint {
+                // (The first lesson's hints stay until you've done it.)
+                if popup.life < 600 {
                     let fade = max(0.1, Double(popup.life) - 0.2)
                     withAnimation(Look.panelOut.delay(fade)) { gone = true }
                 }
@@ -161,16 +162,22 @@ struct PopupView: View {
             .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
             .fixedSize()
         case .hint:
-            VStack(spacing: 4) {
-                Text(popup.text.sentenceCased).font(Look.font(26, .bold)).foregroundStyle(color)
-                if let detail = popup.detail {
-                    Text(detail.sentenceCased).font(Look.font(17, .medium)).foregroundStyle(.white.opacity(0.9))
-                        .multilineTextAlignment(.center)
+            VStack(spacing: 10) {
+                if let lesson = popup.lesson { LessonLoop(lesson: lesson).clipShape(Cut(corner: 12)) }
+                VStack(spacing: 3) {
+                    Text(popup.text.sentenceCased).font(Look.font(28, .bold)).foregroundStyle(color)
+                    if let detail = popup.detail {
+                        Text(detail.sentenceCased).font(Look.font(19, .medium)).foregroundStyle(.white.opacity(0.9))
+                            .multilineTextAlignment(.center)
+                    }
                 }
+                // Under a film it's no wider than the film.
+                .frame(width: popup.lesson == nil ? nil : 248)
+                .padding(.horizontal, popup.lesson == nil ? 14 : 0)
+                .padding(.bottom, 6)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 13)
-            .roomPanel(corner: 16)
+            .padding(8)
+            .roomPanel(corner: 18)
             .fixedSize()
         }
     }

@@ -217,6 +217,14 @@ public struct Group: View {
 }
 public struct CGSizeStub { public var width: CGFloat = 0; public var height: CGFloat = 0 }
 public struct GeometryProxy { public var size = CGSizeStub() }
+public struct AnimationTimelineSchedule {
+    public static func animation(minimumInterval: Double? = nil, paused: Bool = false) -> AnimationTimelineSchedule { AnimationTimelineSchedule() }
+}
+public struct TimelineViewDefaultContext { public let date = Date() }
+public struct TimelineView: View {
+    public init(_ schedule: AnimationTimelineSchedule, @ViewBuilder content: @escaping (TimelineViewDefaultContext) -> AnyView) {}
+    public typealias Body = Never
+}
 public struct GeometryReader: View {
     public init(@ViewBuilder content: @escaping (GeometryProxy) -> AnyView) {}
     public typealias Body = Never
@@ -317,6 +325,7 @@ extension View {
     public func scaledToFit() -> AnyView { AnyView(self) }
     public func scaledToFill() -> AnyView { AnyView(self) }
     public func clipShape<S: Shape>(_ shape: S) -> AnyView { AnyView(self) }
+    public func clipped() -> AnyView { AnyView(self) }
     public func contentShape<S: Shape>(_ shape: S) -> AnyView { AnyView(self) }
     public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> AnyView { AnyView(self) }
     public func labelsHidden() -> AnyView { AnyView(self) }

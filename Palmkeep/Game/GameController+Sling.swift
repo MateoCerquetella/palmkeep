@@ -164,8 +164,6 @@ extension GameController {
     func isSlinging(_ hand: Int) -> Bool { sling?.grip == .hand(hand) }
 
     static let slingHint = "pinch the shockbot, pull back, let go"
-    /// Up and to the left of the bot: over it, the words would hide the robots you're aiming at.
-    static var slingHintSpot: SIMD3<Float> { Layout.slingRest + SIMD3<Float>(-0.14, 0.05, -0.02) }
 
     func buildSling() {
         clearSling()

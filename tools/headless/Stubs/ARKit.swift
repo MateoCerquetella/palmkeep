@@ -120,17 +120,23 @@ public final class WorldTrackingProvider: DataProvider {
     }
     public var state: DataProviderState { .running }
     public func queryDeviceAnchor(atTimestamp: Double) -> DeviceAnchor? { nil }
-    public func removeAnchor(forID id: UUID) async throws { anchors.removeAll { $0.id == id } }
+    public func removeAnchor(forID id: UUID) async throws { lock.withLock { held.removeAll { $0.id == id } } }
     public func addAnchor(_ anchor: WorldAnchor) async throws {
-        anchors.append(anchor)
+        lock.withLock { held.append(anchor) }
         sender.yield(AnchorUpdate(event: .added, anchor: anchor))
     }
 
     // For the harness: the last one made, the anchors it holds, and the room's origin moving under them.
     nonisolated(unsafe) public static var latest: WorldTrackingProvider?
-    public private(set) var anchors: [WorldAnchor] = []
+    public var anchors: [WorldAnchor] { lock.withLock { held } }
+    /// (They're added and taken away on other threads, as on the headset.)
+    private var held: [WorldAnchor] = []
+    private let lock = NSLock()
     public func move(by move: simd_float4x4, tracked: Bool = true) {
-        anchors = anchors.map { WorldAnchor(id: $0.id, place: move * $0.originFromAnchorTransform, isTracked: tracked) }
-        anchors.forEach { sender.yield(AnchorUpdate(event: .updated, anchor: $0)) }
+        let moved = lock.withLock {
+            held = held.map { WorldAnchor(id: $0.id, place: move * $0.originFromAnchorTransform, isTracked: tracked) }
+            return held
+        }
+        moved.forEach { sender.yield(AnchorUpdate(event: .updated, anchor: $0)) }
     }
 }

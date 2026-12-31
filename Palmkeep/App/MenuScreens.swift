@@ -166,7 +166,7 @@ struct SettingsScreen: View {
     let game: GameController
     private enum Page { case howToPlay, credits }
     #if DEBUG
-    @State private var page: Page? = Demo.endingOnly ? .credits : nil
+    @State private var page: Page? = Demo.endingOnly ? .credits : Demo.howToPlay ? .howToPlay : nil
     #else
     @State private var page: Page?
     #endif
@@ -177,7 +177,7 @@ struct SettingsScreen: View {
             QuietBackdrop()
             Group {
                 switch page {
-                case .howToPlay: TipPage(title: "HOW TO PLAY", tips: Tip.howToPlay) { page = nil }
+                case .howToPlay: HowToPlay { page = nil }
                 case .credits:
                     VStack(alignment: .leading, spacing: 24) {
                         TipPage(title: "CREDITS", note: Tip.version, tips: Tip.credits) { page = nil }
@@ -320,11 +320,15 @@ private struct Tip: Identifiable {
     let symbol: String, title: String, text: String
     var id: String { title }
 
-    /// Everything your hands can do.
+    /// What your hands can do, each with a film of it.
+    static let moves: [(lesson: Lesson, title: String, text: String)] = [
+        (.drag, "Play a card", "Pinch one off the tray and drop it on your half of the board."),
+        (.flick, "Flick", "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy. One into two others is a strike."),
+        (.sling, "Slingshot", "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
+    ]
+
+    /// And what else there is to know.
     static let howToPlay = [
-        Tip(symbol: "hand.draw.fill", title: "Play a card", text: "Pinch one off the tray and drop it on your half of the board."),
-        Tip(symbol: "hand.point.up.left.fill", title: "Flick", text: "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy. One into two others is a strike."),
-        Tip(symbol: "hand.pinch.fill", title: "Slingshot", text: "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
         Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick a moment before you snap, or pull the slingshot all the way: it goes through shields."),
         Tip(symbol: "ant.fill", title: "Crawlers", text: "They jump on your hand and jam it, and your robots can't hit them. Shake them off, or slap them with the other hand."),
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. The big ones only stagger, unless they're at the edge of a hole."),
@@ -337,6 +341,72 @@ private struct Tip: Identifiable {
     static var version: String { "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")" }
 }
 
+/// A page's name, and the way back.
+private struct PageTitle: View {
+    let title: String
+    var note = ""
+    var back: () -> Void
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Text(title).font(Look.logo(32)).foregroundStyle(.white)
+            Text(note).font(Look.font(17)).foregroundStyle(Menu.soft)
+            Spacer()
+            Button("Back", action: back).buttonStyle(MenuButtonStyle())
+        }
+    }
+}
+
+/// The three moves down the left, each being made; the rest in short notes beside them.
+private struct HowToPlay: View {
+    var back: () -> Void
+    private let row: CGFloat = 178, gap: CGFloat = 14
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            PageTitle(title: "HOW TO PLAY", back: back)
+            HStack(spacing: gap) {
+                VStack(spacing: gap) { ForEach(Tip.moves, id: \.lesson) { move($0.lesson, $0.title, $0.text) } }.frame(width: 572)
+                VStack(spacing: gap) {
+                    ForEach(0..<3, id: \.self) { k in
+                        HStack(spacing: gap) { ForEach(Tip.howToPlay.dropFirst(k * 2).prefix(2)) { note($0) } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func move(_ lesson: Lesson, _ title: String, _ text: String) -> some View {
+        HStack(spacing: 18) {
+            LessonLoop(lesson: lesson, width: 243).clipShape(Cut(corner: 12))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(Look.font(24, .bold)).foregroundStyle(.white)
+                Text(text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .frame(height: row)
+        .menuPanel()
+        .accessibilityElement(children: .combine)
+    }
+
+    private func note(_ tip: Tip) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: tip.symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(Look.cyan)
+                Text(tip.title).font(Look.font(20, .bold)).foregroundStyle(.white)
+            }
+            Text(tip.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(height: row)
+        .menuPanel()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A screen of short notes, three across.
 private struct TipPage: View {
     let title: String
@@ -346,12 +416,7 @@ private struct TipPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 20) {
-                Text(title).font(Look.logo(32)).foregroundStyle(.white)
-                Text(note).font(Look.font(17)).foregroundStyle(Menu.soft)
-                Spacer()
-                Button("Back", action: back).buttonStyle(MenuButtonStyle())
-            }
+            PageTitle(title: title, note: note, back: back)
             VStack(spacing: 14) {
                 ForEach(0..<(tips.count + 2) / 3, id: \.self) { row in
                     // As tall as the tallest of the three.

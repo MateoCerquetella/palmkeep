@@ -180,7 +180,7 @@ extension GameController {
         let on = wearsGloves
         drawnHands = on || combatants.contains(where: { $0.state == .latched }) ? tracking.handsToDraw() : [tracking.leftHand, tracking.rightHand]
         for i in 0..<2 {
-            updateFlickTip(hand: i, pose: on ? nil : drawnHands[i])
+            updateFlickTip(hand: i, pose: on ? nil : drawnHands[i], dt: dt)
             guard on, let pose = drawnHands[i], let glove = glove(i), let fit = GloveFit(pose, right: i == 1, forearm: glove.swing(to: pose, dt: dt)) else {
                 if let glove = gloves[i], glove.root.isEnabled {
                     glove.root.isEnabled = false
@@ -252,31 +252,32 @@ extension GameController {
     }
 
     /// Your own hand, and between thumb and middle finger a small light while a flick is loaded:
-    /// gold, then a magenta pulse once it's charged.
-    private func updateFlickTip(hand i: Int, pose: HandPose?) {
+    /// gold, then a magenta pulse and lightning once it's charged.
+    private func updateFlickTip(hand i: Int, pose: HandPose?, dt: Float) {
         guard let pose, hands[i].middle.loaded else {
             if let tip = flickTips[i], tip.isEnabled { tip.isEnabled = false }
             return
         }
-        let tip: ModelEntity
+        let tip: Entity
         if let existing = flickTips[i], existing.parent === root {
             tip = existing
         } else {
-            tip = ModelEntity(mesh: Models.sphere(0.005), materials: [Models.glow(Palette.gold)])
-            tip.name = "flickTip"
+            tip = Entity()
             root.addChild(tip)
             flickTips[i] = tip
         }
         let charged = hands[i].middle.isCharged
-        let look = charged ? "charged" : "loaded"
-        if tip.name != "flickTip-" + look {
-            tip.name = "flickTip-" + look
-            tip.model?.materials = [Models.glow(charged ? Palette.magenta : Palette.gold)]
+        let name = charged ? "flickTip-charged" : "flickTip-loaded"
+        if tip.name != name {
+            tip.name = name
+            for old in Array(tip.children) { old.removeFromParent() }
+            tip.addChild(Models.spark(charged ? Palette.magenta : Palette.gold, across: 0.07))
         }
         tip.isEnabled = true
         tip.position = (pose.thumbTip + pose.middleTip) * 0.5
         let grow = min(hands[i].middle.heldTime / Tuning.flickChargeTime, 1)
         let pulse: Float = charged ? 1 + 0.25 * sin(Float(clock) * 18) : 1
         tip.scale = SIMD3<Float>(repeating: (0.6 + 0.4 * grow) * pulse)
+        if charged, beats(9, hands[i].middle.heldTime, dt) { effects.stunSparks(at: local(tip.position), color: Palette.magenta) }
     }
 }

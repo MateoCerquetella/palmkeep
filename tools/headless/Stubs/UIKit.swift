@@ -59,4 +59,6 @@ public final class UIImage {
         guard let path = ["Textures", "Pictures"].map({ "Palmkeep/Resources/\($0)/\(file)" }).first(where: { FileManager.default.fileExists(atPath: $0) }) else { return nil }
         cgImage = CGImage(path: path)
     }
+    public init?(contentsOfFile path: String) { cgImage = CGImage(path: path) }
+    public func byPreparingForDisplay() async -> UIImage? { self }
 }

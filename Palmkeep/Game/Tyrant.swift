@@ -18,8 +18,8 @@ final class Tyrant {
     var gloating = false
     /// The game's own explosions, as big as he is and as slow as that makes them. A metre in here is as far as he's off.
     let blasts = Effects()
-    /// The piece of the picture without his lights.
-    private var out: Entity?
+    /// The piece of the picture without his lights, and the same in the puddles.
+    private var out: [Entity] = []
     private var age: Float = 0
     /// Since he last went down or got up (s).
     private(set) var since: Float = 100
@@ -76,10 +76,18 @@ final class Tyrant {
         let (x, y) = Self.face
         let corners = [(x.lowerBound, y.lowerBound), (x.upperBound, y.lowerBound), (x.upperBound, y.upperBound), (x.lowerBound, y.upperBound)]
         // A little this side of the picture.
-        out = Models.add(root, City.sheet(corners.map { SIMD3<Float>($0.0, $0.1, -1) }), paint, at: SIMD3<Float>(0, City.eye, 0),
-                         scale: SIMD3<Float>(repeating: City.far * 0.985))
-        out?.name = "tyrantOut"
-        out?.isEnabled = false
+        let dark = Models.add(root, City.sheet(corners.map { SIMD3<Float>($0.0, $0.1, -1) }), paint, at: SIMD3<Float>(0, City.eye, 0),
+                              scale: SIMD3<Float>(repeating: City.far * 0.985))
+        dark.name = "tyrantOut"
+        dark.isEnabled = false
+        out = [dark]
+    }
+
+    /// Another of that piece, which comes and goes with it.
+    func twin() -> Entity? {
+        guard let copy = out.first?.clone(recursive: true) else { return nil }
+        out.append(copy)
+        return copy
     }
 
     /// You've won.
@@ -112,8 +120,10 @@ final class Tyrant {
     private func shade(_ to: Float) {
         guard to != dark else { return }
         dark = to
-        out?.components.set(OpacityComponent(opacity: to))
-        out?.isEnabled = to > 0
+        for piece in out {
+            piece.components.set(OpacityComponent(opacity: to))
+            piece.isEnabled = to > 0
+        }
     }
 
     func update(dt: Float, still: Bool) {
