@@ -192,8 +192,8 @@ extension HandPose {
         return simd_normalize(back - way * simd_dot(back, way))
     }
 
-    /// A slice across the hand where a finger's line meets it. Past the knuckles and up the wrist it's round. Over the palm it's a slab
-    /// with round edges, from the index finger's line to the little finger's: round one bone in there you'd be inside your hand.
+    /// A slice across the hand where a finger's line meets it. Past the knuckles it's round. The palm is a slab with round edges, from the
+    /// index finger's side to the little finger's: round one bone in there you'd be inside your hand.
     private struct Slice {
         /// The bone, and how far out the skin is.
         var at: SIMD3<Float>
@@ -229,21 +229,22 @@ extension HandPose {
 
     private func slice(_ finger: Int, _ reach: Float) -> Slice {
         let bone = bone(finger, reach), way = boneWay(finger, reach), back = back(of: way), side = simd_cross(way, back)
-        let knuckle = max(knuckleReach(finger), 1e-4)
-        // The slab, gone a finger's width past the knuckles.
-        let slab = reach < 0 ? 0 : min(max(1 - (reach - knuckle) / 0.012, 0), 1)
+        let knuckle = max(knuckleReach(finger), 1e-4), k = min(max(reach / knuckle, 0), 1)
+        // Gone a finger's width past the knuckles.
+        let slab = min(max(1 - (reach - knuckle) / 0.012, 0), 1)
         guard slab > 0 else { return Slice(at: bone.at, deep: bone.deep, back: back, side: side) }
-        // Cut along the row of knuckles: the outer fingers' lines fan out, and square to them it would miss the hand's edges.
-        let k = min(reach / knuckle, 1)
-        var row = littleKnuckle - indexKnuckle
-        row -= back * simd_dot(row, back)
-        if simd_dot(row, side) < 0 { row = -row }
-        var slice = Slice(at: bone.at, deep: bone.deep, back: back, side: simd_normalize(simd_normalize(row) * slab + side * (1 - slab)))
-        func across(_ knuckle: SIMD3<Float>) -> Float { simd_dot(lerp(wrist, knuckle, k) - bone.at, slice.side) * slab }
-        let edges = (across(indexKnuckle), across(littleKnuckle))
-        slice.flats = (max(edges.0, edges.1, 0), max(-edges.0, -edges.1, 0))
+        // A palm is nearly as wide all the way down as at the knuckles; a wrist and the arm behind it only a little flat.
+        var across = side, off: Float = 0
+        let wide = simd_distance(littleKnuckle, indexKnuckle) / 2 * min(0.3 + 1.55 * k, 1)
+        if reach > 0 {
+            // Cut along the row of knuckles: the outer fingers' lines fan out, and square to them it would miss the hand's edges.
+            let row = littleKnuckle - indexKnuckle, flat = simd_normalize(row - back * simd_dot(row, back))
+            across = simd_normalize((simd_dot(flat, side) < 0 ? -flat : flat) * slab + side * (1 - slab))
+            off = simd_dot(bone.at - lerp(wrist, (indexKnuckle + littleKnuckle) / 2, k), across)
+        }
+        var slice = Slice(at: bone.at, deep: bone.deep, back: back, side: across, flats: (max(wide - off, 0) * slab, max(wide + off, 0) * slab))
         // A glove's back is flat, however your knuckles lie under it.
-        if gloved { slice.at += back * simd_dot(lerp(wrist, middleKnuckle, k) - bone.at, back) * slab }
+        if gloved, reach > 0 { slice.at += back * simd_dot(lerp(wrist, middleKnuckle, k) - bone.at, back) * slab }
         return slice
     }
 
