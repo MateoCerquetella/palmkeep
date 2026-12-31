@@ -14,6 +14,7 @@ extension GameController {
         clearBattlefield()
         levelID = id
         result = nil
+        boardSettingsOpen = false
         paused = false
         overtime = false
         countdown = nil

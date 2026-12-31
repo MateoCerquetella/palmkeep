@@ -209,6 +209,8 @@ final class GameController {
     }
     /// How big it is in your room, in whole centimetres: across, and from you to them.
     var boardSpan = SIMD2<Int>(0, 0)
+    /// Its size and place are out on the brief (behind the "Board" button there).
+    var boardSettingsOpen = false
     /// 0.5 (needs a sharp snap) ... 1.5 (a lazy flick will do).
     var flickSensitivity: Float = Prefs.float(Prefs.flickSensitivity, default: 1) {
         didSet { UserDefaults.standard.set(flickSensitivity, forKey: Prefs.flickSensitivity) }

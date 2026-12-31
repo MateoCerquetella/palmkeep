@@ -194,13 +194,13 @@ private struct PlaceRow: View {
     let game: GameController
     /// With the board's controls always there.
     var opened = false
-    @State private var open = false
     private enum Place: String, CaseIterable, Identifiable {
         case room = "Your room", city = "Neon City"
         var id: String { rawValue }
     }
 
     var body: some View {
+        let open = game.boardSettingsOpen
         VStack(alignment: .leading, spacing: 14) {
             if opened { BoardControls(game: game).padding(.bottom, 4) }
             HStack(spacing: 16) {
@@ -211,7 +211,7 @@ private struct PlaceRow: View {
                 }
                 Spacer(minLength: 0)
                 if !opened {
-                    Button { open.toggle() } label: { Label("Board", systemImage: open ? "chevron.up" : "slider.horizontal.3") }
+                    Button { game.boardSettingsOpen.toggle() } label: { Label("Board", systemImage: open ? "chevron.up" : "slider.horizontal.3") }
                         .buttonStyle(MenuButtonStyle(size: 19))
                         .accessibilityLabel(open ? "Hide the board's settings" : "The board's size and place")
                 }
