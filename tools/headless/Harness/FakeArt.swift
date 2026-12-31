@@ -84,14 +84,23 @@ enum FakeArt {
         return file
     }
 
-    /// In the colours our models' panels, and their lamps, have in their files.
+    private static func picture(_ name: String) -> MaterialParameters.Texture? {
+        UIImage(contentsOfFile: name)?.cgImage.flatMap { try? TextureResource(image: $0, options: .init(semantic: .color)) }.map { .init($0) }
+    }
+
+    /// In the colours our models' panels, and their lamps, have in their files, with the pictures tools/assets/lamps.py puts there.
     private static func paint(_ entity: Entity, lamps: Bool = false) {
         if var model = entity.components[ModelComponent.self] {
             var accent = PhysicallyBasedMaterial()
             accent.baseColor.tint = UIColor(red: 1, green: 0.4, blue: 0.05, alpha: 1)
-            var lamp = accent
+            var lamp = accent, body = PhysicallyBasedMaterial()
             lamp.baseColor.tint = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
-            model.materials = lamps ? [accent, lamp] : [accent]
+            if lamps {
+                accent.emissiveColor.texture = picture("shade")
+                lamp.emissiveColor.texture = picture("heat")
+                body.baseColor.texture = picture("body")
+            }
+            model.materials = lamps ? [accent, lamp, body] : [accent]
             entity.components.set(model)
         }
         entity.children.forEach { paint($0, lamps: lamps) }

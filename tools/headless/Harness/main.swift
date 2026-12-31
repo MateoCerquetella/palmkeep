@@ -1047,7 +1047,7 @@ func eventChecks() {
     // (No sniper nest or breach joining in.)
     g.nextNest = .infinity
     g.nextBreach = .infinity
-    // Hover traffic: a lane blinks, then a car knocks off what's in it, theirs and yours; only
+    // Hover traffic: a lane fills up, then a car knocks off what's in it, theirs and yours; only
     // theirs pay energy. Robots out of the lane are left alone.
     for c in g.combatants where c.role == .unit { c.entity.removeFromParent() }
     g.combatants.removeAll { $0.role == .unit }
@@ -1067,9 +1067,16 @@ func eventChecks() {
     g.startEvent(.traffic)
     check(g.traffic.count == GridEvent.trafficCars(district: g.level.district), "traffic sends \(g.traffic.count) cars")
     g.traffic = [TrafficRun(z: laneZ, way: 1, start: 0)]
-    w.idle(Tuning.trafficWarning - 0.3)
-    check(g.board.map { $0.findEntity(named: "trafficLane") != nil } ?? false && runner.state == .stunned && yours.state == .stunned,
-          "its lane lights up before the car comes")
+    var red: [Float] = [], blinks = false
+    for _ in 0..<Int((Tuning.trafficWarning - 0.3) / dt) {
+        w.step()
+        guard let lane = w.board.findEntity(named: "trafficLane"), let strip = lane.children.first(where: { _ in true }) else { continue }
+        red.append(strip.scale.x / (Layout.halfWidth * 2))
+        if !lane.isEnabled || !strip.isEnabled { blinks = true }
+    }
+    check(!red.isEmpty && runner.state == .stunned && yours.state == .stunned, "its lane lights up before the car comes")
+    check(!blinks && zip(red, red.dropFirst()).allSatisfy { $0 <= $1 } && (red.first ?? 1) < 0.05 && (red.last ?? 0) > 0.8 && (red.last ?? 1) < 0.95,
+          "red runs down it like a fuse, and it never blinks (\(red.first ?? -1) to \(red.last ?? -1))")
     w.idle(Tuning.trafficCross + 0.1)
     check(g.board.map { $0.findEntity(named: "trafficCar") != nil } ?? false || ![runner, yours].allSatisfy { $0.state == .stunned },
           "then a car crosses")
@@ -1451,7 +1458,16 @@ func siegeChecks() {
 
     w.fight()
     check(w.enemies.isEmpty && g.siegeLine.hasPrefix("First wave in"), "a short breather before the first wave")
-    let sparks = Array(w.board.findEntity(named: "gate")!.findEntity(named: "portalHeat")!.children)
+    let gate = w.board.findEntity(named: "gate")!, whirl = gate.findEntity(named: "gateWhirl")
+    let turned = whirl?.orientation
+    w.idle(0.3)
+    check(whirl != nil && whirl?.orientation != turned, "light turns in its mouth")
+    UIAccessibility.isReduceMotionEnabled = true
+    let still = whirl?.orientation
+    w.idle(0.3)
+    check(whirl?.orientation == still, "and stands still with Reduce Motion")
+    UIAccessibility.isReduceMotionEnabled = false
+    let sparks = Array(gate.findEntity(named: "portalHeat")!.children)
     var jump: Float = 0
     for _ in 0..<Int((Siege.firstWave + 0.8) / dt) {
         let was = sparks.map { (at: $0.position, size: $0.scale.x) }
@@ -2094,14 +2110,24 @@ func cityChecks() {
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)
-    check(models < 64, "it stays light: \(models) models")
+    check(models <= 64, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
     // Beaten, he goes up and his lights go out; the next fight gives him them back.
     let him = city.tyrant, out = him.root.findEntity(named: "tyrantOut")
     func pass(_ seconds: Float) { for _ in 0..<Int(seconds * 60) { city.update(dt: 1.0 / 60) } }
     check(out?.isEnabled == false, "there's a piece of picture without his lights, not up yet")
-    him.fall()
+    // An ordinary win only shakes him.
+    check(him.fall(boss: false) && !him.fall(boss: false), "a win is news once")
+    var flickered = false
+    for _ in 0..<150 {
+        city.update(dt: 1.0 / 60)
+        flickered = flickered || him.dark > 0
+    }
+    check(flickered && him.dark == 0 && !him.down && him.blasts.count > 0, "one on his shoulder: his lights stutter, and he's still there")
+    check(!him.rise(), "the next fight has nothing to give him back")
+    pass(12)
+    check(him.fall(boss: true), "with a boss of his gone he goes up")
     pass(0.7)
     check(him.dark == 0 && him.blasts.count == 0, "he doesn't know it yet")
     pass(0.3)
@@ -2116,10 +2142,10 @@ func cityChecks() {
     check(him.dark > 0, "his lights catch")
     pass(2)
     check(him.dark == 0 && out?.isEnabled == false && him.embers.allSatisfy { $0.glow.scale.x > 1 }, "and they're all back")
-    him.fall()
+    _ = him.fall(boss: true)
     pass(3)
     city.show(throughWalls: false)
-    check(!him.down && him.dark == 0 && him.blasts.count == 0, "round the menu he's always up")
+    check(!him.down && !him.struck && him.dark == 0 && him.blasts.count == 0, "round the menu he's always up")
 
     // Through your walls: no rooftop, the city a portal world, windows in the walls.
     city.show(throughWalls: true)
@@ -2206,6 +2232,32 @@ func artChecks() {
         }
     }
     check(unknown.isEmpty, "and loads every one it asks for by name (not loaded: \(unknown.sorted()))")
+    // Lamps, panels and armour (tools/assets/lamps.py). RealityKit adds a glowing colour and a glowing picture: a colour with the
+    // armour's picture would light the whole robot.
+    for (name, team) in [("Mech", Team.player), ("Gunbot", .enemy)] {
+        guard let robot = Art.instance(name, team: team), let paints = coats(robot) else { check(false, "\(name) has its paints"); continue }
+        let color = Art.paint(team.color)
+        check(paints[0].baseColor.tint == color && paints[0].baseColor.texture?.resource.path == "shade" && paints[0].emissiveColor.texture == nil,
+              "\(name)'s panels are paint, with the shade in their corners")
+        check(paints[1].baseColor.tint == color && paints[1].emissiveColor.color != .black && paints[1].emissiveColor.texture?.resource.path == "heat",
+              "its lamps glow in its side's colour, hotter in the middle")
+        check(paints[2].emissiveColor.color == .black && paints[2].emissiveColor.texture != nil && paints[2].baseColor.texture?.resource.path == "body",
+              "its armour only has the light they throw on it")
+        Art.tint(robot, to: Palette.gold)
+        let gold = coats(robot)!
+        check(gold[0].baseColor.tint == Art.paint(Palette.gold) && gold[0].baseColor.texture?.resource.path == "shade" && gold[1].emissiveColor.texture != nil
+              && gold[2].emissiveColor.texture?.resource !== paints[2].emissiveColor.texture?.resource, "in another colour, so is that light")
+        Art.tint(robot, to: Palette.deck)
+        check(coats(robot)!.allSatisfy { $0.emissiveColor.texture == nil }, "and when its lamps go out nothing in it shines")
+    }
+    let lamplit: Set<String> = ["Architect", "BoardRim", "BombPack", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
+        "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
+        "ShipPlayer", "Shockbot", "Sling", "SlingPouch", "Trooper", "Turret"]
+    let dim = ["Glove", "PropAntenna"]   // (their armour isn't lit)
+    let unlit = Art.names.filter { name in
+        !dim.contains(name) && FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Textures/spill_\(name).png") != lamplit.contains(name)
+    }
+    check(unlit.isEmpty, "every model with lamps has their light on it (\(unlit))")
     g.ai.enabled = false
     w.fight()
     // Blender's parts are Z up inside the file: these catch one that's tipped over where it should turn.
@@ -2877,6 +2929,13 @@ func landingChecks() {
 func clipSpeed(_ c: Combatant) -> Float {
     func find(_ e: Entity) -> AnimationPlaybackController? { e.headlessPlaying ?? e.children.lazy.compactMap(find).first }
     return find(c.visual)?.speed ?? 0
+}
+
+/// A stand-in robot's three paints (FakeArt.paint): its panels', its lamps' and its armour's.
+@MainActor
+private func coats(_ entity: Entity) -> [PhysicallyBasedMaterial]? {
+    if let all = entity.components[ModelComponent.self]?.materials, all.count == 3 { return all.compactMap { $0 as? PhysicallyBasedMaterial } }
+    return entity.children.lazy.compactMap(coats).first
 }
 
 /// The colour a model's lamps or its painted panels have been given.

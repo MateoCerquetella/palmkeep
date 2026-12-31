@@ -1030,8 +1030,21 @@ def s_tyrantFalls():
     return finish(reverb(svf(x, 2600, 0.7), wet=0.42, size=1.0, decay=0.9, tail=0.4), D, sat=1.5, loud=-11, fade=1.4)
 
 
+def s_tyrantHit():
+    """One explosion on him, a long way off (Tyrant.hit has the same time). His lights stutter: the power catches, twice, and holds."""
+    D = 3.6
+    x = [0.0] * n(D)
+    place(x, blast(2.0, scale=1.9, sub=(62, 24), lp=(2200, 110)), n(0.8), 1.0)
+    for at, long, low in ((1.15, 0.34, 58), (1.7, 0.5, 74)):
+        f = seg([(0, 30), (long * 0.4, low), (long, low * 0.7)], long, "exp")
+        power = svf(mix((osc(f, long, "saw"), 1.0), (osc([v * 1.011 for v in f], long, "saw"), 0.8)), 640, 1.4)
+        place(x, mul(norm(power), seg([(0, 0), (0.05, 1), (long * 0.5, 0.6), (long, 0)], long)), n(at), 0.3)
+    return finish(reverb(svf(x, 2600, 0.7), wet=0.42, size=1.0, decay=0.9, tail=0.4), D, sat=1.5, loud=-13, fade=1.0)
+
+
 SOUNDS = {
     "cityRain": s_cityRain, "cityAir": s_cityAir, "trainPass": s_trainPass, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
+    "tyrantHit": s_tyrantHit,
     "powerOut": s_powerOut,
     "deploy": s_deploy, "cardLift": s_cardLift, "cardDrop": s_cardDrop, "nope": s_nope, "laser": s_laser,
     "cannon": s_cannon, "flame": s_flame, "zap": s_zap, "orbitalCharge": s_orbitalCharge,

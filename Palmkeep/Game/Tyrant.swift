@@ -4,14 +4,17 @@ import UIKit
 import simd
 
 /// Their tyrant on Neon City's skyline, as tall as a hill. He's painted (tools/assets/render_city.py), and what he does is laid
-/// over that. His eyes and his core breathe. Win a fight out on the rooftop and he goes up: explosions all over him, then his
-/// lights fail. He stands there smoking until the next fight, when he gets them back.
+/// over that. His eyes and his core breathe. Win a fight out on the rooftop and something hits him: his lights stutter, and he's
+/// still there. Beat a boss of his and he goes up: explosions all over him, then his lights fail. He stands there smoking until the
+/// next fight, when he gets them back.
 @MainActor
 final class Tyrant {
     let root = Entity()
     /// The glow on his core and in his eyes, and how far across it is (m).
     private(set) var embers: [(glow: Entity, across: Float)] = []
     private(set) var down = false
+    /// Your last win has reached him.
+    private(set) var struck = false
     /// How much of his light is out, 0 to 1.
     private(set) var dark: Float = 0
     /// They've won, and he likes it.
@@ -37,6 +40,9 @@ final class Tyrant {
         (2.3, SIMD2(0, 0.16), 0.07), (2.9, SIMD2(0.023, 0.315), 0.032),
     ]
     private static let blackout: Float = 2.3
+    /// An ordinary win: one on his shoulder. His lights stutter for this long (s) after it.
+    private static let hit: (after: Float, at: SIMD2<Float>, size: Float) = (0.8, SIMD2(-0.171, 0.222), 0.05)
+    private static let shaken: Float = 1.2
     /// His lights take this long (s) to catch again.
     private static let waking: Float = 1.2
     private static let pace: Float = 0.42
@@ -67,6 +73,13 @@ final class Tyrant {
                 glow.orientation = facing(-ahead)
                 embers.append((glow, across))
             }
+            // White-hot in the middle, like every lamp in the game: painted, his core is a flat disc and his eyes are slits of paper.
+            if let hot = Sprites.material(.glow, tint: UIColor(red: 1, green: 0.84, blue: 0.74, alpha: 1), step: Sprites.step(0.9)) {
+                for (ember, (wide, high, tilt)) in zip(embers, [(Float(0.44), Float(0.4), Float(0)), (0.8, 0.26, -0.33), (0.7, 0.26, 0.28)]) {
+                    Models.add(ember.glow, Sprites.card(.glow, frame: 0), hot, at: SIMD3<Float>(0, 0, 0.01), scale: SIMD3<Float>(wide, high, 1),
+                               rotation: simd_quatf(angle: tilt, axis: SIMD3<Float>(0, 0, 1)))
+                }
+            }
         }
         guard let picture, let mask else { return }
         var paint = UnlitMaterial(applyPostProcessToneMap: false)
@@ -90,21 +103,23 @@ final class Tyrant {
         return copy
     }
 
-    /// You've won.
-    func fall() {
-        guard !down else { return }
-        (down, since) = (true, 0)
-        for blow in Self.finale {
+    /// You've won, over a boss of his or not. Says whether he hadn't heard yet.
+    func fall(boss: Bool) -> Bool {
+        guard !struck else { return false }
+        (struck, down, since) = (true, boss, 0)
+        for blow in boss ? Self.finale : [Self.hit] {
             blasts.later(blow.after * Self.pace) { [weak self] in
                 let at = SIMD3<Float>(blow.at.x, blow.at.y, 0.02)
                 self?.blasts.explosion(at: at, size: blow.size)
                 self?.blasts.debris(at: at, color: Palette.red, count: 6, size: blow.size * 0.12)
             }
         }
+        return true
     }
 
     /// Another fight. Says whether he had to get up for it.
     func rise() -> Bool {
+        struck = false
         guard down else { return false }
         (down, since) = (false, 0)
         return true
@@ -112,7 +127,7 @@ final class Tyrant {
 
     /// As he was before any fight.
     func reset() {
-        (down, since, gloating) = (false, 100, false)
+        (down, struck, since, gloating) = (false, false, 100, false)
         blasts.clear()
         shade(0)
     }
@@ -133,6 +148,8 @@ final class Tyrant {
         let stutter: Float = still ? 0 : [0.5, 0, 0.7, 0.2, 0.9, 0.3, 0.6][Int(since * 9) % 7]
         if down {
             shade(since < Self.finale[0].after ? 0 : since < Self.blackout ? stutter : 1)
+        } else if struck {
+            shade(since > Self.hit.after && since < Self.hit.after + Self.shaken ? stutter : 0)
         } else {
             shade(since < Self.waking ? 1 - stutter : 0)
         }
@@ -153,6 +170,10 @@ final class Tyrant {
                 nextFlame = age + 0.3
                 blasts.burn(at: hole, size: Float.random(in: 0.045...0.08))
             }
+        }
+        if struck, !down, since > Self.hit.after, since < 9, age > nextPuff {
+            nextPuff = age + 0.8
+            blasts.billow(at: SIMD3<Float>(Self.hit.at.x, Self.hit.at.y + 0.015, 0.01), color: Self.smoke, size: 0.16, rising: 0.06, life: 3)
         }
         blasts.update(dt: dt * Self.pace)
     }

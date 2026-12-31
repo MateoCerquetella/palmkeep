@@ -42,7 +42,8 @@ extension GameController {
         city.update(dt: dt)
     }
 
-    /// Their tyrant on the skyline goes up with their core, and gets up for the next fight.
+    /// Their tyrant on the skyline takes a hit when you win, goes up with a boss of his (Last Stand ends with one), and gets up for
+    /// the next fight.
     private func tell(_ tyrant: Tyrant, on city: City, _ board: Entity) {
         let over = pendingResult ?? result
         // From where he is, but near enough to hear.
@@ -50,8 +51,8 @@ extension GameController {
         @MainActor func say(_ sound: Sound) { play(sound, at: board.convert(position: there, from: city.world)) }
         tyrant.gloating = over?.won == false
         if over?.won == true {
-            if !tyrant.down { say(.tyrantFalls) }
-            tyrant.fall()
+            let boss = level.isBoss || siege != nil
+            if tyrant.fall(boss: boss) { say(boss ? .tyrantFalls : .tyrantHit) }
         } else if phase == .battle, tyrant.rise() {
             say(.roar)
         }

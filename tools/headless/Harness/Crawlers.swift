@@ -256,6 +256,10 @@ func crawlerChecks() {
     check(phases == [.loose, .crouch(1), .leap(1), .on(1)] && chase > 0.6 && chase < 3,
           "it runs at your hand, crouches, leaps and has it (\(phases), \(chase) s)")
     check(w.says("HAND JAMMED") && !g.isJammed(0) && !hunter.isTargetable, "and the game says so")
+    // (Your right one: out to its right.)
+    let wrist = g.handPose(1)!.wrist, right = simd_normalize(simd_cross(wrist - g.viewer().eye, SIMD3<Float>(0, 1, 0)))
+    let label = g.besideWrist(1).map { w.world($0) } ?? wrist
+    check(simd_dot(label - wrist, right) > 0.1 && abs(label.y - wrist.y) < 0.04, "beside your wrist, not over your fingers (\(label - wrist))")
     func film() -> Bool { g.popups.contains { $0.style == .hint && $0.lesson == .shake } }
     check(film(), "the first time, with a film of how to get it off")
     for k in 0..<Int(1.5 / dt) where g.isJammed(1) { w.step(right: rest.moved(SIMD3(0.05 * sin(Float(k) * dt * 8 * .pi), 0, 0))) }

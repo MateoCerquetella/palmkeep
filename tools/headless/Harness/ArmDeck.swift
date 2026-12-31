@@ -62,6 +62,7 @@ func armDeckChecks() {
     check((0..<4).allSatisfy { at($0).y > mid.y + 0.06 && simd_distance(at($0), mid) < 0.2 } && simd_dot(at(3) - at(0), right) > 0.15 && abs(at(3).y - at(0).y) < 0.01,
           "in a level row above it, left to right")
     check(simd_dot(face(1), simd_normalize(eye - at(1))) > 0.98, "facing you")
+    check((1..<4).allSatisfy { simd_dot(face($0), face(0)) > 0.9999 }, "all four at one tilt")
 
     // Steady: an arm is never quite still, and nor are you.
     hold(left: across, 0.5)

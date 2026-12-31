@@ -293,12 +293,15 @@ def light(path, out, pictures=None):
             if not seen.any(): seen[:] = True
             if lamp:
                 ends, bends = edges(part.tri[group], part.normal[group])
-                rim = np.concatenate([s[seen][border(s[seen], sn[seen], s[~seen], sn[~seen], RIM)], ends]) if (~seen).any() else ends
+                rim = np.concatenate([s[seen][border(s[seen], sn[seen], s[~seen], sn[~seen], min(RIM, 0.2 * size))], ends]) if (~seen).any() else ends
                 # One that hardly touches anything is a crystal: its rim is its edges.
-                if len(rim) == 0 or len(ends) == 0 and seen.mean() > 0.85: rim = bends if len(bends) else rim if len(rim) else s[:1]
+                crystal = len(rim) == 0 or len(ends) == 0 and seen.mean() > 0.85
+                if crystal: rim = bends if len(bends) else rim if len(rim) else s[:1]
                 far = nearest(s, rim); top = max(np.percentile(far[seen], 98), 1e-5)
-                shine[id(part), group[0]] = lambda at, rim=rim, top=top: lamp_light(np.clip(nearest(at, rim) / top, 0, 1))
-                lamps.append((s[seen], sn[seen], sa[seen] * (0.08 + 0.9 * lamp_light(np.clip(far[seen] / top, 0, 1)))))
+                # (Not a small ball or a spike: every speck of a face would be a lamp of its own. It's as hot all over.)
+                def heat(far, top=top, even=crystal and top < 0.0006): return np.full(len(far), 0.3) if even else lamp_light(np.clip(far / top, 0, 1))
+                shine[id(part), group[0]] = lambda at, rim=rim, heat=heat: heat(nearest(at, rim))
+                lamps.append((s[seen], sn[seen], sa[seen] * (0.08 + 0.9 * heat(far[seen]))))
             else:
                 shine[id(part), group[0]] = lambda at, s=s, free=free: panel_light(blend(at, s, free))
             shown = set(group[np.unique(on[free > 0.02])])
