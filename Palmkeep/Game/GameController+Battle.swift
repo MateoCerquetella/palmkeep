@@ -20,6 +20,7 @@ extension GameController {
         endTimer = nil
         playerStars = 0
         enemyStars = 0
+        starsShown = 0
         battleTime = 0
         secondsLeft = Int(Tuning.battleLength)
         energy = min(Tuning.maxEnergy, Tuning.startEnergy + 3 * Float(augments(.hotStart)))
@@ -207,6 +208,7 @@ extension GameController {
         closeBreach(sealed: false)
         clearClosedBreaches()
         clearTrophy()
+        clearStars()
         clearNest()
         clearPods()
         board?.children.filter { ["wreck", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "gate"].contains($0.name) }
@@ -347,7 +349,8 @@ extension GameController {
             if left - realDT <= 0 { showResults() }
             return
         }
-        battleTime += dt
+        // (Not while it's still teaching you.)
+        if tutorialStep == nil { battleTime += dt }
         if lab {
             // The lab's clock never runs out.
             tickLive(dt: dt)
@@ -555,25 +558,26 @@ extension GameController {
         syncStructureHealth()
         let scorer = c.team.opponent
         let tone: Popup.Tone = scorer == .player ? .gold : .red
-        let at = c.position + SIMD3<Float>(0, 0.08, 0)
+        let before = playerStars
         if c.role == .core {
             // The slingshot goes down with the core it stands on.
             if scorer == .enemy { clearSling() }
             if scorer == .player { playerStars = 3 } else { enemyStars = 3 }
-            popup(scorer == .player ? "CORE DESTROYED" : "CORE LOST", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: tone, life: 2.5)
+            headline(scorer == .player ? "CORE DESTROYED" : "CORE LOST", tone: tone, life: 2.5)
             slowMo = (1.4, 0.2)
             finish(won: scorer == .player, byCore: true)
         } else {
             if scorer == .player { playerStars += 1 } else { enemyStars += 1 }
-            popup(scorer == .player ? "TOWER DOWN" : "TOWER LOST", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: tone,
-                  detail: scorer == .player ? "+1 star" : nil)
-            popup("★", at: at, style: .callout, tone: tone, life: 1.6)
-            play(.star, at: c.position)
+            headline(scorer == .player ? "TOWER DOWN" : "TOWER LOST", tone: tone, life: 2)
             slowMo = (0.5, 0.3)
             if scorer == .player, case .tower = c.role {
                 // Their side of that lane opens up for your deploys.
                 showZones(activeSlot != nil)
             }
+        }
+        // Each star out of the fire and up to the scoreboard.
+        for (k, place) in (before..<max(playerStars, before)).enumerated() {
+            sendStar(place, from: c.position + SIMD3<Float>(0, 0.1, 0.01), after: 0.18 * Float(k))
         }
     }
 
@@ -588,13 +592,13 @@ extension GameController {
         guard endTimer == nil, result == nil else { return }
         cancelDrag()
         clearHands()
-        for boss in combatants where boss.isBoss { dropTrick(boss) }
+        clearTheAir()
         endTimer = 2.2
         if byCore {
             effects.later(Self.coreEnd) { [weak self] in self?.play(won ? .victory : .defeat, at: .zero) }
         } else {
             play(won ? .victory : .defeat, at: .zero)
-            popup(won ? "VICTORY" : "DEFEAT", at: SIMD3<Float>(0, 0.1, 0.02), style: .banner, tone: won ? .gold : .red, life: 2.6)
+            headline(won ? "VICTORY" : "DEFEAT", tone: won ? .gold : .red, life: 2.6)
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts, shockKills: stats.shockKills)
@@ -695,6 +699,8 @@ extension GameController {
         guard let outcome = bankResult() else { return }
         result = outcome
         phase = .results
+        clearStars()
+        for p in popups where p.style == .headline { removePopup(p.id) }
         settleBoard()
         for c in combatants where c.role == .unit && c.isAlive {
             c.state = .stunned

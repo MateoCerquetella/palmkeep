@@ -14,10 +14,13 @@ final class HealthBar {
     /// How far the white reaches, and how long until it starts to drain.
     private var trail: Float = 1
     private var wait: Float = 0
+    private var beat: Float = 0
 
     /// Seconds the white stands, and how fast it goes (shares of the bar a second).
     private static let hold: Float = 0.3
     private static let drain: Float = 1.1
+    /// Under this much a building's bar beats: it needs you.
+    private static let low: Float = 0.25
 
     init(width: Float, height: Float, team: Team) {
         holder.components.set(BillboardComponent())
@@ -33,8 +36,8 @@ final class HealthBar {
         }
     }
 
-    /// `now`: the share that's left. Nothing hurt shows no bar.
-    func show(_ now: Float, visible: Bool, dt: Float) {
+    /// `now`: the share that's left. Nothing hurt shows no bar. `calls`: it asks for help when there's little left.
+    func show(_ now: Float, visible: Bool, dt: Float, calls: Bool = false) {
         let now = max(0, min(1, now))
         if now < share - 0.0005 { wait = Self.hold }
         share = now
@@ -46,6 +49,11 @@ final class HealthBar {
         for (pivot, reach) in [(left, share), (lost, trail)] where abs(pivot.scale.x - reach) > 0.0005 {
             pivot.scale = SIMD3<Float>(max(reach, 0.001), 1, 1)
         }
+        guard calls && share < Self.low || beat != 0 else { return }
+        beat = calls && share < Self.low ? (beat + dt * 1.6).truncatingRemainder(dividingBy: 1) + 1e-4 : 0
+        // Up fast, and slowly back.
+        let swell = beat == 0 ? 0 : exp(-4 * beat)
+        holder.scale = SIMD3<Float>(1 + 0.12 * swell, 1 + 0.9 * swell, 1)
     }
 }
 
@@ -54,7 +62,8 @@ extension GameController {
     /// every frame.
     func updateHealthBars(dt: Float) {
         guard let board else { return }
-        let live = phase == .battle || phase == .results
+        // (Once it's decided there's nothing left to watch.)
+        let live = phase == .battle && endTimer == nil
         if healthBars.count != 6 || healthBars.first?.holder.parent !== board {
             guard live else { return }
             healthBars.forEach { $0.holder.removeFromParent() }
@@ -68,10 +77,10 @@ extension GameController {
             let team: Team = k < 3 ? .player : .enemy
             let slot = k % 3
             let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
-            // Yours clears the slingshot on top of your core.
-            bar.holder.position = spot + SIMD3<Float>(0, k == 1 ? 0.165 : slot == 1 ? 0.135 : 0.125, 0)
+            // Yours is on the front of its foot: over it, it would lie across whoever's fighting behind.
+            bar.holder.position = spot + (k == 1 ? SIMD3<Float>(0, 0.014, 0.056) : SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0))
             // Last Stand has no enemy base to show.
-            bar.show(Float(structureHealth[k]), visible: live && (team == .player || siege == nil), dt: dt)
+            bar.show(Float(structureHealth[k]), visible: live && (team == .player || siege == nil), dt: dt, calls: team == .player)
         }
     }
 }

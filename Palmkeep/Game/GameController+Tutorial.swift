@@ -25,13 +25,14 @@ enum Lesson: String, CaseIterable {
 
 /// Level 1's first run teaches by showing. A film beside the board has your own hand doing it, over and over, and on the board a
 /// light goes where your hand should: a card's way to your side, then a ring round a robot to flick, then back with the slingshot
-/// and off at one of theirs. A few words each, no paragraphs.
+/// and off at one of theirs. A few words each, no paragraphs, and no clock running while you find out.
 extension GameController {
     /// Where the films are shown: always beside their half, clear of their towers.
     static var lessonSpot: SIMD3<Float> { SIMD3<Float>(-Layout.halfWidth - 0.075, 0.15, -0.12) }
 
     func beginTutorial() {
         tutorialStep = 0
+        lessonTime = 0
         ai.enabled = false
         teach(.drag, "DRAG A CARD", "onto your side of the board", with: Models.guide())
         // Out until the countdown is over.
@@ -64,6 +65,7 @@ extension GameController {
     func tickTutorial(dt: Float) {
         guard let step = tutorialStep else { return }
         tutorialClock += dt
+        lessonTime += dt
         let theirs = combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }
         switch step {
         case 0:
@@ -86,9 +88,9 @@ extension GameController {
                 let pulse = 1 + sin(tutorialClock * 7) * 0.15
                 cue.scale = SIMD3<Float>(0.028 * pulse, 1, 0.028 * pulse)
             }
-            if stats.flicks >= 1 || battleTime > 40 || robots.isEmpty && battleTime > 8 {
+            if stats.flicks >= 1 || lessonTime > 40 || robots.isEmpty && lessonTime > 8 {
                 tutorialStep = 2
-                tutorialSlingEnds = battleTime + 25
+                tutorialSlingEnds = lessonTime + 25
                 teach(.sling, "SLINGSHOT", Self.slingHint, with: Models.guide())
             }
         case 2:
@@ -97,7 +99,7 @@ extension GameController {
             if theirs.isEmpty {
                 _ = spawn(.scrappers, team: .enemy, at: SIMD3<Float>(Layout.lanes[1], 0, -0.1), cardLevel: 1, count: 2)
             }
-            if stats.shockbots >= 1 || battleTime > tutorialSlingEnds {
+            if stats.shockbots >= 1 || lessonTime > tutorialSlingEnds {
                 endTutorial()
                 popup("DESTROY THEIR CORE", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .gold,
                       detail: "each tower is a star", life: 2.6)

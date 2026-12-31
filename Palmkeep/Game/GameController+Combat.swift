@@ -69,8 +69,8 @@ extension GameController {
                 Models.interactive(model.root, size: SIMD3<Float>(stats.radius * 2.6, h, stats.radius * 2.6),
                                    center: SIMD3<Float>(0, h / 2, 0), hover: false)
             }
-            let bar = HealthBar(width: min(0.035, 0.014 + stats.radius * 0.9), height: 0.0018, team: team)
-            bar.holder.position = SIMD3<Float>(0, (stats.flying ? 0.07 : 0.056) * stats.scale + 0.004, 0)
+            let bar = HealthBar(width: min(0.036, 0.014 + stats.radius * 0.9), height: 0.0024, team: team)
+            bar.holder.position = SIMD3<Float>(0, c.height + 0.007, 0)
             model.root.addChild(bar.holder)
             c.healthBar = bar
             c.visual.scale = SIMD3<Float>(repeating: 0.01)
@@ -179,7 +179,7 @@ extension GameController {
             Profile.measure("unitVisuals") {
                 c.tickVisual(dt: dt)
                 // (A boss's is on the scoreboard.)
-                c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched && !c.isBoss, dt: dt)
+                c.healthBar?.show(c.hp / c.maxHP, visible: c.isAlive && c.state != .latched && !c.isBoss && endTimer == nil, dt: dt)
                 if let glow = c.underglow { lay(glow, under: c) }
             }
         }
@@ -370,23 +370,36 @@ extension GameController {
         // goes through RealityKit on every read and write, and this loop touches every pair.
         var pos = units.map(\.position)
         walls = solids
+        // The winners make room for each other's arms before they throw them up.
+        let ease: Float = endTimer == nil ? 0.9 : 1.15
+        // One in a fight makes room by going round its target, not away from it.
+        let ways = units.indices.map { k -> SIMD2<Float> in
+            guard units[k].state == .attacking, let foe = units[k].target else { return .zero }
+            let way = foe.flat - SIMD2<Float>(pos[k].x, pos[k].z), length = simd_length(way)
+            return length > 1e-4 ? way / length : .zero
+        }
         for i in units.indices {
             let a = units[i]
             for j in units.indices where j > i {
                 let b = units[j]
                 var d = SIMD2<Float>(pos[j].x - pos[i].x, pos[j].z - pos[i].z)
                 // Their arms hang wider than their feet.
-                let gap = a.stats.radius + b.stats.radius + (a.stats.heavy && b.stats.heavy ? Tuning.elbowRoomHeavy : Tuning.elbowRoom)
+                let big = a.stats.heavy && b.stats.heavy, boss = a.isBoss || b.isBoss
+                let friends = a.team == b.team, feet = a.stats.radius + b.stats.radius
+                let gap = feet + (friends ? Tuning.elbowRoom : big ? Tuning.foeRoomHeavy : Tuning.foeRoom)
+                let room = friends ? max(0, (a.halfWidth + b.halfWidth) * ease + (boss ? Tuning.bossRoom : 0) - gap) : 0
                 let length = simd_length(d)
-                guard length < gap else { continue }
+                guard length < gap + room else { continue }
                 if length < 1e-5 { d = SIMD2<Float>(Float.random(in: -1...1), Float.random(in: -1...1)) }
-                // (A few millimetres a frame: one that lands on another eases off it.)
-                let push = simd_normalize(d) * min(gap - length, 0.003) * 0.5
-                // Heavier units shove lighter ones.
-                let wa: Float = a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
+                // (A few millimetres a frame: one that lands on another eases off it. Friends drift the rest of the way.)
+                let apart = simd_normalize(d), push = apart * min(max(gap - length, 0), 0.003) * 0.5
+                let drift = apart * min(gap + room - length, 0.01) * 0.04
+                let outA = push + drift - ways[i] * simd_dot(drift, ways[i]), outB = push + drift - ways[j] * simd_dot(drift, ways[j])
+                // Heavier units shove lighter ones, and nobody shoves a boss.
+                let wa: Float = a.isBoss ? 0 : b.isBoss ? 2 : a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
                     : givesWay(a, at: pos[i], to: b, at: pos[j]).map { $0 ? 2 : 0 } ?? 1
-                pos[i] -= SIMD3<Float>(push.x, 0, push.y) * wa
-                pos[j] += SIMD3<Float>(push.x, 0, push.y) * (2 - wa)
+                pos[i] -= SIMD3<Float>(outA.x, 0, outA.y) * wa
+                pos[j] += SIMD3<Float>(outB.x, 0, outB.y) * (2 - wa)
             }
             // Don't walk through buildings. (Under one that's just been built, it's pushed out quickly.)
             for s in walls {
@@ -670,8 +683,7 @@ extension GameController {
                 effects.explosion(at: c.aimPoint, size: 0.017 * c.stats.scale, color: c.team.color)
             }
             if c.isBoss && endTimer == nil {
-                popup("BOSS DOWN", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold,
-                      detail: c.team == .enemy ? "ITS POWER IS YOURS" : nil, life: 2.4)
+                headline("BOSS DOWN", tone: .gold, detail: c.team == .enemy ? "ITS POWER IS YOURS" : nil, life: 2.4)
                 slowMo = (0.8, 0.25)
                 if c.team == .enemy { takePower(from: c.aimPoint, after: (c.boss?.end ?? 0.8) + 0.1) }
             }

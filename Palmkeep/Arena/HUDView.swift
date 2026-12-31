@@ -27,6 +27,15 @@ enum Look {
         }
     }
 
+    /// A tone's shades from the top of a big word to its foot, as if it were cast.
+    static func metal(_ t: Popup.Tone) -> [Color] {
+        switch t {
+        case .gold: return [Color(red: 1, green: 0.96, blue: 0.78), gold, Color(red: 0.9, green: 0.5, blue: 0.12)]
+        case .red: return [Color(red: 1, green: 0.72, blue: 0.68), red, Color(red: 0.72, green: 0.1, blue: 0.16)]
+        default: return [.white, tone(t)]
+        }
+    }
+
     static func rarity(_ card: CardKind) -> Color {
         switch card.rarity {
         case .common: return Color(white: 0.78)
@@ -121,7 +130,7 @@ struct PopupView: View {
 
     var body: some View {
         content(Look.tone(popup.tone))
-            .scaleEffect(shown ? 1 : (popup.style == .banner ? 1.25 : 0.85))
+            .scaleEffect(shown ? 1 : popup.style == .headline ? 1.7 : popup.style == .banner ? 1.25 : 0.85)
             .opacity(shown && !popup.leaving ? 1 : 0)
             .animation(Look.panelOut, value: popup.leaving)
             .onAppear { withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true } }
@@ -153,6 +162,21 @@ struct PopupView: View {
             }
             .lineLimit(1)
             .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
+            .fixedSize()
+        case .headline:
+            VStack(spacing: 0) {
+                Look.title(popup.text.uppercased(), popup.text.count > 11 ? 92 : 118)
+                    .foregroundStyle(LinearGradient(colors: Look.metal(popup.tone), startPoint: .top, endPoint: .bottom))
+                    .shadow(color: .black.opacity(0.55), radius: 9, y: 4)
+                if let detail = popup.detail {
+                    Text(detail.sentenceCased).font(Look.font(34, .semibold)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 90)
+            .padding(.vertical, 26)
+            .background { EllipticalGradient(colors: [.black.opacity(0.5), .black.opacity(0)], endRadiusFraction: 0.5) }
             .fixedSize()
         case .hint:
             VStack(spacing: 10) {
@@ -190,7 +214,7 @@ struct Scoreboard: View {
                     side("Holding", stars: max(0, 3 - game.enemyStars), color: Look.cyan)
                     middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
                 } else {
-                    side("You", stars: game.playerStars, color: Look.cyan)
+                    side("You", stars: game.starsShown, color: Look.cyan)
                     middle(clock, line: game.overtime ? "Overtime, double energy" : game.lab ? "Room Lab" : goal)
                     side("Them", stars: game.enemyStars, color: Look.red, mirrored: true)
                 }

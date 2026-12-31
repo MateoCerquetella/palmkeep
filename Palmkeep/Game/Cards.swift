@@ -144,7 +144,7 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
             return UnitStats(hp: 90, damage: 14, interval: 0.85, range: 0.075, sight: 0.11, speed: 0.034,
                              count: 3, targetsAir: true, radius: 0.009)
         case .scrappers:
-            return UnitStats(hp: 56, damage: 12, interval: 0.6, range: 0.008, sight: 0.09, speed: 0.055,
+            return UnitStats(hp: 56, damage: 12, interval: 0.6, range: 0.014, sight: 0.09, speed: 0.055,
                              count: 4, scale: 0.85, radius: 0.009)
         case .hazmat:
             return UnitStats(hp: 210, damage: 14, interval: 0.45, range: 0.035, sight: 0.1, speed: 0.032,
@@ -156,13 +156,13 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
             return UnitStats(hp: 560, damage: 34, interval: 1.0, range: 0.07, sight: 0.12, speed: 0.03,
                              flying: true, targetsAir: true, splash: 0.02, heavy: true, scale: 1.05, radius: 0.016)
         case .crusher:
-            return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.016, sight: 0.12, speed: 0.024,
+            return UnitStats(hp: 1000, damage: 80, interval: 1.4, range: 0.026, sight: 0.12, speed: 0.024,
                              buildingsOnly: true, heavy: true, scale: 1.5, radius: 0.017)
         case .mech:
             return UnitStats(hp: 620, damage: 48, interval: 1.3, range: 0.07, sight: 0.11, speed: 0.026,
                              splash: 0.03, heavy: true, scale: 1.3, radius: 0.015)
         case .titan:
-            return UnitStats(hp: 2100, damage: 95, interval: 1.6, range: 0.014, sight: 0.11, speed: 0.019,
+            return UnitStats(hp: 2100, damage: 95, interval: 1.6, range: 0.028, sight: 0.11, speed: 0.019,
                              splash: 0.035, heavy: true, scale: 2.1, radius: 0.024)
         case .turret:
             return UnitStats(hp: 520, damage: 20, interval: 0.6, range: 0.11, sight: 0.11, speed: 0,

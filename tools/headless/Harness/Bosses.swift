@@ -101,6 +101,8 @@ func overlordChecks() {
     let place = boss.position
     w.idle(Tuning.stompWindup - 0.4)
     check(boss.puppet?.current == .attack && simd_distance(boss.position, place) < 0.002, "it stands its ground and heaves its hammer up")
+    let ring = boss.telegraph!, full = ring.children[0].scale.x
+    check(abs(ring.scale.x - Tuning.stompRadius) < 1e-4 && full > 0.5 && full < 0.85, "the ring is as wide as it will hurt, and filling up (\(full))")
     boss.stats.speed = 0
     w.idle(0.5)
     check(boss.windup == nil && boss.telegraph == nil && boss.tricks == 1, "then stomps")

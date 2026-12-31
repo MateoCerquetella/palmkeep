@@ -64,8 +64,8 @@ extension GameController {
     /// How far round it a pod's landing hurts.
     private static func podReach(_ boss: Boss?) -> Float { Tuning.podRadius * (boss == nil ? 1 : 1.3) }
 
-    /// Where a boss comes down: beside its core, on the way to yours.
-    var bossSpot: SIMD3<Float> { SIMD3<Float>((Bool.random() ? 1 : -1) * Layout.lanes[2] * 0.47, 0, -0.2) }
+    /// Where a boss comes down: in the middle of its half, with nothing of its own behind it that you could take it for.
+    var bossSpot: SIMD3<Float> { SIMD3<Float>((Bool.random() ? 1 : -1) * Layout.lanes[2] * 0.42, 0, -0.15) }
 
     /// Starts a pod's drop onto board point `spot`.
     func dropPod(at spot: SIMD3<Float>, boss: Boss?) {

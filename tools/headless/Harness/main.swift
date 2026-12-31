@@ -251,6 +251,7 @@ func battleChecks() {
         check(!tower.entity.isEnabled && wrecks.count == 1 && simd_distance(wrecks[0].position, tower.position) < 1e-4
               && wrecks[0].orientation.act(SIMD3(0, 1, 0)).y > 0.999, "it leaves a wreck standing where it stood")
         check(g.playerStars == 1, "a turret is a star")
+        check(g.starsShown == 1 && g.starFlights.isEmpty, "which has reached the scoreboard")
         check(g.canDeploy(.troopers, at: SIMD3(-0.15, 0, -0.1), team: .player), "taking a turret opens their side of that lane")
         check(!g.canDeploy(.troopers, at: SIMD3(0.15, 0, -0.1), team: .player), "but not the other lanes")
     }
@@ -284,7 +285,15 @@ func battleChecks() {
     if let core = w.base(.enemy, .core) {
         g.damage(core, core.hp + 1, from: nil, team: .player)
         check(g.playerStars == 3, "their core is all three stars")
-        w.idle(3)
+        check(g.starsShown == 1 && g.starFlights.map(\.place) == [1, 2], "the two you didn't have are on their way")
+        check(g.popups.contains { $0.style == .headline && $0.text == "CORE DESTROYED" }, "and what happened is over the scoreboard")
+        let units = g.combatants.filter { $0.role == .unit }
+        check(units.allSatisfy { $0.shieldBubble == nil } && g.pods.isEmpty && g.pendingSpells.isEmpty, "nothing's left that could still go off")
+        w.idle(1.9)
+        check(g.phase == .battle && g.starsShown == 3 && g.starFlights.isEmpty && !(g.board?.children.contains { $0.name == "flyingStar" } ?? true),
+              "both are there before the results are up (\(g.starsShown))")
+        check(g.healthBars.allSatisfy { !$0.holder.isEnabled } && units.allSatisfy { $0.healthBar?.holder.isEnabled != true }, "with no health bars in the picture")
+        w.idle(1.1)
         check(g.phase == .results && g.result?.won == true, "and the battle is won")
         check(g.result?.stars == 3 && (g.result?.scrap ?? 0) > 0, "results: 3 stars and scrap")
         check(g.progress.stars[2] == 3, "stars are kept")
@@ -455,6 +464,7 @@ func tutorialChecks() {
     check(!light.isEnabled || simd_distance(light.position, card) < 0.05, "and starts over when that one goes back")
     w.idle(1)
     check(g.energy >= 6, "energy can't run dry before the first card")
+    check(g.secondsLeft == Int(Tuning.battleLength) && g.battleTime == 0, "and the clock waits for you")
     w.drag(0, to: SIMD3(0, 0, 0.16))
     w.step()
     check(g.tutorialStep == 1, "playing a card moves on to the flick")
@@ -1372,10 +1382,10 @@ func gauntletChecks() {
     w.fight()
     let plain = g.spawn(.troopers, team: .enemy, at: SIMD3(-0.1, 0, -0.1), cardLevel: 1, count: 1).first!
     let elite = g.spawn(.troopers, team: .enemy, at: SIMD3(0.18, 0, 0.0), cardLevel: 1, count: 1).first!
-    if plain.elite { plain.elite = false; plain.maxHP /= Tuning.eliteHealth }
+    if plain.elite { plain.elite = false; plain.maxHP /= Tuning.eliteHealth; g.dress(plain) }
     g.addElite(elite)
-    check(elite.elite && abs(elite.maxHP - plain.maxHP * Tuning.eliteHealth) < 1 && elite.underglow?.name == "elite",
-          "an elite has \(Tuning.eliteHealth)× health and stands in gold light")
+    check(elite.elite && abs(elite.maxHP - plain.maxHP * Tuning.eliteHealth) < 1 && lamps(of: elite.visual) == Palette.gold && lamps(of: plain.visual) == Palette.red,
+          "an elite has \(Tuning.eliteHealth)× health and gold lamps where the others' are red (\(elite.maxHP) and \(plain.maxHP), \(String(describing: lamps(of: elite.visual))) and \(String(describing: lamps(of: plain.visual))))")
     w.idle(0.7)
     elite.stats.speed = 0
     g.breakShield(elite)
@@ -2614,6 +2624,7 @@ func main() {
             ("shaft", shaftChecks),
             ("grab", grabChecks),
             ("mod", modChecks),
+            ("elbow", elbowChecks),
             ("saw", sawChecks),
             ("room", roomChecks),
             ("breach", breachChecks),
@@ -2866,6 +2877,19 @@ func clipSpeed(_ c: Combatant) -> Float {
     return find(c.visual)?.speed ?? 0
 }
 
+/// The colour a model's lamps or its painted panels have been given.
+@MainActor
+func lamps(of entity: Entity) -> UIColor? { paint(of: entity, 1) }
+@MainActor
+func panels(of entity: Entity) -> UIColor? { paint(of: entity, 0) }
+@MainActor
+private func paint(of entity: Entity, _ k: Int) -> UIColor? {
+    if let coat = entity.components[ModelComponent.self]?.materials, coat.count > k, let pbr = coat[k] as? PhysicallyBasedMaterial {
+        return [Palette.cyan, Palette.red, Palette.gold, Palette.magenta].first { Art.paint($0) == pbr.baseColor.tint }
+    }
+    return entity.children.lazy.compactMap { paint(of: $0, k) }.first
+}
+
 @MainActor
 func quietFight(level: Int) -> World {
     let w = World()
@@ -2883,10 +2907,11 @@ func modChecks() {
     var g = w.game
     let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
-    check(plain.count == 3 && !plain[0].modded && plain[0].underglow?.name == "side",
+    check(plain.count == 3 && !plain[0].modded && panels(of: plain[0].visual) == Palette.cyan,
           "below level 3 a card has no mod")
-    check(squad.count == 4 && squad.allSatisfy { $0.modded && $0.underglow?.name == "mod" },
-          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots stand in gold light")
+    check(squad.count == 4 && squad.allSatisfy { $0.modded && panels(of: $0.visual) == Palette.gold && lamps(of: $0.visual) == Palette.cyan },
+          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots have gold panels round the same blue eyes")
+    check((plain + squad).allSatisfy { $0.underglow?.name == "shadow" }, "and stand in nothing but their shadow")
     for c in plain + squad { c.stats.speed = 0 }
 
     // Battering Ram: the crusher's first blow on a building does triple damage.

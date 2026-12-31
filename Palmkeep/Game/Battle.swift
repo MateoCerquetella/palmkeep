@@ -155,10 +155,14 @@ enum Tuning {
     static let blownShare: Float = 0.6
     /// A robot in a fight takes this much more distance (metres) before it walks after its target again.
     static let holdOn: Float = 0.006
-    /// What robots leave between them on top of their radii, and the big ones. (Less than the shortest arm reaches: 8 mm, and a big
-    /// one's 14.)
+    /// What two robots that fight leave between their feet, and two big ones. (Less than the shortest arm reaches: 14 mm, and a big
+    /// one's 26.)
+    static let foeRoom: Float = 0.01
+    static let foeRoomHeavy: Float = 0.022
+    /// Friends never stand closer than this, and drift apart until their arms are clear of each other: a wish, not a wall, so on a
+    /// bridge or in a crowd they make do. A boss's own keep further off.
     static let elbowRoom: Float = 0.005
-    static let elbowRoomHeavy: Float = 0.012
+    static let bossRoom: Float = 0.02
 
     static let boardScaleRange: ClosedRange<Float> = 0.5...2.2
 

@@ -172,6 +172,10 @@ extension GameController {
         nest.sight = nil
     }
 
+    func lowerSight() {
+        if let nest { endAim(nest) }
+    }
+
     /// Flicked or pinched off its perch: it falls, and the nest is done.
     func knockOffPerch(_ c: Combatant) {
         guard c.perched else { return }

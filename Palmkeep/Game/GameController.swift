@@ -11,8 +11,10 @@ struct Popup: Identifiable, Equatable {
     enum Style: Equatable {
         /// A punchy word: "RING OUT", "+1".
         case callout
-        /// A big centred title: "FIGHT!", "TOWER DOWN".
+        /// A big centred title: "FIGHT!", "OVERDRIVE".
         case banner
+        /// The biggest, over the scoreboard: "TOWER DOWN", "VICTORY".
+        case headline
         /// Tutorial cue, stays until removed.
         case hint
     }
@@ -119,6 +121,9 @@ final class GameController {
     /// Stars each side has taken (turrets 1 each, core all 3).
     var playerStars = 0
     var enemyStars = 0
+    /// Yours that have reached the scoreboard (GameController+Stars).
+    var starsShown = 0
+    @ObservationIgnored var starFlights: [StarFlight] = []
     /// 0...1 per base building: player left, core, right; enemy left, core, right.
     /// Read by the 3D health bars each frame, not by SwiftUI: no need to observe it.
     @ObservationIgnored var structureHealth: [Double] = Array(repeating: 1, count: 6)
@@ -255,6 +260,8 @@ final class GameController {
     @ObservationIgnored var tutorialClock: Float = 0
     /// When the tutorial stops waiting for you to use the slingshot.
     @ObservationIgnored var tutorialSlingEnds: Float = 0
+    /// How long the lesson has run: the fight's own clock waits for it.
+    @ObservationIgnored var lessonTime: Float = 0
     /// SwiftUI attachments the view handed us, by id, and the board-space spot each one sits at.
     @ObservationIgnored var mounted: [String: Entity] = [:]
     @ObservationIgnored var popupAnchors: [Int: PopupAnchor] = [:]
@@ -499,6 +506,7 @@ final class GameController {
         }
         poseCrawlers(dt: realDT)
         if paused || photoFreeze { return }
+        tickStars(dt: realDT)
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
         var tempo: Float = 1
         if slowMo.left > 0 {
@@ -539,8 +547,9 @@ final class GameController {
     func popup(_ text: String, at p: SIMD3<Float>, style: Popup.Style = .callout, tone: Popup.Tone = .white,
                detail: String? = nil, life: Float? = nil, lesson: Lesson? = nil) -> Int {
         guard let board else { return 0 }
-        if style == .banner {
-            for old in popups where old.style == .banner { removePopup(old.id) }
+        let titles: [Popup.Style] = [.banner, .headline]
+        if titles.contains(style) {
+            for old in popups where titles.contains(old.style) { removePopup(old.id) }
         }
         // Said again in the same place, it's one label, not two.
         if style == .callout, let same = popups.first(where: { $0.text == text && $0.style == style
@@ -561,6 +570,7 @@ final class GameController {
         switch style {
         case .callout: lifetime = life ?? 1.3; rise = 0.02
         case .banner: lifetime = life ?? 1.8; rise = 0.004
+        case .headline: lifetime = life ?? 2.4; rise = 0.002
         case .hint: lifetime = life ?? 3600; rise = 0
         }
         let label = Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime, lesson: lesson)
@@ -685,7 +695,7 @@ final class GameController {
             case "scoreboard":
                 // High enough to clear their core and its health bar; hidden under the pause panel. It stands on its lower
                 // edge: what joins it pushes it up, not down over a boss.
-                entity.position = SIMD3<Float>(0, 0.169 + Self.scoreboardHeight / 2720, -Layout.halfDepth - 0.03)
+                entity.position = Self.scoreboardFoot + SIMD3<Float>(0, Self.scoreboardHeight / 2720, 0)
                 entity.orientation = panelTurn
                 entity.isEnabled = phase == .battle && !paused
             case "panel":

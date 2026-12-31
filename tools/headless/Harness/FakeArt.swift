@@ -13,6 +13,7 @@ enum FakeArt {
         // timeline carrying every clip, which the game trims per ArtClips.
         for name in ArtClips.table.keys.sorted() {
             let file = model(name, joints: [])
+            paint(file, lamps: true)
             let end = ArtClips.table[name]?.values.map(\.end).max() ?? 1
             file.availableAnimations = [AnimationResource(definition: HeadlessClip(name: "timeline", duration: end))]
             // As Blender writes them: the chest's own axes are the robot's.
@@ -83,15 +84,17 @@ enum FakeArt {
         return file
     }
 
-    /// In the colour our models' accents have in their files.
-    private static func paint(_ entity: Entity) {
+    /// In the colours our models' panels, and their lamps, have in their files.
+    private static func paint(_ entity: Entity, lamps: Bool = false) {
         if var model = entity.components[ModelComponent.self] {
             var accent = PhysicallyBasedMaterial()
             accent.baseColor.tint = UIColor(red: 1, green: 0.4, blue: 0.05, alpha: 1)
-            model.materials = [accent]
+            var lamp = accent
+            lamp.baseColor.tint = UIColor(red: 1, green: 0, blue: 0, alpha: 1)
+            model.materials = lamps ? [accent, lamp] : [accent]
             entity.components.set(model)
         }
-        entity.children.forEach { paint($0) }
+        entity.children.forEach { paint($0, lamps: lamps) }
     }
 
     private static func mesh(_ name: String) -> Entity {

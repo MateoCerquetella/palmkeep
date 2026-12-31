@@ -95,6 +95,10 @@ public struct RoundedRectangle: BuiltInShape { public typealias Body = Never; pu
 public struct Capsule: BuiltInShape { public typealias Body = Never; public init() {} }
 public struct Circle: BuiltInShape { public typealias Body = Never; public init() {} }
 public struct Ellipse: BuiltInShape { public typealias Body = Never; public init() {} }
+public struct EllipticalGradient: ShapeStyle, View {
+    public typealias Body = Never
+    public init(colors: [Color], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) {}
+}
 public struct RadialGradient: ShapeStyle, View {
     public typealias Body = Never
     public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {}

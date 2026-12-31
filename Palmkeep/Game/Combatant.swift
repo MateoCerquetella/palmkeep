@@ -201,10 +201,20 @@ final class Combatant {
         }
         return entity.position + SIMD3<Float>(0, height, 0)
     }
+    /// How tall each robot stands and how far its arms hang out to each side, at its model's own size: measured on its clips.
+    private static let builds: [String: (tall: Float, half: Float)] = [
+        "Trooper": (0.05, 0.015), "Scrapper": (0.04, 0.02), "Hazmat": (0.048, 0.017), "Drone": (0.052, 0.016), "Gunner": (0.048, 0.017),
+        "Crusher": (0.051, 0.028), "Mech": (0.066, 0.025), "Gunbot": (0.044, 0.012), "Overlord": (0.051, 0.026),
+        "Foreman": (0.054, 0.036), "Architect": (0.07, 0.024),
+    ]
+    private var build: (tall: Float, half: Float)? { puppet.flatMap { Self.builds[$0.name] } }
+    /// From the deck to the top of its head. (A drone hovers 12 mm up.)
+    var height: Float { ((build?.tall ?? 0.07) + (stats.flying && puppet != nil ? 0.012 : 0)) * stats.scale }
+    var halfWidth: Float { max((build?.half ?? 0) * stats.scale, stats.radius) }
     /// How high it reaches: its health bar, or a boss's arm at the top of its swing.
     var crown: Float {
         guard role == .unit, crawler == nil else { return aimPoint.y - entity.position.y }
-        return (boss?.reach ?? (stats.flying ? 0.07 : 0.056)) * stats.scale + 0.005
+        return (boss?.reach).map { $0 * stats.scale + 0.005 } ?? height + 0.009
     }
     /// Where its next shot leaves it.
     var muzzle: SIMD3<Float> {
