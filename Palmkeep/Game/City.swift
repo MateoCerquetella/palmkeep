@@ -54,6 +54,9 @@ final class City {
     private var stand: (foot: Entity, post: Entity, head: Entity)?
     /// You've won a fight out here: your robots cheer.
     var cheering = false
+    /// What the lamps at the ends of your roof throw on it. Only round the menu: every real light costs heat, and where there's a limit on
+    /// them (the simulator) these two took the board's own away.
+    private var lamplight: [Entity] = []
     /// You're fighting out here: the city turns its lights down, so that what shines is the board.
     var keepsBack = false
     /// How much of its light it has now, and in what step that's shown.
@@ -113,6 +116,7 @@ final class City {
         stand?.foot.removeFromParent()
         cheering = false
         tyrant.reset()
+        for light in lamplight { light.isEnabled = true }
         if let rain = world.findEntity(named: "rain") {
             rain.isEnabled = true
             raining = true
@@ -136,6 +140,7 @@ final class City {
         // (Rain would come down through the board.)
         world.findEntity(named: "rain")?.isEnabled = false
         raining = false
+        for light in lamplight { light.isEnabled = false }
         root.transform = Transform(rotation: yawRotation(yaw), translation: seat)
         parent.addChild(root)
         if Self.studio != nil { parent.components.set(ImageBasedLightReceiverComponent(imageBasedLight: fightLight)) }
@@ -555,17 +560,15 @@ final class City {
     }
 
     /// A lamp at an end of the deck, and what it does: its light falls where it looks, it glows in the wet air, and the puddles mirror it.
-    /// The light on the deck is painted. Only the moon, the city's glow and the board's own lamp are real: each one costs heat, and where
-    /// there's a limit (the simulator) two more took the board's light away.
     private func turnOn(_ post: Entity) {
         let warm = UIColor(red: 1, green: 0.74, blue: 0.42, alpha: 1), ahead = post.orientation.act(SIMD3<Float>(0, 0, 1))
         // (As high as its head is, and as steep as that looks down: tools/assets/own_city.py.)
         let head = post.position + ahead * 0.52 + SIMD3<Float>(0, 2.4, 0)
-        let pool = Models.patch(warm, size: SIMD2<Float>(4, 5.2), fade: 2, strength: 0.3, at: .zero)
-        pool.name = "lamplight"
-        pool.position = post.position + ahead * 2.2 + SIMD3<Float>(0, 0.012, 0)
-        pool.orientation = post.orientation
-        roof.addChild(pool)
+        let light = Entity()
+        light.components.set(SpotLightComponent(color: warm, intensity: 30_000, innerAngleInDegrees: 25, outerAngleInDegrees: 58, attenuationRadius: 8))
+        light.look(at: post.position + ahead * 3.2, from: head, relativeTo: nil)
+        roof.addChild(light)
+        lamplight.append(light)
         // Clear of the front of its hood: a picture that turns to you would cut through it.
         let haze = Models.facing(.glow, warm, across: 2.6, strength: 0.6)
         haze.position = head + ahead * 0.36

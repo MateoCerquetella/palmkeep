@@ -138,6 +138,7 @@ func rooftopChecks() {
     city.root.removeFromParent()
     menu.addChild(city.root)
     city.show(throughWalls: false)
+    check(city.roof.children.filter { $0.components.has(SpotLightComponent.self) && $0.isEnabled }.count == 2, "and round the menu the roof's own lamps are on again")
     g.resetToPlacement()
     w.idle(0.2)
     check(city.root.parent === menu && city.root.transform == .identity && !city.root.components.has(OpacityComponent.self) && parts() == nil,
