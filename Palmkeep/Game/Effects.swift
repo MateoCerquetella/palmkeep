@@ -395,8 +395,8 @@ final class Effects {
 
     /// The teleport-in column for a deploy.
     func beamIn(at p: SIMD3<Float>, color: UIColor, radius: Float = 0.014, height: Float = 0.12) {
-        // (Fading before it's thin: a hair's width of it looks like a scratch on the picture.)
-        show(.beam, color, at: p, .upright, from: SIMD2(radius * 3, height), to: SIMD2(radius * 1.5, height * 1.4), life: 0.45, hold: 0.2)
+        // (It melts into the air, wider and fainter: a thin one is a scratch on the picture.)
+        show(.beam, color, at: p, .upright, from: SIMD2(radius * 2, height), to: SIMD2(radius * 4.5, height * 1.15), life: 0.45)
         show(.glow, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: radius * 5, to: radius * 3, life: 0.4)
         shockwave(at: p, radius: radius * 2.2, color: color, life: 0.4)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)

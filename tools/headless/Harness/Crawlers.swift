@@ -259,7 +259,11 @@ func crawlerChecks() {
     // (Your right one: out to its right.)
     let wrist = g.handPose(1)!.wrist, right = simd_normalize(simd_cross(wrist - g.viewer().eye, SIMD3<Float>(0, 1, 0)))
     let label = g.besideWrist(1).map { w.world($0) } ?? wrist
-    check(simd_dot(label - wrist, right) > 0.1 && abs(label.y - wrist.y) < 0.04, "beside your wrist, not over your fingers (\(label - wrist))")
+    check(simd_dot(label - wrist, right) > 0.1, "beside your wrist, not over your fingers (\(label - wrist))")
+    // (From here your right tower stands in the way of a label at your wrist.)
+    let eye = w.local(g.viewer().eye), spot = w.local(label), tower = Layout.turretSpot(.player, lane: 2)
+    let past = lerp(spot, eye, (tower.z - spot.z) / (eye.z - spot.z))
+    check(past.y > 0.15 || abs(past.x - tower.x) > 0.08, "and nothing on the board stands in front of it (\(past - tower))")
     func film() -> Bool { g.popups.contains { $0.style == .hint && $0.lesson == .shake } }
     check(film(), "the first time, with a film of how to get it off")
     for k in 0..<Int(1.5 / dt) where g.isJammed(1) { w.step(right: rest.moved(SIMD3(0.05 * sin(Float(k) * dt * 8 * .pi), 0, 0))) }

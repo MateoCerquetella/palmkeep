@@ -65,7 +65,9 @@ snipers, bombs, shields, climbers and hover traffic at 5; drop pods at 9.
 - **Answers.** Everything you can take hold of tells you before you do: the shockbot wakes, turns its
   eye to your fingers and chirps, a card lifts, a handle lights up.
 - **Words.** Short, and only when something happened: OFF THE BOARD, TOWER DOWN, INTERRUPTED. Real text, never under
-  12 pt, never colour alone.
+  12 pt, never colour alone. What's about one robot stands by it; big news stands over the scoreboard, never over the fight.
+- **Colours.** Blue is yours and red is theirs, always. Gold is for what your hands do and what you win. Yellow and black is
+  nobody's: keep off. A ring on the floor means a blow is about to land there, and nothing else.
 - **Sound.** A synth voice for everything on the board (each robot says something as it lands, flies or falls, never
   quite the same twice), three states of music: menu, battle, overtime.
 - **Comfort.** The room only dims. It never disappears unless you ask for the city, and there the rooftop stands still round you:

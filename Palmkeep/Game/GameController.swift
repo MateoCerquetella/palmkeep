@@ -693,7 +693,8 @@ final class GameController {
         #if DEBUG
         if bareForCamera {
             // Off and staying off: panels switched on and off again every frame choke the simulator's display.
-            for panel in mounted.values where panel.isEnabled { panel.isEnabled = false }
+            // (A card's face goes with the tray: switched off by itself, nothing switches it on again.)
+            for (id, panel) in mounted where !id.hasPrefix("face-") && panel.isEnabled { panel.isEnabled = false }
             if let tray, tray.isEnabled { tray.isEnabled = false }
             return
         }

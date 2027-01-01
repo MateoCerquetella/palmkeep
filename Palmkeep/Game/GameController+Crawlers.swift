@@ -723,11 +723,14 @@ extension GameController {
         play(.nope, at: p)
     }
 
-    /// Where a label about that hand goes: out beside its wrist, as you see it. Over the hand, the fingers hide it.
+    /// Where a label about that hand goes: out beside it as you see it (over the hand, the fingers hide it), and nearer to you, in
+    /// front of what stands on the board.
     func besideWrist(_ i: Int) -> SIMD3<Float>? {
         guard let pose = handPose(i) else { return nil }
-        let right = simd_cross(pose.wrist - viewer().eye, SIMD3<Float>(0, 1, 0))
-        guard simd_length(right) > 1e-3 else { return local(pose.wrist) }
-        return local(pose.wrist + simd_normalize(right) * (i == 0 ? -0.13 : 0.13) + SIMD3<Float>(0, 0.02, 0))
+        let toYou = viewer().eye - pose.wrist, far = simd_length(toYou)
+        let right = simd_cross(SIMD3<Float>(0, 1, 0), toYou)
+        guard far > 1e-3, simd_length(right) > 1e-3 else { return local(pose.wrist) }
+        let out = simd_normalize(right) * (i == 0 ? -0.13 : 0.13)
+        return local(pose.wrist + out + toYou / far * min(0.12, far * 0.3) + SIMD3<Float>(0, 0.05, 0))
     }
 }

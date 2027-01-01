@@ -288,7 +288,7 @@ struct SettingsScreen: View {
                     SettingsRow("Sound effects") { Switch("Sound effects", Binding(get: { game.soundEffectsOn }, set: { game.soundEffectsOn = $0 })) }
                     SettingsRow("Music", last: true) { Switch("Music", Binding(get: { game.musicOn }, set: { game.musicOn = $0 })) }
                 }
-                SettingsGroup("Hands", note: "Cards on your arm: raise a forearm, like checking a watch.") {
+                SettingsGroup("Hands", note: "Cards on your arm: raise a forearm, like checking a watch.\nArmored gloves: the gold lights on the back are the flicks you have left.") {
                     SettingsRow("Flick and slingshot") {
                         Dial(label: "Flick and slingshot strength", range: 0.5...1.5,
                              value: Binding(get: { Double(game.flickSensitivity) }, set: { game.flickSensitivity = Float($0) }))
@@ -397,7 +397,7 @@ private struct Tip: Identifiable {
 
     /// And what else there is to know.
     static let howToPlay = [
-        Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick until your glove flashes, or pull the slingshot all the way: it goes through shields."),
+        Tip(symbol: "bolt.fill", title: "Charge it", text: "Hold a flick until your fingertips flash, or pull the slingshot all the way: it goes through shields."),
         Tip(symbol: "hand.raised.fill", title: "Grip", text: "Their robots hold on harder every mission. Big ones only stagger, unless a hole is close."),
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
         Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your furniture and walls. The slingshot reaches them."),
