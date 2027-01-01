@@ -104,8 +104,7 @@ extension GameController {
             }
             if stats.shockbots >= 1 || lessonTime > tutorialSlingEnds {
                 endTutorial()
-                popup("DESTROY THEIR CORE", at: SIMD3<Float>(0, 0.09, -0.1), style: .banner, tone: .gold,
-                      detail: "each tower is a star", life: 2.6)
+                headline("DESTROY THEIR CORE", tone: .gold, detail: "each tower is a star", life: 2.6)
                 ai.enabled = true
             }
         default:

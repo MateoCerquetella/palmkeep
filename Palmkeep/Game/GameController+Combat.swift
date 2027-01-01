@@ -155,6 +155,8 @@ extension GameController {
                 break
             case .moving, .attacking:
                 if c.blow != nil { tickBlow(c, dt: dt) }
+                // (Its own blow can be the end of it: what it hit went up with a bomb.)
+                guard c.isAlive else { break }
                 if c.rooted > 0 { c.rooted -= dt }
                 if c.windup != nil || c.rooted > 0 {
                     // A boss at its trick stands its ground.
@@ -204,7 +206,8 @@ extension GameController {
     }
 
     func setState(_ c: Combatant, _ state: Combatant.State) {
-        guard c.state != state else { return }
+        // (Down is down: nothing gets up again.)
+        guard c.state != state, c.state != .dead else { return }
         // Knocked off the cable (or the battle's over): the hook drops away with it.
         if c.state == .climbing {
             if c.hook != nil { stowHook(c) }

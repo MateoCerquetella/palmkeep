@@ -11,9 +11,9 @@ struct Popup: Identifiable, Equatable {
     enum Style: Equatable {
         /// A punchy word: "OFF THE BOARD", "+1".
         case callout
-        /// A big centred title: "FIGHT!", "OVERDRIVE".
+        /// A big one in the middle of the board, while nothing's going on there: "3", "FIGHT!".
         case banner
-        /// The biggest, over the scoreboard: "TOWER DOWN", "VICTORY".
+        /// All the big news of a fight, over the scoreboard: "TOWER DOWN", "BOSS INCOMING", "VICTORY".
         case headline
         /// Tutorial cue, stays until removed.
         case hint
@@ -542,6 +542,8 @@ final class GameController {
         var age: Float = 0
         let life: Float
         let rise: Float
+        /// A headline hangs so many points over the scoreboard, and goes up with it when a boss or an event joins in.
+        var over: Float?
     }
 
     /// Shows a floating label at a board-local point. Banners replace each other.
@@ -572,7 +574,7 @@ final class GameController {
         switch style {
         case .callout: lifetime = life ?? 1.3; rise = 0.02
         case .banner: lifetime = life ?? 1.8; rise = 0.004
-        case .headline: lifetime = life ?? 2.4; rise = 0.002
+        case .headline: lifetime = life ?? 2.4; rise = 0
         case .hint: lifetime = life ?? 3600; rise = 0
         }
         let label = Popup(id: id, text: text, style: style, tone: tone, detail: detail, life: lifetime, lesson: lesson)
@@ -623,7 +625,12 @@ final class GameController {
         var expired: [Int] = []
         for (id, var anchor) in popupAnchors {
             anchor.age += dt
-            anchor.entity.position.y += anchor.rise * dt * max(0.2, 1 - anchor.age / anchor.life)
+            if let over = anchor.over {
+                let y = anchor.entity.position.y, goal = headlineSpot(over).y
+                anchor.entity.position.y = anchor.age < 0.15 ? goal : y + (goal - y) * min(12 * dt, 1)
+            } else {
+                anchor.entity.position.y += anchor.rise * dt * max(0.2, 1 - anchor.age / anchor.life)
+            }
             popupAnchors[id] = anchor
             if anchor.age >= anchor.life {
                 expired.append(id)

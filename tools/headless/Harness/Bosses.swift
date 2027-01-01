@@ -42,11 +42,15 @@ func bossChecks() {
         let g = w.game
         g.dropPod(at: SIMD3(0, 0, -0.2), boss: who)
         w.idle(0.5)
-        check(g.popups.contains { $0.style == .banner && $0.detail == "LOOK UP" } && g.musicForPhase == nil, "\(who.name): you're told to look up, and the music stops")
+        check(g.popups.contains { $0.style == .headline && $0.detail == "LOOK UP" } && g.musicForPhase == nil, "\(who.name): you're told to look up, and the music stops")
         w.idle(Tuning.podWarning + Tuning.podFall - 0.4)
         let boss = g.combatants.first { $0.isBoss }
         check(boss?.boss == who && boss?.puppet?.name == who.artName && g.musicForPhase == .boss, "it steps out with its own body, and music")
-        check(g.popups.contains { $0.style == .banner && $0.text == who.name && $0.detail == who.warning }, "and you're told what it does")
+        let said = g.popups.first { $0.style == .headline && $0.text == who.name && $0.detail == who.warning }
+        check(said != nil, "and you're told what it does")
+        // The board's own edge of the scoreboard, the clock, the boss's bar and the room under it: 252 points.
+        let stands = said.flatMap { g.popupAnchors[$0.id]?.entity.position.y } ?? 0
+        check(g.bossUp != nil && stands > GameController.scoreboardFoot.y + 252 / 1360 + 0.04, "over its own health bar (\(stands))")
         guard let boss else { continue }
         boss.stats.speed = 0
         w.idle(1.4)

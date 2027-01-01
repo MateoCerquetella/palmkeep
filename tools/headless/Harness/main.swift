@@ -113,6 +113,7 @@ final class World {
         for c in game.combatants {
             let p = c.position
             if p.x.isNaN || p.y.isNaN || p.z.isNaN { failures.append("NaN position at frame \(frames)") }
+            if c.isAlive && c.hp <= 0 { failures.append("up again with no life left: \(c.card?.rawValue ?? "a building") \(c.team) \(c.state) (frame \(frames))") }
             if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
                 failures.append("unit outside the board: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) (frame \(frames))")
             }
@@ -3007,6 +3008,19 @@ func modChecks() {
     let hpBefore = victims.map(\.hp)
     g.kill(scrapper, by: nil)
     check(zip(victims, hpBefore).contains { $0.hp < $1 - 1 }, "Scrap Bombs: a modded scrapper bursts when it's destroyed")
+    victims.forEach { g.kill($0, by: nil) }
+    w.idle(0.2)
+    // Whoever hit it can go up with it, and stays down. (It used to get up again with nothing left, and die twice.)
+    let bait = g.spawn(.scrappers, team: .player, at: SIMD3(0.1, 0, 0.05), cardLevel: 3, count: 1).first!
+    let biter = g.spawn(.scrappers, team: .enemy, at: SIMD3(0.1, 0, 0.02), cardLevel: 1, count: 1).first!
+    bait.stats.speed = 0
+    g.breakShield(biter)
+    biter.bomb = false
+    (bait.hp, biter.hp, bait.cooldown) = (1, 1, 60)
+    for _ in 0..<Int(6 / dt) where bait.isAlive { w.step() }
+    let felled = !bait.isAlive && biter.state == .dead
+    w.idle(0.1)
+    check(felled && biter.state == .dead && !g.combatants.contains { $0 === biter }, "a robot its blow's bomb takes down stays down (\(bait.state), \(biter.state))")
 
     // Eject: the mech's pilot jumps out.
     let mech = g.spawn(.mech, team: .player, at: SIMD3(-0.12, 0, 0.18), cardLevel: 3).first!

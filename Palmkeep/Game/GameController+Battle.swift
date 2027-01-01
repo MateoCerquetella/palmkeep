@@ -143,9 +143,13 @@ extension GameController {
         warmRack = rack
         // The first label of a fight is a SwiftUI view built from scratch (79 ms in the simulator,
         // right as the countdown starts): build one of each kind now, invisible, and let it expire.
-        for style in [Popup.Style.callout, .banner] {
-            let id = popup("Ready", at: SIMD3<Float>(0, -0.2, 0), style: style, detail: "warm-up", life: 0.3)
-            popupAnchors[id]?.entity.components.set(OpacityComponent(opacity: 0))
+        // (One after the other: a big one takes the place of the last.)
+        for (k, style) in [Popup.Style.callout, .banner, .headline].enumerated() {
+            effects.later(Float(k) * 0.4) { [weak self] in
+                guard let self, self.phase == .ready else { return }
+                let id = self.popup("Ready", at: SIMD3<Float>(0, -0.2, 0), style: style, detail: "warm-up", life: 0.3)
+                self.popupAnchors[id]?.entity.components.set(OpacityComponent(opacity: 0))
+            }
         }
     }
 
@@ -376,7 +380,7 @@ extension GameController {
             }
             overtime = true
             secondsLeft = Int(Tuning.overtimeLength)
-            popup("OVERTIME", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .magenta, detail: "2× ENERGY", life: 2.2)
+            headline("OVERTIME", tone: .magenta, detail: "2× ENERGY", life: 2.2)
             play(.overtime, at: .zero)
         } else if overtime && battleTime >= Tuning.battleLength + Tuning.overtimeLength {
             decideOnTime()

@@ -165,7 +165,7 @@ struct PopupView: View {
             .fixedSize()
         case .headline:
             VStack(spacing: 0) {
-                Look.title(popup.text.uppercased(), popup.text.count > 11 ? 92 : 118)
+                Look.title(popup.text.uppercased(), popup.text.count > 15 ? 72 : popup.text.count > 11 ? 92 : 118)
                     .foregroundStyle(LinearGradient(colors: Look.metal(popup.tone), startPoint: .top, endPoint: .bottom))
                     .shadow(color: .black.opacity(0.55), radius: 9, y: 4)
                 if let detail = popup.detail {

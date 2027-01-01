@@ -43,7 +43,10 @@ extension Demo {
             guard let boss = game.combatants.first(where: { $0.isBoss && $0.isAlive }) else { continue }
             boss.hp = boss.maxHP * 0.7
             boss.bossClock = 99
-            for _ in 0..<600 where boss.isAlive && boss.windup == nil { await wait(0.05, game) }
+            for _ in 0..<600 where boss.isAlive && boss.windup == nil {
+                mend(game)
+                await wait(0.05, game)
+            }
             await wait(who == .foreman ? Tuning.clawUp : 0.9, game)
             await shot("b-trick-\(who.rawValue)", game)
         }
@@ -443,12 +446,16 @@ extension Demo {
             game.setState(c, .dead)
         }
         game.combatants.removeAll { $0.state == .dead && !$0.isBaseBuilding }
-        // The last scene's damage doesn't end this one.
-        for c in game.combatants where c.isBaseBuilding && c.isAlive { c.hp = c.maxHP }
+        mend(game)
         game.effects.clear()
         // Nothing turns up by itself, and the clock doesn't run out.
         (game.nextSupply, game.nextEvent, game.nextBreach, game.nextNest, game.nextPod, game.nextCrawlers) = (9999, 9999, 9999, 9999, 9999, 9999)
         game.battleTime = min(game.battleTime, 20)
+    }
+
+    /// Whole bases: a scene doesn't end the fight, nor does the one before it.
+    static func mend(_ game: GameController) {
+        for c in game.combatants where c.isBaseBuilding && c.isAlive { c.hp = c.maxHP }
     }
 
     /// Robots that can take it, with no shield or bomb in the way.

@@ -102,10 +102,9 @@ extension GameController {
         activeEvent = ActiveEvent(kind: kind)
         let gap = gauntlet?.twist == .storm ? Tuning.stormEvery : (gauntlet != nil || siege != nil ? Tuning.eventEvery : GridEvent.gap(for: level)) + Float.random(in: -4...4)
         nextEvent = battleTime + eventLength(kind) + gap
-        let at = SIMD3<Float>(0, 0.09, 0.02)
         switch kind {
         case .emp:
-            popup(kind.title, at: at, style: .banner, tone: .cyan, detail: "Towers and turrets offline. Push!", life: 2)
+            headline(kind.title, tone: .cyan, detail: "Towers and turrets offline. Push!", life: 2)
             effects.shockwave(at: SIMD3<Float>(0, 0.003, 0), radius: Layout.halfDepth, color: Palette.cyan, life: 0.6)
             for c in combatants where c.isAlive && c.isStructure && c.role != .core {
                 c.stun = max(c.stun, Tuning.empLength)
@@ -115,12 +114,12 @@ extension GameController {
             play(.zap)
             play(.alarm)
         case .zeroG:
-            popup(kind.title, at: at, style: .banner, tone: .magenta, detail: "Free flicks for \(Int(Tuning.zeroGLength)) s", life: 2)
+            headline(kind.title, tone: .magenta, detail: "Free flicks for \(Int(Tuning.zeroGLength)) s", life: 2)
             effects.shockwave(at: SIMD3<Float>(0, 0.003, 0), radius: Layout.halfDepth, color: Palette.magenta, life: 0.6)
             play(.whoosh)
             play(.star)
         case .traffic:
-            popup(kind.title, at: at, style: .banner, tone: .gold, detail: "CLEAR THE LIT LANES", life: 2)
+            headline(kind.title, tone: .gold, detail: "CLEAR THE LIT LANES", life: 2)
             startTraffic()
             play(.horn)
         }

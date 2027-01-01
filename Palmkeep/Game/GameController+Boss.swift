@@ -105,7 +105,7 @@ extension GameController {
         boss.stats.speed *= Tuning.enrageSpeed
         // (Its next one's nearly due.)
         boss.bossClock = max(boss.bossClock, 3.5)
-        popup("OVERDRIVE", at: Boss.titleSpot, style: .banner, tone: .red, detail: who.overdrive, life: 2)
+        headline("OVERDRIVE", tone: .red, detail: who.overdrive, life: 2)
         play(who.voice, at: boss.position)
         // It stops and roars about it.
         if let puppet = boss.puppet {

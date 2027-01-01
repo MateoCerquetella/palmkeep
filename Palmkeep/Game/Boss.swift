@@ -62,9 +62,6 @@ enum Boss: String, CaseIterable {
     /// Next to a Titan of yours. The last one has the Titan's body, and towers over it.
     var size: Float { self == .overlord ? 1.32 : 1.15 }
 
-    /// Where the titles about it go: from your seat that's under its feet, with all of it in sight.
-    static let titleSpot = SIMD3<Float>(0, 0.06, 0.03)
-
     /// How high its model gets at its trick, halo, crane or hammer and all.
     var reach: Float {
         switch self {

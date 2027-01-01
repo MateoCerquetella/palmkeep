@@ -117,8 +117,7 @@ extension GameController {
         breach = Breach(entity: hole, wall: wall, landing: landing, radius: r)
         roomStats.breaches += 1
         effects.shockwave(at: wall.spot, radius: r * 1.6, color: Palette.magenta, life: 0.5)
-        popup(inCity ? "BREACH" : "WALL BREACH", at: SIMD3<Float>(0, 0.09, -0.05), style: .banner, tone: .magenta,
-              detail: "TAP IT, OR SHOOT A SHOCKBOT IN", life: 2.2)
+        headline(inCity ? "BREACH" : "WALL BREACH", tone: .magenta, detail: "TAP IT, OR SHOOT A SHOCKBOT IN", life: 2.2)
         popup("BREACH", at: wall.spot + wall.normal * 0.02 + SIMD3<Float>(0, r + 0.02, 0), style: .callout, tone: .magenta, life: 2.5)
         play(.alarm, at: wall.spot)
         play(.zap, at: wall.spot)
@@ -386,11 +385,11 @@ extension Models {
         let motes = Entity()
         motes.name = "portalHeat"
         motes.scale = SIMD3<Float>(repeating: 0.001)
-        for _ in 0..<Tuning.portalMotes { hang(.glow, UIColor(red: 1, green: 0.6, blue: 0.95, alpha: 1), on: motes, across: r * 0.3, z: 0) }
+        for _ in 0..<Tuning.portalMotes { hang(.glow, edge, on: motes, across: r * 0.3, z: 0) }
         hole.addChild(motes)
 
-        // The world on the far side: a tunnel falling away into the dark, faint violet ribs that die
-        // out within a few steps, and the Rogue AI's light, small and far.
+        // The world on the far side: a tunnel falling away into the dark, ribs in the storm's light that die
+        // out within a few steps, and the Rogue AI's own light, small and far.
         let world = Entity()
         world.name = "portalWorld"
         world.components.set(WorldComponent())
@@ -399,16 +398,18 @@ extension Models {
         add(world, cylinder(1, 1), glow(UIColor(red: 0.01, green: 0.005, blue: 0.02, alpha: 1)),
             at: SIMD3<Float>(0, 0, -depth / 2 - 0.0005), scale: SIMD3<Float>(-r * 0.99, depth, r * 0.99), rotation: upright)
         // Open rings, not capped cylinders: a cap would be a solid disc hiding everything behind it.
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        storm.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         for k in 1...6 {
             let fade = CGFloat(pow(1 - Float(k) / 7, 2.2))
-            let band = UIColor(red: 0.02 + 0.6 * fade, green: 0.01 + 0.08 * fade, blue: 0.04 + 0.8 * fade, alpha: 1)
+            let band = UIColor(red: 0.02 + 0.95 * red * fade, green: 0.01 + 0.5 * green * fade, blue: 0.04 + 0.8 * blue * fade, alpha: 1)
             add(world, portalRib, glow(band), at: SIMD3<Float>(0, 0, -Float(k) * depth / 7),
                 scale: SIMD3<Float>(r * 0.98, 1, r * 0.98), rotation: upright)
         }
         add(world, box(1, 1, 1), glow(UIColor(red: 0.04, green: 0.03, blue: 0.05, alpha: 1)),
             at: SIMD3<Float>(0, -r * 0.6, -depth / 2), scale: SIMD3<Float>(r * 0.9, r * 0.05, depth))
-        hang(.glow, UIColor(red: 0.8, green: 0.2, blue: 1, alpha: 1), on: world, across: r * 2.2, z: -depth + r * 0.2)
-        hang(.glow, UIColor(red: 1, green: 0.55, blue: 0.75, alpha: 1), on: world, across: r * 0.9, z: -depth + r * 0.25)
+        hang(.glow, storm, on: world, across: r * 2.2, z: -depth + r * 0.2)
+        hang(.glow, edge, on: world, across: r * 0.9, z: -depth + r * 0.25)
         hole.addChild(world)
 
         // The opening: a disc that shows the world behind it, clipped at the wall's plane.

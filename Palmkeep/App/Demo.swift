@@ -126,10 +126,11 @@ enum Demo {
         game.energy = Tuning.maxEnergy
     }
 
-    /// Waits on the fight's clock, not the wall's: CI's simulator draws so few frames that the game runs behind.
+    /// Waits on the fight's clock, not the wall's: CI's simulator draws so few frames that the game runs behind. (In the lesson that
+    /// clock stands still and the lesson's own runs.)
     static func wait(_ seconds: Float, _ game: GameController) async {
-        let until = game.battleTime + seconds
-        for _ in 0..<3000 where game.battleTime < until && game.phase == .battle { try? await Task.sleep(for: .seconds(0.01)) }
+        let until = game.battleTime + game.lessonTime + seconds
+        for _ in 0..<3000 where game.battleTime + game.lessonTime < until && game.phase == .battle { try? await Task.sleep(for: .seconds(0.01)) }
     }
 
     /// Another fight after a visit to the menu: every model has left the scene and come back by now.

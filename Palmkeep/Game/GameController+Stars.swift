@@ -31,9 +31,12 @@ extension GameController {
 
     /// Says something big, over the scoreboard.
     func headline(_ text: String, tone: Popup.Tone, detail: String? = nil, life: Float) {
-        popup(text, at: Self.scoreboardFoot + SIMD3<Float>(0, (scoreboardTop + (detail == nil ? 72 : 92)) / 1360, 0.01), style: .headline, tone: tone,
-              detail: detail, life: life)
+        let over: Float = detail == nil ? 72 : 92
+        let id = popup(text, at: headlineSpot(over), style: .headline, tone: tone, detail: detail, life: life)
+        popupAnchors[id]?.over = over
     }
+
+    func headlineSpot(_ over: Float) -> SIMD3<Float> { Self.scoreboardFoot + SIMD3<Float>(0, (scoreboardTop + over) / 1360, 0.01) }
 
     /// Where your `i`th star goes, in front of the scoreboard's.
     func starSpot(_ i: Int) -> SIMD3<Float> {

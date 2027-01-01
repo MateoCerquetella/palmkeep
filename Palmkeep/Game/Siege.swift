@@ -132,8 +132,7 @@ extension GameController {
                 siegeClock.timer = 0.6
                 siegeClock.boss = false
                 let last = run.wave == Siege.waves
-                popup(last ? "FINAL WAVE" : "WAVE \(run.wave)", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner,
-                      tone: last ? .red : .gold, detail: Siege.boss(run.wave).map { "\($0.name) incoming" }, life: 2)
+                headline(last ? "FINAL WAVE" : "WAVE \(run.wave)", tone: last ? .red : .gold, detail: Siege.boss(run.wave).map { "\($0.name) incoming" }, life: 2)
                 play(.horn, at: Siege.gateSpot)
             }
         } else if !siegeClock.queue.isEmpty {
@@ -156,8 +155,7 @@ extension GameController {
             siege = run
             siegeClock.resting = true
             siegeClock.timer = Siege.rest
-            popup("WAVE \(run.cleared) HELD", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .lime,
-                  detail: "+\(Int(Siege.waveBonus)) energy", life: 2)
+            headline("WAVE \(run.cleared) HELD", tone: .lime, detail: "+\(Int(Siege.waveBonus)) energy", life: 2)
             winEnergy(Siege.waveBonus, from: Siege.gateSpot)
             play(.star, at: .zero)
         }
