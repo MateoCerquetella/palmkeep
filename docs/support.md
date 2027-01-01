@@ -2,7 +2,7 @@
 
 **The board doesn't land on my table.** Look at the table from a step away, in good light. After a moment the board appears in front of you instead, and you can drag it by the bar at its edge. Wide, empty tabletops work best.
 
-**The board is too big or too small.** Before a fight, drag a corner. *Fit* sizes it to your table, and *Float* lifts it into the air.
+**The board is too big or too small.** Before a fight, drag a corner. Or press *Board*: *Fit to table* sizes it to your table, and *Float in the air* lifts it up.
 
 **My flick doesn't register.** Put your middle finger on your thumb, next to the robot, and snap it out like flicking a crumb. Keep your hand where the headset can see it. *Settings › Flick and slingshot* makes it easier or harder.
 
