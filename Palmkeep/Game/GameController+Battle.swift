@@ -251,16 +251,13 @@ extension GameController {
         popup("3", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
         play(.countdown, at: .zero)
         powerUp()
-        // The arena's one rule, over the middle of the board, through the countdown.
-        if !lessonAhead {
-            popup(mapLayout.name, at: SIMD3<Float>(0, 0.045, -0.02), style: .callout, tone: mapLayout == .docks ? .cyan : .gold,
-                  detail: mapLayout.note, life: Tuning.countdown)
-        }
         if lessonAhead {
             beginTutorial()
-        } else if !Prefs.bool(Prefs.usedSling, default: false) {
+        } else {
+            // Where you are and its one rule, while the board counts down.
+            headline(mapLayout.name, tone: .white, detail: mapLayout.note, life: Tuning.countdown)
             // Until you've shot one: what's on top of your core.
-            remind(.sling, "SLINGSHOT", Self.slingHint, life: 9)
+            if !Prefs.bool(Prefs.usedSling, default: false) { remind(.sling, "SLINGSHOT", Self.slingHint, life: 9) }
         }
     }
 
@@ -339,8 +336,7 @@ extension GameController {
                 popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
                 play(.horn, at: .zero)
                 if let twist = gauntlet?.twist {
-                    popup("Protocol: " + twist.title.prefix(1) + twist.title.dropFirst().lowercased(), at: SIMD3<Float>(0, 0.06, 0.02), style: .callout,
-                          tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
+                    headline(twist.title, tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
                     play(twist.helps ? .whoosh : .alarm, at: .zero)
                 }
             }

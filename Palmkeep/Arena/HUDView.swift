@@ -32,6 +32,7 @@ enum Look {
         switch t {
         case .gold: return [Color(red: 1, green: 0.96, blue: 0.78), gold, Color(red: 0.9, green: 0.5, blue: 0.12)]
         case .red: return [Color(red: 1, green: 0.72, blue: 0.68), red, Color(red: 0.72, green: 0.1, blue: 0.16)]
+        case .white: return [.white, Color(red: 0.66, green: 0.72, blue: 0.84)]
         default: return [.white, tone(t)]
         }
     }
@@ -169,7 +170,8 @@ struct PopupView: View {
                     .foregroundStyle(LinearGradient(colors: Look.metal(popup.tone), startPoint: .top, endPoint: .bottom))
                     .shadow(color: .black.opacity(0.55), radius: 9, y: 4)
                 if let detail = popup.detail {
-                    Text(detail.sentenceCased).font(Look.font(34, .semibold)).foregroundStyle(.white)
+                    // (An arena's rule is a whole sentence: no wider than its name.)
+                    Text(detail.sentenceCased).font(Look.font(detail.count > 36 ? 27 : 34, .semibold)).foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
                 }
             }

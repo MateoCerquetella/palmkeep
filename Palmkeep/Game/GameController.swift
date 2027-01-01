@@ -13,7 +13,7 @@ struct Popup: Identifiable, Equatable {
         case callout
         /// A big one in the middle of the board, while nothing's going on there: "3", "FIGHT!".
         case banner
-        /// All the big news of a fight, over the scoreboard: "TOWER DOWN", "BOSS INCOMING", "VICTORY".
+        /// All the big news of a fight, over the scoreboard: the arena's name, "TOWER DOWN", "BOSS INCOMING", "VICTORY".
         case headline
         /// Tutorial cue, stays until removed.
         case hint
@@ -28,6 +28,9 @@ struct Popup: Identifiable, Equatable {
     /// Seconds on screen, the last few moments of them fading out.
     var life: Float = 1
     static let fadeTime: Float = 0.2
+    /// Seconds it takes to slow down on its way up, however long it stays: one that's there already never catches up with a newer
+    /// one over it.
+    static let climb: Float = 1.3
     var leaving = false
     /// A hint's moving picture of the move it asks for.
     var lesson: Lesson?
@@ -546,14 +549,14 @@ final class GameController {
         var over: Float?
     }
 
-    /// Shows a floating label at a board-local point. Banners replace each other.
+    /// Shows a floating label at a board-local point.
     @discardableResult
     func popup(_ text: String, at p: SIMD3<Float>, style: Popup.Style = .callout, tone: Popup.Tone = .white,
                detail: String? = nil, life: Float? = nil, lesson: Lesson? = nil) -> Int {
         guard let board else { return 0 }
-        let titles: [Popup.Style] = [.banner, .headline]
-        if titles.contains(style) {
-            for old in popups where titles.contains(old.style) { removePopup(old.id) }
+        // One big one at a time in the middle of the board, and one over the scoreboard.
+        if style == .banner || style == .headline {
+            for old in popups where old.style == style { removePopup(old.id) }
         }
         // Said again in the same place, it's one label, not two.
         if style == .callout, let same = popups.first(where: { $0.text == text && $0.style == style
@@ -572,7 +575,7 @@ final class GameController {
         let lifetime: Float
         let rise: Float
         switch style {
-        case .callout: lifetime = life ?? 1.3; rise = 0.02
+        case .callout: lifetime = life ?? Popup.climb; rise = 0.02
         case .banner: lifetime = life ?? 1.8; rise = 0.004
         case .headline: lifetime = life ?? 2.4; rise = 0
         case .hint: lifetime = life ?? 3600; rise = 0
@@ -629,7 +632,7 @@ final class GameController {
                 let y = anchor.entity.position.y, goal = headlineSpot(over).y
                 anchor.entity.position.y = anchor.age < 0.15 ? goal : y + (goal - y) * min(12 * dt, 1)
             } else {
-                anchor.entity.position.y += anchor.rise * dt * max(0.2, 1 - anchor.age / anchor.life)
+                anchor.entity.position.y += anchor.rise * dt * max(0.2, 1 - anchor.age / Popup.climb)
             }
             popupAnchors[id] = anchor
             if anchor.age >= anchor.life {

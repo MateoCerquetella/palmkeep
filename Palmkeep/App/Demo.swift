@@ -547,6 +547,8 @@ enum Demo {
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
         try? await Task.sleep(for: .seconds(14))
+        // (The countdown and its words are over.)
+        await wait(1, game)
         await handShots(game)
         pilot.cancel()
         print("PALMKEEP_SHOT done")

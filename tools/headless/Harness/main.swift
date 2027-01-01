@@ -192,6 +192,10 @@ func popupChecks() {
     let b1 = g.popup("ONE", at: .zero, style: .banner)
     let b2 = g.popup("TWO", at: .zero, style: .banner)
     check(!g.popups.contains { $0.id == b1 } && g.popups.contains { $0.id == b2 }, "a new banner replaces the old one")
+    g.headline("NEWS", tone: .white, life: 2)
+    g.headline("LATER NEWS", tone: .white, life: 2)
+    check(g.popups.filter { $0.style == .headline }.map(\.text) == ["LATER NEWS"] && g.popups.contains { $0.id == b2 },
+          "so does a headline, over the scoreboard, and neither takes the other's place")
     for k in 0..<20 { g.popup("\(k)", at: SIMD3(Float(k) * 0.01, 0.03, 0), style: .callout) }
     check(g.popups.filter { $0.style == .callout }.count <= Popup.maxCallouts, "callouts are capped so the board stays readable")
     let x1 = g.popup("A", at: SIMD3(0.1, 0.03, 0), style: .callout)
@@ -208,6 +212,11 @@ func battleChecks() {
     g.ai.enabled = false
     g.startBattle()
     check(g.countdown == 3, "Fight starts a 3-2-1 countdown")
+    let news = g.popups.first { $0.style == .headline }
+    // (Under the board: the warm-up's, which nobody sees.)
+    let over = g.popups.filter { ($0.style == .banner || $0.style == .callout) && (g.popupAnchors[$0.id]?.entity.position.y ?? 0) > 0 }
+    check(over.map(\.text) == ["3"] && news?.text == g.mapLayout.name && news?.detail == g.mapLayout.note,
+          "nothing but the number over the board: the arena's name and its rule are over the scoreboard")
     check(g.hand.compactMap { $0 }.count == 4 && g.nextCard != nil, "four cards in hand, the next one shown")
     check(g.cards.compactMap { $0 }.count == 4, "the cards sit on the tray")
     w.idle(Tuning.countdown + 0.1)
@@ -733,7 +742,10 @@ func performanceChecks() {
             byName[top.name.isEmpty ? "?" : top.name, default: 0] += 1
             if clear {
                 seeThrough += 1
-                clearByName[(top.name.isEmpty ? "?" : top.name) + "/" + (e.name.isEmpty ? "?" : e.name), default: 0] += 1
+                // (A nameless piece by what it's part of.)
+                var part: Entity? = e
+                while let at = part, at.name.isEmpty, at !== top { part = at.parent }
+                clearByName[(top.name.isEmpty ? "?" : top.name) + "/" + (part.map { $0 === top ? "?" : $0.name } ?? "?") + (fades ? " fading" : ""), default: 0] += 1
             }
         }
         for c in e.children { walk(c, faded: fades) }
@@ -744,7 +756,9 @@ func performanceChecks() {
     print("    see-through: " +
           clearByName.sorted { $0.value > $1.value }.prefix(12).map { "\($0.key) \($0.value)" }.joined(separator: ", "))
     check(models < 450, "the busiest moment draws under 450 models (\(models)), short of the ~500 a full space can take")
-    check(seeThrough < 140, "and under 140 see-through ones, which stack up on the GPU (\(seeThrough))")
+    // (A robot's shadow lies flat on the floor beside the next one's: it's the rest that stack up.)
+    let shadows = clearByName["unit/shadow", default: 0]
+    check(seeThrough - shadows < 110, "and under 110 see-through ones, which stack up on the GPU (\(seeThrough - shadows)), besides \(shadows) shadows on the floor")
     let fx = g.effects.root.children.filter { $0 !== g.effects.flare }
     let shown = fx.filter(\.isEnabled).count
     print("    effects: \(g.effects.count) live, \(fx.count) entities kept")
@@ -1344,7 +1358,8 @@ func gauntletChecks() {
     g.prepareLevel(g.levelID)
     g.ai.enabled = false
     w.fight()
-    check(g.popups.contains { $0.text == "Protocol: Grid storm" }, "FIGHT! announces the round's protocol")
+    check(g.popups.contains { $0.style == .headline && $0.text == "GRID STORM" } && g.popups.contains { $0.style == .banner && $0.text == "FIGHT!" },
+          "FIGHT! announces the round's protocol, over the scoreboard")
     w.idle(Tuning.stormFirst + 0.5)
     check(g.activeEvent != nil, "Grid Storm: the first event lands at \(Int(Tuning.stormFirst)) s")
     let first = g.activeEvent?.kind
