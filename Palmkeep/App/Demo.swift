@@ -506,6 +506,8 @@ enum Demo {
     /// What your hands do. The simulator has none, so it's lent some.
     private static func handShots(_ game: GameController) async {
         await slingShots(game)
+        // (Its first-time hint would show behind the cards on your arm.)
+        for p in game.popups where p.style == .hint { game.removePopup(p.id) }
         frame(game, .hands)
         defer { frame(game, .fight) }
         // The gloves: a hand loaded and charged, over your half.

@@ -99,7 +99,8 @@ extension Demo {
         frame(game, .panel)
         for _ in 0..<1500 where !city.tyrant.down || city.tyrant.since < 2.9 { try? await Task.sleep(for: .seconds(0.02)) }
         await shot("o-win", game)
-        for _ in 0..<1500 where city.tyrant.since < 7 { try? await Task.sleep(for: .seconds(0.02)) }
+        // (And its stars have stopped spinning.)
+        for _ in 0..<1500 where city.tyrant.since < 7 || (game.trophy?.age ?? 9) < 2.6 { try? await Task.sleep(for: .seconds(0.02)) }
         await shot("o-beaten", game)
         print("PALMKEEP_SHOT done")
     }

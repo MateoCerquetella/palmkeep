@@ -54,6 +54,17 @@ func rooftopChecks() {
     w.idle(2)
     let low = light()
     check(low > 0 && city.glare == City.fightGlare, "its lights go down for the fight (\(low))")
+    // Each real light costs heat, and the simulator has none to spare: a fifth would take the board's own away.
+    func burning(_ e: Entity) -> Int {
+        // (A light in a pit's own world shines only in there.)
+        guard e.isEnabled, !e.components.has(WorldComponent.self) else { return 0 }
+        let real = e.components.has(DirectionalLightComponent.self) || e.components.has(PointLightComponent.self) || e.components.has(SpotLightComponent.self)
+        return (real ? 1 : 0) + e.children.reduce(0) { $0 + burning($1) }
+    }
+    g.effects.explosion(at: SIMD3(0, 0.02, 0), size: 0.03)
+    w.idle(0.05)
+    let lights = burning(g.root)
+    check(lights == 4, "four real lights at most: the moon, the city's glow, the board's lamp and a blast's flash (\(lights))")
     // Where it all is.
     let eye = g.viewer().eye, deck = city.root.position
     check(abs(deck.y - floor) < 1e-4 && simd_length((deck - eye).flat) < 1e-4, "your feet are on its deck, where you are")

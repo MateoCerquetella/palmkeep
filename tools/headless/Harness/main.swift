@@ -2053,10 +2053,10 @@ func cityChecks() {
     // The roof.
     let roof = city.roof.children.filter { e in ["PropAirCon", "PropPipes", "PropAntenna", "PropStreetLamp"].contains { e.name.contains($0) } }
     check(roof.count == 6 && roof.allSatisfy { $0.position.z > 0.3 }, "roof clutter stands behind you and to the sides, never in front (\(roof.count))")
-    let posts = roof.filter { $0.name.contains("PropStreetLamp") }, shining = city.roof.children.filter { $0.components.has(SpotLightComponent.self) }
-    check(posts.count == 2 && shining.count == 2 && zip(posts, shining).allSatisfy { post, light in
-        let looks = post.orientation.act(SIMD3<Float>(0, 0, 1)), falls = light.orientation.act(SIMD3<Float>(0, 0, -1))
-        return simd_dot(looks, -simd_normalize(post.position)) > 0.9 && simd_dot(looks, falls) > 0.6 && falls.y < -0.5
+    let posts = roof.filter { $0.name.contains("PropStreetLamp") }, pools = city.roof.children.filter { $0.name == "lamplight" }
+    check(posts.count == 2 && pools.count == 2 && zip(posts, pools).allSatisfy { post, pool in
+        let looks = post.orientation.act(SIMD3<Float>(0, 0, 1)), falls = pool.position - post.position
+        return simd_dot(looks, -simd_normalize(post.position)) > 0.9 && simd_dot(looks, simd_normalize(falls)) > 0.95 && abs(pool.position.y) < 0.02
     }, "its two lamps look at the deck, and light it")
     check(city.squad.count == 3 && city.squad.allSatisfy { simd_length(SIMD2($0.robot.position.x, $0.robot.position.z)) > 3 }, "three of your robots stand on it with you, not too near (\(city.squad.count))")
     // The menu hangs straight ahead of you, 40 degrees wide.
@@ -2111,7 +2111,7 @@ func cityChecks() {
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityRain.wav"), "and it rains")
     check(FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/Sounds/cityAir.wav"), "or blows, while you fight on it")
     let models = count(city.root)
-    check(models <= 64, "it stays light: \(models) models")
+    check(models <= 66, "it stays light: \(models) models")
     city.build()
     check(count(city.root) == models, "built once, however often it's opened")
     // Beaten, he goes up and his lights go out; the next fight gives him them back.
