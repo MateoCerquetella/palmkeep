@@ -546,8 +546,10 @@ enum Demo {
     private static func handsOnly(_ game: GameController) async {
         begin(game)
         let pilot = Task { @MainActor in await autopilot(game) }
-        try? await Task.sleep(for: .seconds(14))
-        // (The countdown and its words are over.)
+        for _ in 0..<600 where (game.countdown ?? 0) > 2 { try? await Task.sleep(for: .seconds(0.05)) }
+        try? await Task.sleep(for: .seconds(0.4))
+        await shot("2a-countdown", game)
+        // Past it, and its words.
         await wait(1, game)
         await handShots(game)
         pilot.cancel()
