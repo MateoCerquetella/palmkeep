@@ -867,4 +867,11 @@ extension UIColor {
         getRed(&r, green: &g, blue: &b, alpha: &a)
         return UIColor(red: r * k, green: g * k, blue: b * k, alpha: 1)
     }
+
+    /// Part of the way to white.
+    func lightened(_ k: CGFloat) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return UIColor(red: r + (1 - r) * k, green: g + (1 - g) * k, blue: b + (1 - b) * k, alpha: 1)
+    }
 }

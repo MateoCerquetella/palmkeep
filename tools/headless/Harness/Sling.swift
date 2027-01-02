@@ -61,10 +61,15 @@ extension World {
         return made
     }
 
-    /// An empty board: every robot gone, the buildings asleep, three fresh shockbots.
-    func quiet() {
+    /// Nobody comes out of the room from now on.
+    func hush() {
         (game.nextBreach, game.nextNest, game.nextPod, game.nextEvent, game.nextSupply) = (.infinity, .infinity, .infinity, .infinity, .infinity)
         game.nextCrawlers = .infinity
+    }
+
+    /// An empty board: every robot gone, the buildings asleep, three fresh shockbots.
+    func quiet() {
+        hush()
         for c in game.combatants where c.isStructure { c.stun = 1000; game.setState(c, .stunned) }
         for c in game.combatants where c.role == .unit { game.kill(c, by: nil) }
         game.buildSling()
@@ -376,7 +381,12 @@ func slingChecks() {
     w.sling.bots[1].flight = 5
     w.sling.bots[1].move(to: .air)
     g.endTimer = 0.001
-    w.step()
+    // (A flick's own flight is waited for, but not for ever.)
+    for _ in 0..<Int(1.3 / dt) where g.phase != .results {
+        over.position.y = 0.05
+        over.velocity = .zero
+        w.step()
+    }
     check(g.phase == .results && over.position.y == 0 && past.entity.parent == nil && w.sling.bots[1].place == .gone,
           "nothing hangs in the air behind the results")
     w.idle(3)

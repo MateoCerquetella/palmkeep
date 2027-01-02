@@ -2242,6 +2242,9 @@ func artChecks() {
     for name in ["blast_alpha", "smoke_alpha", "ring", "scorch"] { pictures.append("Textures/fx_\(name).png") }
     let gone = pictures.filter { !FileManager.default.fileExists(atPath: "/src/Palmkeep/Resources/\($0)") }
     check(gone.isEmpty, "and every picture (missing: \(gone.sorted()))")
+    // And whatever else the menu asks for by its name.
+    let painted = Set(((try? FileManager.default.contentsOfDirectory(atPath: "/src/Palmkeep/Resources/Pictures")) ?? []).map { ($0 as NSString).deletingPathExtension })
+    var unpainted: Set<String> = [], asked = 0
     // One asked for by a name that isn't loaded would quietly be its plain stand-in.
     var unknown: Set<String> = []
     for folder in ["Game", "App", "Arena"] {
@@ -2251,8 +2254,17 @@ func artChecks() {
                 let name = String(call.prefix { $0 != "\"" })
                 if !name.contains("\\") && !Art.names.contains(name) { unknown.insert(name) }
             }
+            for start in ["poster-", "portrait-", "feat-", "key-", "card-", "lesson-"] {
+                for call in code.components(separatedBy: "\"" + start).dropFirst() {
+                    let name = start + call.prefix { $0 != "\"" }
+                    if name.contains("\\") || name == start { continue }
+                    asked += 1
+                    if !painted.contains(name) { unpainted.insert(name) }
+                }
+            }
         }
     }
+    check(unpainted.isEmpty && asked > 15, "and every picture the code names, \(asked) of them (missing: \(unpainted.sorted()))")
     check(unknown.isEmpty, "and loads every one it asks for by name (not loaded: \(unknown.sorted()))")
     // Lamps, panels and armour (tools/assets/lamps.py). RealityKit adds a glowing colour and a glowing picture: a colour with the
     // armour's picture would light the whole robot.
@@ -2276,19 +2288,21 @@ func artChecks() {
     let lamps = [Palette.cyan, Palette.steel].map { Art.lamp($0, picture) as? PhysicallyBasedMaterial }
     check(picture != nil && lamps[0]?.emissiveColor.texture?.resource === picture && lamps[1] != nil && lamps[1]?.emissiveColor.texture == nil,
           "a glove's lamp has its hot middle while it's lit, and none once it's out")
-    // A robot made of light (tools/assets/make_hologram.py). The app says nothing when the shader has no such setting.
+    // A robot made of light.
     for (name, team) in [("Mech", Team.player), ("Gunbot", .enemy)] {
         guard let robot = Art.instance(name, team: team) else { check(false, "\(name) is there"); continue }
+        let paint = lights(robot).compactMap(\.baseColor.texture?.resource).last
         Hologram.make(robot, Palette.red)
         let coats = lights(robot)
-        func number(_ key: String, _ i: Int) -> Float { if case .float(let v)? = coats[i].parameters[key] { v } else { -1 } }
-        check(coats.count == 3 && coats.allSatisfy { $0.parameters["tint"] != nil && $0.parameters["painted"] != nil }, "\(name) in light: every part of it")
+        func covers(_ m: PhysicallyBasedMaterial) -> Float { if case .transparent(let o) = m.blending { o.scale } else { 2 } }
+        check(coats.count == 3 && coats.allSatisfy { covers($0) <= 1 && $0.sheen != nil }, "\(name) in light: every part of it")
         guard coats.count == 3 else { continue }
-        check(number("lamp", 1) == 1 && number("lamp", 0) > 0 && number("lamp", 0) < 1 && number("lamp", 2) == 0, "its eyes shine, its panels a little, its armour doesn't")
-        check(number("painted", 2) == 1 && coats[2].parameters["picture"] != nil && number("painted", 1) == 0, "and its armour shows through")
+        check(coats[1].emissiveIntensity > coats[0].emissiveIntensity && coats[0].emissiveIntensity > coats[2].emissiveIntensity, "its eyes are the brightest, then its panels")
+        check(covers(coats[2]) < 0.8 && covers(coats[1]) == 1 && coats[2].baseColor.texture?.resource === paint && paint != nil, "you see through its armour, and the paint on it")
         Hologram.make(robot, Palette.cyan)
-        guard case .color(let now)? = lights(robot).first?.parameters["tint"] else { check(false, "it has a colour"); continue }
-        check(now.rgba == Palette.cyan.rgba && lights(robot).count == 3, "and it can change colour")
+        let now = lights(robot)
+        check(now.map(\.emissiveIntensity) == coats.map(\.emissiveIntensity) && now[2].baseColor.texture?.resource === paint && now[2].baseColor.tint.rgba == Palette.cyan.rgba,
+              "and it can change colour, each part as bright as it was")
     }
     let lamplit: Set<String> = ["Architect", "BallBoard", "BallGoal", "BallSled", "BoardRim", "BombPack", "Bumper", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
         "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Magnet", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
@@ -2762,7 +2776,6 @@ func main() {
 Task { @MainActor in
     await Sprites.load()
     await City.load()
-    await Hologram.load()
     await fetchChecks()
     let only = ProcessInfo.processInfo.environment["ONLY"] ?? ""
     if only.isEmpty || only.contains("tracking") { await trackingChecks() }
@@ -2770,10 +2783,10 @@ Task { @MainActor in
 }
 RunLoop.main.run()
 
-/// What a model made of light is made of, in the order of its materials.
+/// Everything a model is made of, in the order of its materials.
 @MainActor
-func lights(_ entity: Entity) -> [ShaderGraphMaterial] {
-    (entity.components[ModelComponent.self]?.materials.compactMap { $0 as? ShaderGraphMaterial } ?? []) + entity.children.flatMap(lights)
+func lights(_ entity: Entity) -> [PhysicallyBasedMaterial] {
+    (entity.components[ModelComponent.self]?.materials.compactMap { $0 as? PhysicallyBasedMaterial } ?? []) + entity.children.flatMap(lights)
 }
 
 @MainActor

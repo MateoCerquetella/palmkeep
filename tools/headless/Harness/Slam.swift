@@ -61,6 +61,7 @@ func slamChecks() {
     print("Table slam")
     let w = quietFight(level: 5)
     let g = w.game
+    w.hush()
     w.tracking.injectHandsAuthorized(true)
     defer { w.tracking.injectHandsAuthorized(false) }
     UserDefaults.standard.removeObject(forKey: Prefs.usedSlam)

@@ -1,21 +1,15 @@
-import Foundation
 import RealityKit
 import UIKit
 
 /// What's made of light: who you're up against on the brief, the robots under a card you're dragging, a turret that's only drawn
-/// so far. You see through it, its edges and its eyes are bright, and lines climb it (the shader: tools/assets/make_hologram.py).
+/// so far. Glass in its colour: you see through its armour, its edges catch the light, and its panels and eyes shine.
+/// (A shader of our own took the system's renderer down with it the moment it was given a picture. This is RealityKit's own material.)
 @MainActor
 enum Hologram {
-    private static var shader: ShaderGraphMaterial?
-
-    /// Called by `Art.preload`. Without it, they're solid and only glow.
-    static func load() async {
-        do {
-            shader = try await ShaderGraphMaterial(named: "/Root/Hologram", from: "Hologram.usda", in: Bundle.main)
-        } catch {
-            print("Palmkeep: Hologram.usda unavailable (\(error))")
-        }
-    }
+    /// A model's parts, by how bright they are: that tells them apart once they're made of light.
+    private static let eye: Float = 2.4, panel: Float = 1.5, armour: Float = 0.4
+    /// How much of what's behind it its armour hides.
+    private static let covers: Float = 0.66
 
     /// Makes a model of light, or one that is already another colour.
     static func make(_ entity: Entity, _ color: UIColor) {
@@ -34,28 +28,25 @@ enum Hologram {
     }
 
     private static func light(_ color: UIColor, on part: any RealityKit.Material) -> any RealityKit.Material {
-        let tint = MaterialParameters.Value.color(color.cgColor)
-        if var known = part as? ShaderGraphMaterial {
-            try? known.setParameter(name: "tint", value: tint)
-            return known
+        let was = part as? PhysicallyBasedMaterial
+        var bright = panel
+        if let was {
+            switch was.emissiveIntensity {
+            case eye, Art.lampHeat: bright = eye
+            case panel: bright = panel
+            case armour: bright = armour
+            default: bright = Art.isAccent(was) ? panel : armour
+            }
         }
-        guard var made = shader else {
-            var plain = PhysicallyBasedMaterial()
-            plain.baseColor = .init(tint: color.dimmed(0.5))
-            plain.emissiveColor = .init(color: color)
-            plain.emissiveIntensity = 0.4
-            plain.roughness = 0.3
-            plain.metallic = 0.0
-            return plain
-        }
-        // Its lamps and eyes shine by themselves, its painted panels a little; the rest shows the paint it has.
-        let paint = part as? PhysicallyBasedMaterial
-        let lamp: Float = paint.map { $0.emissiveIntensity == Art.lampHeat ? 1 : Art.isAccent($0) ? 0.35 : 0 } ?? 1
-        let picture = lamp == 0 ? paint?.baseColor.texture?.resource : nil
-        try? made.setParameter(name: "tint", value: tint)
-        try? made.setParameter(name: "lamp", value: .float(lamp))
-        try? made.setParameter(name: "painted", value: .float(picture == nil ? 0 : 1))
-        if let picture { try? made.setParameter(name: "picture", value: .textureResource(picture)) }
+        var made = PhysicallyBasedMaterial()
+        // (Its paint is in the colour it's lit in: a glowing picture would keep its own.)
+        made.baseColor = .init(tint: color, texture: bright == armour ? was?.baseColor.texture : nil)
+        made.emissiveColor = .init(color: bright == eye ? color.lightened(0.6) : color)
+        made.emissiveIntensity = bright
+        made.sheen = .init(tint: color)
+        made.roughness = 0.25
+        made.metallic = 0.0
+        made.blending = .transparent(opacity: .init(scale: bright == armour ? covers : 1))
         return made
     }
 }

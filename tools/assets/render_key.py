@@ -487,13 +487,13 @@ def rush(v):
         return push
     dress = dict(side=RED, armour=rc.GUNMETAL, dim=1.0, glow=1.7, floor=0.0)
     last = Actor("Overlord", (0.02, 1.35, 0), size=2.12, clip="taunt", t=0.85, push=stare(jaw=10, lean=8), **dress)
-    first = Actor("Foreman", (-0.84, 0.10, 0), yaw=14, size=1.30, clip="hoist", t=0.95, push=stare(), **dress)
+    first = Actor("Foreman", (-0.60, 0.25, 0), yaw=42, size=1.12, clip="hoist", t=0.95, push=stare(), **dress)          # the whole claw in the picture
     second = Actor("Architect", (0.86, 0.20, 0), yaw=-16, size=1.34, clip="taunt", t=0.7, push=stare(), **dress)
     rc.deck(wet=0.74, seed=21, x=(-7, 7), y=(-5, 12), tint=(0.046, 0.034, 0.044))
     haze(0.0065, colour=(1.0, 0.84, 0.80), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
     # What's behind them, and what each of them stands in.
     lamp((0.05, 3.9, 2.9), (0.0, 0.4, 0.9), 1.8, 900, (1.0, 0.12, 0.06), haze=True)
-    lamp((-3.4, 3.2, 3.6), (-0.8, 0.1, 0.8), 0.7, 620, (1.0, 0.46, 0.12), haze=True)
+    lamp((-3.4, 3.2, 3.6), (-0.6, 0.2, 0.8), 0.7, 620, (1.0, 0.46, 0.12), haze=True)
     lamp((3.4, 3.0, 3.6), (0.84, 0.2, 0.8), 0.7, 560, (0.62, 0.30, 1.0), haze=True)
     lamp((-2.6, -2.6, 2.6), (-0.8, 0.1, 1.0), 1.3, 110, (0.92, 0.94, 1.0), floor=False)
     lamp((2.6, -2.6, 2.4), (0.84, 0.2, 1.1), 1.3, 100, (0.92, 0.94, 1.0), floor=False)
