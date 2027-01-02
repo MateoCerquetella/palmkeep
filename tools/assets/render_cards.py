@@ -1878,14 +1878,21 @@ FACES = {"Gunbot": ((0, -2.0, 35.0), 11.6, "idle", 0.0, shut, 0), "Scrapper": ((
          "ShipEnemy": ((0, -12.0, 3.0), 21.0, None, 0.0, None, 16), "Crusher": ((0, -9.0, 37.0), 17.5, "idle", 0.0, bay, 0),
          "Mech": ((0, -2.0, 49.5), 17.0, "idle", 0.0, None, 0), "Overlord": ((0, -2.0, 41.5), 15.2, "idle", 0.0, bay, 0),
          "Foreman": ((0, -10.0, 37.5), 19.0, "idle", 0.0, None, 0), "Architect": ((0, -2.0, 56.0), 14.0, "idle", 0.0, None, 0),
-         "Turret": ((0, -6.0, 17.5), 17.5, None, 0.0, None, 0), "Crawler": ((0, -5.0, 5.0), 10.4, "idle", 0.0, None, 8)}
+         "Turret": ((0, -6.0, 17.5), 17.5, None, 0.0, None, 0), "Crawler": ((0, -5.0, 5.0), 10.4, "idle", 0.0, None, 8),
+         "Ball": ((0, 0, 0), 14.6, None, 0.0, None, 2)}
 
 
 def portrait(name):
     """One of theirs, head and shoulders, looking off to the left: the same camera and lamps for all of them."""
     set_air(fill=(0.26, 0.24, 0.46), light=0.10, sheen=0.45)
     middle, half, clip, t, push, down = FACES[name]
-    Actor(name, yaw=-33, pitch=down, size=0.5 / (half * K), clip=clip, t=t, push=push, pivot=middle, side=RED, glow=1.15)
+    ball = name == "Ball"                              # Scrap Ball's: a shockbot with its eye wide open, and nobody's colour
+    who = Actor("Shockbot" if ball else name, yaw=-33, pitch=down, size=0.5 / (half * K), clip=clip, t=t, push=push, pivot=middle,
+                side=(1.0, 0.50, 0.06) if ball else RED, glow=1.15)
+    if ball:
+        for lid, turn in (("LidT", -52), ("LidB", 50)):
+            o = who.objects[lid]
+            o.matrix_world = o.matrix_world @ Matrix.Rotation(math.radians(turn), 4, "X")
     Lens((0, -2.0, 0.16), (0, 0, 0.0), 72, wide=1.0)
     bright = 0.5 if name == "ShipEnemy" else 1.0       # (Bare steel: it takes less to show it than gunmetal does.)
     lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.7, 120 * bright, (0.80, 0.88, 1.0))

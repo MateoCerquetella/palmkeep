@@ -470,28 +470,29 @@ def penalty(v):
 
 
 def save(v):
-    """Not today."""
+    """Not today: your palm, from behind the ball."""
     import render_lessons as rl
     rc.set_air(stops=((0.0, (0.003, 0.004, 0.012)), (0.45, (0.010, 0.022, 0.062)), (0.70, (0.014, 0.030, 0.084)), (1.0, (0.006, 0.008, 0.032))),
-               glows=((0.30, 0.60, 0.44, 0.30, (0.05, 0.22, 0.40), 0.5),), density=0.060, start=4.6, seed=12.0, fill=(0.20, 0.24, 0.46), light=0.14)
-    Actor("BallGoal", (0.35, 2.3, 0), yaw=14, size=1.0, look=wardrobe(side=CYAN, dim=0.8, glow=1.1), cuts=2)
-    hit = Vector((-0.20, 0.02, 0.66))
-    bot = scrap_ball(hit + Vector((-0.40, -0.10, 0.02)), 1.5, hit + Vector((-0.9, -2.4, 0.3)), roll=-24, lids=(70, -62))
-    steel_hand(hit + Vector((0.02, 0, 0)), (4, 50, -16), (0.10, 0.30, 1), (1, 0.16, -0.06), rl.WIDE, lit="none", gold=0.0)
+               glows=((0.42, 0.52, 0.40, 0.34, (0.05, 0.22, 0.40), 0.55),), density=0.035, start=5.0, seed=12.0, fill=(0.20, 0.24, 0.46), light=0.14)
+    hit = Vector((0.0, 0.0, 1.62))
+    eye = hit + Vector((-0.50, -3.75, -0.42))
+    Actor("BallGoal", (0.10, 2.4, 0), yaw=-10, size=1.25, look=wardrobe(side=CYAN, dim=0.8, glow=1.3), cuts=2)
+    bot = scrap_ball(hit + Vector((-0.10, -0.44, -0.04)), 1.5, eye + Vector((0.75, 0.0, 0.55)), roll=-20, lids=(34, -24))
+    # The arm comes up from the lower right, the fingers spread behind the ball.
+    steel_hand(hit, (4, 50, -16), (-0.40, 0.04, 0.92), (0.16, 1, 0.02), rl.WIDE, lit="none", gold=0.0)
     rc.deck(wet=0.7, seed=14, x=(-6, 6), y=(-4, 9))
-    haze(0.016, colour=(0.80, 0.90, 1.0), forward=0.4, low=(-6, -3, -0.3), high=(6, 9, 6))
-    at = hit + Vector((-0.08, -0.05, 0.0))
-    ball(at, 0.15, soft("Blow", (0.75, 0.95, 1.0), 30.0, 1.6))
-    ball(at, 0.44, soft("Halo", (0.20, 0.62, 1.0), 1.7, 3.0))
-    sparks(at, (-1, -0.3, 0.2), 78, 170, 3.2, seed=5, age=(0.02, 0.42), trail=0.04, width=0.0055, look=hot(ICE, 34, "Blue"))
-    sparks(at, (-0.7, -0.5, 0.6), 60, 50, 2.4, seed=9, age=(0.04, 0.5), trail=0.03, width=0.005)
-    lamp((-1.8, -2.4, 2.2), hit, 1.2, 70, (1.0, 0.94, 0.88))
-    lamp((2.2, -1.6, 1.8), hit, 0.9, 60, (0.70, 0.86, 1.0), floor=False)
-    lamp((1.2, 2.0, 2.6), hit, 0.8, 190, (0.16, 0.62, 1.0), tall=1.6, floor=False)
-    lamp((-2.2, 1.8, 1.0), hit, 0.6, 120, (1.0, 0.30, 0.10), tall=1.6, floor=False)
-    eye = Vector((-0.30, -3.1, 0.86))
-    lens = Lens(eye, hit + Vector((-0.10, 0, 0.06)), 44, tilt=-5.0)
-    lens.focus(bot.spot("LidT"), 1.6)
+    haze(0.014, colour=(0.80, 0.90, 1.0), forward=0.4, low=(-6, -3, -0.3), high=(6, 9, 6))
+    at = hit + Vector((-0.07, -0.12, -0.02))
+    ball(at, 0.36, soft("Blow", (0.75, 0.95, 1.0), 16.0, 1.6))
+    ball(at, 0.95, soft("Halo", (0.20, 0.62, 1.0), 1.2, 3.0))
+    sparks(at, (-0.1, -1, 0.1), 84, 190, 3.4, seed=5, age=(0.05, 0.42), trail=0.04, width=0.0065, look=hot(ICE, 34, "Blue"))
+    sparks(at, (-0.3, -0.8, 0.6), 74, 60, 2.6, seed=9, age=(0.06, 0.5), trail=0.03, width=0.006)
+    lamp((-2.2, -3.0, 3.4), hit, 1.2, 120, (1.0, 0.94, 0.88))
+    lamp((2.6, -2.2, 2.6), hit, 0.9, 80, (0.70, 0.86, 1.0), floor=False)
+    lamp((1.6, 2.0, 3.4), hit, 0.8, 260, (0.16, 0.62, 1.0), tall=1.6, floor=False)
+    lamp((-2.6, 1.6, 1.0), hit, 0.6, 170, (1.0, 0.30, 0.10), tall=1.6, floor=False)
+    lens = Lens(eye, hit + Vector((-0.24, 0, 0.42)), 44, tilt=-4.0)
+    lens.focus(bot.spot("LidT"), 2.8)
 
 
 # MARK: Stages
