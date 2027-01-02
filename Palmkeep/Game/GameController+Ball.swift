@@ -72,7 +72,7 @@ extension GameController {
         lab = false
         gauntlet = nil
         siege = nil
-        ball = BallMatch(foe: min(max(foe ?? progress.ballNext, 0), League.teams.count - 1))
+        ball = BallMatch(foe: min(max(foe ?? progress.ballNext, 0), progress.ballNext))
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
 
@@ -81,6 +81,7 @@ extension GameController {
         guard let board, let match = ball else { return }
         ball = BallMatch(foe: match.foe)
         secondsLeft = Int(Tuning.ballTime)
+        (challengeLine, challengeState) = ("", nil)
         ai.enabled = false
         walls = []
         let made = Pitch()
@@ -229,7 +230,7 @@ extension GameController {
         if match.golden || max(match.you, match.them) >= Tuning.ballGoals {
             finish(won: side == .player)
         } else {
-            headline("GOAL", tone: side == .player ? .gold : .red, detail: yours ? "By your own finger" : nil, life: 2.2)
+            headline("GOAL", tone: side == .player ? .gold : .red, detail: yours ? "By your own finger" : side == .enemy && stats.saves == 0 ? "Your hand can stop the ball" : nil, life: 2.2)
         }
     }
 
@@ -406,6 +407,8 @@ extension GameController {
         pitch.hot = charged ? Tuning.ballHot : 0
         pitch.ball.heat = charged ? .hot : .warm
         stats.shots += 1
+        if !Prefs.bool(Prefs.usedBall, default: false) { UserDefaults.standard.set(true, forKey: Prefs.usedBall) }
+        for hint in popups where hint.lesson == .flick { removePopup(hint.id) }
         hitStop(charged ? 0.08 : 0.04)
         effects.wallop(at: p, along: way, color: charged ? Palette.magenta : Palette.gold, side: Palette.gold, strong: charged)
         play(.flick, at: p)

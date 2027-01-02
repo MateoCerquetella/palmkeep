@@ -269,8 +269,9 @@ extension GameController {
         if lessonAhead {
             beginTutorial()
         } else if ball != nil {
-            headline("FIRST TO \(Tuning.ballGoals)", tone: .white, detail: tracking.handTrackingAvailable ? "Flick the ball into their goal" : "Look at the ball and pinch to shoot",
-                     life: Tuning.countdown)
+            let hands = tracking.handTrackingAvailable
+            headline("FIRST TO \(Tuning.ballGoals)", tone: .white, detail: hands ? "Flick the ball into their goal" : "Look at the ball and pinch to shoot", life: Tuning.countdown)
+            if hands && !Prefs.bool(Prefs.usedBall, default: false) { remind(.flick, "FLICK THE BALL", "As often as you like.", life: 12) }
         } else {
             // Where you are and its one rule, while the board counts down.
             headline(mapLayout.name, tone: .white, detail: mapLayout.note, life: Tuning.countdown)
@@ -648,6 +649,7 @@ extension GameController {
             outcome.bestCombo = 0
             outcome.ball = match
             outcome.ballNew = won && match.foe == progress.ballWins
+            (outcome.shots, outcome.saves) = (stats.shots, stats.saves)
             outcome.stars = 0
             outcome.scrap = Int((Float(League.scrap(won: won, by: match.you - match.them, firstTime: outcome.ballNew, last: match.foe == League.teams.count - 1))
                                  * difficulty.scrap).rounded())

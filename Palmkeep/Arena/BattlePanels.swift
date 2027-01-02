@@ -50,19 +50,20 @@ struct BriefView: View {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Look.cyan)
                 if level.isBoss { BossFlag(size: 15) }
             }
-            Look.title((game.siege == nil ? level.name : "Last Stand").uppercased(), 46)
+            Look.title((game.ball?.team.name ?? (game.siege == nil ? level.name : "Last Stand")).uppercased(), 46)
                 .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.top, 12)
             // Your very first fight: what to do, and the button. Everything else can wait.
-            Text(first ? "Flick their robots off the board." : game.lab ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
+            Text(first ? "Flick their robots off the board." : game.lab || game.ball != nil ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
                 .font(Look.font(first ? 26 : 21)).foregroundStyle(Color.white.opacity(0.86))
                 .lineLimit(2)
             if !first {
                 if let twist = game.gauntlet?.twist { TwistLine(twist: twist).padding(.top, 18) }
                 facts.padding(.top, 22)
+                if game.ball != nil { Ladder(game: game).padding(.top, 24) }
             }
             HStack(spacing: 14) {
-                Button("FIGHT") { game.startBattle() }
+                Button(game.ball == nil ? "FIGHT" : "KICK OFF") { game.startBattle() }
                     .buttonStyle(MenuButtonStyle(kind: .main, size: 28, height: 76, wide: true))
                     .frame(width: first ? nil : 262)
                 if !first {
@@ -83,6 +84,7 @@ struct BriefView: View {
     private var eyebrow: String {
         if game.lab { return "Practice" }
         if game.siege != nil { return "\(Siege.waves) waves, a warlord on the fourth and the last" }
+        if let match = game.ball { return "Scrap Ball, match \(match.foe + 1) of \(League.teams.count)" }
         if let run = game.gauntlet { return (run.daily == nil ? "Gauntlet" : "Daily Run") + ", round \(run.round)" }
         return "\(game.level.districtName), mission \(game.level.id)"
     }
@@ -93,7 +95,12 @@ struct BriefView: View {
             Fact(title: "You're up against") {
                 FoeRow(level: level, room: 400)
             }
-            if game.siege != nil {
+            if game.ball != nil {
+                Fact(title: "Your finger") {
+                    Text("Flick the ball into their goal").fixedSize()
+                    Text("A flick at a robot, a save with your hand or a\ncharged shot costs one of your flicks.").font(Look.font(17)).foregroundStyle(Color.white.opacity(0.86))
+                }
+            } else if game.siege != nil {
                 Fact(title: "Your best") { Text(progress.siegeBest >= Siege.waves ? "All \(Siege.waves) waves" : waves(progress.siegeBest)) }
             } else if let run = game.gauntlet {
                 Fact(title: run.daily == nil ? "Best run" : "Today's best") {
@@ -123,6 +130,40 @@ struct BriefView: View {
                 }
             }
         }
+    }
+}
+
+/// Scrap Ball's sides, one after the other: the ones you've beaten, the next, and those you haven't met. Any but those can be played.
+private struct Ladder: View {
+    let game: GameController
+
+    var body: some View {
+        HStack(spacing: 8) { ForEach(League.teams.indices, id: \.self) { rung($0) } }
+    }
+
+    private func rung(_ k: Int) -> some View {
+        let beaten = k < game.progress.ballWins, open = k <= game.progress.ballWins, on = k == game.ball?.foe
+        let name = League.teams[k].name
+        return Button {
+            UISounds.play(.click, volume: 0.6)
+            game.startBall(foe: k)
+        } label: {
+            VStack(spacing: 5) {
+                Image(systemName: beaten ? "checkmark" : open ? "soccerball" : "lock.fill").font(.system(size: 17, weight: .bold)).frame(height: 20)
+                    .foregroundStyle(on ? Menu.ink : beaten ? Look.gold : Color.white)
+                Text(name).font(Look.font(16, .semibold)).multilineTextAlignment(.center).lineLimit(2, reservesSpace: true)
+                    .foregroundStyle(on ? Menu.ink : Color.white)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 86)
+            .background { Color.white.opacity(on ? 0.94 : 0.1).clipShape(Cut(corner: 12)) }
+            .contentShape(.hoverEffect, Cut(corner: 12))
+            .hoverEffect()
+            .opacity(open ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .disabled(!open)
+        .accessibilityLabel(name + (beaten ? ", beaten" : open ? "" : ", locked") + (on ? ", picked" : ""))
     }
 }
 
@@ -289,7 +330,7 @@ struct ResultsView: View {
     @State private var rowsIn = false
 
     /// A campaign win: the 3D stars (GameController+Trophy) sit on the panel's top edge.
-    private var trophy: Bool { result.won && result.gauntletRound == nil && result.siegeWaves == nil }
+    private var trophy: Bool { result.won && result.gauntletRound == nil && result.siegeWaves == nil && result.ball == nil }
 
     var body: some View {
         Group {
@@ -314,6 +355,7 @@ struct ResultsView: View {
                     .font(Look.logo(66))
                     .foregroundStyle(result.won ? Color.white : Look.red)
             }
+            if let match = result.ball { FinalScore(match: match) }
             if trophy {
                 StarGoals(earned: game.starsLanded)
                     .animation(.spring(duration: 0.4, bounce: 0.35), value: game.starsLanded)
@@ -368,6 +410,7 @@ struct ResultsView: View {
         if let round = result.gauntletRound {
             return result.won ? "Round \(round) cleared" : "Run over after \(rounds(Gauntlet.cleared(round, won: false)))"
         }
+        if let match = result.ball { return match.golden ? "Scrap Ball, on a golden goal" : "Scrap Ball, match \(match.foe + 1) of \(League.teams.count)" }
         return game.lab ? "Room Lab" : "\(game.level.districtName), \(game.level.name)"
     }
 
@@ -407,6 +450,10 @@ struct ResultsView: View {
             let daily = game.gauntlet?.daily != nil
             return (title: daily ? "TRY AGAIN" : "NEW RUN", act: { game.startGauntlet(daily: daily) })
         }
+        if let match = result.ball, result.won {
+            let last = match.foe + 1 == League.teams.count
+            return (title: last ? "PLAY AGAIN" : "NEXT MATCH", act: { game.startBall(foe: last ? match.foe : match.foe + 1) })
+        }
         guard result.won, !game.lab else { return (title: "TRY AGAIN", act: { game.retry() }) }
         if shut != nil { return (title: "PICK A MISSION", act: quit) }
         if game.levelID < Campaign.levels.count { return (title: "NEXT MISSION", act: { game.playNext() }) }
@@ -417,7 +464,7 @@ struct ResultsView: View {
 
     /// You've won the last mission that's open, and the next district wants more stars than you have.
     private var shut: (district: String, stars: Int)? {
-        guard result.won, !game.lab, result.siegeWaves == nil, result.gauntletRound == nil, game.levelID < Campaign.levels.count else { return nil }
+        guard result.won, !game.lab, result.siegeWaves == nil, result.gauntletRound == nil, result.ball == nil, game.levelID < Campaign.levels.count else { return nil }
         let district = Campaign.level(game.levelID + 1).district, short = game.progress.starsShort(of: district)
         return short > 0 ? (Campaign.districts[district], short) : nil
     }
@@ -440,6 +487,11 @@ struct ResultsView: View {
                               value: result.challengeNew ? "+\(Challenge.reward)" : result.challengeMet ? "Done" : "", missed: !result.challengeMet))
         }
         if result.scrap > 0 { all.append(Reward(symbol: "hexagon.fill", title: "Scrap", value: "+\(result.scrap)", tint: Menu.scrap)) }
+        if result.ballOpened { all.append(Reward(symbol: "soccerball", title: "Scrap Ball is open: see Modes", value: "New")) }
+        if result.ballNew, let match = result.ball {
+            let last = match.foe + 1 == League.teams.count
+            all.append(Reward(symbol: last ? "trophy.fill" : "soccerball", title: last ? "League champion" : "\(League.teams[match.foe + 1].name) want a match", value: last ? "" : "Next"))
+        }
         if result.gauntletOpened { all.append(Reward(symbol: "infinity", title: "The Gauntlet is open", value: "New")) }
         if let shut {
             all.append(Reward(symbol: "lock.fill", title: "\(shut.district) opens with \(shut.stars == 1 ? "1 more star" : "\(shut.stars) more stars")", tint: Look.cyan))
@@ -469,12 +521,42 @@ struct ResultsView: View {
     }
 
     private var stats: String {
+        if let match = result.ball {
+            var parts = [result.shots == 1 ? "1 shot" : "\(result.shots) shots", "\(match.yours) in"]
+            if result.saves > 0 { parts.append(result.saves == 1 ? "1 save" : "\(result.saves) saves") }
+            if result.ringOuts > 0 { parts.append("\(result.ringOuts) off the field") }
+            return parts.joined(separator: ", ")
+        }
         var parts = [result.flicks == 1 ? "1 flick" : "\(result.flicks) flicks",
                      result.ringOuts == 1 ? "1 off the board" : "\(result.ringOuts) off the board"]
         if result.shockKills > 0 { parts.append("\(result.shockKills) shocked") }
         if result.bestCombo >= 2 { parts.append("best combo x\(result.bestCombo)") }
         if result.elites > 0 { parts.append(result.elites == 1 ? "1 elite" : "\(result.elites) elites") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// How a match ended.
+private struct FinalScore: View {
+    let match: BallMatch
+
+    var body: some View {
+        HStack(spacing: 12) {
+            side("You", match.you, Look.cyan)
+            side(match.team.name, match.them, Look.red)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("You \(match.you), \(match.team.name) \(match.them)")
+    }
+
+    private func side(_ name: String, _ goals: Int, _ color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text("\(goals)").font(Look.digits(84)).monospacedDigit().foregroundStyle(.white).frame(height: 74)
+            Text(name).font(Look.font(18, .semibold)).foregroundStyle(Color.white.opacity(0.86)).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .menuPanel(corner: 16, fill: color.opacity(0.22))
     }
 }
 

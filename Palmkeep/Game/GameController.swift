@@ -62,9 +62,10 @@ struct BattleResult: Equatable {
     /// This win opened the Gauntlet, or Scrap Ball.
     var gauntletOpened = false
     var ballOpened = false
-    /// A Scrap Ball match: how it ended, and whether it's a side you'd never beaten.
+    /// A Scrap Ball match: how it ended, whether it's a side you'd never beaten, and what your finger and your hand did.
     var ball: BallMatch?
     var ballNew = false
+    var shots = 0, saves = 0
     /// Gauntlet elites flicked off the table.
     var elites = 0
     /// Feats this battle completed (their scrap is already paid).

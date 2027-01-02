@@ -254,8 +254,11 @@ public struct TabView: View {
     public init(@ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
+public struct Axis { public struct Set: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) } }
 public struct ScrollView: View {
     public init(@ViewBuilder content: () -> AnyView) {}
+    public init(_ axes: Axis.Set, showsIndicators: Bool = true, @ViewBuilder content: () -> AnyView) {}
     public typealias Body = Never
 }
 public struct LazyVGrid: View {

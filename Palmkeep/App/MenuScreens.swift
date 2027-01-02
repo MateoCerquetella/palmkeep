@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The launcher's other screens: the four ways to play besides the campaign, the feats, and the settings.
+// The launcher's other screens: the ways to play besides the campaign, the feats, and the settings.
 
 struct ModesScreen: View {
     let game: GameController
@@ -12,8 +12,13 @@ struct ModesScreen: View {
         let today = progress.dailyBest(on: Gauntlet.today())
         ZStack(alignment: .topLeading) {
             QuietBackdrop()
-            HStack(spacing: 20) {
-                Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
+            // (One more than fit: the last ones are past the window's edge.)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 20) {
+                    Poster(picture: "poster-ball", title: "SCRAP BALL", text: "Flick the ball into their goal. \(League.teams.count) sides to beat.",
+                           best: progress.isChampion ? "League champion" : progress.ballWins > 0 ? "\(progress.ballWins) of \(League.teams.count) beaten" : nil,
+                           lock: progress.ballOpen ? nil : League.unlockLevel, isNew: !Prefs.bool(Prefs.usedBall, default: false)) { game.startBall(); play() }
+                    Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
                        best: progress.gauntletBest > 0 ? "Best: \(rounds(progress.gauntletBest))" : nil, lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(); play() }
                 Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
                        best: today > 0 ? "Today: \(rounds(today))" : nil, none: "Not played yet today", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
@@ -21,8 +26,11 @@ struct ModesScreen: View {
                        best: held ? "All \(Siege.waves) waves held" : progress.siegeBest > 0 ? "Best: \(waves(progress.siegeBest))" : nil, lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
                 Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practice on it.",
                        best: nil, none: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
+                }
+                .padding(.horizontal, Menu.margin)
             }
-            .padding(.horizontal, Menu.margin)
+            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.04), .init(color: .black, location: 0.93), .init(color: .clear, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing) }
             .padding(.top, Menu.top)
         }
         .frame(width: Menu.width, height: Menu.height)
@@ -40,6 +48,7 @@ private struct Poster: View {
     /// The mission to win first, if it's still shut.
     let lock: Int?
     var action = "START"
+    var isNew = false
     var start: () -> Void
 
     var body: some View {
@@ -73,6 +82,14 @@ private struct Poster: View {
             .padding(22)
         }
         .frame(width: 277, height: 620)
+        .overlay(alignment: .topTrailing) {
+            if isNew, lock == nil {
+                Text("NEW").font(Look.font(17, .bold)).foregroundStyle(Menu.ink)
+                    .padding(.horizontal, 14).frame(height: 32)
+                    .background { Look.gold.clipShape(Cut(corner: 8)) }
+                    .padding(14)
+            }
+        }
         .clipShape(shape)
         .accessibilityElement(children: .contain)
     }

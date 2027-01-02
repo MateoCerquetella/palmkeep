@@ -211,7 +211,11 @@ struct Scoreboard: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                if let run = game.siege {
+                if let match = game.ball {
+                    goals("You", match.you, color: Look.cyan)
+                    middle(match.golden ? "Golden goal" : clock, line: match.golden ? "The next one wins" : "First to \(Tuning.ballGoals) goals")
+                    goals(match.team.name, match.them, color: Look.red, mirrored: true)
+                } else if let run = game.siege {
                     // Last Stand: the stars you still hold, one per building standing.
                     side("Still standing", stars: max(0, 3 - game.enemyStars), left: game.baseLeft.you, color: Look.cyan)
                     middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
@@ -245,11 +249,31 @@ struct Scoreboard: View {
 
     /// Its stars, and how much of its base is left: who's ahead, long before a tower falls.
     private func side(_ name: String, stars: Int, left: Double, color: Color, mirrored: Bool = false) -> some View {
-        VStack(spacing: 6) {
+        box(name, color: color, mirrored: mirrored) {
             Stars(count: stars, size: 30, off: Color.white.opacity(0.17), on: color).frame(height: 30)
             Meter(value: left, color: color).frame(width: 132, height: 10)
-            Text(name).font(Look.font(18, .semibold)).foregroundStyle(Color.white.opacity(0.85)).frame(height: 22)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(stars) of 3 stars, \(Int(left * 100)) percent of the base left")
+    }
+
+    /// Scrap Ball: its goals.
+    private func goals(_ name: String, _ n: Int, color: Color, mirrored: Bool = false) -> some View {
+        box(name, color: color, mirrored: mirrored) {
+            Text("\(n)").font(Look.digits(64)).monospacedDigit().foregroundStyle(.white).frame(height: 46)
+                .contentTransition(.numericText())
+                .animation(.spring(duration: 0.4, bounce: 0.3), value: n)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(n) of \(Tuning.ballGoals) goals")
+    }
+
+    private func box<Content: View>(_ name: String, color: Color, mirrored: Bool, @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 6) {
+            content()
+            Text(name).font(Look.font(18, .semibold)).foregroundStyle(Color.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8).frame(height: 22)
+        }
+        .padding(.horizontal, 10)
         .frame(width: 172, height: 98)
         .background {
             ZStack {
@@ -259,8 +283,6 @@ struct Scoreboard: View {
             }
             .clipShape(Cut(corner: 20, mirrored: mirrored))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name): \(stars) of 3 stars, \(Int(left * 100)) percent of the base left")
     }
 
     /// The clock (or the wave), and what you're after under it: the bonus goal, struck out once it's lost.
@@ -269,7 +291,7 @@ struct Scoreboard: View {
         let lost = game.siege == nil && !game.overtime && game.challengeState == false
         return VStack(spacing: 5) {
             Text(big)
-                .font(Look.digits(game.siege == nil ? 66 : 46))
+                .font(Look.digits(big.count < 6 ? 66 : 46))
                 .monospacedDigit()
                 // As high as the digits, not their line: that would push the line under them onto the box's edge.
                 .frame(height: 56)
@@ -353,20 +375,23 @@ struct TrayBar: View {
             Button { game.pause() } label: { Image(systemName: "pause.fill") }
                 .buttonStyle(MenuButtonStyle(size: 22, height: 60, square: true))
                 .accessibilityLabel("Pause")
-            // The same tag as a card's price: this is what pays it.
-            HStack(spacing: 5) {
-                Image(systemName: "bolt.fill").font(.system(size: 21, weight: .bold))
-                Text("\(energy)")
-                    .font(Look.digits(38))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.spring(duration: 0.25, bounce: 0), value: energy)
+            // (Scrap Ball is played without cards.)
+            if game.ball == nil {
+                // The same tag as a card's price: this is what pays it.
+                HStack(spacing: 5) {
+                    Image(systemName: "bolt.fill").font(.system(size: 21, weight: .bold))
+                    Text("\(energy)")
+                        .font(Look.digits(38))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(.spring(duration: 0.25, bounce: 0), value: energy)
+                }
+                .foregroundStyle(Menu.ink)
+                .frame(width: 108, height: 60)
+                .background { (energy >= 10 ? Color.white : Look.cyan).clipShape(Cut(corner: 15)) }
+                EnergyBar(energy: game.energyShown).frame(width: 268, height: 34)
+                if game.overtime { Text("2x").font(Look.digits(26)).foregroundStyle(Look.gold).accessibilityHidden(true) }
             }
-            .foregroundStyle(Menu.ink)
-            .frame(width: 108, height: 60)
-            .background { (energy >= 10 ? Color.white : Look.cyan).clipShape(Cut(corner: 15)) }
-            EnergyBar(energy: game.energyShown).frame(width: 268, height: 34)
-            if game.overtime { Text("2x").font(Look.digits(26)).foregroundStyle(Look.gold).accessibilityHidden(true) }
             FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill, jammed: game.handJammed)
                 .padding(.leading, 10)
             FistGauge(charge: game.fistCharge) { game.pinchFist() }.padding(.leading, 6)
@@ -375,7 +400,7 @@ struct TrayBar: View {
         .roomPanel(corner: 24)
         .fixedSize()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Energy \(energy) of 10. Flicks \(game.flickCharges)")
+        .accessibilityLabel((game.ball == nil ? "Energy \(energy) of 10. " : "") + "Flicks \(game.flickCharges)")
     }
 }
 

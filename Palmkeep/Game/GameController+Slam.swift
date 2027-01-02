@@ -81,7 +81,7 @@ extension GameController {
     /// Where that is: at the right-hand end of the tray's panel, or of the one on your arm.
     var fistSpot: SIMD3<Float> {
         let half = mounted["tray"].map { $0.visualBounds(relativeTo: $0).max.x } ?? 0
-        let aside = SIMD3<Float>((half > 0.1 ? half : 0.25) - 0.033, 0, 0.004)
+        let aside = SIMD3<Float>((half > 0.05 ? half : 0.25) - 0.033, 0, 0.004)
         guard let arm = armTrayPose else { return Layout.energyBar + aside }
         return arm.position + arm.orientation.act(aside * arm.scale)
     }
