@@ -43,10 +43,15 @@ extension GameController {
         guard let friend = near ?? spawn(.troopers, team: .player, at: Layout.coreSpot(.player) + SIMD3<Float>(0.07, 0, 0.03),
                                          cardLevel: progress.level(of: .troopers), count: 1).first else { return }
         var places = Self.homes
-        friend.home = places.remove(at: friend.position.x < 0 ? 1 : 0)
+        /// (On Scrap Ball's field, this side of its boards.)
+        func place(_ k: Int, for c: Combatant) -> SIMD3<Float> {
+            let p = places.remove(at: k)
+            return ball == nil ? p : BallField.inside(p - SIMD3<Float>(0, 0, 0.035), radius: c.stats.radius)
+        }
+        friend.home = place(friend.position.x < 0 ? 1 : 0, for: friend)
         for c in mine where c !== friend {
             guard let k = places.indices.min(by: { simd_distance(places[$0], c.position) < simd_distance(places[$1], c.position) }) else { break }
-            c.home = places.remove(at: k)
+            c.home = place(k, for: c)
         }
         for c in combatants where c.home != nil {
             (c.state, c.target, c.act, c.guarding, c.waiting) = (.moving, nil, nil, false, false)

@@ -17,7 +17,7 @@ extension Demo {
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
             ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
             ("slam", slam), ("bumper", bumper), ("magnet", magnet), ("lastBlow", lastBlow), ("bump", bump),
-            ("heralds", heralds), ("prize", prize),
+            ("heralds", heralds), ("prize", prize), ("ball", ball),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -425,8 +425,8 @@ extension Demo {
 
     /// An arena with nobody on it.
     static func stage(_ arena: MapLayout, _ game: GameController) async {
-        if game.siege != nil {
-            game.siege = nil
+        if game.siege != nil || game.ball != nil {
+            (game.siege, game.ball) = (nil, nil)
             game.prepareLevel(8)
             try? await Task.sleep(for: .seconds(2))
             begin(game)
@@ -613,6 +613,89 @@ extension Demo {
             for _ in 0..<1200 where game.prize?.age ?? 0 < age { try? await Task.sleep(for: .seconds(0.01)) }
             await still(name, game, on: on, away: 0.75, down: 0.45, round: 0.15)
         }
+    }
+
+    /// Scrap Ball, from your seat and close up: a flick past their keeper, a charged one through their line, and a hand in the way.
+    private static func ball(_ game: GameController) async {
+        game.progress.stars[1] = 3
+        game.progress.ballWins = 1
+        game.ball = BallMatch(foe: 1)
+        game.bareForCamera = false
+        game.prepareLevel(1)
+        frame(game, .panel)
+        try? await Task.sleep(for: .seconds(3))
+        await shot("c-ball-brief", game)
+        begin(game)
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1.6))
+        game.ball?.you = 2
+        game.ball?.them = 1
+        await shot("c-ball-seat", game)
+        game.bareForCamera = true
+
+        /// The ball at `p` and your finger behind it, pointing at their goal.
+        func aim(from p: SIMD3<Float>, _ pose: HandPose, at x: Float) -> (tip: SIMD3<Float>, turn: simd_quatf) {
+            guard let board = game.board, let pitch = game.pitch else { return (.zero, .init(ix: 0, iy: 0, iz: 0, r: 1)) }
+            pitch.ball.position = p
+            pitch.velocity = .zero
+            let way = simd_normalize((BallField.goal(of: .enemy) + SIMD3<Float>(x, 0, 0) - p).flat)
+            let turn = board.orientation(relativeTo: game.root) * yawRotation(atan2(-way.x, -way.z))
+            let tip = board.convert(position: p - way * 0.026 + SIMD3<Float>(0, 0.004, 0), to: game.root)
+            lend(right: pose.at(tip, \.middleTip, turn: turn), to: game)
+            return (tip, turn)
+        }
+        func shoot(from p: SIMD3<Float>, at x: Float, charged: Bool) {
+            let way = simd_normalize((BallField.goal(of: .enemy) + SIMD3<Float>(x, 0, 0) - p).flat)
+            _ = aim(from: p, .flicked, at: x)
+            game.flickCharges = 3
+            game.shootBall(along: way, power: charged ? 2 : 1.5, charged: charged)
+        }
+        let spot = SIMD3<Float>(0.05, Tuning.ballRadius, 0.02), on = SIMD3<Float>(0.02, 0.03, -0.09)
+        lean(game, on: on, away: 0.62, down: 0.5, round: 0.2)
+        _ = aim(from: spot, .flicking, at: -0.04)
+        await wait(0.25, game)
+        await still("c-ball-wind-up", game, on: on, away: 0.62, down: 0.5, round: 0.2)
+        shoot(from: spot, at: -0.04, charged: false)
+        await wait(0.16, game)
+        await still("c-ball-shot", game, on: on, away: 0.62, down: 0.5, round: 0.2)
+        // Through their line.
+        for _ in 0..<400 where game.pitch?.restart != nil { await wait(0.02, game) }
+        let wall = game.pitch?.players.filter { $0.team == .enemy && !$0.keeps }.compactMap(\.robot) ?? []
+        for (k, c) in wall.enumerated() { c.position = SIMD3<Float>(Float(k) * 0.05 - 0.04, 0, -0.1 - Float(k % 2) * 0.04) }
+        shoot(from: SIMD3<Float>(-0.03, Tuning.ballRadius, 0.06), at: 0, charged: true)
+        for _ in 0..<200 where !wall.contains(where: { $0.state == .airborne }) { await wait(0.005, game) }
+        await wait(0.05, game)
+        await still("c-ball-through", game, on: on, away: 0.5, down: 0.42, round: 0.35)
+        // Your hand at your own goal.
+        for _ in 0..<400 where game.pitch?.restart != nil { await wait(0.02, game) }
+        if let board = game.board, let pitch = game.pitch {
+            let mine = SIMD3<Float>(0.02, 0.018, BallField.line - 0.05), near = SIMD3<Float>(0, 0.03, 0.22)
+            lean(game, on: near, away: 0.5, down: 0.5, round: 0.5)
+            lend(right: HandPose(bent: SIMD3<Float>(8, 12, 8)).at(board.convert(position: mine, to: game.root), \.middleKnuckle, turn: board.orientation(relativeTo: game.root) * yawRotation(1.2)), to: game)
+            await wait(0.2, game)
+            pitch.ball.position = SIMD3<Float>(0.03, Tuning.ballRadius, 0.12)
+            pitch.velocity = SIMD3<Float>(-0.05, 0, 0.9)
+            (pitch.last, pitch.byHand) = (.enemy, false)
+            let saves = game.stats.saves
+            for _ in 0..<200 where game.stats.saves == saves { await wait(0.005, game) }
+            await wait(0.03, game)
+            await still("c-ball-save", game, on: near, away: 0.5, down: 0.5, round: 0.5)
+        }
+        lend(to: game)
+        // The last goal, and what you see after it.
+        game.bareForCamera = false
+        frame(game, .fight)
+        game.ball?.you = Tuning.ballGoals - 1
+        for _ in 0..<400 where game.pitch?.restart != nil { await wait(0.02, game) }
+        for keeper in game.pitch?.players.filter({ $0.keeps && $0.team == .enemy }) ?? [] { keeper.robot?.position.x = 0.05 }
+        shoot(from: SIMD3<Float>(0, Tuning.ballRadius, -0.1), at: -0.04, charged: false)
+        lend(to: game)
+        for _ in 0..<400 where game.ball?.you != Tuning.ballGoals { try? await Task.sleep(for: .seconds(0.01)) }
+        try? await Task.sleep(for: .seconds(0.3))
+        await shot("c-ball-goal", game)
+        for _ in 0..<600 where game.phase != .results { try? await Task.sleep(for: .seconds(0.05)) }
+        frame(game, .panel)
+        try? await Task.sleep(for: .seconds(4))
+        await shot("c-ball-won", game)
     }
 
     /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.

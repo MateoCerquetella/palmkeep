@@ -63,7 +63,7 @@ final class Pitch {
 }
 
 /// Scrap Ball: two sides, two goals, and a ball that's a robot. You flick it in with your own finger, as often as you like. Their robots
-/// can be flicked off the field too, and your hand can save a shot, but each of those costs a charge. First to three goals, or whoever has
+/// can be flicked off the field too, and your hand can save a shot, but each of those costs a charge. First to five goals, or whoever has
 /// more when the time's up; level, the keepers leave and the next goal wins.
 extension GameController {
     /// The next match of the league.
