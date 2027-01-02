@@ -8,7 +8,6 @@ public final class UIColor: Equatable, @unchecked Sendable {
     public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
         rgba = [Float(red), Float(green), Float(blue), Float(alpha)]
     }
-    public var cgColor: CGColor { CGColor(rgba: rgba) }
     public static let white = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     public static let black = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
     public static let yellow = UIColor(red: 1, green: 1, blue: 0, alpha: 1)
@@ -35,11 +34,6 @@ public final class UIFont {
 public enum CTTextAlignment { case left, right, center, justified, natural }
 public enum CTLineBreakMode { case byWordWrapping, byCharWrapping, byClipping, byTruncatingHead, byTruncatingTail, byTruncatingMiddle }
 
-
-public final class CGColor: Sendable {
-    public let rgba: SIMD4<Float>
-    init(rgba: SIMD4<Float>) { self.rgba = rgba }
-}
 
 /// CoreGraphics' image, for texture loading. On Linux it only remembers which file it was, so
 /// snapshots can name the texture for the offline renderer.

@@ -126,6 +126,7 @@ public struct PhysicallyBasedMaterial: Material {
     }
     public struct Normal { public var texture: MaterialParameters.Texture?; public init(texture: MaterialParameters.Texture? = nil) { self.texture = texture } }
     public struct Clearcoat { public var scale: Float; public init(scale: Float = 1) { self.scale = scale } }
+    public struct SheenColor { public var tint: UIColor; public init(tint: UIColor = .white) { self.tint = tint } }
     public struct ClearcoatRoughness { public var scale: Float; public init(scale: Float = 1) { self.scale = scale } }
     public struct TextureCoordinateTransform {
         public var offset: SIMD2<Float>
@@ -143,31 +144,11 @@ public struct PhysicallyBasedMaterial: Material {
     public var metallic = Metallic(floatLiteral: 0)
     public var normal = Normal()
     public var clearcoat = Clearcoat(scale: 0)
+    public var sheen: SheenColor?
     public var clearcoatRoughness = ClearcoatRoughness(scale: 0)
     public var textureCoordinateTransform = TextureCoordinateTransform()
     public var blending: Blending = .opaque
     public init() {}
-}
-
-/// Reads which inputs a material in a USD file has, and refuses any other, like the real one (headless only: the graph isn't run).
-public struct ShaderGraphMaterial: Material {
-    public enum Failure: Error { case noMaterial(String), noParameter(String) }
-    public private(set) var parameters: [String: MaterialParameters.Value] = [:]
-    public let parameterNames: [String]
-    public var writesDepth = true
-    public init(named name: String, from file: String, in bundle: Bundle? = nil) async throws {
-        let text = (try? String(contentsOfFile: "Palmkeep/Resources/\(file)", encoding: .utf8)) ?? ""
-        guard let at = text.range(of: "def Material \"\(name.split(separator: "/").last ?? "")\"") else { throw Failure.noMaterial(name) }
-        let inputs = text[at.upperBound...].components(separatedBy: "def Shader")[0].components(separatedBy: "\n").compactMap { line -> String? in
-            guard let from = line.range(of: " inputs:"), let to = line.range(of: " = ") else { return nil }
-            return String(line[from.upperBound..<to.lowerBound])
-        }
-        parameterNames = inputs
-    }
-    public mutating func setParameter(name: String, value: MaterialParameters.Value) throws {
-        guard parameterNames.contains(name) else { throw Failure.noParameter(name) }
-        parameters[name] = value
-    }
 }
 
 public struct ModelSortGroup: Sendable {
@@ -182,7 +163,6 @@ public struct ModelSortGroupComponent: Component {
 }
 
 public enum MaterialParameters {
-    public enum Value { case color(CGColor), float(Float), textureResource(TextureResource) }
     public struct Texture { public let resource: TextureResource; public init(_ resource: TextureResource) { self.resource = resource } }
 }
 
