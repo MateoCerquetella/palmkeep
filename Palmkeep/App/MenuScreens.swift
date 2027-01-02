@@ -404,6 +404,7 @@ private struct Tip: Identifiable {
         Tip(symbol: "burst.fill", title: "Bombs", text: "A blinking red light is a bomb. Flick its carrier back into its friends."),
         Tip(symbol: "scope", title: "Your room", text: "Snipers and breaches come from your furniture and walls. The slingshot reaches them."),
         Tip(symbol: "star.fill", title: "Stars", text: "Win the battle for one, take both towers for two, destroy their core for all three."),
+        Tip(symbol: "timer", title: "Overtime", text: "All square after two minutes? One more, with double energy. Then the base with more life left wins."),
     ]
 
     static let credits = Credit.all.map { Tip(symbol: $0.symbol, title: $0.title, text: $0.lines.joined(separator: ", ") + ".") }
@@ -432,20 +433,37 @@ private struct PageTitle: View {
     }
 }
 
-/// The four moves, each being made; the rest in short notes under them.
+/// Everything your hands can do, each move a film of it. And on the other page, what else there is to know.
 private struct HowToPlay: View {
+    private enum Part: String, CaseIterable, Identifiable {
+        case moves = "Moves", rest = "Good to know"
+        var id: Self { self }
+    }
+
     var lesson: () -> Void
     var back: () -> Void
+    #if DEBUG
+    @State private var part = Demo.goodToKnow ? Part.rest : .moves
+    #else
+    @State private var part = Part.moves
+    #endif
     private let row: CGFloat = 178, gap: CGFloat = 14
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageTitle(title: "HOW TO PLAY", extra: ("Play the lesson", lesson), back: back)
+                .overlay { Segments(label: "Page", options: Part.allCases, title: \.rawValue, selection: $part) }
             VStack(spacing: gap) {
-                ForEach(0..<2, id: \.self) { k in
-                    HStack(spacing: gap) { ForEach(Tip.moves[(k * 2)..<(k * 2 + 2)], id: \.lesson) { move($0.lesson, $0.title, $0.text) } }
+                switch part {
+                case .moves:
+                    ForEach(0..<3, id: \.self) { k in
+                        HStack(spacing: gap) { ForEach(Tip.moves[(k * 2)..<(k * 2 + 2)], id: \.lesson) { move($0.lesson, $0.title, $0.text) } }
+                    }
+                case .rest:
+                    ForEach(0..<2, id: \.self) { k in
+                        HStack(spacing: gap) { ForEach(Tip.howToPlay[(k * 3)..<(k * 3 + 3)]) { note($0) } }
+                    }
                 }
-                HStack(spacing: gap) { ForEach(Tip.howToPlay) { note($0) } }
             }
         }
     }
@@ -467,17 +485,17 @@ private struct HowToPlay: View {
     }
 
     private func note(_ tip: Tip) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: tip.symbol).font(.system(size: 21, weight: .semibold)).foregroundStyle(Look.cyan)
-                Text(tip.title).font(Look.font(20, .bold)).foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Image(systemName: tip.symbol).font(.system(size: 28, weight: .semibold)).foregroundStyle(Look.cyan)
+                Text(tip.title).font(Look.font(26, .bold)).foregroundStyle(.white)
             }
-            .frame(height: 26)
-            Text(tip.text).font(Look.font(17)).foregroundStyle(Color.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            .frame(height: 34)
+            Text(tip.text).font(Look.font(20)).foregroundStyle(Color.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(18)
+        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .frame(height: row)
+        .frame(height: 224)
         .menuPanel()
         .accessibilityElement(children: .combine)
     }

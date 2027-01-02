@@ -22,6 +22,8 @@ enum Demo {
     static var endingOnly: Bool { enabled && stage == "ending" }
     /// The settings open on How to play.
     static var howToPlay = false
+    /// And that on its second page.
+    static var goodToKnow = false
     /// The showcase then closes the fight (this): the launcher takes a shot of Neon City and plays again.
     static var finishInCity: (() -> Void)?
     static var cityPending = false
@@ -753,6 +755,9 @@ extension HandPose {
     static var flicked: HandPose {
         HandPose(but: [0: SIMD3<Float>(8, 16, 8), 1: SIMD3<Float>(6, 8, 5)], thumb: SIMD3<Float>(-0.030, -0.060, -0.090))
     }
+
+    /// A fist, the thumb across the fingers.
+    static var fist: HandPose { HandPose(bent: SIMD3<Float>(74, 80, 46), thumb: SIMD3<Float>(-0.006, -0.056, -0.100)) }
 
     /// Thumb and index finger round something small, or just open over it.
     static func pinching(closed: Bool) -> HandPose {

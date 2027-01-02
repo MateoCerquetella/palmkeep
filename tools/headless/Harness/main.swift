@@ -2219,7 +2219,7 @@ func artChecks() {
     for name in Art.names where !Art.propNames.contains(name) {
         check(Art.has(name), "\(name) is loaded")
     }
-    let own: [String: Set<Puppet.Clip>] = ["Foreman": [.grab, .hoist, .hurl], "Architect": [.weld, .twin]]
+    let own: [String: Set<Puppet.Clip>] = ["Foreman": [.grab, .hoist, .hurl], "Architect": [.weld, .twin], "Trooper": [.bump]]
     let everyones = Set(Puppet.Clip.allCases).subtracting(own.values.reduce([], { $0.union($1) }))
     for name in ArtClips.table.keys.sorted() {
         let clips = everyones.union(own[name] ?? [])

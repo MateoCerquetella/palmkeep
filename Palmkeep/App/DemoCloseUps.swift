@@ -16,7 +16,7 @@ extension Demo {
         let scenes: [(name: String, play: (GameController) async -> Void)] = [
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
             ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
-            ("lastBlow", lastBlow),
+            ("slam", slam), ("lastBlow", lastBlow), ("bump", bump),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -467,6 +467,62 @@ extension Demo {
             game.disarm(c)
         }
         return made
+    }
+
+    /// Your fist on your table beside the board, and them in the air: as the wave gets to the first of them, then all of them up.
+    private static func slam(_ game: GameController) async {
+        for (name, rest) in [("c-slam-lands", Float(0.1)), ("c-slam", 0.36)] {
+            await stage(.docks, game)
+            let theirs = send(.scrappers, .enemy, at: SIMD3<Float>(0.07, 0, 0.11), game, count: 3) + send(.troopers, .enemy, at: SIMD3<Float>(-0.09, 0, 0.04), game, count: 3)
+                + send(.scrappers, .enemy, at: SIMD3<Float>(0.13, 0, -0.06), game, count: 2) + send(.crusher, .enemy, at: SIMD3<Float>(-0.15, 0, -0.07), game)
+            for c in theirs { (c.stats.speed, c.cooldown) = (0, 99) }
+            await wait(1.2, game)
+            let on = SIMD3<Float>(0.03, 0.035, 0.13), lands = SIMD3<Float>(0.15, -game.deckLift, Layout.halfDepth + 0.055)
+            lean(game, on: on, away: 0.66, down: 0.56, round: 0.16)
+            guard let board = game.board else { return }
+            // The edge of a fist, its thumb on top.
+            let turn = board.orientation(relativeTo: game.root) * yawRotation(0.34) * simd_quatf(angle: -1.42, axis: SIMD3<Float>(0, 0, 1))
+            lend(right: HandPose.fist.at(board.convert(position: lands + SIMD3<Float>(0, 0.012, 0), to: game.root), \.littleKnuckle, turn: turn), to: game)
+            game.slam(at: lands)
+            await wait(rest, game)
+            await still(name, game, on: on, away: 0.66, down: 0.56, round: 0.16)
+            lend(to: game)
+            await wait(1.5, game)
+        }
+    }
+
+    /// You've won: they come to your edge, and one of them wants its fist bumped.
+    private static func bump(_ game: GameController) async {
+        if game.phase != .battle || game.endTimer != nil {
+            game.prepareLevel(8)
+            try? await Task.sleep(for: .seconds(2))
+            begin(game)
+            try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
+        }
+        await stage(.docks, game)
+        _ = send(.troopers, .player, at: SIMD3<Float>(0.1, 0, 0.16), game, count: 3) + send(.crusher, .player, at: SIMD3<Float>(-0.1, 0, 0.1), game)
+            + send(.scrappers, .player, at: SIMD3<Float>(0.16, 0, 0.05), game, count: 2) + send(.drones, .player, at: SIMD3<Float>(-0.03, 0, 0.1), game, count: 1)
+        await wait(1.2, game)
+        lean(game, on: SIMD3<Float>(0, 0.03, Layout.halfDepth - 0.05), away: 0.6, down: 0.6, round: 0.1)
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) { game.damage(core, core.hp + 1, from: nil, team: .player) }
+        func until(_ done: () -> Bool) async { for _ in 0..<1200 where !done() { try? await Task.sleep(for: .seconds(0.05)) } }
+        await until { game.phase == .results }
+        await until { game.homecoming?.waits == true && !game.combatants.contains { $0.home != nil && $0.isAlive } }
+        try? await Task.sleep(for: .seconds(1))
+        await still("c-home", game, on: SIMD3<Float>(0, 0.03, Layout.halfDepth - 0.05), away: 0.6, down: 0.6, round: 0.1)
+        guard let friend = game.homecoming?.friend, let board = game.board else { return }
+        let on = friend.position + SIMD3<Float>(0.01, 0.03, 0.012)
+        lean(game, on: on, away: 0.34, down: 0.5, round: -0.3)
+        // (It turns to look at you.)
+        try? await Task.sleep(for: .seconds(2))
+        await still("c-fist", game, on: on, away: 0.34, down: 0.5, round: -0.3)
+        // Yours comes from the right, its knuckles on the robot's.
+        let way = friend.entity.orientation(relativeTo: game.root) * yawRotation(0.3)
+        lend(right: HandPose.fist.at(board.convert(position: game.fist(of: friend), to: game.root) + way.act(SIMD3<Float>(0, 0.02, 0.024)), \.middleKnuckle, turn: way), to: game)
+        game.bumpFists()
+        for _ in 0..<12 { try? await Task.sleep(for: .seconds(0.02)) }
+        await still("c-bump", game, on: on, away: 0.34, down: 0.5, round: -0.3)
+        lend(to: game)
     }
 
     /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.

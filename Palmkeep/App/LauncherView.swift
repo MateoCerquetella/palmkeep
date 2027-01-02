@@ -251,6 +251,12 @@ struct LauncherView: View {
                 // (The films start as they come up: this is where each has its best moment.)
                 try? await Task.sleep(for: .seconds(6))
                 await Demo.shot("0-how-to-play", appModel.game)
+                Demo.goodToKnow = true
+                appModel.launcherTab = .feats
+                try? await Task.sleep(for: .seconds(1))
+                appModel.launcherTab = .settings
+                try? await Task.sleep(for: .seconds(2.5))
+                await Demo.shot("0-good-to-know", appModel.game)
                 print("PALMKEEP_SHOT done")
                 return
             }

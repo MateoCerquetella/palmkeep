@@ -49,6 +49,7 @@ func bumpChecks() {
         if game.homecoming?.waits == true { out = true }
     }
     for _ in 0..<Int(6 / dt) where !out { w.step() }
+    w.idle(0.1)
     w.seen = nil
     check(walked && out && near.offersFist && near.puppet?.current == .bump, "it walks up to your edge and holds its fist out")
     check(near.position.z > Layout.halfDepth - 0.05 && abs(near.position.x) > 0.08, "beside your core, where you can reach it (\(near.position))")
