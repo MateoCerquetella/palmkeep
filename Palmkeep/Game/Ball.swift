@@ -18,16 +18,25 @@ extension Tuning {
     static let ballTop: Float = 1.9
     /// It bowls over whoever it meets at this speed.
     static let ballHard: Float = 0.95
-    /// A robot that's off the board is back after this long, and your hand feels its feet again after this (seconds).
+    /// What a robot takes off it, and what it keeps through one it bowls over.
+    static let ballBlock: Float = 0.45
+    static let ballThrough: Float = 0.55
+    /// Another robot comes on for one that's off the board after this long, and it's so long from a goal to the next kick-off (seconds).
     static let ballBench: Float = 4
-    static let ballNumb: Float = 2.5
+    static let ballRestart: Float = 2.8
     /// A shot of yours that would only just miss goes in: how wide of the post that can be (board metres).
     static let ballForgive: Float = 0.055
-    /// How fast yours run.
-    static let ballPace: Float = 0.125
-    static let ballKeeper: Float = 0.11
-    /// Lying there this long, it gets bored.
-    static let ballBored: Float = 2.5
+    /// How near your finger has to come to it to flick it, next to what a robot needs (board metres), and how near a hand that saves.
+    static let ballGrace: Float = 0.01
+    static let ballHand: Float = 0.014
+    /// Your own robots keep out of the way of your shot this long (seconds).
+    static let ballDuck: Float = 1.1
+    /// In one place this long, it gets bored.
+    static let ballBored: Float = 3.5
+    /// A robot shoots from this near their goal, and no nearer than this from behind the ball is it lined up (board metres).
+    static let ballRange: Float = 0.34
+    /// How fast it goes when one's running with it.
+    static let ballDribble: Float = 0.3
 }
 
 /// A match under way.
@@ -48,10 +57,9 @@ struct BallTeam {
     let name: String
     /// What's the matter with them.
     let brief: String
-    /// Who runs about, and who stands in goal.
+    /// Who runs about, and who stands in goal. (For the titan: the Overlord.)
     let field: [CardKind]
     let keeper: CardKind
-    var boss: Boss?
     /// How fast they run and how fast the keeper slides (board m/s), how hard they shoot, and how far off that can be (radians).
     let pace: Float
     let reach: Float
@@ -61,6 +69,10 @@ struct BallTeam {
 
 /// Five sides, each better than the one before. Win and you meet the next.
 enum League {
+    /// Yours.
+    static let yours = BallTeam(name: "Your crew", brief: "", field: [.troopers, .troopers], keeper: .crusher,
+                                pace: 0.125, reach: 0.11, shot: 0.72, miss: 0.2)
+
     /// The mode's level id, clear of all the others'.
     static let levelID = 3000
     /// Win this mission to get in.
@@ -75,13 +87,13 @@ enum League {
                  pace: 0.13, reach: 0.07, shot: 0.78, miss: 0.2),
         BallTeam(name: "Heavy Metal", brief: "Too heavy to flick off. Go round them.", field: [.crusher, .crusher, .scrappers], keeper: .mech,
                  pace: 0.12, reach: 0.085, shot: 0.88, miss: 0.16),
-        BallTeam(name: "Upper Management", brief: "The Overlord keeps goal. Of course it does.", field: [.scrappers, .hazmat, .troopers], keeper: .titan, boss: .overlord,
+        BallTeam(name: "Upper Management", brief: "The Overlord keeps goal. Of course it does.", field: [.scrappers, .hazmat, .troopers], keeper: .titan,
                  pace: 0.145, reach: 0.095, shot: 0.95, miss: 0.12),
     ]
 
     static func level(_ foe: Int) -> Level {
         let team = teams[foe]
-        return Level(id: levelID, name: "Scrap Ball", district: 0, enemyDeck: Array(Set(team.field + (team.boss == nil ? [team.keeper] : []))).sorted { $0.rawValue < $1.rawValue },
+        return Level(id: levelID, name: "Scrap Ball", district: 0, enemyDeck: Array(Set(team.field + [team.keeper])).sorted { $0.rawValue < $1.rawValue },
                      ai: AIProfile(style: .balanced, income: 1, reaction: 1, pushAt: 7), toughness: 1, brief: team.brief)
     }
 
@@ -116,29 +128,44 @@ enum BallField {
     static let line: Float = Layout.halfDepth - 0.026
 
     /// Where that side's goal is.
-    static func goal(of team: Team) -> SIMD3<Float> { SIMD3<Float>(0, 0, team == .player ? line : -line) }
+    static func goal(of team: Team) -> SIMD3<Float> { SIMD3<Float>(0, 0, -team.forward * line) }
+
+    /// Where that side's `k`th of `n` belongs, and its keeper.
+    static func post(_ k: Int, of n: Int, _ team: Team) -> SIMD3<Float> {
+        let yours = n < 3 ? [SIMD3<Float>(-0.07, 0, 0.1), SIMD3<Float>(0.07, 0, 0.14)]
+                          : [SIMD3<Float>(0, 0, 0.09), SIMD3<Float>(-0.1, 0, 0.17), SIMD3<Float>(0.1, 0, 0.17)]
+        return yours[k] * SIMD3<Float>(-team.forward, 1, -team.forward)
+    }
+    static func keeperPost(_ team: Team) -> SIMD3<Float> { goal(of: team) + SIMD3<Float>(0, 0, team.forward * 0.032) }
+
+    /// The nearest place to `p` a robot `r` wide can stand.
+    static func inside(_ p: SIMD3<Float>, radius r: Float) -> SIMD3<Float> {
+        var p = p
+        p.x = min(max(p.x, -halfX + r), halfX - r)
+        p.z = min(max(p.z, -line + r), line - r)
+        let over = (abs(p.x) + abs(p.z) - (halfX + line - corner)) / Float(2).squareRoot() + r
+        if over > 0 { p -= simd_normalize(SIMD3<Float>(p.x < 0 ? -1 : 1, 0, p.z < 0 ? -1 : 1)) * over }
+        return p
+    }
 
     /// What the ball runs into at `p`: how deep it's in, and which way out. Nil in the clear. (`p`: the ball's middle.)
     static func wall(at p: SIMD3<Float>, radius r: Float) -> (out: SIMD3<Float>, depth: Float)? {
         var hit: (out: SIMD3<Float>, depth: Float)?
         func meet(_ out: SIMD3<Float>, _ depth: Float) { if depth > hit?.depth ?? 0 { hit = (out, depth) } }
         let sx: Float = p.x < 0 ? -1 : 1, sz: Float = p.z < 0 ? -1 : 1, x = abs(p.x), z = abs(p.z)
-        let inMouth = x < goalHalf && p.y + r < goalHigh + 0.006
-        if z > line - r, inMouth || z > line + r {
-            // In the goal: between the posts, and up against the net.
+        if z > line, x < goalHalf, p.y < goalHigh {
+            // In the goal: its sides, and its net.
             meet(SIMD3<Float>(-sx, 0, 0), x + r - goalHalf)
             meet(SIMD3<Float>(0, 0, -sz), z + r * 0.8 - line - goalDeep)
             return hit
         }
         meet(SIMD3<Float>(-sx, 0, 0), x + r - halfX)
-        meet(SIMD3<Float>(0, 0, -sz), z + r - line)
-        let cut = (x + z - (halfX + line - corner)) / Float(2).squareRoot() + r
-        meet(simd_normalize(SIMD3<Float>(-sx, 0, -sz)), cut)
+        meet(simd_normalize(SIMD3<Float>(-sx, 0, -sz)), (x + z - (halfX + line - corner)) / Float(2).squareRoot() + r)
+        // The boards at the end, and over the goal its bar.
+        if x > goalHalf + post || p.y + r > goalHigh + post { meet(SIMD3<Float>(0, 0, -sz), z + r - line) }
         // A post is round.
-        if x < goalHalf + post * 2, x > goalHalf - r {
-            let off = SIMD2<Float>(p.x - sx * (goalHalf + post), p.z - sz * line), far = simd_length(off)
-            if far < post + r, far > 1e-4 { hit = (SIMD3<Float>(off.x, 0, off.y) / far, post + r - far) }
-        }
+        let off = SIMD2<Float>(p.x - sx * (goalHalf + post), p.z - sz * line), far = simd_length(off)
+        if far > 1e-4 { meet(SIMD3<Float>(off.x, 0, off.y) / far, post + r - far) }
         return hit
     }
 
