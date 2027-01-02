@@ -5,7 +5,7 @@ import simd
 /// The three moves the first mission teaches, and how to get a crawler off your hand: each a short film of your own glove doing it,
 /// shot in Blender (tools/assets/render_lessons.py), its pictures laid out on one sheet to be read like a page.
 enum Lesson: String, CaseIterable {
-    case drag, flick, sling, shake
+    case drag, flick, sling, shake, slam
 
     static let frames = 36, across = 6, perSecond = 15.0
     static var seconds: Float { Float(frames) / Float(perSecond) }
@@ -17,6 +17,7 @@ enum Lesson: String, CaseIterable {
         case .flick: return 16
         case .sling: return 17
         case .shake: return 10
+        case .slam: return 15
         }
     }
 

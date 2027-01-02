@@ -19,7 +19,7 @@ enum Art {
     static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar",
+                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar", "RankPlate", "Bumper", "Magnet",
                             "CityNear", "CityTraffic", "SkyTrain", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
@@ -138,6 +138,19 @@ enum Art {
         for child in entity.children { armour(child, tint: tint) }
     }
 
+    /// One plain colour instead of a model's paint, its lamps aside.
+    static func respray(_ entity: Entity, _ paint: UIColor) {
+        if var model = entity.components[ModelComponent.self] {
+            model.materials = model.materials.map { material in
+                guard var pbr = material as? PhysicallyBasedMaterial, pbr.emissiveColor.texture == nil else { return material }
+                pbr.baseColor = .init(tint: paint)
+                return pbr
+            }
+            entity.components.set(model)
+        }
+        for child in entity.children { respray(child, paint) }
+    }
+
     /// What a model wears, part by part: for putting on again what's about to be painted over.
     typealias Look = [(entity: Entity, model: ModelComponent)]
 
@@ -158,11 +171,13 @@ enum Art {
         })
     }
 
-    /// `panels`: another colour for the painted ones than for the lamps.
-    static func tint(_ entity: Entity, to color: UIColor, panels: UIColor? = nil) {
+    /// What a robot's rank is on (`wearRank`): it stays gold, whatever the robot's colours.
+    static let rankName = "rank"
+
+    static func tint(_ entity: Entity, to color: UIColor) {
         // Saturated accents (panels, eyes, stripes) take the team colour. A model with none, like a
         // textured grey robot, gets a wash of it instead so you can still tell the sides apart.
-        if recolor(entity, to: color, panels: panels ?? color) == 0 { wash(entity, with: color) }
+        if recolor(entity, to: color) == 0 { wash(entity, with: color) }
     }
 
     /// How bright a lamp is: its colour all over, and on top of that, with its picture (tools/assets/lamps.py), white heat in the
@@ -213,9 +228,10 @@ enum Art {
     }
 
     @discardableResult
-    private static func recolor(_ entity: Entity, to color: UIColor, panels: UIColor) -> Int {
+    private static func recolor(_ entity: Entity, to color: UIColor) -> Int {
+        guard entity.name != rankName else { return 0 }
         var count = 0
-        let paint = Self.paint(color), trim = Self.paint(panels), isLit = Self.isLit(paint)
+        let paint = Self.paint(color), isLit = Self.isLit(paint)
         if var model = entity.components[ModelComponent.self] {
             let halo = entity.components[Halo.self], glow = isLit ? halo?.picture(in: paint) : nil
             model.materials = model.materials.map { material in
@@ -234,8 +250,8 @@ enum Art {
                     light(&pbr, paint, isLit ? pbr.emissiveColor.texture : nil)
                 } else {
                     // Its picture, the shade in its corners, is where a lamp's is in the file.
-                    pbr.baseColor = .init(tint: trim, texture: pbr.emissiveColor.texture ?? pbr.baseColor.texture)
-                    pbr.emissiveColor = .init(color: trim)
+                    pbr.baseColor = .init(tint: paint, texture: pbr.emissiveColor.texture ?? pbr.baseColor.texture)
+                    pbr.emissiveColor = .init(color: paint)
                     pbr.emissiveIntensity = panelGlow
                 }
                 count += 1
@@ -243,7 +259,7 @@ enum Art {
             }
             entity.components.set(model)
         }
-        for child in entity.children { count += recolor(child, to: color, panels: panels) }
+        for child in entity.children { count += recolor(child, to: color) }
         return count
     }
 
@@ -335,11 +351,13 @@ final class Puppet {
         case idle, walk, attack, held, fly, hit, die, rise, taunt, cheer
         /// The Foreman grabs, holds up and throws; the Architect welds one turret, or two.
         case grab, hoist, hurl, weld, twin
+        /// The Trooper holds its fist out to yours.
+        case bump
 
         /// Clips that cycle; the rest play once.
         var loops: Bool {
             switch self {
-            case .idle, .walk, .attack, .held, .fly, .cheer, .hoist, .weld, .twin: return true
+            case .idle, .walk, .attack, .held, .fly, .cheer, .hoist, .weld, .twin, .bump: return true
             case .hit, .die, .rise, .taunt, .grab, .hurl: return false
             }
         }

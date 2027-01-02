@@ -78,6 +78,7 @@ public struct Path {
     public init() {}
     public mutating func move(to p: CGPoint) {}
     public mutating func addLine(to p: CGPoint) {}
+    public mutating func addLines(_ lines: [CGPoint]) {}
     public mutating func closeSubpath() {}
 }
 public struct Rectangle: BuiltInShape { public typealias Body = Never; public init() {} }

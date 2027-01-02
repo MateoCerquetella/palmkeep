@@ -68,6 +68,10 @@ final class Effects {
     var ground: (SIMD3<Float>) -> Float = { _ in 0 }
     /// The colour an explosion takes from the air you see it through.
     var air = UIColor.white
+    /// Out on the rooftop smoke and dust have only the city to light them. (As grey as they are in your room, they were the brightest
+    /// thing there.)
+    var atNight = false
+    private static let nightSmoke = UIColor(red: 0.30, green: 0.22, blue: 0.38, alpha: 1)
 
     /// What's to happen in a moment, in the effects' own time (slow motion slows it too).
     private var waiting: [(left: Float, act: @MainActor () -> Void)] = []
@@ -262,6 +266,8 @@ final class Effects {
                       from: SIMD2<Float>, to: SIMD2<Float>, life: Float, strength: SIMD2<Float> = SIMD2(1, 0), hold: Float = 0,
                       frames: ClosedRange<Int>? = nil, flicker: Float = 0, roll: Float = .random(in: 0...(2 * .pi)), nearer: Float = 0,
                       velocity: SIMD3<Float> = .zero, gravity: Float = 0, isNeeded: Bool = false) {
+        let dim = atNight && sprite == .smoke && (tint == Palette.smoke || tint == Palette.stone)
+        let tint = dim ? Self.nightSmoke : tint, strength = dim ? strength * 0.5 : strength
         let step = Sprites.step(strength.x)
         guard live.count < budget || isNeeded, let material = Sprites.material(sprite, tint: tint, step: step) else { return }
         let sheet = 0...(sprite.frames - 1), one = Int.random(in: sheet)
@@ -411,7 +417,7 @@ final class Effects {
         // (It melts into the air, wider and fainter: a thin one is a scratch on the picture.)
         show(.beam, color, at: p, .upright, from: SIMD2(radius * 2, height), to: SIMD2(radius * 4.5, height * 1.15), life: 0.45)
         show(.glow, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: radius * 5, to: radius * 3, life: 0.4)
-        shockwave(at: p, radius: radius * 2.2, color: color, life: 0.4)
+        // (No ring: one on the floor is a blow that's about to land.)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 5, speed: 0.12, size: 0.0014)
     }
 
@@ -445,6 +451,43 @@ final class Effects {
         shockwave(at: p, radius: radius * 1.1, color: color, life: 0.5)
         sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: .white, count: 8, speed: 0.25, size: 0.0012)
         light(at: p, size: 0.03, color)
+    }
+
+    /// Your fist and a robot's.
+    func bump(at p: SIMD3<Float>) {
+        show(.flash, at: p, from: 0.03, to: 0.055, life: 0.1, strength: SIMD2(1, 0.4), nearer: 0.012)
+        show(.ring, Palette.gold, at: p, from: 0.01, to: 0.15, life: 0.45, hold: 0.25, nearer: 0.01)
+        show(.glow, Palette.gold, at: p, from: 0.12, to: 0.2, life: 0.5, nearer: 0.005)
+        sparks(at: p, color: Palette.gold, count: 18, speed: 0.34, size: 0.0019)
+        sparks(at: p, color: .white, count: 8, speed: 0.24, size: 0.0014)
+        light(at: p, size: 0.05, Palette.gold, length: 0.4)
+    }
+
+    /// How far the wave from your fist runs (board metres), and for how long.
+    private static let slamWave: Float = 0.9, slamTime: Float = 0.75
+
+    /// When it gets that far: like every picture here it's fast at first, then slower.
+    static func slamReaches(_ far: Float) -> Float { slamTime * (1 - (1 - min(far / slamWave, 1)).squareRoot()) }
+
+    /// Your fist comes down: what's under it cracks, with light in the cracks, and a wave runs out over the board and your table.
+    func slam(at p: SIMD3<Float>) {
+        let color = Palette.gold, side = Self.slamWave * 2 / 0.9
+        show(.flash, at: p + SIMD3<Float>(0, 0.01, 0), from: 0.08, to: 0.2, life: 0.12, strength: SIMD2(1, 0.4), nearer: 0.03)
+        show(.glow, color, at: p + SIMD3<Float>(0, 0.004, 0), .flat, from: 0.3, to: 0.7, life: 0.6, hold: 0.2)
+        show(.crack, color, at: p + SIMD3<Float>(0, 0.0015, 0), .flat, from: 0.3, to: 0.36, life: 2.2, hold: 0.4, isNeeded: true)
+        show(.ring, color, at: SIMD3<Float>(p.x, 0.004, p.z), .flat, from: 0, to: side, life: Self.slamTime, hold: 0.35, isNeeded: true)
+        show(.ring, .white, at: SIMD3<Float>(p.x, 0.005, p.z), .flat, from: 0, to: side * 0.55, life: Self.slamTime * 0.6, strength: SIMD2(0.7, 0), hold: 0.2)
+        sparks(at: p + SIMD3<Float>(0, 0.01, 0), color: color, count: 14, speed: 0.4, size: 0.002)
+        debris(at: p + SIMD3<Float>(0, 0.01, 0), color: Palette.steel, count: 6, size: 0.003)
+        light(at: p, size: 0.1, color, length: 0.5)
+        // What lies on the deck jumps as it passes.
+        for _ in 0..<22 {
+            let spot = SIMD3<Float>(.random(in: -Layout.halfWidth...Layout.halfWidth), 0.003, .random(in: -Layout.halfDepth...Layout.halfDepth))
+            later(Self.slamReaches(simd_distance(spot.xz, p.xz))) { [weak self] in
+                self?.puff(at: spot, color: Palette.stone, count: 3, size: 0.0035, speed: 0.07, life: 0.45)
+                if Bool.random() { self?.sparks(at: spot, color: color, count: 1, speed: 0.2, size: 0.0012) }
+            }
+        }
     }
 
     /// A shockbot leaves the slingshot: a crack of light, and what was on the bands jumps off.

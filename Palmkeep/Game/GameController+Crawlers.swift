@@ -527,6 +527,7 @@ extension GameController {
         effects.sparks(at: c.position, color: Palette.red, count: 6, speed: 0.14)
         play(.crawlerLatch, at: c.position)
         guard first else { return }
+        hush("CRAWLERS")
         let knows = Prefs.bool(Prefs.freedHand, default: false)
         popup("HAND JAMMED", at: besideWrist(i) ?? c.position + SIMD3<Float>(0, 0.03, 0), style: .callout, tone: .red, detail: knows ? "shake it off" : nil, life: 1.8)
         if !knows { remind(.shake, "SHAKE IT OFF", "or slap it with your other hand", life: Tuning.crawlerHold) }
@@ -698,7 +699,7 @@ extension GameController {
 
     /// Picking something up with a jammed hand does nothing, until it lets go and pinches again.
     func refusesPinch() -> Bool {
-        if pinchRefused { return true }
+        if pinchRefused || clock - slammedAt < Tuning.slamDeaf { return true }
         guard let i = pinchingHand, isJammed(i) else { return false }
         pinchRefused = true
         jamHint(i)
@@ -707,6 +708,7 @@ extension GameController {
 
     /// The same for a tap, which is over as soon as it's made.
     func refusesTap() -> Bool {
+        if clock - slammedAt < Tuning.slamDeaf { return true }
         guard let i = pinchingHand, isJammed(i) else { return false }
         jamHint(i)
         return true

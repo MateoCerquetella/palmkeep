@@ -36,7 +36,7 @@ extension GameController {
             c.head = made.head
             c.cardLevel = cardLevel
             c.modded = modded
-            if modded && team == .player { Art.tint(made.root, to: team.color, panels: Palette.gold) }
+            wearRank(c)
             made.root.addChild(Models.shade(0.05, 0.05))
             c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
             c.position = landing(stats, 0, of: 1, at: p)
@@ -61,7 +61,8 @@ extension GameController {
             c.modded = modded
             c.position = landing(stats, k, of: n, at: p)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
-            if modded && team == .player { dress(c) } else { light(c) }
+            light(c)
+            wearRank(c)
             if team == .enemy {
                 // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
                 // glow: on the board they're flicked, not pinched.
@@ -378,7 +379,7 @@ extension GameController {
     }
 
     /// Pushes friends apart so squads spread out instead of stacking.
-    private func separate() {
+    func separate() {
         let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && $0.state != .gripped && !$0.inRoom }
         // Worked on a copy of the positions and written back once per robot: an entity's position
         // goes through RealityKit on every read and write, and this loop touches every pair.

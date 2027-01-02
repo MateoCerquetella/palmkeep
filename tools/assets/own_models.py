@@ -2,7 +2,8 @@
 
 Each model is a function that puts bevelled parts together in millimetres with the Shape toolkit (model_kit.py): the
 shockbot and the crate here, the buildings in own_buildings.py, the ships in own_ships.py, the city round the menu in
-own_city.py, what stands on and round the board in own_props.py, the gloves in own_gloves.py. build() then
+own_city.py, what stands on and round the board in own_props.py, what you play with on it in own_play.py, the gloves in
+own_gloves.py. build() then
   1. drops the faces buried inside other parts,
   2. unwraps the painted body and bakes its paint, ambient occlusion, worn edges and grime into one JPEG,
   3. gives the accents and the lights flat materials of their own (Art.tint recolours those per team),
@@ -35,6 +36,7 @@ sys.path.insert(0, HERE)  # Blender doesn't look beside the script
 import own_city  # noqa: E402
 import own_depths  # noqa: E402
 import own_gloves  # noqa: E402
+import own_play  # noqa: E402
 import own_props  # noqa: E402
 from own_buildings import core, enemy_core, enemy_tower, gun_tower, sling, sling_pouch, turret, wreck  # noqa: E402
 from own_ships import gunship, raider  # noqa: E402
@@ -145,7 +147,7 @@ def supply_crate():
 
 MODELS = {"Core": core, "GunTower": gun_tower, "Sling": sling, "SlingPouch": sling_pouch, "Shockbot": shockbot,
           "EnemyCore": enemy_core, "EnemyTower": enemy_tower, "Wreck": wreck, "Turret": turret,
-          "ShipPlayer": gunship, "ShipEnemy": raider, "SupplyCrate": supply_crate, **own_props.MODELS, **own_city.MODELS, **own_gloves.MODELS}
+          "ShipPlayer": gunship, "ShipEnemy": raider, "SupplyCrate": supply_crate, **own_props.MODELS, **own_play.MODELS, **own_city.MODELS, **own_gloves.MODELS}
 
 
 def build(names, out):
@@ -155,7 +157,7 @@ def build(names, out):
             own_depths.MODELS[name]()
         else:
             shape, look = MODELS[name]()
-            (own_city.finish if name in own_props.MODELS or name in own_city.MODELS else finish)(name, shape, **look)
+            (own_city.finish if name in {**own_props.MODELS, **own_play.MODELS, **own_city.MODELS} else finish)(name, shape, **look)
         export(name, out)
 
 

@@ -20,6 +20,10 @@ enum Prefs {
     static let difficulty = "difficulty"
     /// Set once you've shot the slingshot: until then each fight points at it.
     static let usedSling = "usedSling"
+    /// Set once you've slammed your table: until then a charged fist tells you what it's for.
+    static let usedSlam = "usedSlam"
+    /// Set once you've bumped a robot's fist: until then the one that holds it out says what it wants.
+    static let usedBump = "usedBump"
     /// Set once you've got a crawler off your hand: until then the first one on it brings up the film of how.
     static let freedHand = "freedHand"
 

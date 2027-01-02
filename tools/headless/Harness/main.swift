@@ -2670,6 +2670,7 @@ func main() {
             ("sling", slingChecks),
             ("slingRoom", slingRoomChecks),
             ("shockbots", shockbotChecks),
+            ("slam", slamChecks),
             ("crawler", crawlerChecks),
             ("footing", crawlerFooting),
             ("crawlerFights", crawlerFights),
@@ -2992,6 +2993,37 @@ private func coats(_ entity: Entity) -> [PhysicallyBasedMaterial]? {
     return entity.children.lazy.compactMap(coats).first
 }
 
+/// How many chevrons a robot has on its back.
+@MainActor
+func rank(of c: Combatant) -> Int? {
+    c.entity.findEntity(named: Art.rankName)?.children.first.flatMap { Int($0.name.dropFirst(4)) }
+}
+
+/// Every card of yours that's a robot has somewhere to wear its rank: on its back, where you see it.
+@MainActor
+private func rankChecks() {
+    let w = quietFight(level: 5)
+    let g = w.game
+    var wrong: [String] = []
+    for card in CardKind.allCases where card.role != .spell {
+        let c = g.spawn(card, team: .player, at: SIMD3(0.1, 0, 0.2), cardLevel: 5, count: 1).first!
+        c.stats.speed = 0
+        w.idle(0.8)
+        guard let plate = c.entity.findEntity(named: Art.rankName), rank(of: c) == 3 else {
+            wrong.append(card.rawValue)
+            continue
+        }
+        // (Yours look up the board, so their backs are to you.)
+        let at = plate.position(relativeTo: w.board) - c.position
+        if at.z < 0.004 || at.y < 0 { wrong.append("\(card.rawValue) at \(at)") }
+        g.kill(c, by: nil)
+        w.idle(0.5)
+    }
+    check(wrong.isEmpty, "every robot of yours has a place for it on its back \(wrong)")
+    let foe = g.spawn(.troopers, team: .enemy, at: SIMD3(0, 0, -0.1), cardLevel: 5)
+    check(foe.allSatisfy { rank(of: $0) == nil }, "and theirs have none")
+}
+
 /// The colour a model's lamps or its painted panels have been given.
 @MainActor
 func lamps(of entity: Entity) -> UIColor? { paint(of: entity, 1) }
@@ -3022,10 +3054,11 @@ func modChecks() {
     var g = w.game
     let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
-    check(plain.count == 3 && !plain[0].modded && panels(of: plain[0].visual) == Palette.cyan,
-          "below level 3 a card has no mod")
-    check(squad.count == 4 && squad.allSatisfy { $0.modded && panels(of: $0.visual) == Palette.gold && lamps(of: $0.visual) == Palette.cyan },
-          "level 3 switches it on: Fourth Man brings a fourth trooper, and modded robots have gold panels round the same blue eyes")
+    check(plain.count == 3 && plain.allSatisfy { !$0.modded && rank(of: $0) == nil }, "below level 3 a card has no mod")
+    check(squad.count == 4 && squad.allSatisfy { $0.modded && rank(of: $0) == 1 }, "level 3 switches it on: Fourth Man brings a fourth trooper, each with its rank on its back")
+    check((plain + squad).allSatisfy { panels(of: $0.visual) == Palette.cyan && lamps(of: $0.visual) == Palette.cyan }, "and as blue as the rest of yours")
+    check((1...Tuning.maxCardLevel).map(GameController.chevrons) == [0, 0, 1, 2, 3], "and one more chevron for every level after that")
+    rankChecks()
     check((plain + squad).allSatisfy { $0.underglow?.name == "shadow" }, "and stand in nothing but their shadow")
     for c in plain + squad { c.stats.speed = 0 }
 

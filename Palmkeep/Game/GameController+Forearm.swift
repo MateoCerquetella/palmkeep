@@ -53,8 +53,8 @@ struct CardCarry {
 
 extension Tuning {
     /// Metres between cards on the arm, and how high the row stands above the forearm.
-    static let armCardSpacing: Float = 0.068
-    static let armLift: Float = 0.11
+    static let armCardSpacing: Float = 0.058
+    static let armLift: Float = 0.095
     /// The arm has to be up this long to bring the cards over, and down this long to send them back. (Out of ARKit's
     /// sight, behind your other hand perhaps, a little longer.)
     static let armShowDelay: Float = 0.15
@@ -72,7 +72,7 @@ extension Tuning {
     static let carryUnseen: Float = 0.6
     /// The cards' size on the arm in metres across, the next card's share of it, and the energy
     /// bar's share of its size by the board (it's a hand's width there): the board's scale is out of it.
-    static let armCardScale: Float = 1.0
+    static let armCardScale: Float = 0.85
     static let nextCardScale: Float = 0.58
     static let armTrayScale: Float = 0.3
 }

@@ -703,8 +703,24 @@ def trooper_clips(b):
         p.move("Pack", z=0.7 * down)
         b.eyes(p, 0.6, 1.1)
 
+    def bump(p, t):
+        """You've won: it holds its fist out to yours. It looks up at you, down at the fist, and nods it at you twice. Well?"""
+        s = t * 2.4
+        breath = wave(t)
+        push = hump(s, 1.25, 1.50) + 0.8 * hump(s, 1.52, 1.76)
+        look = track(s, (0.96, 0), (1.14, 1, "back"), (1.68, 1), (1.90, 0))
+        b.foot(p, "L", x=0.6, y=-3.6, yaw=-4)
+        b.foot(p, "R", x=-0.6, y=2.8, yaw=-10)
+        p.move("Hips", y=-1.2 - 1.0 * push, z=-0.9 + 0.25 * breath)
+        p.turn("Hips", yaw=-8)
+        p.turn("Chest", pitch=3 + 4 * push + 0.8 * breath, yaw=-16 - 5 * push, roll=1.5 * breath)
+        b.head(p, pitch=-20 + 27 * look + 0.8 * breath, yaw=22 - 8 * look, roll=-6 + 5 * look)
+        b.free(p, "L", (7.0, -18.6, 34.6 + 0.35 * breath), thumb=(-0.35, 0, 1), bend=(1, 0.5, -0.5))
+        b.carry(p, more((-15.5, 1.5, 21.0, 64, 0, -14), 0, 0, 0.3 * breath))      # out of the way: down at its side
+        b.eyes(p, 0.74 * blink(s, 0.5, 2.1), 1.06)
+
     return b.clips(idle=(2.8, idle), walk=(0.6, walk), attack=(0.85, attack), held=(0.8, held), fly=(0.55, fly), hit=(0.4, hit), die=(1.1, die),
-                   rise=(0.72, rise), taunt=(1.4, taunt), cheer=(0.8, cheer))
+                   rise=(0.72, rise), taunt=(1.4, taunt), cheer=(0.8, cheer), bump=(2.4, bump))
 
 
 # MARK: Hazmat

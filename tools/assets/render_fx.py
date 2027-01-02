@@ -13,6 +13,7 @@
   fx_bubble.jpg, fx_vortex.jpg             an energy shield, and the storm round a hole in your wall (light on black)
   fx_whirl.jpg                             what turns inside their gate (light on black)
   fx_ring.png, fx_scorch.png               a wave racing outward and a burn mark, seen from above (how solid they are)
+  fx_crack.jpg                             your table under your fist, with light in the cracks, seen from above (light on black)
   fx_shade.png                             the dark round the foot of a building (how solid it is)
   fx_stand_color.jpg / fx_stand_alpha.png  the dark under a robot's feet, in a ring of light: colour (white, to be tinted) and how solid
   fx_lit_color.jpg, fx_lit_alpha.png       the same in a strong light
@@ -359,6 +360,72 @@ def scorch():
     save("fx_scorch.png", np.clip((0.9 * burn + 0.45 * rays) * grain, 0, 1) * (1 - smooth(0.92, 1, r)))
 
 
+def crack():
+    """It breaks where your fist was: a crushed middle, cracks that run out from it, fork and get thinner, and light that comes up through
+    them."""
+    size = 1024
+    rng = np.random.default_rng(23)
+    y, x = np.mgrid[0:size, 0:size]
+    at = np.stack([(x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1], -1).astype(np.float32)
+    core, glow = np.zeros((size, size), np.float32), np.zeros((size, size), np.float32)
+
+    def line(a, b, wide, strong):
+        # Only the part of the picture it can light.
+        reach = 0.09
+        lo, hi = np.minimum(a, b) - reach, np.maximum(a, b) + reach
+        i0, i1 = np.clip(((np.array([lo[1], hi[1]]) + 1) / 2 * size).astype(int), 0, size)
+        j0, j1 = np.clip(((np.array([lo[0], hi[0]]) + 1) / 2 * size).astype(int), 0, size)
+        if i1 <= i0 or j1 <= j0:
+            return
+        p = at[i0:i1, j0:j1] - a
+        way = b - a
+        k = np.clip((p @ way) / max(way @ way, 1e-9), 0, 1)
+        off = np.linalg.norm(p - k[..., None] * way, axis=-1)
+        w = wide[0] + (wide[1] - wide[0]) * k
+        s = strong[0] + (strong[1] - strong[0]) * k
+        core[i0:i1, j0:j1] = np.maximum(core[i0:i1, j0:j1], s * np.clip(1.6 - off / w, 0, 1))
+        glow[i0:i1, j0:j1] = np.maximum(glow[i0:i1, j0:j1], s * np.exp(-off / (0.008 + 3.2 * w)))
+
+    webs = {0.1: [], 0.19: [], 0.31: []}       # where the cracks cross these circles
+
+    def run(p, angle, far, wide, depth=0):
+        """One crack from `p`, out to `far` from the middle."""
+        start = np.linalg.norm(p)
+        while np.linalg.norm(p) < far:
+            step = rng.uniform(0.05, 0.13)
+            angle += rng.uniform(-0.55, 0.55) * (0.6 if depth == 0 else 1)
+            out = math.atan2(p[1], p[0]) if np.linalg.norm(p) > 0.05 else angle
+            angle += 0.35 * math.atan2(math.sin(out - angle), math.cos(out - angle))
+            q = p + step * np.array([math.cos(angle), math.sin(angle)])
+            a, b = (min(max((np.linalg.norm(v) - start) / (far - start), 0), 1) for v in (p, q))
+            line(p, q, (wide * (1 - 0.85 * a), wide * (1 - 0.85 * b)), (1 - 0.75 * a, 1 - 0.75 * b))
+            for r, knots in webs.items():
+                if depth == 0 and np.linalg.norm(p) < r <= np.linalg.norm(q):
+                    knots.append(p + (q - p) * (r - np.linalg.norm(p)) / (np.linalg.norm(q) - np.linalg.norm(p)))
+            if depth < 2 and rng.random() < (0.42 if depth == 0 else 0.25):
+                run(q, angle + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0), min(far, np.linalg.norm(q) + rng.uniform(0.12, 0.34)),
+                    wide * (1 - 0.85 * b) * 0.7, depth + 1)
+            p = q
+
+    spokes = 14
+    for k in range(spokes):
+        a = (k + rng.uniform(-0.3, 0.3)) / spokes * 2 * math.pi
+        run(np.array([math.cos(a), math.sin(a)]) * 0.004, a, rng.uniform(0.5, 0.94), rng.uniform(0.0035, 0.008))
+    # Pieces that broke off between them: from one crack across to the next.
+    for (r, knots), share in zip(webs.items(), (1, 0.75, 0.45)):
+        knots.sort(key=lambda v: math.atan2(v[1], v[0]))
+        for a, b in zip(knots, knots[1:] + knots[:1]):
+            if rng.random() < share and np.linalg.norm(a - b) < 1.1 * r:
+                bend = (a + b) / 2 * rng.uniform(0.98, 1.2)
+                line(a, bend, (0.0026, 0.0026), (0.75, 0.7))
+                line(bend, b, (0.0026, 0.0026), (0.7, 0.75))
+    r, _ = polar(size)
+    light = np.clip(core + 0.5 * glow + 0.5 * np.exp(-(r / 0.16) ** 2) * (0.4 + 0.6 * fbm(size, 24, 61, 3)), 0, 1)
+    light *= (1 - 0.55 * smooth(0.3, 0.95, r)) * (1 - smooth(0.9, 1, r))
+    # White-hot where it's strongest: the game tints it.
+    save("fx_crack.jpg", np.stack([light, light, light], -1))
+
+
 def shade():
     # The foot itself ends at 0.72 of it.
     r, _ = polar(256)
@@ -587,7 +654,7 @@ def smoke():
     sheet("smoke", finish(film("smoke", range(4, 52, 3)), 0.55), 4)
 
 
-MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, fill=fill, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, whirl=whirl, ring=ring, scorch=scorch, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
+MAKERS = dict(glow=glow, beam=beam, streak=streak, line=line, mark=mark, fill=fill, flash=flash, arcs=arcs, bubble=bubble, vortex=vortex, whirl=whirl, ring=ring, scorch=scorch, crack=crack, shade=shade, stand=stand, lit=lit, smoke=smoke, blast=blast)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

@@ -99,7 +99,7 @@ extension GameController {
         switch who {
         case .foreman: saved = boss.haul?.isHolding == true ? "IT DROPPED WHAT IT HAD" : "NOTHING TO THROW"
         case .architect: saved = "NO TURRET"
-        case .overlord: saved = "STOMP CANCELLED"
+        case .overlord: saved = "HAMMER STOPPED"
         }
         dropTrick(boss)
         boss.bossClock = 0
@@ -172,7 +172,7 @@ extension GameController {
             puppet.once(.attack, speed: (contact - Tuning.stompFall) / (Tuning.stompWindup - Tuning.stompFall), blend: 0.2)
         }
         mark(boss, on: boss.entity, radius: Tuning.stompRadius)
-        warn(boss, "STOMP!", "FLICK IT TO STOP IT", life: 1.2)
+        warn(boss, "HAMMER!", "FLICK IT TO STOP IT", life: 1.2)
         play(.alarm, at: boss.position)
     }
 

@@ -131,7 +131,7 @@ struct PopupView: View {
 
     var body: some View {
         content(Look.tone(popup.tone))
-            .scaleEffect(shown ? 1 : popup.style == .headline ? 1.7 : popup.style == .banner ? 1.25 : 0.85)
+            .scaleEffect(shown ? 1 : popup.style == .headline || popup.style == .banner ? 1.7 : 0.85)
             .opacity(shown && !popup.leaving ? 1 : 0)
             .animation(Look.panelOut, value: popup.leaving)
             .onAppear { withAnimation(.spring(duration: 0.35, bounce: popup.style == .banner ? 0.3 : 0.2)) { shown = true } }
@@ -155,8 +155,8 @@ struct PopupView: View {
             .fixedSize()
         case .banner:
             VStack(spacing: 4) {
-                Look.title(popup.text.uppercased(), 84)
-                    .foregroundStyle(color)
+                Look.title(popup.text.uppercased(), popup.text.count < 3 ? 132 : 96)
+                    .foregroundStyle(LinearGradient(colors: Look.metal(popup.tone), startPoint: .top, endPoint: .bottom))
                 if let detail = popup.detail {
                     Text(detail.sentenceCased).font(Look.font(30, .semibold)).foregroundStyle(.white)
                 }
@@ -343,7 +343,7 @@ struct Meter: View {
 
 // MARK: - Tray (under your cards)
 
-/// What you have to spend: energy for cards, and flicks.
+/// What you have to spend: energy for cards, flicks, and a slam of your fist.
 struct TrayBar: View {
     let game: GameController
 
@@ -365,13 +365,13 @@ struct TrayBar: View {
             .foregroundStyle(Menu.ink)
             .frame(width: 108, height: 60)
             .background { (energy >= 10 ? Color.white : Look.cyan).clipShape(Cut(corner: 15)) }
-            EnergyBar(energy: game.energyShown).frame(width: 330, height: 34)
+            EnergyBar(energy: game.energyShown).frame(width: 268, height: 34)
             if game.overtime { Text("2x").font(Look.digits(26)).foregroundStyle(Look.gold).accessibilityHidden(true) }
             FlickGauge(charges: game.flickCharges, total: game.maxFlickCharges, refill: game.flickRefill, jammed: game.handJammed)
                 .padding(.leading, 10)
+            FistGauge(charge: game.fistCharge) { game.pinchFist() }.padding(.leading, 6)
         }
         .padding(12)
-        .padding(.trailing, 10)
         .roomPanel(corner: 24)
         .fixedSize()
         .accessibilityElement(children: .contain)
@@ -400,8 +400,8 @@ struct EnergyBar: View {
     }
 }
 
-/// Flicks ready, in gold like the light between your fingers; the next one fills up from below. With a crawler on your hand, what to do
-/// about it.
+/// Flicks ready, in gold like the light between your fingers; the next one fills up from below. With a crawler on your hand they're
+/// out of order, and red.
 struct FlickGauge: View {
     let charges: Int
     let total: Int
@@ -409,33 +409,75 @@ struct FlickGauge: View {
     let jammed: Bool
 
     var body: some View {
-        if jammed {
-            Text("Shake it off!")
-                .font(Look.font(22, .bold))
-                .foregroundStyle(Color(red: 0.12, green: 0.01, blue: 0.02))
-                .padding(.horizontal, 18)
-                .frame(height: 46)
-                .background { Look.red.clipShape(Cut(corner: 11)) }
-        } else {
-            HStack(spacing: 5) {
-                Image(systemName: "hand.point.up.left.fill")
-                    .font(.system(size: 25, weight: .semibold))
-                    .foregroundStyle(charges > 0 ? Look.gold : Color.white.opacity(0.4))
-                    .padding(.trailing, 5)
-                ForEach(0..<total, id: \.self) { flick($0) }
-            }
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: charges)
+        HStack(spacing: 5) {
+            Image(systemName: jammed ? "hand.raised.slash.fill" : "hand.point.up.left.fill")
+                .font(.system(size: 25, weight: .semibold))
+                .foregroundStyle(jammed ? Look.red : charges > 0 ? Look.gold : Color.white.opacity(0.4))
+                .frame(width: 34)
+            ForEach(0..<total, id: \.self) { flick($0) }
         }
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: charges)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(jammed ? "Hand jammed. Shake it off" : "Flicks \(charges) of \(total)")
     }
 
     private func flick(_ i: Int) -> some View {
         ZStack(alignment: .bottom) {
             Color.white.opacity(0.14)
-            Look.gold.opacity(i < charges ? 1 : 0.5)
+            (jammed ? Look.red : Look.gold).opacity(jammed ? 0.55 : i < charges ? 1 : 0.5)
                 .frame(height: 34 * (i < charges ? 1 : i == charges ? refill : 0))
         }
         .frame(width: 24, height: 34)
         .clipShape(Cut(corner: 7))
+    }
+}
+
+/// What the blows of your hands have put into your fist. Full, it's all gold, and a button for whoever has no table to hit.
+struct FistGauge: View {
+    let charge: Int
+    let hit: () -> Void
+
+    var body: some View {
+        let share = min(Double(charge) / Double(Tuning.slamCost), 1), full = share >= 1
+        Button(action: hit) {
+            ZStack {
+                Fist().fill(Color.white.opacity(full ? 0 : 0.2))
+                Fist().fill(full ? Menu.ink : Look.gold)
+                    .mask(alignment: .bottom) { Rectangle().frame(height: 46 * share) }
+            }
+            .frame(width: 46, height: 46)
+            .frame(width: 66, height: 60)
+            .background { (full ? Look.gold : Color.white.opacity(0.1)).clipShape(Cut(corner: 15)) }
+            .contentShape(Cut(corner: 15))
+            .contentShape(.hoverEffect, Cut(corner: 15))
+            .hoverEffect()
+        }
+        .buttonStyle(.plain)
+        .scaleEffect(full ? 1.06 : 1)
+        .animation(.spring(duration: 0.45, bounce: 0.55), value: charge)
+        .accessibilityLabel(full ? "Fist charged. Slam the table" : "Fist, charged \(charge) of \(Tuning.slamCost)")
+    }
+}
+
+/// Cut like everything else here: four fingers, the thumb across them, and the back of the hand.
+struct Fist: Shape {
+    private static let parts: [[SIMD2<Double>]] = [
+        [SIMD2(0.08, 0.185), SIMD2(0.135, 0.13), SIMD2(0.215, 0.13), SIMD2(0.27, 0.185), SIMD2(0.27, 0.46), SIMD2(0.08, 0.46)],
+        [SIMD2(0.295, 0.115), SIMD2(0.35, 0.06), SIMD2(0.43, 0.06), SIMD2(0.485, 0.115), SIMD2(0.485, 0.46), SIMD2(0.295, 0.46)],
+        [SIMD2(0.51, 0.115), SIMD2(0.565, 0.06), SIMD2(0.645, 0.06), SIMD2(0.7, 0.115), SIMD2(0.7, 0.46), SIMD2(0.51, 0.46)],
+        [SIMD2(0.725, 0.185), SIMD2(0.78, 0.13), SIMD2(0.86, 0.13), SIMD2(0.915, 0.185), SIMD2(0.915, 0.46), SIMD2(0.725, 0.46)],
+        [SIMD2(0.08, 0.56), SIMD2(0.14, 0.5), SIMD2(0.66, 0.5), SIMD2(0.66, 0.64), SIMD2(0.6, 0.7), SIMD2(0.14, 0.7), SIMD2(0.08, 0.64)],
+        [SIMD2(0.7, 0.5), SIMD2(0.915, 0.5), SIMD2(0.915, 0.74), SIMD2(0.79, 0.95), SIMD2(0.24, 0.95), SIMD2(0.13, 0.79), SIMD2(0.13, 0.745),
+         SIMD2(0.66, 0.745), SIMD2(0.7, 0.705)],
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for part in Self.parts {
+            path.addLines(part.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) })
+            path.closeSubpath()
+        }
+        return path
     }
 }
 

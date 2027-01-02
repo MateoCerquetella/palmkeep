@@ -24,9 +24,10 @@ import own_gloves  # noqa: E402
 import render_cards as rc  # noqa: E402
 import render_film as rf  # noqa: E402
 import render_key as rk  # noqa: E402
+import robots_squad  # noqa: E402
 from model_kit import Shape  # noqa: E402
 from render_cards import CYAN, GUNMETAL, ICE, K, RED, lamp, link, material, nudge, wardrobe  # noqa: E402
-from render_ending import inside  # noqa: E402
+from render_ending import inside, smiling  # noqa: E402
 from render_film import dimmer, each, moves, stood, streaks  # noqa: E402
 from rig_kit import Pose, hump, jolt, track, turned, wave  # noqa: E402
 from robots_swarm import LEGS  # noqa: E402
@@ -697,9 +698,202 @@ def shake():
     rf.Camera(path, 62, lambda f: seat(min(f, off)).translation, 5.0)
 
 
+# MARK: Slam
+
+def slam():
+    """Your fist goes up, gold all over. Down on your table: the board jumps, and every one of them is in the air."""
+    night(56, 0.20, glows=((0.20, 0.56, 0.34, 0.26, (0.34, 0.05, 0.13), 0.2), (0.86, 0.72, 0.40, 0.34, (0.05, 0.12, 0.36), 0.2)))
+    board(4.6)
+    hits, spot = 16.0, Vector((1.10, -0.30, 0.0))               # it lands, and where
+    side = (45, 74, -26)                                        # the edge of a fist that does, in the hand's own space
+    down = held(spot + Vector((0, 0, 0.02)), side, (-0.92, 0.38, -0.05), (0.36, 0.92, 0.16))
+    elbow = down @ Vector((4, -240, -6))
+    hinge = (spot - elbow).cross(Vector((0, 0, 1))).normalized()
+
+    def lift(f):
+        """Your arm, in degrees about the elbow."""
+        return track(f, (0, 30.0), (6, 13.0, "out"), (8, 12.0), (12.6, 15.5), (hits, 0.0, "in"), (hits + 7, 0.0), (29, 11.0), (35, 30.0))
+
+    def place(f):
+        up = Matrix.Rotation(math.radians(lift(f)), 3, hinge)
+        cock = track(f, (7, 0.0), (12.6, 15.0), (hits - 0.5, -3.0, "in"), (hits + 0.6, 0.0), (hits + 7, 0.0), (29, 8.0))
+        tense = 0.008 * track(f, (7, 0), (12.6, 1), (hits, 0, "linear"))
+        shock = 0.05 * jolt(f, hits, 0.8, 0.4)
+        wrist = elbow + up @ (down.translation - elbow) + Vector((tense * math.sin(7.9 * f), 0, tense * math.sin(9.7 * f) + shock))
+        return Matrix.Translation(wrist) @ Matrix.Rotation(math.radians(cock), 4, hinge) @ up.to_4x4() @ down.to_3x3().to_4x4()
+    hand = Glove(place, lambda f: posed(f, (1, LOOSE), (6.5, FIST, "out"), (hits + 7, FIST), (29, LOOSE), (34, REST)), "index", lambda f: 0.0,
+                 forearm=lambda f: place(f).inverted() @ elbow)
+    paints = [rf.repaint(look) for look in hand.looks]
+
+    @each
+    def lamps(f):
+        k = track(f, (4, 0), (8.5, 1), (hits + 2, 1), (hits + 9, 0))
+        for paint in paints:
+            paint(rf.between(CYAN, (1.0, 0.50, 0.06), k), 1.0 + 1.0 * k + 1.5 * max(0.0, jolt(f, hits, 0.5, 0.0)))
+
+    # The wave: fast at first, then slower, as the game draws it.
+    far, lasts = 9.0, 15.0
+    rings = [ringed((0, 0, 0), 1.0, light("Wave", (1.0, 0.46, 0.07), 15.0), wide=0.036), ringed((0, 0, 0), 1.0, light("Crest", (1.0, 0.62, 0.20), 9.0), wide=0.012)]
+
+    def reach(f):
+        return far * (1 - (1 - min(max(f - hits, 0.0) / lasts, 1.0)) ** 2)
+    moves(rings, lambda f: [Matrix.Translation(spot + Vector((0, 0, 0.012 + 0.006 * i))) @ Matrix.Scale(max(reach(f) * (1, 0.86)[i], 1e-3), 4) for i in range(2)])
+
+    @each
+    def fades(f):
+        rf.shine(rings, max(0.0, 1 - (f - hits) / lasts) ** 1.4 if f >= hits else 0.0)
+
+    # They've seen it coming.
+    def foe(home, yaw, size, beat, axis, rate, throw, cuts):
+        robot, start = rf.Bot(cuts, wardrobe(side=RED, armour=GUNMETAL, glow=1.0)), stood(home, yaw=yaw, size=size)
+        up, middle = hits + lasts * (1 - math.sqrt(1 - (home - spot).length / far)), Vector((0, 0.6, 22.0))
+
+        def act(p, f):
+            dread = track(f, (4 + 2 * beat, 0.0), (9 + 2 * beat, 1.0, "back"))
+            if f < up:
+                robot.play(p, "idle", beat + f / 60)
+                rf.stare(p, start, place(f) @ Vector((6, 84, -24)), 0.55 + 0.45 * dread, 0.95 + 0.30 * dread, (44 + 18 * dread, -44 - 20 * dread))
+                nudge(p, "Chest", pitch=9 * dread)
+                nudge(p, "Hips", roll=1.8 * dread * math.sin(3.1 * f + 9 * beat))
+                nudge(p, "ArmR", pitch=14 * dread)
+                return start
+            x = f - up
+            robot.play(p, "fly", x / 9.0 + beat)
+            nudge(p, "ArmL", pitch=34 * rf.wave(x, 0.17, 0.1 + beat), roll=-22 * rf.wave(x, 0.21))
+            nudge(p, "ArmR", pitch=30 * rf.wave(x, 0.19, 0.4 + beat), roll=24 * rf.wave(x, 0.16, 0.2))
+            nudge(p, "ThighL", pitch=26 * rf.wave(x, 0.18, 0.3 + beat), roll=-14)
+            nudge(p, "ThighR", pitch=-26 * rf.wave(x, 0.18, 0.2 + beat), roll=14)
+            rf.peep(p, 1.28, lids=(60, -64), pupil=0.6)
+            spin = Matrix.Rotation(math.radians(rate) * x, 4, Vector(axis).normalized())
+            flown = Vector((throw[0] * x, 0.01 * x, throw[1] * x - 0.5 * throw[1] / 7.8 * x * x))
+            return Matrix.Translation(flown) @ start @ Matrix.Translation(middle) @ spin @ Matrix.Translation(-middle)
+        robot.act = act
+    foe(Vector((-1.62, -0.55, 0)), 42, 1.62, 0.0, (0.5, 0.8, 0.2), 17, (-0.030, 0.46), 4)
+    foe(Vector((-0.50, 1.75, 0)), 16, 1.62, 0.35, (-0.6, 0.5, 0.3), -14, (0.020, 0.54), 3)
+    foe(Vector((-3.15, 1.25, 0)), 52, 1.62, 0.7, (0.3, 0.9, -0.4), 21, (-0.012, 0.40), 3)
+
+    # What it gathers on the way up, and what comes out of the deck: lightning, cracks with light in them, sparks.
+    def gathers(f):
+        k = track(f, (5, 0.0), (12.6, 1.0), (hits - 0.6, 1.0), (hits, 0.0, "linear"))
+        return rf.arcs(random.Random(int(f)), hand.spot(f, (6, 84, -24)), 0.62, round(11 * k), width=0.0080) if k > 0.05 else []
+    streaks("Charge", rc.hot(AMBER, 34.0, "Charge"), gathers)
+    rng = random.Random(8)
+    cracks = []
+    for i in range(11):
+        a, long = 2 * math.pi * (i + rng.uniform(-0.35, 0.35)) / 11, rng.uniform(0.8, 2.1)
+        at, turn, stops = spot + Vector((0.12 * math.cos(a), 0.12 * math.sin(a), 0)), a, []
+        for k in range(7):                                      # straight, a corner, straight; and a side crack now and then
+            stops.append(Vector((at.x, at.y, 0.006)))
+            turn = a + rng.uniform(-0.75, 0.75)
+            at = at + Vector((math.cos(turn), math.sin(turn), 0)) * long / 7 * rng.uniform(0.6, 1.4)
+            if 1 < k < 6 and rng.random() < 0.4:
+                b = turn + rng.choice((-1, 1)) * rng.uniform(0.6, 1.1)
+                cracks.append(([Vector((at.x, at.y, 0.006)), Vector((at.x + 0.30 * long * math.cos(b), at.y + 0.30 * long * math.sin(b), 0.006))], 0.0045, 0.5))
+        cracks += [([p, q], 0.0105 * (1 - 0.12 * k), 1 - 0.11 * k) for k, (p, q) in enumerate(zip(stops, stops[1:]))]
+    streaks("Cracks", rc.hot(AMBER, 15.0, "Cracks"),
+            lambda f: [(line, wide, heat * track(f, (hits, 1.0), (hits + 3, 0.72), (hits + 12, 0.04))) for line, wide, heat in cracks] if f >= hits else [])
+    spray = rf.Sprays(fall=0.012, drag=0.10, width=0.012, shortest=0.03)
+    for _ in range(90):
+        spray.add(hits, spot + Vector((0, 0, 0.05)), rc.cone(rng, (0, -0.1, 1), 84) * rng.uniform(0.08, 0.50), rng.uniform(3, 9), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.5))
+    streaks("Sparks", rc.hot(AMBER, 30.0, "Sparks"), lambda f: spray.items(f))
+    glow = rc.glint(spot, 1, GOLD, 0.08)
+    moves([glow], lambda f: [Matrix.Translation(hand.spot(f, (-40, 84, -60)) if f < hits else spot + Vector((-0.55, -0.55, 0.45)))])
+    dimmer(glow, lambda f: track(f, (5, 0), (12.6, 24)) if f < hits else 190 * max(0.0, 1 - (f - hits) / 4.5) ** 1.5)
+
+    lamp((-3.6, -5.2, 6.0), (0, 0, 1.2), 2.6, 680, (1.0, 0.95, 0.90))
+    lamp((2.6, -6.4, 3.0), (0.6, 0, 1.6), 2.4, 260, (0.86, 0.90, 1.0), floor=False)
+    lamp((4.6, 3.4, 4.4), (0.6, 0, 1.8), 0.8, 620, (0.20, 0.62, 1.0), tall=3.0, floor=False)
+    lamp((-5.6, 3.4, 2.6), (-1.6, 0.8, 0.8), 0.7, 460, (1.0, 0.16, 0.14), tall=2.2, floor=False)
+
+    def path(f):
+        kick = jolt(f, hits, 0.42, 0.30)
+        near = track(f, (4, 0.0), (hits, 1.0), (hits + 5, 0.2, "out"), (35, 0.0))
+        up = track(f, (hits, 0.0), (hits + 8, 0.34, "out"), (30, 0.2), (35, 0.0))
+        return Vector((0.0, -8.9 + 0.5 * near, 2.45)), Vector((-0.72 + 0.05 * kick, 0.3, 1.50 + up + 0.11 * kick)), 0.9 * kick
+    rf.Camera(path, 56, lambda f: Vector((-1.1, 0.0, 1.0)), 5.0)
+
+
+# MARK: Fist bump
+
+def bump():
+    """You've won. One of yours holds its fist out; yours comes down to it, and it's beside itself."""
+    night(58, 0.34, glows=((0.22, 0.60, 0.36, 0.28, (0.05, 0.12, 0.36), 0.2), (0.80, 0.70, 0.42, 0.34, (0.34, 0.05, 0.13), 0.2)))
+    board(3.6)
+    meets, size = 15.0, 1.95
+    here = stood((-1.02, 0.0, 0.0), yaw=58, size=size)
+
+    hero = rf.Puppet("Trooper", lambda p, f: Matrix(), cuts=4, look=wardrobe(side=CYAN, glow=1.0))
+    smile = smiling(hero.objects["Eyes"])
+    each(lambda f: smile(track(f, (meets + 0.5, 0.0), (meets + 2.5, 1.0), (33, 1.0), (35, 0.0))))
+    flies = 2.4 * 15                                            # one round of its clip, in pictures
+
+    def act(p, f):
+        joy = f - meets - 3.0
+        if joy < 0:
+            # The clip's own nod comes twice before you're there; then it only holds still for you.
+            hero.play(p, "bump", min(f + 13.0, 28.0) / flies)
+            push = track(f, (meets - 1.0, 0.0), (meets, 1.0, "in"), (meets + 1.2, -0.7, "out"), (meets + 3.0, 0.0))
+            nudge(p, "Chest", pitch=5 * push, yaw=-5 * push)
+            nudge(p, "Hips", pitch=3 * push)
+            return here
+        hero.play(p, "cheer", 0.10 + joy / (0.8 * 15))
+        return here
+    hero.act = act
+    kit = inside(hero.clips["idle"][1], "b")[0]
+    front = robots_squad.two_fists(kit.placing(kit.ready), (0, 0, -4.0), (0, -6.2, -4.0))["L"] @ Vector((0.0, -3.6, 0.0))
+    fist = hero.now(meets, "HandL", front)                      # its knuckles, as they meet yours
+    print(f"FIST {tuple(round(v, 2) for v in fist)}, on its own axes {tuple(round(v, 1) for v in here.inverted() @ fist)} mm")
+
+    # Yours: the whole of it's bigger than the robot, so it comes gently.
+    knuckles = (6, 112, -22)
+
+    def place(f):
+        far = track(f, (0, 1.0), (10, 0.34, "out"), (12.4, 0.40), (meets, 0.0, "in"), (meets + 2.0, 0.22, "out"), (meets + 7, 0.34), (28, 0.5), (36, 1.15))
+        give = 0.05 * jolt(f, meets, 0.8, 0.35)
+        at = fist + Vector((0.02 + 1.75 * far + give, -0.34 * far, 0.62 * far + 0.02 * wave(f / 36, 2)))
+        return held(at, knuckles, (-0.94, 0.30, -0.14), (-0.10, -0.50, 0.86))
+    hand = Glove(place, lambda f: posed(f, (1, LOOSE), (8, FIST, "out"), (meets + 5, FIST), (26, LOOSE), (34, REST)), "index", lambda f: 0.0,
+                 forearm=lambda f: (20, -240, 6))
+    paints = [rf.repaint(look) for look in hand.looks]
+
+    @each
+    def lamps(f):
+        k = track(f, (6, 0), (9, 0.45), (meets, 1), (meets + 5, 1), (meets + 13, 0))
+        for paint in paints:
+            paint(rf.between(CYAN, (1.0, 0.50, 0.06), k), 1.0 + 0.5 * k + 1.3 * max(0.0, jolt(f, meets, 0.5, 0.0)))
+
+    # Gold where they meet: two rings across the blow, and sparks.
+    across = Vector((0.94, -0.30, 0.14)).to_track_quat("Z", "Y").to_matrix().to_4x4()
+    rings = [ringed((0, 0, 0), 1.0, light("Wave", (1.0, 0.46, 0.07), 16.0), wide=0.075), ringed((0, 0, 0), 1.0, light("Crest", (1.0, 0.62, 0.20), 10.0), wide=0.03)]
+    moves(rings, lambda f: [Matrix.Translation(fist) @ across @ Matrix.Scale(max((1.25, 0.86)[i] * (1 - (1 - min(max(f - meets, 0.0) / 9.0, 1.0)) ** 2), 1e-3), 4) for i in range(2)])
+
+    @each
+    def fades(f):
+        rf.shine(rings, max(0.0, 1 - (f - meets) / 9.0) ** 1.3 if f >= meets else 0.0)
+    rng, spray = random.Random(5), rf.Sprays(fall=0.010, drag=0.10, width=0.011, shortest=0.03)
+    for _ in range(70):
+        a = rng.uniform(0, 2 * math.pi)
+        spray.add(meets, fist, (across.to_3x3() @ Vector((math.cos(a), math.sin(a), rng.uniform(-0.35, 0.35)))) * rng.uniform(0.06, 0.40), rng.uniform(3, 9), rng.uniform(0.5, 1.0), rng.uniform(0.6, 1.4))
+    streaks("Sparks", rc.hot(AMBER, 30.0, "Sparks"), lambda f: spray.items(f))
+    glow = rc.glint(fist, 1, GOLD, 0.08)
+    moves([glow], lambda f: [Matrix.Translation(fist + Vector((0.0, -0.45, 0.15)))])
+    dimmer(glow, lambda f: (7 * track(f, (0, 0.4), (6, 1.0), (11, 0.5), (meets, 1.0))) if f < meets else 7 + 130 * max(0.0, 1 - (f - meets) / 4.0) ** 1.5 - 7 * track(f, (meets, 0), (meets + 8, 1)))
+
+    lamp((-3.6, -5.2, 6.0), (0, 0, 1.2), 2.6, 700, (1.0, 0.95, 0.90))
+    lamp((2.6, -6.4, 3.0), (0.6, 0, 1.6), 2.4, 260, (0.86, 0.90, 1.0), floor=False)
+    lamp((4.6, 3.4, 4.4), (0.6, 0, 1.8), 0.8, 620, (1.0, 0.30, 0.50), tall=3.0, floor=False)
+    lamp((-4.8, 2.6, 2.8), (-1.0, 0, 1.0), 0.7, 560, (0.20, 0.62, 1.0), tall=2.4, floor=False)
+
+    def path(f):
+        kick = jolt(f, meets, 0.45, 0.30)
+        near = track(f, (4, 0.0), (meets, 1.0), (meets + 6, 0.45, "out"), (35, 0.0))
+        return Vector((0.05, -7.9 + 0.5 * near, 2.35)), Vector((-0.02 + 0.03 * kick, 0.1, 1.28 + 0.04 * kick)), 0.5 * kick
+    rf.Camera(path, 60, lambda f: fist, 4.5)
+
+
 # MARK: Taking the pictures
 
-LESSONS = {"drag": drag, "flick": flick, "sling": sling, "shake": shake}
+LESSONS = {"drag": drag, "flick": flick, "sling": sling, "shake": shake, "slam": slam, "bump": bump}
 
 
 def filmed(name, frames, quality):

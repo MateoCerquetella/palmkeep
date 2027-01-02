@@ -122,6 +122,7 @@ extension GameController {
         effects.wallop(at: c.aimPoint, along: dir, color: charged ? Palette.magenta : Palette.gold, side: c.team.color, strong: charged)
         play(.flick, at: c.aimPoint)
         if charged { play(.zap, at: c.aimPoint) }
+        chargeFist(from: c.aimPoint)
     }
 
     /// The moment of contact holds for a beat (time almost stops), so a flick lands with weight.
@@ -298,6 +299,7 @@ extension GameController {
                 if slowMo.left <= 0 { slowMo = (0.3, 0.4) }
             }
             winEnergy(reward, from: edge)
+            chargeFist(from: edge)
             if c.elite { eliteRingOut(c, at: edge) }
             play(.fall, at: c.position)
         }
@@ -355,6 +357,7 @@ extension GameController {
             }
             return
         }
+        if phase == .results, let friend = homecoming?.friend, isEntity(entity, inside: friend.entity) { return bumpFists() }
         guard phase == .battle, !refusesTap() else { return }
         if let slot = cardIndex(of: entity) {
             // (A quick pinch on your arm has already taken it.)

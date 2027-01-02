@@ -67,6 +67,7 @@ extension GameController {
         cityOut = city
         city.sparing = sparing
         inCity = true
+        effects.atNight = true
         cityCalled = false
         surroundingsChanged()
         // A sniper on your couch, or on crates beside the board, has nothing under it out here.
@@ -88,6 +89,7 @@ extension GameController {
         cityOut?.keepsBack = false
         cityOut = nil
         inCity = false
+        effects.atNight = false
         surroundingsChanged()
     }
 

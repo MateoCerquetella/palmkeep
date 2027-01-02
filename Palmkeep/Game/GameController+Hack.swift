@@ -42,14 +42,14 @@ extension GameController {
               detail: "\(victim.card?.title(for: victim.hackedFrom ?? .enemy) ?? "Robot") for \(Int(victim.hackTime)) s")
     }
 
-    /// Puts a robot in the colour of the side it's on: gold for an elite of theirs, and gold panels on one of yours that has its upgrade.
+    /// Puts a robot in the colour of the side it's on: gold for an elite of theirs.
     /// `home`: the side a hacked one is really on.
     func dress(_ c: Combatant, home: Bool = false) {
         c.unbleach()
         let side = home ? c.hackedFrom ?? c.team : c.team
         let color = c.elite && side == .enemy ? Palette.gold : side.color
-        Art.tint(c.visual, to: color, panels: c.modded && side == .player ? Palette.gold : color)
-        for part in c.visual.children where part !== c.bombPack { Art.armour(part, of: side) }
+        Art.tint(c.visual, to: color)
+        for part in c.visual.children where part !== c.bombPack && part.name != Art.rankName { Art.armour(part, of: side) }
         lightBomb(c, color)
         light(c, home: home)
     }

@@ -121,6 +121,9 @@ final class Combatant {
     var elite = false
     /// The fight's over and its side won.
     var cheers = false
+    /// You've won: where it's going at your edge, and it's the one that holds its fist out to you (GameController+Bump).
+    var home: SIMD3<Float>?
+    var offersFist = false
     /// Hacked (GameController+Hack): the side it really belongs to, and seconds left.
     var hackedFrom: Team?
     var hackTime: Float = 0
@@ -404,7 +407,7 @@ final class Combatant {
         }
         switch state {
         case .spawning, .stunned:
-            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : cheers ? .cheer : .idle)
+            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : offersFist ? .bump : cheers ? .cheer : .idle)
         case .climbing:
             switch hook?.phase {
             case .aim?, .flight?: puppet.loop(.attack, speed: 1.3)

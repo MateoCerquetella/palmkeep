@@ -73,6 +73,8 @@ struct BattleStats {
     var bombTosses = 0, hacks = 0, elites = 0, interrupts = 0, pitDrops = 0
     /// Shockbots shot, and robots they finished off.
     var shockbots = 0, shockKills = 0
+    /// Times you've slammed your table, and the most robots one of them threw.
+    var slams = 0, bestSlam = 0
     /// Packs of crawlers sent at you, and how many you've got off your hands.
     var crawlerPacks = 0, crawlers = 0
 }
@@ -134,6 +136,8 @@ final class GameController {
     var baseLeft = BaseLeft()
     @ObservationIgnored var healthBars: [HealthBar] = []
     var flickCharges = Tuning.flickCharges
+    /// Blows of your hands your fist is charged with, of `Tuning.slamCost` (GameController+Slam).
+    var fistCharge = 0
     var flickRefill: Double = 0
     var popups: [Popup] = []
     var result: BattleResult?
@@ -290,6 +294,12 @@ final class GameController {
     @ObservationIgnored var spareShots: [String: [Entity]] = [:]
     @ObservationIgnored var pendingSpells: [(card: CardKind, team: Team, at: SIMD3<Float>, delay: Float, level: Int, echo: Bool)] = []
     @ObservationIgnored var hands: [HandRuntime] = [HandRuntime(), HandRuntime()]
+    /// Your robots at your edge after a win (GameController+Bump).
+    @ObservationIgnored var homecoming: Homecoming?
+    /// When one of them last came down on your table. (The system may take a fist for a pinch.)
+    @ObservationIgnored var slammedAt: Double = -10
+    /// When a charged one last glowed.
+    @ObservationIgnored var fistBreath: Double = -10
     @ObservationIgnored var clock: Double = 0
     @ObservationIgnored var battleTime: Float = 0
     @ObservationIgnored var energy: Float = Tuning.startEnergy
@@ -546,6 +556,7 @@ final class GameController {
             moveSling(dt: dt)
             // Wall time, not the clamped step: a slow frame mustn't hold the stars back.
             tickTrophy(dt: min(max(rawDT, 0), 0.25))
+            tickHomecoming(dt: dt)
         }
         if DispatchTime.now().uptimeNanoseconds - started < 4_000_000 { restock() }
     }
@@ -862,4 +873,6 @@ struct HandRuntime {
     var shake = Shake()
     var isShaken = false
     var rest: Float = 0
+    /// It may be coming down on your table.
+    var slam = Slam()
 }

@@ -29,6 +29,7 @@ extension GameController {
         flickCharges = maxFlickCharges
         flickTimer = 0
         flickRefill = 0
+        fistCharge = 0
         stats = BattleStats()
         combo = 0
         comboTimer = 0
@@ -414,6 +415,7 @@ extension GameController {
         tickTutorial(dt: dt)
         Profile.measure("flicks") {
             trackHands(dt: dt)
+            watchForSlam()
             fightCrawlers()
             carryCards(dt: dt)
             updateFlicks(dt: dt)
@@ -718,6 +720,7 @@ extension GameController {
         handles?.isEnabled = true
         layoutPanels()
         if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.won { showTrophy(stars: outcome.stars) }
+        if outcome.won { gatherRound() }
         Task { await Slab.fetch(nextArena) }
     }
 

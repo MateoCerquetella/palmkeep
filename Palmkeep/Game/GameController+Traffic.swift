@@ -218,6 +218,8 @@ extension GameController {
             let b = car.visualBounds(relativeTo: nil)
             let size = b.max - b.min
             if max(size.x, size.z) > 1e-5 { car.scale *= Tuning.flybyCarLength / max(size.x, size.z) }
+            // (A yellow taxi in the corner of your eye looked like something to hit.)
+            Art.respray(car, UIColor(red: 0.05, green: 0.055, blue: 0.08, alpha: 1))
             holder.addChild(car)
         } else {
             Models.add(holder, Models.box(Tuning.flybyCarLength * 0.4, Tuning.flybyCarLength * 0.25, Tuning.flybyCarLength),

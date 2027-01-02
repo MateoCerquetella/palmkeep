@@ -56,7 +56,7 @@ enum FakeArt {
                          "ArenaCore": ["ShaftCollar", "ReactorHall", "ReactorCore"],
                          "CityTraffic": ["Close", "Low", "High", "Top"].flatMap { [$0, $0 + "Heads", $0 + "Tails"] },
                          "SkyTrain": ["Train", "Track"],
-                         "BombPack": ["BombLamp"],
+                         "BombPack": ["BombLamp"], "RankPlate": ["Rank1", "Rank2", "Rank3"], "Bumper": ["BumperCap"], "Magnet": ["MagnetRing"],
                          "CityRoof": ["RoofSatin", "RoofWater", "RoofDamp"]]
 
     /// joints: (name, parent joint or nil for the model root, Blender-space position, XYZ euler radians)

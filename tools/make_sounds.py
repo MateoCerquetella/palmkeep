@@ -1042,6 +1042,59 @@ def s_tyrantHit():
     return finish(reverb(svf(x, 2600, 0.7), wet=0.42, size=1.0, decay=0.9, tail=0.4), D, sat=1.5, loud=-13, fade=1.0)
 
 
+def s_fistReady():
+    """Your fist is charged: steel fingers close one after the other, and something heavy behind them locks."""
+    D = 0.95
+    wind = mul(norm(svf(osc(seg([(0, 70), (0.34, 210), (D, 214)], D, "exp"), D, "saw"), seg([(0, 300), (0.34, 2600), (D, 500)], D, "exp"), 1.5)),
+               seg([(0, 0), (0.05, 0.5), (0.33, 1), (0.42, 0.25), (D, 0)], D))
+    x = mix((wind, 0.5))
+    for k, at in enumerate((0.05, 0.12, 0.19, 0.26)):
+        x = mix((x, 1.0), (metal(640 + 130 * k, 0.16, decay=0.022), 0.45, at), (burst(0.02, 1800, 8000, 0.0002, 0.003), 0.3, at))
+    lock = mix((thump(150, 58, 0.4, decay=0.09, click=0.4), 1.0), (metal(392, 0.5, decay=0.11), 0.55), (bell(hz(69), 0.55, decay=0.2, index=1.4), 0.35),
+               (bell(hz(76), 0.55, decay=0.22, index=1.4), 0.3))
+    x = mix((x, 1.0), (norm(lock), 1.1, 0.35))
+    return finish(reverb(x, wet=0.18, size=0.5, decay=0.75, tail=0.12), D, sat=1.5, fade=0.1)
+
+
+def s_fistOut():
+    """A robot of yours with its fist out: hm? Well?"""
+    D = 0.52
+    talk = say((0.02, 0.10, [(0, 820), (0.10, 1180)], 0.8), (0.20, 0.20, [(0, 1180), (0.07, 1080), (0.20, 1980)], 1.0), dur=D)
+    servo = mul(osc(seg([(0, 190), (0.16, 340)], 0.16, "exp"), 0.16, "saw"), perc(0.16, 0.02, 0.05))
+    x = mix((talk, 1.0), (norm(svf(servo, 1500, 1.2)), 0.12))
+    return finish(reverb(x, wet=0.12, size=0.25, decay=0.6, tail=0.04), D, loud=-17, fade=0.04)
+
+
+def s_bump():
+    """Knuckles on steel knuckles, a shower of sparks, and somebody small who's very pleased."""
+    D = 1.15
+    clank = mix((thump(190, 70, 0.3, decay=0.06, click=0.6), 1.0), (metal(588, 0.5, decay=0.09), 0.75), (burst(0.014, 1500, 9000, 0.0002, 0.003), 0.6))
+    shine = mix((bell(hz(81), 0.8, decay=0.28, index=1.5), 0.6), (bell(hz(88), 0.8, decay=0.34, index=1.4), 0.5, 0.06))
+    glee = say((0.20, 0.08, [(0, 1180), (0.08, 1560)], 0.8), (0.31, 0.08, [(0, 1560), (0.08, 1980)], 0.9), (0.42, 0.09, [(0, 1480), (0.09, 1760)], 0.7),
+               (0.55, 0.24, [(0, 1760), (0.08, 2640), (0.24, 2340)], 1.0), dur=D)
+    x = mix((norm(clank), 1.0), (norm(shine), 0.34, 0.01), (glee, 0.42), (mul(arcing(0.35, rate=0.6), seg([(0, 1), (0.35, 0)], 0.35)), 0.12, 0.01))
+    return finish(reverb(x, wet=0.18, size=0.4, decay=0.72, tail=0.1), D, loud=-12, sat=1.3, fade=0.08)
+
+
+def s_slam():
+    """Your fist on the table: the whole top of it booms, a wave runs off over the deck, and a moment later everything that stood on it
+    comes down again."""
+    D = 2.1
+    top = norm(modal([(74, 1.0, 0.16), (121, 0.8, 0.1), (196, 0.55, 0.07), (317, 0.35, 0.045), (545, 0.2, 0.025)], 0.8))
+    hit = mix((blast(1.5, scale=1.15, sub=(88, 27), lp=(5200, 180)), 1.0), (top, 0.9), (burst(0.012, 900, 9000, 0.0002, 0.003), 0.8))
+    run = mul(sweep_noise(0.75, [(0, 240), (0.16, 2300), (0.75, 300)], q=1.3), seg([(0, 0), (0.12, 1), (0.4, 0.5), (0.75, 0)], 0.75))
+    spark = mul(arcing(0.5, rate=0.5), seg([(0, 1), (0.5, 0)], 0.5))
+    x = mix((norm(hit), 1.0), (run, 0.5, 0.03), (spark, 0.16, 0.04))
+    rumble = norm(mul(svf(noise(D, R), 105, 0.9), seg([(0, 0), (0.06, 1), (0.5, 0.55), (D, 0)], D)))
+    x = mix((x, 1.0), (mul(rumble, [0.72 + 0.28 * v for v in slow_random(D, 9, R)]), 0.5))
+    for _ in range(11):       # feet, and worse than feet
+        at = R.uniform(0.5, 1.15)
+        x = mix((x, 1.0), (metal(R.uniform(330, 780), 0.2, decay=0.03), R.uniform(0.07, 0.16), at),
+                (thump(R.uniform(150, 230), 70, 0.14, decay=0.03), R.uniform(0.1, 0.2), at))
+    x = mix((x, 1.0), (norm(debris(D, 34, start=0.45, span=1.1, gain_decay=0.5)), 0.16))
+    return finish(reverb(x, wet=0.24, size=0.8, decay=0.84, tail=0.3), D, sat=2.0, loud=-8.5, fade=0.2)
+
+
 SOUNDS = {
     "cityRain": s_cityRain, "cityAir": s_cityAir, "trainPass": s_trainPass, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
     "tyrantHit": s_tyrantHit,
@@ -1059,6 +1112,7 @@ SOUNDS = {
     "botReady": s_botReady, "botHeavy": s_botHeavy, "foeReady": s_foeReady, "botYelp1": s_botYelp1, "botYelp2": s_botYelp2,
     "botYelp3": s_botYelp3, "botDown": s_botDown,
     "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite, "bombBeep": s_bombBeep,
+    "fistReady": s_fistReady, "slam": s_slam, "fistOut": s_fistOut, "bump": s_bump,
 }
 
 if __name__ == "__main__":

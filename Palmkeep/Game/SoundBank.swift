@@ -7,6 +7,10 @@ enum Sound: String, CaseIterable {
     case explode, bigExplode, hit, punch, flick, fall, thud, star, horn, countdown, overtime, alarm
     case victory, defeat, coin, whoosh, click, drill, build, roar, upgrade, crawlerSkitter, crawlerLatch, crawlerBite
     case cityRise, tyrantFalls, tyrantHit, powerOut, bombBeep
+    /// Your fist: charged, and on the table.
+    case fistReady, slam
+    /// A robot of yours holds its fist out: well? And yours meets it.
+    case fistOut, bump
     /// The bosses' own.
     case foremanHorn, clawGrab, clawThrow, architectVoice, weld
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
@@ -21,8 +25,10 @@ enum Sound: String, CaseIterable {
         case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite, .bombBeep: return -8
         case .shockCrackle, .weld: return -12
         case .botHeavy, .botDown: return -10
-        case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3: return -7
+        case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3, .fistOut: return -7
         case .victory, .defeat, .horn, .bigExplode, .roar, .foremanHorn, .architectVoice, .clawGrab, .orbitalBoom, .shockHit, .powerOut: return -3
+        case .slam: return -1
+        case .bump: return -2
         default: return -5
         }
     }

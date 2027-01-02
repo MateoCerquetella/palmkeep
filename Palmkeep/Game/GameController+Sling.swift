@@ -542,6 +542,7 @@ extension GameController {
                 guard !c.inRoom, off - c.stats.radius < Tuning.shockRadius else { continue }
             }
             struckAt.append(c.aimPoint)
+            if c.role == .unit { chargeFist(from: c.aimPoint) }
             if c.bomb {
                 kills += 1
                 detonate(c, flicked: true)

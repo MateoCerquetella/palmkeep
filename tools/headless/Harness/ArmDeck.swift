@@ -259,7 +259,7 @@ func armDeckChecks() {
         for _ in 0..<20 { w.step(left: across, right: HandPose(holding: at(1), gap: 0.05)) }
         pinch(at(1), left: across)
         for _ in 0..<40 { w.step(left: across, right: HandPose(holding: eye + look * 0.3 + up * 0.1, gap: 0.01)) }
-        check(g.armDeck.raised && on > 0.95 && on < 1.05 && size(1) > 0.75 && size(1) < 0.95, "a board at \(board): \(on) on your arm, \(size(1)) in your fingers")
+        check(g.armDeck.raised && abs(on / Tuning.armCardScale - 1) < 0.05 && abs(size(1) / Tuning.armCardScale - 0.85) < 0.1, "a board at \(board): \(on) on your arm, \(size(1)) in your fingers")
         g.cancelDrag()
         w.setUp(level: 2)
         g.setBoardSize(1)

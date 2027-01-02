@@ -26,6 +26,8 @@ enum Sprite: String, CaseIterable {
     case bubble, vortex, whirl
     /// A wave racing outward, and a burn mark: both seen from above.
     case ring, scorch
+    /// What's under your fist cracks, and there's light in the cracks: seen from above.
+    case crack
     /// The dark round the foot of a building, the dark under a robot in a ring of light, and the same in a strong light.
     case shade, stand, lit
 
@@ -35,7 +37,7 @@ enum Sprite: String, CaseIterable {
         case .blast: return 8
         case .smoke, .arcs: return 4
         case .flash: return 2
-        case .glow, .beam, .streak, .line, .mark, .fill, .bubble, .vortex, .whirl, .ring, .scorch, .shade, .stand, .lit: return 1
+        case .glow, .beam, .streak, .line, .mark, .fill, .bubble, .vortex, .whirl, .ring, .scorch, .crack, .shade, .stand, .lit: return 1
         }
     }
     var frames: Int { across * across }
