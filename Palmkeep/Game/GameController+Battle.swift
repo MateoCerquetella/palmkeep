@@ -108,6 +108,10 @@ extension GameController {
             // The first supply drop, and a fallen tower's wreck.
             rack.addChild(Self.supplyCrate())
             if let wreck = Art.instance("Wreck") { rack.addChild(wreck) }
+            // What a card is before it lands.
+            let light = Models.unit(.troopers, team: .player).root
+            Hologram.make(light, Palette.cyan)
+            rack.addChild(light)
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
             // a sniper's crates and a climber's hook.
             // Renamed, so nothing looking up the live ones finds these.

@@ -567,29 +567,6 @@ enum Models {
         }
     }
 
-    /// What a robot is made of before it's there: light, but solid and shaded, so you can see which one it is.
-    static func hologram(_ color: UIColor) -> PhysicallyBasedMaterial {
-        let k = "hologram" + key(color)
-        if let m = metalCache[k] { return m }
-        var m = PhysicallyBasedMaterial()
-        m.baseColor = .init(tint: color.dimmed(0.5))
-        m.emissiveColor = .init(color: color)
-        m.emissiveIntensity = 0.4
-        m.roughness = .init(floatLiteral: 0.3)
-        m.metallic = .init(floatLiteral: 0)
-        metalCache[k] = m
-        return m
-    }
-
-    /// Everything on a model in one material: a robot made of light.
-    static func paint(_ entity: Entity, _ material: any RealityKit.Material) {
-        if var model = entity.components[ModelComponent.self] {
-            model.materials = model.materials.map { _ in material }
-            entity.components.set(model)
-        }
-        for child in entity.children { paint(child, material) }
-    }
-
     /// The board's own lamps, so its robots have a lit side, a dark side and a bright edge whatever your room is like: a warm one
     /// over your left shoulder, a colder and stronger one from behind their base, low enough that the wet deck doesn't mirror it into
     /// your eyes. Out in Neon City the moon is the one behind them, and the first is white, or nothing out there would be.
@@ -623,6 +600,13 @@ enum Models {
         lay(.glow, color, SIMD2(2, 2), strength: fill, y: 0.0006, on: root)
         // Its circle is at nine tenths of the picture.
         lay(.mark, color, SIMD2(2, 2) / 0.9, y: 0.0008, on: root)
+        return root
+    }
+
+    /// The light something made of light throws on the deck: soft, with no edge to it.
+    static func pool(_ color: UIColor, radius: Float) -> Entity {
+        let root = Entity()
+        lay(.glow, color, SIMD2(2, 2) * radius, strength: 0.5, y: 0.0006, on: root)
         return root
     }
 

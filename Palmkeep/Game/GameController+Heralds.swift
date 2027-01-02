@@ -17,7 +17,7 @@ final class Herald {
     private let tall: ClosedRange<Float>
     private let puppet: Puppet?
     private let flies: Bool
-    private var age: Float
+    private(set) var age: Float
     private var nextTaunt: Float
     /// What's left of a shake, and of going out.
     private var shake: Float = 0
@@ -40,7 +40,8 @@ final class Herald {
         nextTaunt = .random(in: 3.5...6.5)
         made.visual.scale = SIMD3<Float>(repeating: scale)
         made.visual.position.y = up
-        Models.paint(root, Models.hologram(Palette.red))
+        Hologram.make(root, Palette.red)
+        root.addChild(Models.pool(Palette.red, radius: half * 1.9))
         root.name = "herald"
         root.position = place
         root.isEnabled = false

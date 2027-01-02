@@ -51,6 +51,7 @@ enum Art {
                     }
                 }
                 await Sprites.load()
+                await Hologram.load()
                 ready = true
                 // Nobody has to wait for this: a robot that's wanted before its turn is made then.
                 Task { await prepare() }
