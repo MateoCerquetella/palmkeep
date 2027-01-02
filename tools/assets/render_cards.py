@@ -1896,7 +1896,7 @@ def portrait(name):
     Lens((0, -2.0, 0.16), (0, 0, 0.0), 72, wide=1.0)
     bright = 0.5 if name == "ShipEnemy" else 1.0       # (Bare steel: it takes less to show it than gunmetal does.)
     lamp((-1.45, -1.75, 1.05), (0, 0, 0), 1.7, 120 * bright, (0.80, 0.88, 1.0))
-    lamp((1.35, 1.15, 0.65), (0, 0, 0), 0.22, 330, (1.0, 0.055, 0.035), tall=1.7)
+    lamp((1.35, 1.15, 0.65), (0, 0, 0), 0.22, 330, (1.0, 0.40, 0.05) if ball else (1.0, 0.055, 0.035), tall=1.7)
     lamp((-1.5, 1.1, 0.9), (0, 0, 0), 0.30, 110 * bright, (0.62, 0.70, 1.0), tall=1.6)
     if name == "Foreman":
         # His moustache is a mirror, and it droops: a bright floor for it to look at.

@@ -482,9 +482,10 @@ def save(v):
     steel_hand(hit, (4, 50, -16), (-0.40, 0.04, 0.92), (0.16, 1, 0.02), rl.WIDE, lit="none", gold=0.0)
     rc.deck(wet=0.7, seed=14, x=(-6, 6), y=(-4, 9))
     haze(0.014, colour=(0.80, 0.90, 1.0), forward=0.4, low=(-6, -3, -0.3), high=(6, 9, 6))
-    at = hit + Vector((-0.07, -0.12, -0.02))
-    ball(at, 0.36, soft("Blow", (0.75, 0.95, 1.0), 16.0, 1.6))
-    ball(at, 0.95, soft("Halo", (0.20, 0.62, 1.0), 1.2, 3.0))
+    # The flash lies flat on the palm: it shows all round the ball, and not over it.
+    at = hit + Vector((-0.07, -0.05, -0.02))
+    ball(at, 0.66, soft("Blow", (0.75, 0.95, 1.0), 13.0, 1.5), squash=(1, 0.06, 1))
+    ball(at, 1.15, soft("Halo", (0.20, 0.62, 1.0), 1.1, 2.6), squash=(1, 0.05, 1))
     sparks(at, (-0.1, -1, 0.1), 84, 190, 3.4, seed=5, age=(0.05, 0.42), trail=0.04, width=0.0065, look=hot(ICE, 34, "Blue"))
     sparks(at, (-0.3, -0.8, 0.6), 74, 60, 2.6, seed=9, age=(0.06, 0.5), trail=0.03, width=0.006)
     lamp((-2.2, -3.0, 3.4), hit, 1.2, 120, (1.0, 0.94, 0.88))
