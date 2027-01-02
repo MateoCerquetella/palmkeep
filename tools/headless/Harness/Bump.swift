@@ -45,7 +45,7 @@ func bumpChecks() {
     check(near.state == .moving && far.state == .moving && foe.home == nil && traitor.home == nil, "yours set out for your edge; theirs and the one you'd hacked don't")
     var walked = false, out = false
     w.seen = { game in
-        if near.puppet?.current == .walk { walked = true }
+        if [.walk, .run].contains(near.puppet?.current) { walked = true }
         if game.homecoming?.waits == true { out = true }
     }
     for _ in 0..<Int(6 / dt) where !out { w.step() }

@@ -18,17 +18,17 @@ struct ModesScreen: View {
                     Poster(picture: "poster-ball", title: "SCRAP BALL", text: "Flick the ball into their goal. \(League.teams.count) sides to beat.",
                            best: progress.isChampion ? "League champion" : progress.ballWins > 0 ? "\(progress.ballWins) of \(League.teams.count) beaten" : nil,
                            lock: progress.ballOpen ? nil : League.unlockLevel, isNew: !Prefs.bool(Prefs.usedBall, default: false)) { game.startBall(); play() }
+                    Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
+                           best: progress.gauntletBest > 0 ? "Best: \(rounds(progress.gauntletBest))" : nil, lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(); play() }
                     Poster(picture: "poster-rush", title: "BOSS RUSH", text: "Three warlords, one after another. Beat the clock.",
                            best: progress.rushMedal.map { "Best: \(clockTime(progress.rushBest)), \($0.name)" } ?? (progress.rushBeaten > 0 ? "\(progress.rushBeaten) of \(Siege.warlords.count) beaten" : nil),
                            lock: progress.rushOpen ? nil : Siege.rushUnlock, isNew: !Prefs.bool(Prefs.usedRush, default: false)) { game.startSiege(rush: true); play() }
-                    Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
-                       best: progress.gauntletBest > 0 ? "Best: \(rounds(progress.gauntletBest))" : nil, lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(); play() }
-                Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
-                       best: today > 0 ? "Today: \(rounds(today))" : nil, none: "Not played yet today", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
-                Poster(picture: "poster-siege", title: "LAST STAND", text: "\(Siege.waves) waves come through one gate. Hold your core.",
-                       best: held ? "All \(Siege.waves) waves held" : progress.siegeBest > 0 ? "Best: \(waves(progress.siegeBest))" : nil, lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
-                Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practice on it.",
-                       best: nil, none: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
+                    Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
+                           best: today > 0 ? "Today: \(rounds(today))" : nil, none: "Not played yet today", lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(daily: true); play() }
+                    Poster(picture: "poster-siege", title: "LAST STAND", text: "\(Siege.waves) waves come through one gate. Hold your core.",
+                           best: held ? "All \(Siege.waves) waves held" : progress.siegeBest > 0 ? "Best: \(waves(progress.siegeBest))" : nil, lock: progress.siegeOpen ? nil : Siege.unlockLevel) { game.startSiege(); play() }
+                    Poster(picture: "poster-lab", title: "ROOM LAB", text: "Bring in whatever you like and practice on it.",
+                           best: nil, none: "Nothing counts here", lock: nil, action: "OPEN") { game.startLab(); play() }
                 }
                 .padding(.horizontal, Menu.margin)
             }

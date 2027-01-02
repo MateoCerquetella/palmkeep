@@ -358,7 +358,12 @@ extension GameController {
             }
             if countdownTimer <= 0 {
                 countdown = nil
-                popup(ball == nil ? "FIGHT!" : "KICK OFF!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
+                if ball == nil {
+                    popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
+                } else {
+                    // (Over the board it hid the players, who are on the field already.)
+                    headline("KICK OFF!", tone: .gold, life: 1.2)
+                }
                 play(.horn, at: .zero)
                 if let twist = gauntlet?.twist {
                     headline(twist.title, tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
