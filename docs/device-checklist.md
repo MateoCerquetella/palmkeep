@@ -27,6 +27,11 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Charged flick | Hold the pose until it turns magenta, snap | Further, through shields, and it stuns where it lands |
 | Slingshot | Thumb and index finger on the shockbot on your core, pull back, let go | It opens its eye, chirps and swells as your open fingers come near, goes gold as you aim and magenta at full power. Dots show the path, and it bursts into lightning where it lands. Three, then it's empty |
 | Slingshot in the room | Pull all the way back and point at a sniper or a breach | It leaves the board and hits it |
+| Table slam | Land eight flicks and hits, then hit your table next to the board with your fist | The fist beside your cards fills up with gold. The wave starts at your fist, as it lands and not after it, and throws their robots in the air. Putting your hand down on the table mustn't set it off |
+| Bumper | Drop it in front of their core, then flick a robot into it | It throws off whoever touches it. A robot you flick into it goes off like a pinball, and pays an energy |
+| Magnet | Drop it among their robots, then flick one of the pile | They slide to it from all sides, and your flick sends the pile flying |
+| Before a fight | Open a mission's brief and put a finger in one of the red holograms | It looks at you and taunts you. Your finger makes its picture shake |
+| Fist bump | Win, and hold your fist to the one the robot holds out | It jumps, and it's 15 scrap. The card you've won comes up out of their wreck before the results do |
 | Gloves | Settings > Armored gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
 | Leaning in | Put your face right up to the board, and flick a robot from there | The robots stay solid and grow, and the flick lands. What's on your hands (a glove, a crawler, your arm's cards) stays on them, at its own size. (Held at your nose it can still fade: visionOS does that) |
 | Lights | Up close, look at a robot's eyes, a gun's mouth, your core and your gloves | White in the middle, the side's colour round it, some of that colour on the armour beside it: blue for yours, red for theirs. Bright, but nothing that blinds you in a dark room |

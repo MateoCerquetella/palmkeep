@@ -14,15 +14,19 @@ A lane battle on your real table, where your cards fight for you and your hands 
 
 ## Your hands
 
-Three moves, each with its own job:
+Four moves, each with its own job:
 
 | Move | How | For | Limit |
 |---|---|---|---|
 | Flick | Middle finger off your thumb | What has reached you | 2, each back after 6 s |
 | Slingshot | Thumb and index finger: pinch, pull, let go | What hasn't, and what's in your room | 3 shockbots a fight, no more |
+| Slam | Your fist on the table | When it's all too much | Eight blows of your hands charge one |
 | Cards | Pinch and drag | Everything else | Energy |
 
-And one thing done to them: **crawlers** jump on a hand and jam it until you shake them off. It's the only enemy
+Two cards are there to set up a flick, and the Rogue AI hasn't got them: the **Bumper** is a pinball bumper to flick robots into, and
+the **Magnet** piles them up for you.
+
+And one thing done to your hands: **crawlers** jump on a hand and jam it until you shake them off. It's the only enemy
 that attacks you and not your base, so it stays rare: at most three on a hand, ten seconds each, never in the first
 two missions.
 

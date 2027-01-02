@@ -1,6 +1,6 @@
 # Palmkeep
 
-A tabletop robot war for Apple Vision Pro. A neon cyberpunk arena lands on your real table. Drop cards on your half and your robots march at the Rogue AI's towers and core, while its robots march at yours. What gets through, you deal with by hand: flick it off the table with your middle finger, or shoot it with the slingshot on your core.
+A tabletop robot war for Apple Vision Pro. A neon cyberpunk arena lands on your real table. Drop cards on your half and your robots march at the Rogue AI's towers and core, while its robots march at yours. What gets through, you deal with by hand: flick it off the table with your middle finger, shoot it with the slingshot on your core, or bring your fist down on the table and send the lot of them flying.
 
 ![The Overlord and its robots round the reactor, rendered in Blender from the game's own models](docs/hero.jpg)
 
@@ -16,9 +16,12 @@ A fight takes 2 to 3 minutes.
 2. **Play cards.** Pinch one off the tray and drop it on your half; a robot made of light shows where it will stand. Energy fills at 1 every 2.2 s, up to 10. Troops march on the nearest enemy tower, then the core. Take a tower and that lane's half of their side opens for your cards.
 3. **Flick.** Rest your middle finger on your thumb next to an enemy robot, then snap it out. The robot flies the way your finger went. Off the board it pays 1 energy, into its friends is a strike, and a hard landing still hurts. Hold the pose for 0.7 s first to charge it: a charged flick throws harder, breaks shields and stuns whoever is standing where it lands. You have 2 flicks, each back after 6 s. Heavy robots only stagger, unless they're at the edge of a hole.
 4. **Slingshot.** It stands on your core with three shockbots a fight, and no more after that. A shockbot is a little ball of a robot: it wakes when your fingers come near. Take it between thumb and index finger, pull it back and let go: it goes off in a burst of lightning where it lands. Dots show its path and a ring where it comes down. Pulled all the way back it hits harder, goes through shields and leaves the board: after a sniper on your shelf or a breach in your wall.
-5. **Stars.** One per tower, three for the core. Destroying the core wins at once. At 2:00, more stars wins. A tie goes to a minute of overtime with double energy, then to whoever has more base health left.
+5. **Table slam.** Every robot your own hands hit, or send over the edge, charges the fist beside your cards. Eight of them and it's full: hit your real table next to the board with your fist, and a wave runs over the board and throws every robot of theirs in the air. Flick them while they're up there.
+6. **Stars.** One per tower, three for the core. Destroying the core wins at once. At 2:00, more stars wins. A tie goes to a minute of overtime with double energy, then to whoever has more base health left.
 
-Without hand tracking you can still play: look at a robot and pinch to flick it, look at the slingshot and pinch to shoot it.
+When you win, your robots come back to your edge and cheer, and one of them holds its fist out to you. Bump it.
+
+Without hand tracking you can still play: look at a robot and pinch to flick it, look at the slingshot and pinch to shoot it, look at the fist and pinch to slam.
 
 ### What the Rogue AI does about you
 
@@ -51,9 +54,11 @@ One per district, each with one rule you can see:
 |---|---|---|---|
 | Scrappers | 2 | Four fast, cheap brawlers | They burst when destroyed |
 | Buzzsaw | 2 | A blade rolls down the board and knocks robots back | Wider, and rolls further |
+| Bumper | 2 | Goes down anywhere. Throws back whoever touches it; flick a robot into it for a pinball shot and an energy | Throws them twice as far, even off the edge |
 | Troopers | 3 | Three riflemen. Hit ground and air | A fourth one |
 | Drones | 3 | Two flying gunners. Only ranged units hit them | Drop a bomb when shot down |
 | EMP | 3 | Stuns everything in range | Wider, and a second longer |
+| Magnet | 3 | Drags their robots into a pile. Then flick the pile | Reaches further, and zaps them as it lets go |
 | Hazmat | 4 | Flamethrower. Melts swarms | What it hits keeps burning |
 | Turret | 4 | A gun turret for your half. Lasts 35 s | Faster, and lasts 15 s longer |
 | Orbital | 4 | A beam from orbit after a short warning | A second beam |
@@ -73,7 +78,7 @@ Cards have five levels, bought with the scrap you win. A deck holds 5 to 8.
 - **Last Stand** (win mission 2). No enemy base, only a gate. Eight waves come through it.
 - **Room Lab.** Bring in whatever you like and practice on it. Nothing counts.
 
-Eighteen **feats** count across all of them and pay scrap once each.
+Twenty **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
