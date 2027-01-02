@@ -41,7 +41,7 @@ final class Herald {
         made.visual.scale = SIMD3<Float>(repeating: scale)
         made.visual.position.y = up
         Hologram.make(root, Palette.red)
-        root.addChild(Models.pool(Palette.red, radius: half * 1.9))
+        root.addChild(Models.pool(Palette.red, radius: half * 1.9, strength: 0.5))
         root.name = "herald"
         root.position = place
         root.isEnabled = false

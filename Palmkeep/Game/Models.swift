@@ -603,13 +603,6 @@ enum Models {
         return root
     }
 
-    /// The light something made of light throws on the deck: soft, with no edge to it.
-    static func pool(_ color: UIColor, radius: Float) -> Entity {
-        let root = Entity()
-        lay(.glow, color, SIMD2(2, 2) * radius, strength: 0.5, y: 0.0006, on: root)
-        return root
-    }
-
     /// Where a blow is going to land, radius 1: a red ring as wide as it will reach, and inside it a disc that `fill`s it up as the
     /// blow comes. Full, it hits.
     static func warning() -> Entity {
