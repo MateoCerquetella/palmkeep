@@ -79,10 +79,9 @@ func slamChecks() {
     (g.flickCharges, robot.maxHP, robot.hp) = (2, 5000, 5000)
     g.tapFlick(robot)
     check(g.fistCharge == 1, "a flicked robot is a blow for your fist (\(g.fistCharge))")
-    w.idle(2)
-    robot.position = SIMD3(Layout.halfWidth - 0.02, 0, 0)
-    robot.hp = 5000
-    g.launch(robot, along: SIMD3(1, 0, 0), power: 1)
+    // (Before it comes down: it might go into the gap.)
+    clear()
+    g.launch(w.target(.scrappers, at: SIMD3(Layout.halfWidth - 0.02, 0, 0.15))[0], along: SIMD3(1, 0, 0), power: 1)
     for _ in 0..<Int(3 / dt) where g.stats.ringOuts == 0 { w.step() }
     check(g.stats.ringOuts == 1 && g.fistCharge == 2, "and one that goes over the edge is another (\(g.fistCharge))")
     let foe = w.target(.crusher, at: SIMD3(0.05, 0, 0.05))[0]

@@ -214,8 +214,11 @@ extension GameController {
             retireShot(cargo)
         }
         guard let prey = haul.prey, prey.state == .gripped else { return }
+        // (Held out past the edge or over a hole, it still comes down on the deck: you stopped the Foreman to save it.)
+        let p = prey.position, r = prey.stats.radius, x = Layout.halfWidth - r, z = Layout.halfDepth - r
+        let home = avoidPits(SIMD3<Float>(min(max(p.x, -x), x), 0, min(max(p.z, -z), z)), radius: r)
         prey.toss = 0
-        prey.velocity = .zero
+        prey.velocity = (home - p).flat / max((2 * max(p.y, 0) / Tuning.gravity).squareRoot(), 0.05)
         prey.spin = .zero
         prey.bowled = []
         prey.age = 0
