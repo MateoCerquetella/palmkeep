@@ -656,6 +656,17 @@ def s_foeReady():
     return finish(reverb(x, wet=0.12, size=0.3, decay=0.65, tail=0.04), D, loud=-18, sat=1.8, fade=0.04)
 
 
+def s_glitch():
+    """A finger through a hologram: the picture tears, and its voice with it."""
+    D = 0.32
+    steps = [620, 155, 930, 124, 1480, 310, 207, 98]
+    f = [steps[min(int(i / RATE / D * len(steps)), len(steps) - 1)] for i in range(n(D))]
+    x = mul(mix((osc(f, D, "square"), 1.0), (osc([v * 1.507 for v in f], D, "saw"), 0.6)), osc(71, D))
+    chop = svf([1.0 if (i / RATE * 41) % 1 < 0.62 else 0.0 for i in range(n(D))], 900, 0.7, "lp")
+    x = mix((mul(svf(norm(x), 1700, 1.4, "bp"), chop), 1.0), (mul(arcing(D, rate=0.5, shortest=0.001, longest=0.006), perc(D, 0.001, 0.07)), 0.5))
+    return finish(reverb(mul(x, seg([(0, 1), (0.16, 0.8), (D, 0)], D)), wet=0.1, size=0.25, decay=0.6, tail=0.03), D, loud=-18, sat=1.6, fade=0.05)
+
+
 def s_botYelp1():
     """Flicked into the air: up it goes, and its voice with it."""
     D = 0.36
@@ -1147,7 +1158,7 @@ SOUNDS = {
     "shockWake": s_shockWake, "shockGrab": s_shockGrab, "shockHop": s_shockHop, "shockCharge1": s_shockCharge1, "shockCharge2": s_shockCharge2,
     "shockCharge3": s_shockCharge3, "shockCrackle": s_shockCrackle, "shockLaunch": s_shockLaunch, "shockHit": s_shockHit,
     "botReady": s_botReady, "botHeavy": s_botHeavy, "foeReady": s_foeReady, "botYelp1": s_botYelp1, "botYelp2": s_botYelp2,
-    "botYelp3": s_botYelp3, "botDown": s_botDown,
+    "botYelp3": s_botYelp3, "botDown": s_botDown, "glitch": s_glitch,
     "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite, "bombBeep": s_bombBeep,
     "fistReady": s_fistReady, "slam": s_slam, "fistOut": s_fistOut, "bump": s_bump,
     "bonk": s_bonk, "magnet": s_magnet, "clang": s_clang,

@@ -13,7 +13,7 @@ struct ArenaView: View {
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     static let panelIDs = ["scoreboard", "panel", "tray", "lab",
-                           "face-0", "face-1", "face-2", "face-3", "face-next"]
+                           "face-0", "face-1", "face-2", "face-3", "face-next", "face-prize"]
 
     var body: some View {
         let game = appModel.game
@@ -51,6 +51,7 @@ struct ArenaView: View {
             _ = game.phase
             _ = game.hand
             _ = game.nextCard
+            _ = game.prizeCard
             for id in ArenaView.panelIDs {
                 if let entity = attachments.entity(for: id) { game.mount(id, entity) }
             }
@@ -67,6 +68,9 @@ struct ArenaView: View {
             Attachment(id: "face-2") { TrayCard(game: game, slot: 2) }
             Attachment(id: "face-3") { TrayCard(game: game, slot: 3) }
             Attachment(id: "face-next") { TrayCard(game: game, slot: nil) }
+            Attachment(id: "face-prize") {
+                if let card = game.prizeCard { CardFace(card: card, level: 1, type: 1.2, width: TrayCard.width, height: TrayCard.height) }
+            }
             ForEach(game.popups) { popup in
                 Attachment(id: popup.attachmentID) { PopupView(popup: popup) }
             }

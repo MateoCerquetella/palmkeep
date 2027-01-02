@@ -480,6 +480,22 @@ final class Effects {
         light(at: p, size: 0.05, Palette.gold, length: 0.4)
     }
 
+    /// Something's coming up out of the wreck: a shaft of gold light, and the sparks it takes with it.
+    func dawn(at p: SIMD3<Float>) {
+        show(.beam, Palette.gold, at: p, .upright, from: SIMD2(0.05, 0.34), to: SIMD2(0.16, 0.4), life: 1.5, hold: 0.35, isNeeded: true)
+        show(.glow, Palette.gold, at: p + SIMD3<Float>(0, 0.006, 0), .flat, from: 0.2, to: 0.42, life: 1.6, hold: 0.35)
+        sparks(at: p, color: Palette.gold, count: 16, speed: 0.3, size: 0.002, along: SIMD3<Float>(0, 0.25, 0))
+        light(at: p, size: 0.06, Palette.gold, length: 0.9)
+    }
+
+    /// And there it is, facing you: a flash behind it.
+    func reveal(at p: SIMD3<Float>) {
+        show(.glow, Palette.gold, at: p, from: 0.3, to: 0.5, life: 0.9, hold: 0.2, nearer: -0.02)
+        show(.ring, Palette.gold, at: p, from: 0.08, to: 0.34, life: 0.5, hold: 0.2, nearer: -0.015)
+        sparks(at: p, color: Palette.gold, count: 16, speed: 0.3, size: 0.002)
+        light(at: p, size: 0.04, Palette.gold, length: 0.5)
+    }
+
     /// How far the wave from your fist runs (board metres), and for how long.
     private static let slamWave: Float = 0.9, slamTime: Float = 0.75
 

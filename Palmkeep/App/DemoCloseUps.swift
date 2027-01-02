@@ -17,6 +17,7 @@ extension Demo {
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
             ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
             ("slam", slam), ("bumper", bumper), ("magnet", magnet), ("lastBlow", lastBlow), ("bump", bump),
+            ("heralds", heralds), ("prize", prize),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -582,6 +583,36 @@ extension Demo {
         for _ in 0..<12 { try? await Task.sleep(for: .seconds(0.02)) }
         await still("c-bump", game, on: on, away: 0.34, down: 0.5, round: -0.3)
         lend(to: game)
+    }
+
+    /// The brief: who you're up against, in light.
+    private static func heralds(_ game: GameController) async {
+        for (level, name) in [(5, "c-heralds"), (4, "c-herald-foreman"), (12, "c-herald-overlord")] {
+            game.prepareLevel(level)
+            let on = SIMD3<Float>(0, 0.035, -0.13)
+            lean(game, on: on, away: 0.55, down: 0.55, round: 0.25)
+            try? await Task.sleep(for: .seconds(3.5))
+            game.heralds.forEach { $0.taunt() }
+            try? await Task.sleep(for: .seconds(0.6))
+            await still(name, game, on: on, away: 0.55, down: 0.55, round: 0.25)
+        }
+    }
+
+    /// A win that brings a new card.
+    private static func prize(_ game: GameController) async {
+        game.progress.stars[2] = nil
+        game.progress.unlocked.removeAll { $0 == .bumper }
+        game.prepareLevel(2)
+        try? await Task.sleep(for: .seconds(2))
+        begin(game)
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 1))
+        let on = SIMD3<Float>(0, 0.09, -0.17)
+        lean(game, on: on, away: 0.75, down: 0.45, round: 0.15)
+        if let core = game.combatants.first(where: { $0.team == .enemy && $0.role == .core }) { game.damage(core, core.hp + 1, from: nil, team: .player) }
+        for (name, age) in [("c-prize-rises", Float(0.35)), ("c-prize", 1.5)] {
+            for _ in 0..<1200 where game.prize?.age ?? 0 < age { try? await Task.sleep(for: .seconds(0.01)) }
+            await still(name, game, on: on, away: 0.75, down: 0.45, round: 0.15)
+        }
     }
 
     /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.

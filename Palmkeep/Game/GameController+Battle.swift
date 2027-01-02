@@ -69,6 +69,7 @@ extension GameController {
         showZones(false)
         layoutPanels()
         warmUp()
+        sendHeralds()
     }
 
     /// Builds every model this battle can spawn (the team tint, the trimmed clips) while the
@@ -220,6 +221,8 @@ extension GameController {
         clearClosedBreaches()
         clearTrophy()
         clearStars()
+        clearHeralds()
+        clearPrize()
         clearNest()
         clearPods()
         board?.children.filter { ["wreck", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "gate"].contains($0.name) }
@@ -244,6 +247,7 @@ extension GameController {
         letGoOfBoard()
         warmRack?.removeFromParent()
         warmRack = nil
+        dismissHeralds()
         phase = .battle
         resetStrain()
         fightsPlayed += 1
@@ -448,7 +452,7 @@ extension GameController {
     }
 
     /// The bosses this fight can bring, to have their models ready.
-    private var bossesToCome: [Boss] {
+    var bossesToCome: [Boss] {
         if lab { return Boss.allCases }
         if siege != nil { return (1...Siege.waves).compactMap(Siege.boss) }
         return level.boss.map { [$0.who] } ?? []
@@ -651,6 +655,11 @@ extension GameController {
             }
             outcome.newBest = outcome.stars > previous
             outcome.gauntletOpened = previous == 0 && levelID == Gauntlet.unlockLevel
+        }
+        if let card = outcome.unlocked {
+            // You see it before the panel has it.
+            endTimer! += Tuning.prizeStay
+            bringPrize(card, after: byCore ? Self.coreEnd + Tuning.prizeWait : 1)
         }
         pendingResult = outcome
     }

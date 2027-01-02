@@ -223,7 +223,7 @@ final class Combatant {
         return entity.position + SIMD3<Float>(0, height, 0)
     }
     /// How tall each robot stands and how far its arms hang out to each side, at its model's own size: measured on its clips.
-    private static let builds: [String: (tall: Float, half: Float)] = [
+    static let builds: [String: (tall: Float, half: Float)] = [
         "Trooper": (0.05, 0.015), "Scrapper": (0.04, 0.02), "Hazmat": (0.048, 0.017), "Drone": (0.052, 0.016), "Gunner": (0.048, 0.017),
         "Crusher": (0.051, 0.028), "Mech": (0.066, 0.025), "Gunbot": (0.044, 0.012), "Overlord": (0.051, 0.026),
         "Foreman": (0.054, 0.036), "Architect": (0.07, 0.024),

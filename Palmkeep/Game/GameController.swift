@@ -122,6 +122,8 @@ final class GameController {
     var energyWhole = Int(Tuning.startEnergy)
     var hand: [CardKind?] = [nil, nil, nil, nil]
     var nextCard: CardKind?
+    /// The card you've just won, on its way out of their wreck (GameController+Prize).
+    var prizeCard: CardKind?
     var secondsLeft = Int(Tuning.battleLength)
     var overtime = false
     var countdown: Int?
@@ -298,6 +300,8 @@ final class GameController {
     @ObservationIgnored var hands: [HandRuntime] = [HandRuntime(), HandRuntime()]
     /// Your robots at your edge after a win (GameController+Bump).
     @ObservationIgnored var homecoming: Homecoming?
+    @ObservationIgnored var heralds: [Herald] = []
+    @ObservationIgnored var prize: Prize?
     /// When one of them last came down on your table. (The system may take a fist for a pinch.)
     @ObservationIgnored var slammedAt: Double = -10
     /// When a charged one last glowed.
@@ -537,6 +541,8 @@ final class GameController {
         poseCrawlers(dt: realDT)
         if paused || photoFreeze { return }
         tickStars(dt: realDT)
+        tickHeralds(dt: realDT)
+        tickPrize(dt: realDT)
         // Slow motion when a building falls: the world runs slow, the clock and UI don't.
         var tempo: Float = 1
         if slowMo.left > 0 {
@@ -673,8 +679,8 @@ final class GameController {
     /// Called by the view for each SwiftUI attachment it has: puts it where it belongs.
     func mount(_ id: String, _ entity: Entity) {
         if id.hasPrefix("face-") {
-            // A card's picture, lying on its plate; "face-next" is the one that's coming.
-            let plate = Int(id.dropFirst(5)).map { cards[$0]?.face } ?? nextCardEntity?.findEntity(named: "cardFace")
+            // A card's picture, lying on its plate; "face-next" is the one that's coming, "face-prize" one you've won.
+            let plate = Int(id.dropFirst(5)).map { cards[$0]?.face } ?? (id == "face-prize" ? prize?.face : nextCardEntity?.findEntity(named: "cardFace"))
             guard let plate else {
                 entity.removeFromParent()
                 return

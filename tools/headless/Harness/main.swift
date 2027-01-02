@@ -2670,6 +2670,7 @@ func main() {
             ("shockbots", shockbotChecks),
             ("slam", slamChecks),
             ("bump", bumpChecks),
+            ("entrances", entranceChecks),
             ("crawler", crawlerChecks),
             ("footing", crawlerFooting),
             ("crawlerFights", crawlerFights),

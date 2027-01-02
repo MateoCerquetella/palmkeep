@@ -18,6 +18,8 @@ enum Sound: String, CaseIterable {
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
     /// The robots' voices: landing (yours, a big one of yours, theirs), thrown in the air, and losing power.
     case botReady, botHeavy, foeReady, botYelp1, botYelp2, botYelp3, botDown
+    /// A finger through a hologram.
+    case glitch
 
     /// Per-sound loudness trim, in decibels.
     var gain: Double {
@@ -50,7 +52,7 @@ enum Sound: String, CaseIterable {
     /// Heard over and over in a fight, so no two are quite alike: how much faster or slower one can be.
     var variety: Double {
         switch self {
-        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld, .bonk: return 0.07
+        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld, .bonk, .glitch: return 0.07
         case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop, .clang: return 0.1
         default: return 0
         }
