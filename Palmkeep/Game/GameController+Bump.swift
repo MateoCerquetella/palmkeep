@@ -123,9 +123,12 @@ extension GameController {
         for p in popups where p.text == "FIST BUMP?" { removePopup(p.id) }
         for c in combatants where c.team == .player && c.role == .unit && c.isAlive { c.squash = Combatant.squashTime }
         UserDefaults.standard.set(true, forKey: Prefs.usedBump)
-        progress.scrap += Tuning.bumpScrap
-        if GameController.persistsProgress { progress.save() }
-        result?.scrap += Tuning.bumpScrap
-        popup("FIST BUMP!", over: h.friend, tone: .gold, detail: "+\(Tuning.bumpScrap) scrap", life: 1.8)
+        // (The lab pays nothing.)
+        if !lab {
+            progress.scrap += Tuning.bumpScrap
+            if GameController.persistsProgress { progress.save() }
+            result?.scrap += Tuning.bumpScrap
+        }
+        popup("FIST BUMP!", over: h.friend, tone: .gold, detail: lab ? nil : "+\(Tuning.bumpScrap) scrap", life: 1.8)
     }
 }

@@ -392,7 +392,9 @@ private struct Tip: Identifiable {
         (.drag, "Play a card", "Pinch one off the tray and drop it on your half of the board."),
         (.flick, "Flick", "Middle finger against your thumb, next to a robot. Snap it out. Off the board means gone, and it pays energy. One into two others is a strike."),
         (.sling, "Slingshot", "On your core, three shockbots a fight. Pinch one with thumb and index finger, pull back, let go."),
+        (.slam, "Table slam", "Flicks and hits charge your fist. Full, bring it down on your table next to the board: every robot of theirs flies."),
         (.shake, "Shake off crawlers", "They jump on your hand and jam it, and your robots can't hit them. Shake it hard, or slap them with the other hand."),
+        (.bump, "Fist bump", "Won? One of yours holds its fist out. Meet it with yours."),
     ]
 
     /// And what else there is to know.

@@ -817,7 +817,7 @@ def slam():
 
 def bump():
     """You've won. One of yours holds its fist out; yours comes down to it, and it's beside itself."""
-    night(58, 0.34, glows=((0.22, 0.60, 0.36, 0.28, (0.05, 0.12, 0.36), 0.2), (0.80, 0.70, 0.42, 0.34, (0.34, 0.05, 0.13), 0.2)))
+    night(64, 0.34, glows=((0.22, 0.60, 0.36, 0.28, (0.05, 0.12, 0.36), 0.2), (0.80, 0.70, 0.42, 0.34, (0.34, 0.05, 0.13), 0.2)))
     board(3.6)
     meets, size = 15.0, 1.95
     here = stood((-1.02, 0.0, 0.0), yaw=58, size=size)
@@ -842,17 +842,20 @@ def bump():
     kit = inside(hero.clips["idle"][1], "b")[0]
     front = robots_squad.two_fists(kit.placing(kit.ready), (0, 0, -4.0), (0, -6.2, -4.0))["L"] @ Vector((0.0, -3.6, 0.0))
     fist = hero.now(meets, "HandL", front)                      # its knuckles, as they meet yours
-    print(f"FIST {tuple(round(v, 2) for v in fist)}, on its own axes {tuple(round(v, 1) for v in here.inverted() @ fist)} mm")
+    for k in range(8):                                          # (the game wants to know where that is: GameController+Bump)
+        p = Pose(hero.pose.bones)
+        hero.play(p, "bump", k / 8)
+        print(f"FIST {k / 8:.3f} {tuple(round(v, 1) for v in p.world('HandL') @ front)} mm")
 
     # Yours: the whole of it's bigger than the robot, so it comes gently.
     knuckles = (6, 112, -22)
 
     def place(f):
-        far = track(f, (0, 1.0), (10, 0.34, "out"), (12.4, 0.40), (meets, 0.0, "in"), (meets + 2.0, 0.22, "out"), (meets + 7, 0.34), (28, 0.5), (36, 1.15))
+        far = track(f, (0, 1.7), (10, 0.34, "out"), (12.4, 0.42), (meets, 0.0, "in"), (meets + 2.0, 0.20, "out"), (meets + 9, 0.72), (29, 0.86), (36, 1.6))
         give = 0.05 * jolt(f, meets, 0.8, 0.35)
         at = fist + Vector((0.02 + 1.75 * far + give, -0.34 * far, 0.62 * far + 0.02 * wave(f / 36, 2)))
         return held(at, knuckles, (-0.94, 0.30, -0.14), (-0.10, -0.50, 0.86))
-    hand = Glove(place, lambda f: posed(f, (1, LOOSE), (8, FIST, "out"), (meets + 5, FIST), (26, LOOSE), (34, REST)), "index", lambda f: 0.0,
+    hand = Glove(place, lambda f: posed(f, (0, LOOSE), (6, FIST, "out"), (30, FIST), (36, LOOSE)), "index", lambda f: 0.0,
                  forearm=lambda f: (20, -240, 6))
     paints = [rf.repaint(look) for look in hand.looks]
 
@@ -887,8 +890,8 @@ def bump():
     def path(f):
         kick = jolt(f, meets, 0.45, 0.30)
         near = track(f, (4, 0.0), (meets, 1.0), (meets + 6, 0.45, "out"), (35, 0.0))
-        return Vector((0.05, -7.9 + 0.5 * near, 2.35)), Vector((-0.02 + 0.03 * kick, 0.1, 1.28 + 0.04 * kick)), 0.5 * kick
-    rf.Camera(path, 60, lambda f: fist, 4.5)
+        return Vector((0.05, -7.9 + 0.5 * near, 2.35)), Vector((-0.10 + 0.03 * kick, 0.1, 1.36 + 0.04 * kick)), 0.5 * kick
+    rf.Camera(path, 64, lambda f: fist, 4.5)
 
 
 # MARK: Taking the pictures
