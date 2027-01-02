@@ -207,6 +207,20 @@ func foremanChecks() {
     check(second.isAlive && second.hp == second.maxHP && second.position.y == 0 && second.isTargetable, "your robot lands on its feet, no worse for it")
     check(tower.hp == before, "and your tower's fine")
 
+    // Held out past the edge or over a hole, it comes down on the deck all the same.
+    for (arena, x) in [(MapLayout.docks, -Layout.halfWidth - 0.03), (.heights, 0), (.core, 0)] {
+        ready(boss, in: w)
+        w.idle(Tuning.clawUp + 0.3)
+        let was = (second.state, g.mapLayout)
+        (second.position.x, second.position.z, g.mapLayout) = (x, 0, arena)
+        let out = was.0 == .gripped && !g.onSolidGround(second.position)
+        g.interrupt(boss)
+        w.idle(1.5)
+        check(out && second.isAlive && second.hp == second.maxHP && second.position.y == 0 && g.onSolidGround(second.position),
+              "\(arena == .docks ? "past the edge" : "over the hole in \(arena)") too (\(second.position.x), \(second.position.z))")
+        (second.position, g.mapLayout) = (SIMD3(-0.05, 0, 0.09), was.1)
+    }
+
     // An EMP does as well as a finger.
     ready(boss, in: w)
     w.idle(Tuning.clawUp)

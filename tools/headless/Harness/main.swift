@@ -115,7 +115,8 @@ final class World {
             let p = c.position
             if p.x.isNaN || p.y.isNaN || p.z.isNaN { failures.append("NaN position at frame \(frames)") }
             if c.isAlive && c.hp <= 0 { failures.append("up again with no life left: \(c.card?.rawValue ?? "a building") \(c.team) \(c.state) (frame \(frames))") }
-            if c.isAlive && c.role == .unit && c.state != .airborne && c.state != .falling && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
+            // (The Foreman's claw reaches out past the edge.)
+            if c.isAlive && c.role == .unit && ![.airborne, .falling, .gripped].contains(c.state) && !c.inRoom && !Layout.inBounds(p, margin: 0.01) {
                 failures.append("unit outside the board: \(c.card?.rawValue ?? "-") \(c.team) \(c.state) at \(p) (frame \(frames))")
             }
             if c.isAlive && c.role == .unit && !c.isFlying && ![.airborne, .falling, .climbing, .latched, .gripped].contains(c.state) && !c.inRoom
