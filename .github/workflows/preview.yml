@@ -17,6 +17,9 @@ on:
       mac:
         description: "macos-26 or macos-15: whichever GitHub has free (the simulator needs Apple silicon)"
         default: "macos-26"
+      args:
+        description: "More launch arguments for the app"
+        default: ""
   push:
     paths: [.github/workflows/preview.yml]
 permissions:
@@ -27,6 +30,7 @@ jobs:
     timeout-minutes: ${{ inputs.stage == 'soak' && 180 || 90 }}
     env:
       STAGE: ${{ inputs.stage || 'menu' }}
+      ARGS: ${{ inputs.args }}
     steps:
       - uses: actions/checkout@v5
       - name: Pick the newest Xcode
@@ -128,18 +132,28 @@ jobs:
             xcrun simctl install "$dev" "$app"
             warm
             log="shots/console-$attempt.log"
-            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo "$STAGE" > "$log" 2>&1 &
+            xcrun simctl launch --console-pty "$dev" dev.palmkeep.app -demo "$STAGE" $ARGS > "$log" 2>&1 &
             docs="$(xcrun simctl get_app_container "$dev" dev.palmkeep.app data)/Documents"
             mkdir -p "$docs"
             name=""
+            quiet=0
             for i in $(seq 1 $turns); do
               sleep 0.5
+              # Gone without a word, or stuck: what it was doing, and on to the next try.
+              quiet=$((quiet + 1))
+              if [ "$i" -ge 60 ] && [ $((i % 20)) = 0 ] && ! pgrep -x Palmkeep > /dev/null; then echo "$(date +%T) the app is gone" | tee -a shots/memory.log; break; fi
+              if [ "$quiet" = 900 ] && [ "$STAGE" != soak ]; then
+                echo "$(date +%T) nothing new for eight minutes" | tee -a shots/memory.log
+                sample "$(pgrep -nx Palmkeep)" 2 -file "shots/stuck-$attempt.txt" > /dev/null 2>&1 || true
+                break
+              fi
               if [ "$i" = 240 ] && [ ! -s "$log" ]; then echo "no output from the launch"; break; fi
               if grep -q "Terminating app\|terminating due to\|Fatal error" "$log"; then grep -m1 "Terminating app\|Fatal error" "$log" || true; break; fi
               name=$(grep -o "PALMKEEP_SHOT [a-z0-9-]*" "$log" | awk '{print $2}' | tail -1)
               [ -z "$name" ] && continue
               [ "$name" = "done" ] && break
               case " $taken " in *" $name "*) touch "$docs/ack-$name"; continue;; esac
+              quiet=0
               sleep 0.6
               echo "$(date +%T) $name" >> shots/memory.log
               if [ "$STAGE" = soak ]; then
@@ -153,6 +167,9 @@ jobs:
               touch "$docs/ack-$name"
             done
             [ "$name" = "done" ] && break
+            # The system's reports on whatever crashed: the app, or the simulator's own renderer.
+            sleep 10
+            find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "*.ips" -newer shots/warm.log -exec cp {} shots/ \; 2> /dev/null || true
             xcrun simctl shutdown "$dev" || true
           done
           echo "taken:$taken"

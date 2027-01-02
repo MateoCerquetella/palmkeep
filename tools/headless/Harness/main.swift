@@ -508,7 +508,7 @@ func tutorialChecks() {
     w.step()
     check(g.tutorialStep == nil && g.ai.enabled && g.popups.contains { $0.text == "DESTROY THEIR CORE" }, "one shot and the battle is on, with what it's about on screen")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
-    w.idle(3)
+    w.idle(3 + Tuning.prizeStay)
     check(g.progress.tutorialDone, "the tutorial is done for good")
     check(g.result?.unlocked == .drones && g.progress.unlocked.contains(.drones), "beating level 1 unlocks Drones")
     w.setUp(level: 1)
@@ -2276,6 +2276,20 @@ func artChecks() {
     let lamps = [Palette.cyan, Palette.steel].map { Art.lamp($0, picture) as? PhysicallyBasedMaterial }
     check(picture != nil && lamps[0]?.emissiveColor.texture?.resource === picture && lamps[1] != nil && lamps[1]?.emissiveColor.texture == nil,
           "a glove's lamp has its hot middle while it's lit, and none once it's out")
+    // A robot made of light (tools/assets/make_hologram.py). The app says nothing when the shader has no such setting.
+    for (name, team) in [("Mech", Team.player), ("Gunbot", .enemy)] {
+        guard let robot = Art.instance(name, team: team) else { check(false, "\(name) is there"); continue }
+        Hologram.make(robot, Palette.red)
+        let coats = lights(robot)
+        func number(_ key: String, _ i: Int) -> Float { if case .float(let v)? = coats[i].parameters[key] { v } else { -1 } }
+        check(coats.count == 3 && coats.allSatisfy { $0.parameters["tint"] != nil && $0.parameters["painted"] != nil }, "\(name) in light: every part of it")
+        guard coats.count == 3 else { continue }
+        check(number("lamp", 1) == 1 && number("lamp", 0) > 0 && number("lamp", 0) < 1 && number("lamp", 2) == 0, "its eyes shine, its panels a little, its armour doesn't")
+        check(number("painted", 2) == 1 && coats[2].parameters["picture"] != nil && number("painted", 1) == 0, "and its armour shows through")
+        Hologram.make(robot, Palette.cyan)
+        guard case .color(let now)? = lights(robot).first?.parameters["tint"] else { check(false, "it has a colour"); continue }
+        check(now.rgba == Palette.cyan.rgba && lights(robot).count == 3, "and it can change colour")
+    }
     let lamplit: Set<String> = ["Architect", "BallBoard", "BallGoal", "BallSled", "BoardRim", "BombPack", "Bumper", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
         "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Magnet", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
         "ShipPlayer", "Shockbot", "Sling", "SlingPouch", "Trooper", "Turret"]
@@ -2746,12 +2760,19 @@ func main() {
 Task { @MainActor in
     await Sprites.load()
     await City.load()
+    await Hologram.load()
     await fetchChecks()
     let only = ProcessInfo.processInfo.environment["ONLY"] ?? ""
     if only.isEmpty || only.contains("tracking") { await trackingChecks() }
     main()
 }
 RunLoop.main.run()
+
+/// What a model made of light is made of, in the order of its materials.
+@MainActor
+func lights(_ entity: Entity) -> [ShaderGraphMaterial] {
+    (entity.components[ModelComponent.self]?.materials.compactMap { $0 as? ShaderGraphMaterial } ?? []) + entity.children.flatMap(lights)
+}
 
 @MainActor
 func difficultyChecks() {
@@ -3060,7 +3081,8 @@ func modChecks() {
     let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
     check(plain.count == 3 && plain.allSatisfy { !$0.modded && rank(of: $0) == nil }, "below level 3 a card has no mod")
-    check(squad.count == 4 && squad.allSatisfy { $0.modded && rank(of: $0) == 1 }, "level 3 switches it on: Fourth Man brings a fourth trooper, each with its rank on its back")
+    check(squad.count == 4 && squad.allSatisfy(\.modded), "level 3 switches it on: Fourth Man brings a fourth trooper")
+    check(squad.map { rank(of: $0) } == [1, nil, nil, nil], "and the squad's leader wears its rank")
     check((plain + squad).allSatisfy { panels(of: $0.visual) == Palette.cyan && lamps(of: $0.visual) == Palette.cyan }, "and as blue as the rest of yours")
     check((1...Tuning.maxCardLevel).map(GameController.chevrons) == [0, 0, 1, 2, 3], "and one more chevron for every level after that")
     rankChecks()

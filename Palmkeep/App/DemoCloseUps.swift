@@ -591,10 +591,20 @@ extension Demo {
             game.prepareLevel(level)
             let on = SIMD3<Float>(0, 0.035, -0.13)
             lean(game, on: on, away: 0.55, down: 0.55, round: 0.25)
-            try? await Task.sleep(for: .seconds(3.5))
+            // (By their own clock: a slow simulator gets to it much later than yours says.)
+            for _ in 0..<3000 where game.heralds.first?.age ?? 0 < 2 { try? await Task.sleep(for: .seconds(0.01)) }
             game.heralds.forEach { $0.taunt() }
-            try? await Task.sleep(for: .seconds(0.6))
+            for _ in 0..<1000 where game.heralds.first?.age ?? 9 < 2.5 { try? await Task.sleep(for: .seconds(0.01)) }
             await still(name, game, on: on, away: 0.55, down: 0.55, round: 0.25)
+        }
+        // And what's under a card you're dragging, where it can go and where it can't.
+        await stage(.docks, game)
+        let at = SIMD3<Float>(-0.03, 0, 0.1), on = at + SIMD3<Float>(0, 0.02, 0)
+        lean(game, on: on, away: 0.42, down: 0.58, round: 0.25)
+        for (card, valid, name) in [(CardKind.troopers, true, "c-ghost"), (.turret, false, "c-ghost-no")] {
+            game.showGhost(for: card, at: at, valid: valid, shown: true)
+            await still(name, game, on: on, away: 0.42, down: 0.58, round: 0.25)
+            game.hideGhost()
         }
     }
 

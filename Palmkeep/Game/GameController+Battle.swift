@@ -112,6 +112,10 @@ extension GameController {
             // The first supply drop, and a fallen tower's wreck.
             rack.addChild(Self.supplyCrate())
             if let wreck = Art.instance("Wreck") { rack.addChild(wreck) }
+            // What a card is before it lands.
+            let light = Models.unit(.troopers, team: .player).root
+            Hologram.make(light, Palette.cyan)
+            rack.addChild(light)
             // The room's pieces: a breach's portal (its material is the costliest to prepare),
             // a sniper's crates and a climber's hook.
             // Renamed, so nothing looking up the live ones finds these.
@@ -369,7 +373,9 @@ extension GameController {
         if let left = endTimer {
             endTimer = left - realDT
             updateCombat(dt: dt * Self.decidedTempo)
-            if left - realDT <= 0 { showResults() }
+            // (Not with one of them in mid-air: that lands first. If you keep throwing them, it's had its second.)
+            let flying = combatants.contains { $0.state == .airborne && Layout.inBounds($0.position) }
+            if left - realDT <= (flying ? -1 : 0) { showResults() }
             return
         }
         if ball != nil {

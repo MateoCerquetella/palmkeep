@@ -70,7 +70,7 @@ final class Ghost {
         self.valid = valid
         painted = true
         let color = valid ? Palette.cyan : Palette.red
-        for robot in robots { Models.paint(robot, Models.hologram(color)) }
+        for robot in robots { Hologram.make(robot, color) }
         ring?.removeFromParent()
         let made = Models.ring(color, fill: valid ? 0.6 : 0.3)
         root.addChild(made)

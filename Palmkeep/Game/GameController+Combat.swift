@@ -66,7 +66,8 @@ extension GameController {
             c.position = landing(stats, k, of: n, at: p)
             c.entity.orientation = yawRotation(team == .player ? .pi : 0)
             light(c)
-            wearRank(c)
+            // (A squad's first is its leader: a plate on every scrapper is a lot to draw.)
+            if k == 0 { wearRank(c) }
             if team == .enemy {
                 // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
                 // glow: on the board they're flicked, not pinched.

@@ -14,6 +14,8 @@ func entranceChecks() {
           "the brief is up, and they're on their way")
     w.idle(1.5)
     check(standing().count == g.heralds.count, "a second later \(g.heralds.count) of the mission's robots stand there")
+    func shadows(_ e: Entity) -> Bool { e.components.has(GroundingShadowComponent.self) || e.children.contains(where: shadows) }
+    check(g.heralds.allSatisfy { !lights($0.root).isEmpty && !shadows($0.root) }, "made of light: you see through them, and they have no shadow")
     check(g.heralds.allSatisfy { $0.root.position.z < -0.1 && $0.root.position.z > -0.2 && g.onSolidGround($0.root.position) }, "on their half, and not over a hole")
     check(!g.combatants.contains { c in g.heralds.contains { $0.root === c.entity } } && g.combatants.allSatisfy { $0.isBaseBuilding }, "only for show: nobody's in the fight yet")
     let eye = g.effects.eye, one = g.heralds[0], way = simd_normalize((eye - one.root.position).flat)

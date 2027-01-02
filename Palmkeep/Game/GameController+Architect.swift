@@ -28,7 +28,9 @@ final class Blueprint {
         entity.position = spot
         entity.orientation = yawRotation(team == .player ? .pi : 0)
         let drawing = Models.turret(team).root
-        Models.paint(drawing, Models.glow(team.color, opacity: 0.3))
+        Hologram.make(drawing, team.color)
+        // Just round the turret that fills it.
+        drawing.scale = SIMD3<Float>(repeating: 1.01)
         solid = Models.turret(team).root
         for part in [drawing, solid] { entity.addChild(part) }
         grow(0)
