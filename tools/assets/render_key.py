@@ -1,6 +1,6 @@
 """Palmkeep's key art: the three districts that fill the menu's window (key-docks, key-heights, key-core), a layer close to the
-lens for each (key-docks-front ...), the tyrant at home for the loading screen and the store (key-boss), the four mode posters
-(poster-gauntlet, poster-daily, poster-siege, poster-lab) and the app icon's three layers (icon).
+lens for each (key-docks-front ...), the tyrant at home for the loading screen and the store (key-boss), the five mode posters
+(poster-gauntlet, poster-daily, poster-siege, poster-lab, poster-ball), a feat's (feat-save) and the app icon's three layers (icon).
 
     blender -b --factory-startup -noaudio --python tools/assets/render_key.py -- <folder> <picture>[:<variant>][,...] [draft|half|stage|best|final]
 
@@ -387,6 +387,112 @@ def lab(v):
     lens = Lens(eye, eye + Vector((0, 10, 0)), 50)
     lens.wide = POSTER[0] / POSTER[1]
     lens.frame([top, legs], 0.355, 0.845, 0.515).focus(top.spot("Head", (0, -8, 42)), 0.9)
+
+
+def steel_hand(at, point, way, back, fingers, lit="middle", look=None, gold=1.0):
+    """Your glove, still: `point` of it (mm, in the hand's own space) is at `at`, its fingers point that way and its back faces that
+    way. The two that do the work are gold."""
+    import own_gloves
+    import render_film as rf
+    import render_lessons as rl
+    pivots = {node[0]: Vector(node[1]) for node in own_gloves.glove()[0].nodes if node}
+    parts = rf.cast("Glove", 4)[0]
+    place = rl.held(at, point, way, back)
+    rest, busy = look or wardrobe(side=CYAN, glow=0.9), wardrobe(side=(1.0, 0.50, 0.06), glow=0.9 + 0.8 * gold)
+    whose = [None] * 3 + [n for n in (*rl.FINGERS, "thumb") for _ in range(3)]
+    for (name, m), mine in zip(own_gloves.wear(own_gloves.hand(**rl.posed(0, (0, fingers)))), whose):
+        me = parts[name].copy()
+        me.transform(Matrix.Translation(-pivots[name]))
+        for material_ in busy if mine in (lit, "thumb") else rest:
+            me.materials.append(material_)
+        link(f"Glove.{name}", me, place @ m)
+    rc.MODELS.clear()
+    return place
+
+
+def scrap_ball(at, size, look_at, roll=0.0, lids=(52, -50), glow=1.3, **dress):
+    """The ball: a shockbot, looking at that point with its eye wide open."""
+    off = Vector(look_at) - Vector(at)
+    yaw, pitch = math.degrees(math.atan2(off.x, -off.y)), math.degrees(math.atan2(-off.z, math.hypot(off.x, off.y)))
+    bot = Actor("Shockbot", at, yaw=yaw, pitch=pitch, roll=roll, size=size, side=(1.0, 0.50, 0.06), glow=glow, **dress)
+    for lid, turn in zip(("LidT", "LidB"), lids):
+        o = bot.objects[lid]
+        o.matrix_world = o.matrix_world @ Matrix.Rotation(math.radians(-turn), 4, "X")
+    return bot
+
+
+def penalty(v):
+    """The Overlord keeps goal. Of course it does."""
+    rc.set_air(stops=((0.0, (0.003, 0.002, 0.007)), (0.40, (0.030, 0.005, 0.014)), (0.60, (0.060, 0.010, 0.030)), (1.0, (0.008, 0.005, 0.026))),
+               glows=((0.55, 0.62, 0.42, 0.26, (0.62, 0.045, 0.030), 0.45), (0.10, 0.95, 0.40, 0.30, (0.10, 0.16, 0.34), 0.4)), density=0.050, start=6.5, seed=4.0, fill=(0.16, 0.14, 0.30), light=0.10)
+    line, size = 4.6, 1.72
+    foes = wardrobe(side=RED, dim=0.62, glow=1.3, armour=rc.GUNMETAL)
+    Actor("BallGoal", (0.16, line, 0), size=1.0, look=foes, cuts=2)
+
+    def guard(p, a):
+        nudge(p, "Hips", move=(0, 0, -3.0))
+        nudge(p, "Chest", pitch=15)
+        nudge(p, "ArmL", roll=-52, pitch=-16)
+        nudge(p, "ArmR", roll=52, pitch=-16)
+        nudge(p, "ForearmL", roll=-16, pitch=-22)
+        nudge(p, "ForearmR", roll=16, pitch=-22)
+        rc.gaze(p, "Head", a.inside(Vector((-0.2, -0.6, 0.34))), 0.9)
+        nudge(p, "Jaw", pitch=13)
+    big = Actor("Overlord", (0.16, line - 0.62, 0), size=size, clip="idle", t=0.0, push=guard, side=RED, armour=rc.GUNMETAL, dim=0.9, glow=1.6, floor=0.06)
+    spot, r = Vector((-0.10, 0.0, 0.335)), 0.335
+    eye = Vector((0.06, -3.3, 0.62))
+    bot = scrap_ball(spot, 1.5, eye + Vector((0.42, 0, -0.30)), roll=7)
+    import render_lessons as rl
+    steel_hand(spot + Vector((0.26, -0.34, 0.02)), rl.HOLD, (-0.28, 1, -0.10), (0.30, -0.14, 1), rl.LOADED)
+    rc.deck(wet=0.80, seed=33, x=(-7, 7), y=(-5, 12), tint=(0.050, 0.030, 0.040))
+    # The field's lines.
+    chalk = rc.emitter("Chalk", (1.0, 0.62, 0.52), 0.55)
+    for a, b, w in ((Vector((-2.3, line - 1.9, 0.004)), Vector((2.6, line - 1.9, 0.004)), 0.035), (Vector((-2.3, line - 1.9, 0.004)), Vector((-2.3, line, 0.004)), 0.05), (Vector((2.6, line - 1.9, 0.004)), Vector((2.6, line, 0.004)), 0.05)):
+        side = Vector((0, 0, 1)).cross((b - a).normalized()) * w
+        me = bpy.data.meshes.new("Line")
+        me.from_pydata([a - side, a + side, b + side, b - side], [], [(0, 1, 2, 3)])
+        me.materials.append(chalk)
+        link("Line", me)
+    haze(0.020, colour=(1.0, 0.80, 0.76), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
+    # Floodlights, behind it.
+    for x in (-2.5, 2.9):
+        lamp((x, line + 4.2, 4.6), (0.1, line - 2.0, 0.4), 0.5, 2300, (1.0, 0.86, 0.80), haze=True)
+    lamp((0.16, line + 2.2, 2.2), (0.16, line - 1.5, 0.6), 1.6, 620, (1.0, 0.10, 0.06), haze=True)
+    lamp((-1.6, line - 3.2, 0.10), big.spot("Head"), 0.9, 120, (1.0, 0.30, 0.16), floor=False)             # from below, into its face
+    lamp((2.0, line - 3.4, 2.4), big.spot("Chest"), 1.4, 120, (0.86, 0.90, 1.0), floor=False)
+    lamp((-2.0, -2.3, 2.5), spot, 1.2, 62, (0.86, 0.92, 1.0))                                               # the ball, and your hand
+    lamp((1.9, -2.6, 1.5), spot, 1.0, 26, (1.0, 0.74, 0.48), floor=False)
+    lamp((-1.5, 1.1, 0.9), spot, 0.5, 70, (1.0, 0.16, 0.10), tall=1.2, floor=False)
+    glint(spot + Vector((0.24, -0.50, 0.10)), 9, (1.0, 0.56, 0.12), 0.05)
+    embers((-1.8, -1.0, 0.1), (1.9, 4.0, 2.6), 46, seed=6, size=0.007)
+    lens = Lens(eye, eye + Vector((0.0, 10, 0.55)), 44)
+    lens.wide = POSTER[0] / POSTER[1]
+    lens.focus(bot.spot("LidT"), 1.3)
+
+
+def save(v):
+    """Not today."""
+    import render_lessons as rl
+    rc.set_air(stops=((0.0, (0.003, 0.004, 0.012)), (0.45, (0.010, 0.022, 0.062)), (0.70, (0.014, 0.030, 0.084)), (1.0, (0.006, 0.008, 0.032))),
+               glows=((0.30, 0.60, 0.44, 0.30, (0.05, 0.22, 0.40), 0.5),), density=0.060, start=4.6, seed=12.0, fill=(0.20, 0.24, 0.46), light=0.14)
+    Actor("BallGoal", (0.35, 2.3, 0), yaw=14, size=1.0, look=wardrobe(side=CYAN, dim=0.8, glow=1.1), cuts=2)
+    hit = Vector((-0.20, 0.02, 0.66))
+    bot = scrap_ball(hit + Vector((-0.40, -0.10, 0.02)), 1.5, hit + Vector((-0.9, -2.4, 0.3)), roll=-24, lids=(70, -62))
+    steel_hand(hit + Vector((0.02, 0, 0)), (4, 50, -16), (0.10, 0.30, 1), (1, 0.16, -0.06), rl.WIDE, lit="none", gold=0.0)
+    rc.deck(wet=0.7, seed=14, x=(-6, 6), y=(-4, 9))
+    haze(0.016, colour=(0.80, 0.90, 1.0), forward=0.4, low=(-6, -3, -0.3), high=(6, 9, 6))
+    at = hit + Vector((-0.08, -0.05, 0.0))
+    ball(at, 0.15, soft("Blow", (0.75, 0.95, 1.0), 30.0, 1.6))
+    ball(at, 0.44, soft("Halo", (0.20, 0.62, 1.0), 1.7, 3.0))
+    sparks(at, (-1, -0.3, 0.2), 78, 170, 3.2, seed=5, age=(0.02, 0.42), trail=0.04, width=0.0055, look=hot(ICE, 34, "Blue"))
+    sparks(at, (-0.7, -0.5, 0.6), 60, 50, 2.4, seed=9, age=(0.04, 0.5), trail=0.03, width=0.005)
+    lamp((-1.8, -2.4, 2.2), hit, 1.2, 70, (1.0, 0.94, 0.88))
+    lamp((2.2, -1.6, 1.8), hit, 0.9, 60, (0.70, 0.86, 1.0), floor=False)
+    lamp((1.2, 2.0, 2.6), hit, 0.8, 190, (0.16, 0.62, 1.0), tall=1.6, floor=False)
+    lamp((-2.2, 1.8, 1.0), hit, 0.6, 120, (1.0, 0.30, 0.10), tall=1.6, floor=False)
+    eye = Vector((-0.30, -3.1, 0.86))
+    lens = Lens(eye, hit + Vector((-0.10, 0, 0.06)), 44, tilt=-5.0)
+    lens.focus(bot.spot("LidT"), 1.6)
 
 
 # MARK: Stages
@@ -1183,7 +1289,8 @@ MENU = {"left": (0.58, 0.32, 0.87), "top": (0.17, 0.02, 0.62), "bottom": (0.70, 
 PICTURES = {"title": (title, STAGE, {"bottom": (0.70, 1.0, 0.45)}),
             "key-docks": (docks, STAGE, MENU | {"left": (0.58, 0.32, 0.77), "bottom": (0.69, 0.87, 0.83)}),
             "key-heights": (heights, STAGE, MENU), "key-core": (core, STAGE, MENU), "key-boss": (boss, STAGE, {"bottom": (0.72, 0.88, 0.88)}),
-            "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, {"bottom": (0.62, 0.82, 0.93), "top": (0.22, 0.0, 0.55)}), "poster-lab": (lab, POSTER, {"bottom": (0.63, 0.82, 0.92)})}
+            "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, {"bottom": (0.62, 0.82, 0.93), "top": (0.22, 0.0, 0.55)}), "poster-lab": (lab, POSTER, {"bottom": (0.63, 0.82, 0.92)}),
+            "poster-ball": (penalty, POSTER, FOOT), "feat-save": (save, rc.SIZE, {})}
 SHOTS = {"draft": (0.42, 1, 28), "half": (0.75, 1, 64), "final": (1.0, 1, 192), "best": (2.0, 2, 72), "stage": (1.0, 1, 128)}     # how big it's rendered, how much that's shrunk, samples
 
 
