@@ -50,11 +50,11 @@ struct BriefView: View {
                 Text(eyebrow).font(Look.font(20, .semibold)).foregroundStyle(Look.cyan)
                 if level.isBoss { BossFlag(size: 15) }
             }
-            Look.title((game.ball?.team.name ?? (game.siege == nil ? level.name : "Last Stand")).uppercased(), 46)
+            Look.title((game.ball?.team.name ?? game.siege?.name ?? level.name).uppercased(), 46)
                 .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.top, 12)
             // Your very first fight: what to do, and the button. Everything else can wait.
-            Text(first ? "Flick their robots off the board." : game.lab || game.ball != nil ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
+            Text(first ? "Flick their robots off the board." : game.lab || game.ball != nil || game.inRush ? level.brief : level.boss?.who.advice ?? game.mapLayout.note)
                 .font(Look.font(first ? 26 : 21)).foregroundStyle(Color.white.opacity(0.86))
                 .lineLimit(2)
             if !first {
@@ -83,7 +83,7 @@ struct BriefView: View {
 
     private var eyebrow: String {
         if game.lab { return "Practice" }
-        if game.siege != nil { return "\(Siege.waves) waves, a warlord on the fourth and the last" }
+        if let run = game.siege { return run.rush ? "Three warlords against the clock" : "\(Siege.waves) waves, a warlord on the fourth and the last" }
         if let match = game.ball { return "Scrap Ball, match \(match.foe + 1) of \(League.teams.count)" }
         if let run = game.gauntlet { return (run.daily == nil ? "Gauntlet" : "Daily Run") + ", round \(run.round)" }
         return "\(game.level.districtName), mission \(game.level.id)"
@@ -99,6 +99,20 @@ struct BriefView: View {
                 Fact(title: "Your finger") {
                     Text("Flick the ball into their goal").fixedSize()
                     Text("A flick at a robot, a save with your hand or a\ncharged shot costs one of your flicks.").font(Look.font(17)).foregroundStyle(Color.white.opacity(0.86))
+                }
+            } else if let run = game.siege, run.rush {
+                Fact(title: "Your best") {
+                    if let medal = progress.rushMedal {
+                        HStack(spacing: 8) {
+                            Image(systemName: "medal.fill").foregroundStyle(medal.color)
+                            Text(clockTime(progress.rushBest)).monospacedDigit()
+                        }
+                    } else {
+                        Text("\(progress.rushBeaten) of \(run.waves) beaten").fixedSize()
+                    }
+                }
+                if let goal = progress.rushMedal.map(\.next) ?? .silver, let limit = goal.limit {
+                    Fact(title: goal.name.sentenceCased) { Text("Under \(clockTime(limit))").fixedSize() }
                 }
             } else if game.siege != nil {
                 Fact(title: "Your best") { Text(progress.siegeBest >= Siege.waves ? "All \(Siege.waves) waves" : waves(progress.siegeBest)) }
@@ -406,6 +420,9 @@ struct ResultsView: View {
     }
 
     private var eyebrow: String {
+        if let held = result.siegeWaves, result.rushTime != nil {
+            return result.won ? "Boss Rush, all \(Siege.warlords.count) warlords beaten" : "Boss Rush, \(held) of \(Siege.warlords.count) warlords beaten"
+        }
         if let held = result.siegeWaves { return result.won ? "Last Stand, all \(Siege.waves) waves held" : "Last Stand, \(waves(held)) held" }
         if let round = result.gauntletRound {
             return result.won ? "Round \(round) cleared" : "Run over after \(rounds(Gauntlet.cleared(round, won: false)))"
@@ -445,7 +462,7 @@ struct ResultsView: View {
 
     /// The bright button: what you'd want to do now.
     private var next: (title: String, act: () -> Void)? {
-        if result.siegeWaves != nil { return (title: result.won ? "PLAY AGAIN" : "TRY AGAIN", act: { game.startSiege() }) }
+        if result.siegeWaves != nil { return (title: result.won ? "PLAY AGAIN" : "TRY AGAIN", act: { game.startSiege(rush: result.rushTime != nil) }) }
         if result.gauntletRound != nil {
             let daily = game.gauntlet?.daily != nil
             return (title: daily ? "TRY AGAIN" : "NEW RUN", act: { game.startGauntlet(daily: daily) })
@@ -488,6 +505,7 @@ struct ResultsView: View {
         }
         if result.scrap > 0 { all.append(Reward(symbol: "hexagon.fill", title: "Scrap", value: "+\(result.scrap)", tint: Menu.scrap)) }
         if result.ballOpened { all.append(Reward(symbol: "soccerball", title: "Scrap Ball is open: see Modes", value: "New")) }
+        if result.rushOpened { all.append(Reward(symbol: "stopwatch.fill", title: "Boss Rush is open: see Modes", value: "New")) }
         if result.ballNew, let match = result.ball {
             let last = match.foe + 1 == League.teams.count
             all.append(Reward(symbol: last ? "trophy.fill" : "soccerball", title: last ? "League champion" : "\(League.teams[match.foe + 1].name) want a match", value: last ? "" : "Next"))
@@ -509,7 +527,16 @@ struct ResultsView: View {
                                       : "Upgrade ready: \(card.title())", value: "Deck", tint: Look.cyan))
             }
         }
-        if result.siegeWaves != nil {
+        if let time = result.rushTime {
+            if result.won {
+                let medal = Medal(time: time)
+                all.append(Reward(symbol: "stopwatch.fill", title: result.newBest ? "New record" : "Your time", value: clockTime(time), tint: result.newBest ? Look.gold : Color.white))
+                all.append(Reward(symbol: "medal.fill", title: medal.name.sentenceCased, value: medal.next.flatMap { next in next.limit.map { "\(next.name.sentenceCased) under \(clockTime($0))" } } ?? "The best there is",
+                                  tint: medal.color))
+            } else if game.progress.rushBest > 0 {
+                all.append(Reward(symbol: "stopwatch.fill", title: "Your record", value: clockTime(game.progress.rushBest), tint: Color.white))
+            }
+        } else if result.siegeWaves != nil {
             let best = game.progress.siegeBest >= Siege.waves ? "All \(Siege.waves)" : waves(game.progress.siegeBest)
             all.append(Reward(symbol: "trophy.fill", title: result.newBest ? "New best" : "Your best", value: best, tint: result.newBest ? Look.gold : Color.white))
         }
@@ -673,5 +700,15 @@ private struct AugmentDraft: View {
         .buttonStyle(.plain)
         .leansIn()
         .accessibilityLabel("\(a.title.sentenceCased), \(a.text)")
+    }
+}
+
+extension Medal {
+    var color: Color {
+        switch self {
+        case .gold: return Look.gold
+        case .silver: return Color(red: 0.80, green: 0.85, blue: 0.92)
+        case .bronze: return Color(red: 0.88, green: 0.56, blue: 0.34)
+        }
     }
 }

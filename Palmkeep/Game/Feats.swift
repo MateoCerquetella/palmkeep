@@ -8,6 +8,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
     case firstSpark = "firstStone", overload = "rockfall", handsOff
     case pinball, magnetic
     case hatTrick, safeHands, champion
+    case kingslayer, goldRush
 
     var id: String { rawValue }
 
@@ -37,6 +38,8 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .hatTrick: return (.hatTricks, 1)
         case .safeHands: return (.saves, 10)
         case .champion: return (.ballWins, League.teams.count)
+        case .kingslayer: return (.rushBeaten, Siege.warlords.count)
+        case .goldRush: return (.rushMedal, Medal.gold.rawValue)
         }
     }
 
@@ -65,6 +68,8 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .hatTrick: return "HAT TRICK"
         case .safeHands: return "SAFE HANDS"
         case .champion: return "LEAGUE CHAMPION"
+        case .kingslayer: return "KINGSLAYER"
+        case .goldRush: return "GOLD RUSH"
         }
     }
 
@@ -92,6 +97,8 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .hatTrick: return "Flick in three goals in one Scrap Ball match."
         case .safeHands: return "Keep \(n) shots out of your goal with your hand."
         case .champion: return "Beat all \(n) sides at Scrap Ball."
+        case .kingslayer: return "Beat all \(n) warlords in one Boss Rush."
+        case .goldRush: return "Win a gold medal in Boss Rush: under \(clockTime(Medal.gold.limit ?? 0))."
         }
     }
 
@@ -120,6 +127,8 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .hatTrick: return "soccerball"
         case .safeHands: return "hand.raised.fingers.spread.fill"
         case .champion: return "trophy.circle.fill"
+        case .kingslayer: return "crown.fill"
+        case .goldRush: return "stopwatch.fill"
         }
     }
 
@@ -128,8 +137,8 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .firstOut, .firstSpark: return 20
         case .sweeper, .bowler, .returnToSender, .scavenger, .chain, .pitfall, .overload, .handsOff, .pinball, .magnetic, .hatTrick, .safeHands: return 80
-        case .netrunner, .bountyHunter, .runner, .veteran, .parry: return 120
-        case .gravity, .legend, .fullMarks, .champion: return 250
+        case .netrunner, .bountyHunter, .runner, .veteran, .parry, .kingslayer: return 120
+        case .gravity, .legend, .fullMarks, .champion, .goldRush: return 250
         }
     }
 }
@@ -140,7 +149,7 @@ enum Lifetime: String, Codable {
     case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins, interrupts, pitDrops, crawlers, bonks, piled, saves, hatTricks
     case shockKills = "rockKills"
     /// Bests and totals read straight off the save.
-    case bestCombo, gauntletBest, stars, ballWins
+    case bestCombo, gauntletBest, stars, ballWins, rushBeaten, rushMedal
 }
 
 extension Progress {
@@ -149,6 +158,8 @@ extension Progress {
         case .gauntletBest: return gauntletBest
         case .stars: return totalStars
         case .ballWins: return ballWins
+        case .rushBeaten: return rushBeaten
+        case .rushMedal: return rushMedal?.rawValue ?? 0
         default: return counters[stat.rawValue] ?? 0
         }
     }

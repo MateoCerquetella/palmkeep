@@ -218,7 +218,7 @@ struct Scoreboard: View {
                 } else if let run = game.siege {
                     // Last Stand: the stars you still hold, one per building standing.
                     side("Still standing", stars: max(0, 3 - game.enemyStars), left: game.baseLeft.you, color: Look.cyan)
-                    middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
+                    middle(run.rush ? clock : "Wave \(run.wave) of \(run.waves)", line: game.siegeLine)
                 } else {
                     side("You", stars: game.starsShown, left: game.baseLeft.you, color: Look.cyan)
                     middle(clock, line: game.overtime ? "Overtime, double energy" : game.lab ? "Room Lab" : goal)

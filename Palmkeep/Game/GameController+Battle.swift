@@ -477,7 +477,7 @@ extension GameController {
     /// The bosses this fight can bring, to have their models ready.
     var bossesToCome: [Boss] {
         if lab { return Boss.allCases }
-        if siege != nil { return (1...Siege.waves).compactMap(Siege.boss) }
+        if let run = siege { return run.rush ? Siege.warlords : (1...Siege.waves).compactMap(Siege.boss) }
         return level.boss.map { [$0.who] } ?? []
     }
 
@@ -487,8 +487,8 @@ extension GameController {
         let boss = spawn(.titan, team: .enemy, at: spot, cardLevel: 1, toughness: level.toughness, art: who.artName).first
         if let boss {
             boss.boss = who
-            boss.maxHP *= (1 + Float(gauntlet?.round ?? siege?.wave ?? level.id) * 0.04) * who.build.hp
-            boss.stats.damage *= who.build.damage
+            boss.maxHP *= (1 + Float(gauntlet?.round ?? siege?.wave ?? level.id) * 0.04) * who.build.hp * (inRush ? Siege.rushHP : 1)
+            boss.stats.damage *= who.build.damage * (inRush ? Siege.rushDamage : 1)
             boss.stats.speed *= who.build.speed
             boss.hp = boss.maxHP
             boss.stats.scale *= who.size
@@ -512,7 +512,7 @@ extension GameController {
     func updateChallenge() {
         guard ball == nil else { return }
         if let run = siege {
-            let line = "WAVE \(run.wave)/\(Siege.waves)"
+            let line = "\(run.rush ? "WARLORD" : "WAVE") \(run.wave)/\(run.waves)"
             if line != challengeLine { challengeLine = line }
             if challengeState != nil { challengeState = nil }
             return
@@ -663,12 +663,20 @@ extension GameController {
             return
         }
         if let run = siege {
-            let held = won ? Siege.waves : run.cleared
+            let held = won ? run.waves : run.cleared
             outcome.bestCombo = stats.bestCombo
             outcome.siegeWaves = held
             outcome.stars = won ? max(1, playerStars) : 0
-            outcome.scrap = Int((Float(Siege.scrap(cleared: held, won: won)) * difficulty.scrap).rounded())
-            outcome.newBest = held > run.best
+            if run.rush {
+                let time = Int(battleTime.rounded(.up))
+                outcome.rushTime = time
+                outcome.scrap = Int((Float(Siege.rushScrap(beaten: held, medal: won ? Medal(time: time) : nil)) * difficulty.scrap).rounded())
+                // The clock's what counts, once you've beaten them all.
+                outcome.newBest = won ? progress.rushBest == 0 || time < progress.rushBest : progress.rushBest == 0 && held > run.best
+            } else {
+                outcome.scrap = Int((Float(Siege.scrap(cleared: held, won: won)) * difficulty.scrap).rounded())
+                outcome.newBest = held > run.best
+            }
             pendingResult = outcome
             return
         }
@@ -691,6 +699,7 @@ extension GameController {
             outcome.newBest = outcome.stars > previous
             outcome.gauntletOpened = previous == 0 && levelID == Gauntlet.unlockLevel
             outcome.ballOpened = previous == 0 && levelID == League.unlockLevel
+            outcome.rushOpened = previous == 0 && levelID == Siege.rushUnlock
         }
         if let card = outcome.unlocked {
             // You see it before the panel has it.
@@ -719,6 +728,9 @@ extension GameController {
             } else if let match = outcome.ball {
                 if outcome.won { p.ballWins = max(p.ballWins, match.foe + 1) }
                 p.counters[Lifetime.hatTricks.rawValue, default: 0] += match.yours >= 3 ? 1 : 0
+            } else if let held = outcome.siegeWaves, let time = outcome.rushTime {
+                p.rushBeaten = max(p.rushBeaten, held)
+                if outcome.won { p.rushBest = p.rushBest == 0 ? time : min(p.rushBest, time) }
             } else if let held = outcome.siegeWaves {
                 p.siegeBest = max(p.siegeBest, held)
             } else if outcome.won {

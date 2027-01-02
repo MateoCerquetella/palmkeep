@@ -18,6 +18,9 @@ struct ModesScreen: View {
                     Poster(picture: "poster-ball", title: "SCRAP BALL", text: "Flick the ball into their goal. \(League.teams.count) sides to beat.",
                            best: progress.isChampion ? "League champion" : progress.ballWins > 0 ? "\(progress.ballWins) of \(League.teams.count) beaten" : nil,
                            lock: progress.ballOpen ? nil : League.unlockLevel, isNew: !Prefs.bool(Prefs.usedBall, default: false)) { game.startBall(); play() }
+                    Poster(picture: "poster-rush", title: "BOSS RUSH", text: "Three warlords, one after another. Beat the clock.",
+                           best: progress.rushMedal.map { "Best: \(clockTime(progress.rushBest)), \($0.name)" } ?? (progress.rushBeaten > 0 ? "\(progress.rushBeaten) of \(Siege.warlords.count) beaten" : nil),
+                           lock: progress.rushOpen ? nil : Siege.rushUnlock, isNew: !Prefs.bool(Prefs.usedRush, default: false)) { game.startSiege(rush: true); play() }
                     Poster(picture: "poster-gauntlet", title: "GAUNTLET", text: "Round after round, tougher every time. Pick an augment between them.",
                        best: progress.gauntletBest > 0 ? "Best: \(rounds(progress.gauntletBest))" : nil, lock: progress.gauntletOpen ? nil : Gauntlet.unlockLevel) { game.startGauntlet(); play() }
                 Poster(picture: "poster-daily", title: "DAILY RUN", text: "The same run for everyone today. A new one at midnight.",
@@ -236,6 +239,8 @@ private extension Feat {
         case .hatTrick: "portrait-Ball"
         case .safeHands: "feat-save"
         case .champion: "poster-ball"
+        case .kingslayer: "poster-rush"
+        case .goldRush: "portrait-Foreman"
         }
     }
 }

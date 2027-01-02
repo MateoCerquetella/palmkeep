@@ -8,12 +8,19 @@ import simd
 /// and the last. Your turrets and core are all that stand between the gate and you. Lose the core
 /// and it's over; hold all eight and you win, a star for each turret still standing (and the core).
 struct SiegeRun: Equatable {
-    /// The wave under way (or coming next, during a break), 1...Siege.waves.
+    /// It's Boss Rush (BossRush.swift): three warlords against the clock, each of them a wave.
+    var rush = false
+    /// The wave under way (or coming next, during a break), 1...waves.
     var wave = 1
     /// Waves beaten so far.
     var cleared = 0
     /// Your best before this run.
     var best = 0
+
+    var waves: Int { rush ? Siege.warlords.count : Siege.waves }
+    /// Who comes with the wave under way, if anyone does.
+    var boss: Boss? { rush ? Siege.warlords[wave - 1] : Siege.boss(wave) }
+    var name: String { rush ? "Boss Rush" : "Last Stand" }
 }
 
 /// The wave clock: what's still to come out of the gate, and when. Not observed (it changes every
@@ -25,8 +32,10 @@ struct SiegeClock {
     var timer: Float = Siege.firstWave
     /// Between waves (the queue is empty and the last wave is beaten).
     var resting = true
-    /// The robots this wave brought through the gate (room robots don't hold a wave up).
+    /// The robots this wave brought through the gate (room robots don't hold a wave up). In Boss Rush, the warlord alone.
     var alive: Set<Int> = []
+    /// Boss Rush: how many lots of robots have come along with this warlord.
+    var escorts = 0
     var boss = false
     /// How fast the storm in the gate turns, and how far it has.
     var spin: Float = 0.6
@@ -88,22 +97,26 @@ enum Siege {
 func waves(_ n: Int) -> String { n == 1 ? "1 wave" : "\(n) waves" }
 
 extension GameController {
-    /// Starts a fresh Last Stand.
-    func startSiege() {
-        guard progress.siegeOpen else { return }
+    /// Starts a fresh Last Stand, or Boss Rush.
+    func startSiege(rush: Bool = false) {
+        guard rush ? progress.rushOpen : progress.siegeOpen else { return }
         lab = false
         gauntlet = nil
         ball = nil
-        siege = SiegeRun()
+        siege = SiegeRun(rush: rush)
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
 
     /// Sets the mode's board up (from prepareLevel): the gate, a clean clock, the AI off.
     func setUpSiege() {
-        guard siege != nil else { return }
-        siege = SiegeRun(best: progress.siegeBest)
+        guard let rush = siege?.rush else { return }
+        siege = SiegeRun(rush: rush, best: rush ? progress.rushBeaten : progress.siegeBest)
         siegeClock = SiegeClock()
         ai.enabled = false
+        if rush {
+            nextEvent = .infinity
+            UserDefaults.standard.set(true, forKey: Prefs.usedRush)
+        }
         buildGate()
         updateSiegeLine()
     }
@@ -112,12 +125,17 @@ extension GameController {
     func updateSiegeLine() {
         guard let run = siege else { return }
         let line: String
-        if siegeClock.resting {
+        if run.rush {
+            let who = run.boss?.name ?? ""
+            line = siegeClock.resting ? "\(who) in \(max(1, Int(siegeClock.timer.rounded(.up))))" : "\(who), \(run.wave) of \(run.waves)"
+            // Its clock counts up.
+            if Int(battleTime) != secondsLeft { secondsLeft = Int(battleTime) }
+        } else if siegeClock.resting {
             let left = max(1, Int(siegeClock.timer.rounded(.up)))
             line = run.cleared == 0 ? "First wave in \(left)" : "Next wave in \(left)"
         } else {
             let left = siegeClock.alive.count + siegeClock.queue.reduce(0) { $0 + ($1.count ?? max($1.card.stats.count, 1)) }
-            line = siegeClock.boss ? "\(Siege.boss(run.wave)?.name ?? "Boss") at the gate" : (left == 1 ? "1 robot left" : "\(left) robots left")
+            line = siegeClock.boss ? "\(run.boss?.name ?? "Boss") at the gate" : (left == 1 ? "1 robot left" : "\(left) robots left")
         }
         if line != siegeLine { siegeLine = line }
     }
@@ -131,28 +149,33 @@ extension GameController {
             siegeClock.timer -= dt
             if siegeClock.timer <= 0 {
                 siegeClock.resting = false
-                siegeClock.queue = Siege.wave(run.wave)
+                siegeClock.queue = run.rush ? [(.titan, 1)] : Siege.wave(run.wave)
                 siegeClock.timer = 0.6
                 siegeClock.boss = false
-                let last = run.wave == Siege.waves
-                headline(last ? "FINAL WAVE" : "WAVE \(run.wave)", tone: last ? .red : .gold, detail: Siege.boss(run.wave).map { "\($0.name) incoming" }, life: 2)
+                siegeClock.escorts = 0
+                let last = run.wave == run.waves
+                if run.rush {
+                    headline(last ? "THE LAST ONE" : "WARLORD \(run.wave) OF \(run.waves)", tone: last ? .red : .gold, life: 1.6)
+                } else {
+                    headline(last ? "FINAL WAVE" : "WAVE \(run.wave)", tone: last ? .red : .gold, detail: run.boss.map { "\($0.name) incoming" }, life: 2)
+                }
                 play(.horn, at: Siege.gateSpot)
             }
         } else if !siegeClock.queue.isEmpty {
             siegeClock.timer -= dt
             if siegeClock.timer <= 0 {
                 let group = siegeClock.queue.removeFirst()
-                siegeClock.timer = Siege.spacing(run.wave)
+                siegeClock.timer = run.rush ? Siege.escortFirst : Siege.spacing(run.wave)
                 for c in throughGate(group.card, count: group.count, wave: run.wave) { siegeClock.alive.insert(c.id) }
             }
         } else if siegeClock.alive.isEmpty {
             // Wave beaten: that's yours, even if you leave now.
             run.cleared = run.wave
-            if run.cleared > progress.siegeBest {
-                progress.siegeBest = run.cleared
+            if run.cleared > (run.rush ? progress.rushBeaten : progress.siegeBest) {
+                if run.rush { progress.rushBeaten = run.cleared } else { progress.siegeBest = run.cleared }
                 if GameController.persistsProgress { progress.save() }
             }
-            if run.wave >= Siege.waves {
+            if run.wave >= run.waves {
                 siege = run
                 playerStars = max(1, 3 - enemyStars)
                 finish(won: true)
@@ -161,10 +184,24 @@ extension GameController {
             run.wave += 1
             siege = run
             siegeClock.resting = true
-            siegeClock.timer = Siege.rest
-            headline("WAVE \(run.cleared) HELD", tone: .lime, detail: "+\(Int(Siege.waveBonus)) energy", life: 2)
-            winEnergy(Siege.waveBonus, from: Siege.gateSpot)
+            siegeClock.timer = run.rush ? Siege.rushRest : Siege.rest
+            // (A warlord gives up its own power as it goes: all you can hold.)
+            if !run.rush {
+                headline("WAVE \(run.cleared) HELD", tone: .lime, detail: "+\(Int(Siege.waveBonus)) energy", life: 2)
+                winEnergy(Siege.waveBonus, from: Siege.gateSpot)
+            }
             play(.star, at: .zero)
+        } else if run.rush {
+            siegeClock.timer -= dt
+            if siegeClock.timer <= 0 {
+                siegeClock.timer = Siege.escortEvery
+                let kinds = Siege.escort(run.wave), kind = kinds[siegeClock.escorts % kinds.count]
+                let about = combatants.filter { $0.team == .enemy && $0.role == .unit && $0.isAlive }.count
+                if about + Self.squad(kind, modded: false) <= Siege.escortMost {
+                    siegeClock.escorts += 1
+                    throughGate(kind, count: nil, wave: run.wave)
+                }
+            }
         }
         if run != siege { siege = run }
         updateSiegeLine()
@@ -178,7 +215,7 @@ extension GameController {
         let landing = SIMD3<Float>(x, 0, gate.z + 0.05)
         let made: [Combatant]
         if card == .titan {
-            let who = Siege.boss(wave) ?? .overlord
+            let who = siege?.boss ?? .overlord
             guard let boss = spawnBoss(who, at: landing) else { return [] }
             made = [boss]
             siegeClock.boss = true

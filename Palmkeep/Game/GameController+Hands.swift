@@ -226,7 +226,7 @@ extension GameController {
     var grip: Float {
         if lab { return 1 }
         if let run = gauntlet { return min(1.7, 1 + 0.05 * Float(run.round - 1)) * difficulty.grip }
-        if let run = siege { return Siege.grip(run.wave) * difficulty.grip }
+        if let run = siege { return (run.rush ? 1.1 : Siege.grip(run.wave)) * difficulty.grip }
         if let match = ball { return (1 + 0.04 * Float(match.foe)) * difficulty.grip }
         return level.grip * difficulty.grip
     }

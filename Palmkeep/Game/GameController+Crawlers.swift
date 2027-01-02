@@ -310,7 +310,7 @@ extension GameController {
     /// They come after hands, so only when the game can see yours; never in the tutorial or the first two levels.
     var crawlersCome: Bool {
         guard tracking.handTrackingAvailable, tutorialStep == nil else { return false }
-        return lab || siege != nil || gauntlet != nil || level.hasCrawlers
+        return lab || siege != nil && !inRush || gauntlet != nil || level.hasCrawlers
     }
 
     func tickCrawlers() {

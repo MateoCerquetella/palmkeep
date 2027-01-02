@@ -162,6 +162,9 @@ struct Progress: Codable, Equatable {
     var gauntletBest = 0
     /// The most Last Stand waves held in one go.
     var siegeBest = 0
+    /// The most warlords beaten in one Boss Rush, and the fastest run that beat them all (seconds; 0: none yet).
+    var rushBeaten = 0
+    var rushBest = 0
     /// How many of Scrap Ball's sides you've beaten, one after the other.
     var ballWins = 0
     /// The Daily Run's day and the most rounds cleared on it.
@@ -187,6 +190,8 @@ struct Progress: Codable, Equatable {
         challenges = try c.decodeIfPresent([Int].self, forKey: .challenges) ?? []
         gauntletBest = try c.decodeIfPresent(Int.self, forKey: .gauntletBest) ?? 0
         siegeBest = try c.decodeIfPresent(Int.self, forKey: .siegeBest) ?? 0
+        rushBeaten = try c.decodeIfPresent(Int.self, forKey: .rushBeaten) ?? 0
+        rushBest = try c.decodeIfPresent(Int.self, forKey: .rushBest) ?? 0
         ballWins = try c.decodeIfPresent(Int.self, forKey: .ballWins) ?? 0
         dailyDay = try c.decodeIfPresent(String.self, forKey: .dailyDay) ?? ""
         dailyBest = try c.decodeIfPresent(Int.self, forKey: .dailyBest) ?? 0

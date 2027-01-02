@@ -2369,7 +2369,7 @@ enum Style: String, CaseIterable { case idle, casual, skilled }
 @MainActor var lastResult: BattleResult?
 
 @MainActor
-func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false, in made: World? = nil) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
+func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false, rush: Bool = false, in made: World? = nil) -> (won: Bool, stars: Int, seconds: Int, bonus: Bool) {
     let w = made ?? World()
     if made == nil { w.setUp(level: level) }
     let g = w.game
@@ -2382,8 +2382,8 @@ func play(level: Int, style: Style, run: GauntletRun? = nil, siege: Bool = false
         w.step()
     }
     if siege {
-        g.progress.stars[Siege.unlockLevel] = 1
-        g.startSiege()
+        g.progress.stars[rush ? Siege.rushUnlock : Siege.unlockLevel] = 1
+        g.startSiege(rush: rush)
         w.step()
     }
     w.fight()
@@ -2711,6 +2711,7 @@ func main() {
             ("hack", hackChecks),
             ("gauntlet", gauntletChecks),
             ("siege", siegeChecks),
+            ("rush", rushChecks),
             ("ball", ballChecks),
             ("feat", featChecks),
             ("boss", bossChecks),
@@ -2746,6 +2747,7 @@ func main() {
             siegeReport(runs: runs)
         }
         if only.isEmpty || only.contains("ballReport") { ballReport(runs: runs) }
+        if only.contains("rushReport") { rushReport(runs: runs) }
     }
     if failures.isEmpty {
         print("ALL CHECKS PASSED")

@@ -37,7 +37,7 @@ extension Tuning {
 
 extension GameController {
     /// Nests from the second district (the Gauntlet's too); never in the tutorial.
-    var nestsOn: Bool { tutorialStep == nil && level.district >= 1 }
+    var nestsOn: Bool { tutorialStep == nil && level.district >= 1 && !inRush }
 
     func tickNests(dt: Float) {
         guard nestsOn, board != nil else { return }

@@ -104,6 +104,7 @@ extension GameController {
     /// They're the first faces on the brief, too.
     private var toFace: [(card: CardKind, boss: Boss?)] {
         if lab { return [] }
+        if inRush { return Siege.warlords.map { (.titan, $0) } }
         if let boss = bossesToCome.first { return [(.titan, boss)] }
         return level.enemyDeck.filter { $0.role == .unit }.prefix(3).map { ($0, nil) }
     }
@@ -114,9 +115,10 @@ extension GameController {
         guard let board, ball == nil else { return }
         let faces = toFace
         for (i, face) in faces.enumerated() {
-            // The first in the middle, a step nearer to you; the others on either side of it.
-            let x: Float = i == 0 ? 0 : i == 1 ? -0.08 : 0.08
-            let herald = Herald(face.card, boss: face.boss, at: SIMD3<Float>(x, 0, i == 0 ? -0.13 : -0.155), after: 0.5 + 0.14 * Float(i))
+            // The first in the middle, a step nearer to you; the others on either side of it. Warlords need more room, and the last one's the biggest.
+            let x: Float = inRush ? [-0.12, 0.12, 0][i] : [0, -0.08, 0.08][i]
+            let z: Float = inRush ? (i == 2 ? -0.2 : -0.15) : i == 0 ? -0.13 : -0.155
+            let herald = Herald(face.card, boss: face.boss, at: SIMD3<Float>(x, 0, z), after: 0.5 + 0.14 * Float(i))
             board.addChild(herald.root)
             heralds.append(herald)
         }

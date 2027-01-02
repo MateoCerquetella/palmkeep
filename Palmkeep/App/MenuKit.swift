@@ -297,7 +297,8 @@ extension Level {
         let cards = enemyDeck.map { $0.foe }
         var all = cards.filter { $0.power == nil }
         if hasCrawlers { all.append(Foe(id: "Crawlers", picture: Pictures.image("portrait-Crawler"), symbol: "ant.fill")) }
-        all += (id == Siege.levelID ? (1...Siege.waves).compactMap(Siege.boss) : boss.map { [$0.who] } ?? []).map(\.foe)
+        let bosses = id == Siege.levelID ? (1...Siege.waves).compactMap(Siege.boss) : id == Siege.rushID ? Siege.warlords : boss.map { [$0.who] } ?? []
+        all = id == Siege.rushID ? bosses.map(\.foe) + all : all + bosses.map(\.foe)
         return all + cards.filter { $0.power != nil }
     }
 }

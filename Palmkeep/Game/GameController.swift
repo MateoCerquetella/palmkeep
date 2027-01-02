@@ -57,11 +57,13 @@ struct BattleResult: Equatable {
     var challengeNew = false
     /// The Gauntlet round this was, if it was one.
     var gauntletRound: Int?
-    /// A Last Stand: the waves it held (all of them if won).
+    /// A Last Stand: the waves it held (all of them if won). A Boss Rush: the warlords it beat, and how long it took (seconds).
     var siegeWaves: Int?
-    /// This win opened the Gauntlet, or Scrap Ball.
+    var rushTime: Int?
+    /// This win opened the Gauntlet, Scrap Ball or Boss Rush.
     var gauntletOpened = false
     var ballOpened = false
+    var rushOpened = false
     /// A Scrap Ball match: how it ended, whether it's a side you'd never beaten, and what your finger and your hand did.
     var ball: BallMatch?
     var ballNew = false
@@ -98,7 +100,7 @@ final class GameController {
     var phase: GamePhase = .placing
     var levelID = 1
     var level: Level {
-        let base = gauntlet?.level ?? ball.map { League.level($0.foe) } ?? (siege != nil ? Siege.level : (lab ? Campaign.lab : Campaign.level(levelID)))
+        let base = gauntlet?.level ?? ball.map { League.level($0.foe) } ?? (siege.map { $0.rush ? Siege.rushLevel : Siege.level } ?? (lab ? Campaign.lab : Campaign.level(levelID)))
         return lab ? base : difficulty.apply(to: base)
     }
     /// The Room Lab sandbox (GameController+Lab), its Rogue AI switch, and whether fallen robots climb back.

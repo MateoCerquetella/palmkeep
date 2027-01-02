@@ -62,7 +62,7 @@ extension Tuning {
 
 extension GameController {
     /// Breaches open from level 2 and in every Gauntlet round; never in the tutorial.
-    var breachesOn: Bool { tutorialStep == nil && ball == nil && (gauntlet != nil || level.id >= 2) }
+    var breachesOn: Bool { tutorialStep == nil && ball == nil && !inRush && (gauntlet != nil || level.id >= 2) }
 
     func tickBreach(dt: Float) {
         tickClosedBreaches(dt: dt)
