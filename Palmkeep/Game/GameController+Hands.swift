@@ -171,6 +171,11 @@ extension GameController {
             let over = c.position + push + dir * (c.stats.radius + 0.006)
             let brink = !c.isBoss && !c.isFlying && inPit(over)
             guard brink && reeling else {
+                if pitch != nil {
+                    stagger(c, along: dir)
+                    popup("STAGGER", over: c, tone: .gold, detail: "shoot now", life: 1)
+                    return
+                }
                 if wasInRoom { c.position += push } else { shove(c, by: push) }
                 c.stun = brink ? Tuning.brinkStun : 0.6
                 setState(c, .stunned)

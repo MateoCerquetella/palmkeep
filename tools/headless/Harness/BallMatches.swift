@@ -45,8 +45,8 @@ private func play(_ foe: Int, beat: Float?, aim: Float = 0.22, difficulty: Diffi
         wait -= dt
         guard wait <= 0 else { continue }
         wait = beat * Float.random(in: 0.7...1.3)
-        // Now and then it goes for the keeper instead.
-        if let keeper = pitch.players.first(where: { $0.keeps && $0.team == .enemy })?.robot, !keeper.stats.heavy, g.flickCharges == 2, Float.random(in: 0..<1) < 0.3 {
+        // Now and then it goes for the keeper first.
+        if let keeper = pitch.players.first(where: { $0.keeps && $0.team == .enemy })?.robot, keeper.state == .moving, g.flickCharges == 2, Float.random(in: 0..<1) < 0.25 {
             g.fingerFlick(at: w.world(keeper.aimPoint), velocity: SIMD3(Bool.random() ? 2 : -2, 0, -1))
             continue
         }

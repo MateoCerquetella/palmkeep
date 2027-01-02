@@ -124,12 +124,15 @@ extension GameController {
         guard let pitch else { return }
         let ball = pitch.ball.position, v = pitch.velocity, home = me.post
         let coming = -v.z * c.team.forward > 0.12
-        // Where a shot will cross its line; otherwise a step toward the side the ball is on.
-        var x = ball.x * 0.3
-        if coming { x = ball.x + v.x * max((home.z - ball.z) / v.z, 0) }
+        me.sees = coming ? me.sees + dt : 0
+        let speed = crew(c.team).reach * (c.team == .player ? 1 : difficulty.ballPace)
+        // Where a shot will cross its line, once it has seen that. Until then it's up and down in front of its goal, a little more on
+        // the side the ball is on: watch it, and shoot where it isn't. (The wider it is, the further it goes.)
+        let sway = 0.01 + c.stats.radius
+        var x = ball.x * 0.25 + sin(pitch.time * speed * 0.8 / sway + Float(c.id)) * sway
+        if coming && me.sees > Tuning.ballSeen { x = ball.x + v.x * max((home.z - ball.z) / v.z, 0) }
         x = min(max(x, -BallField.goalHalf + 0.012), BallField.goalHalf - 0.012)
         let reach = c.stats.radius + Tuning.ballRadius, near = simd_distance(ball.flat, c.position.flat) - reach
-        let speed = crew(c.team).reach * (c.team == .player ? 1 : difficulty.ballPace)
         // A ball that's lying about in front of it, it comes out for.
         let loose = simd_length(v.flat) < 0.3 && simd_distance(ball.flat, home) < 0.1
         run(c, to: loose ? ball.flat - SIMD3<Float>(0, 0, c.team.forward * reach * 0.9) : SIMD3<Float>(x, 0, home.z), at: speed, looking: ball, dt: dt)

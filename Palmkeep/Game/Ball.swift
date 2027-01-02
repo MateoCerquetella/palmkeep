@@ -3,7 +3,7 @@ import simd
 
 extension Tuning {
     /// Scrap Ball: goals to win a match, and how long one lasts.
-    static let ballGoals = 3
+    static let ballGoals = 5
     static let ballTime: Float = 120
     /// The ball is a shockbot, this much bigger.
     static let ballScale: Float = 1.5
@@ -16,16 +16,20 @@ extension Tuning {
     static let ballFlick: Float = 0.62
     static let ballLoft: Float = 0.13
     static let ballTop: Float = 1.9
-    /// It bowls over whoever it meets at this speed.
-    static let ballHard: Float = 0.95
-    /// What a robot takes off it, and what it keeps through one it bowls over.
+    /// What's left of it off a robot, and through one (a charged shot goes through them all, and stays charged this long).
     static let ballBlock: Float = 0.45
-    static let ballThrough: Float = 0.55
+    static let ballThrough: Float = 0.7
+    static let ballHot: Float = 1.2
+    /// One too heavy to throw reels this long instead, and this far (seconds, board metres): time enough for a shot past it.
+    static let ballStagger: Float = 1.6
+    static let ballShove: Float = 0.03
     /// Another robot comes on for one that's off the board after this long, and it's so long from a goal to the next kick-off (seconds).
     static let ballBench: Float = 4
     static let ballRestart: Float = 2.8
-    /// A shot of yours that would only just miss goes in: how wide of the post that can be (board metres).
-    static let ballForgive: Float = 0.055
+    /// A shot of yours bends this much at their goal, at most, to go in past the keeper (board metres). A finger isn't a ruler.
+    static let ballForgive: Float = 0.045
+    /// It takes a keeper this long to see where a shot is going (seconds).
+    static let ballSeen: Float = 0.2
     /// How near your finger has to come to it to flick it, next to what a robot needs (board metres), and how near a hand that saves.
     static let ballGrace: Float = 0.01
     static let ballHand: Float = 0.014
@@ -71,7 +75,7 @@ struct BallTeam {
 enum League {
     /// Yours.
     static let yours = BallTeam(name: "Your crew", brief: "", field: [.troopers, .troopers], keeper: .crusher,
-                                pace: 0.125, reach: 0.11, shot: 0.72, miss: 0.2)
+                                pace: 0.115, reach: 0.11, shot: 0.55, miss: 0.5)
 
     /// The mode's level id, clear of all the others'.
     static let levelID = 3000

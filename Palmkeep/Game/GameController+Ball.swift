@@ -16,6 +16,8 @@ final class BallPlayer {
     /// Seconds until it kicks again, and until another one comes on for the one you threw off.
     var rest: Float = 0
     var bench: Float = 0
+    /// Keepers: how long a shot has been on its way.
+    var sees: Float = 0
 
     init(_ team: Team, _ card: CardKind, at post: SIMD3<Float>, keeps: Bool) {
         (self.team, self.card, self.post, self.keeps) = (team, card, post, keeps)
@@ -327,20 +329,20 @@ extension GameController {
             p += out * (gap - far)
             guard into < 0 else { continue }
             let speed = simd_length(v.flat), foul = pitch.last != nil && pitch.last != c.team
-            if foul, -into > Tuning.ballHard || pitch.hot > 0 && -into > 0.35 {
-                effects.impact(at: p, color: Palette.gold)
+            if foul, pitch.hot > 0 {
+                // Charged, it goes through them.
+                effects.impact(at: p, color: Palette.magenta)
                 play(.punch, at: p)
+                p -= out * (gap - far)
                 if c.stats.heavy {
-                    c.stun = 0.7
-                    setState(c, .stunned)
-                    shove(c, by: v.flat / speed * 0.012)
-                    v -= out * into * (1 + Tuning.ballBlock)
+                    stagger(c, along: v.flat / max(speed, 1e-4))
                 } else {
                     c.flicked = pitch.byHand
-                    takeOff(c, at: v.flat * 0.5 + SIMD3<Float>(0, 0.45, 0))
-                    v *= Tuning.ballThrough
-                    if pitch.byHand { popup("BOWLED OVER", over: c, tone: .gold, life: 1) }
+                    takeOff(c, at: v.flat * 0.4 + SIMD3<Float>(0, 0.45, 0))
                 }
+                v *= Tuning.ballThrough
+                popup("BOWLED OVER", over: c, tone: .gold, life: 1)
+                continue
             } else {
                 if player.keeps, foul, pitch.byHand, speed > 0.4, v.z * c.team.forward < 0 { popup("SAVED", over: c, tone: .red, life: 1) }
                 v -= out * into * (1 + Tuning.ballBlock)
@@ -350,6 +352,15 @@ extension GameController {
             if c.team == .player { pitch.byHand = false }
             pitch.last = c.team
         }
+    }
+
+    /// One that's too heavy to throw loses its feet for a while, and its place. From a flick, or a charged shot.
+    func stagger(_ c: Combatant, along way: SIMD3<Float>) {
+        c.stun = Tuning.ballStagger
+        setState(c, .stunned)
+        // To the side it's hit toward: a keeper pushed straight back would only stand on its line.
+        let side: Float = abs(way.x) > 0.1 ? (way.x < 0 ? -1 : 1) : Bool.random() ? 1 : -1
+        shove(c, by: SIMD3<Float>(side, 0, way.z * 0.3) * Tuning.ballShove)
     }
 
     /// Off a robot's foot.
@@ -384,13 +395,15 @@ extension GameController {
         return off < simd_distance(tip.nearest(to: c.aimPoint), c.aimPoint) + Tuning.ballGrace
     }
 
-    /// Your finger sends it along `dir`. It costs nothing.
+    /// Your finger sends it along `dir`. That costs nothing. Charged, it's one of your flicks, and it goes through whoever's in its way.
     func shootBall(along dir: SIMD3<Float>, power: Float, charged: Bool) {
         guard let pitch else { return }
+        let charged = charged && (flickCharges > 0 || zeroG)
+        if charged && !zeroG { flickCharges -= 1 }
         let p = pitch.ball.position, way = aimed(dir, from: p)
         pitch.velocity = way * min(power * Tuning.ballFlick, Tuning.ballTop) + SIMD3<Float>(0, min(power * Tuning.ballLoft, 0.3), 0)
         (pitch.last, pitch.byHand, pitch.since, pitch.idle) = (.player, true, 0, 0)
-        pitch.hot = charged ? 1.2 : 0
+        pitch.hot = charged ? Tuning.ballHot : 0
         pitch.ball.heat = charged ? .hot : .warm
         stats.shots += 1
         hitStop(charged ? 0.08 : 0.04)
@@ -399,13 +412,21 @@ extension GameController {
         if charged { play(.zap, at: p) }
     }
 
-    /// A shot that would only just miss their goal goes in off the post's inside.
+    /// A shot that would hit a post, or their keeper where it stands now, goes for the nearest gap in their goal, if that isn't far off.
     private func aimed(_ dir: SIMD3<Float>, from p: SIMD3<Float>) -> SIMD3<Float> {
-        guard dir.z < -0.15 else { return dir }
-        let far = (p.z + BallField.line) / -dir.z, x = p.x + dir.x * far, room = BallField.goalHalf - Tuning.ballRadius
-        guard far > 0, abs(x) > room, abs(x) < room + Tuning.ballForgive else { return dir }
-        let post = SIMD3<Float>((room - 0.005) * (x < 0 ? -1 : 1), 0, -BallField.line)
-        return simd_normalize((post - p).flat)
+        guard let pitch, dir.z < -0.15 else { return dir }
+        let far = (p.z + BallField.line) / -dir.z, x = p.x + dir.x * far, room = BallField.goalHalf - Tuning.ballRadius - 0.004
+        guard far > 0 else { return dir }
+        var gaps = [(low: -room, high: room)]
+        if let keeper = pitch.players.first(where: { $0.keeps && $0.team == .enemy })?.robot, keeper.state == .moving {
+            // What it covers on its line, seen from the ball.
+            let depth = max(p.z - keeper.position.z, 0.02), reach = (p.z + BallField.line) / depth
+            let middle = p.x + (keeper.position.x - p.x) * reach, wide = (keeper.stats.radius + Tuning.ballRadius + 0.002) * reach
+            gaps = [(-room, min(room, middle - wide)), (max(-room, middle + wide), room)].filter { $0.low < $0.high }
+        }
+        let aims = gaps.map { min(max(x, $0.low), $0.high) }
+        guard let aim = aims.min(by: { abs($0 - x) < abs($1 - x) }), abs(aim - x) > 1e-4, abs(aim - x) < Tuning.ballForgive else { return dir }
+        return simd_normalize((SIMD3<Float>(aim, 0, -BallField.line) - p).flat)
     }
 
     /// Without hand tracking: look at the ball and pinch. It goes for the side of their goal their keeper isn't on.
