@@ -691,7 +691,23 @@ def body():
     return s, parents, dict(texture=2048, ao=20.0, feel=FEEL, pattern=quilt)
 
 
-MODELS = {"Rival": body, "RivalHead": head, "RivalHat": hat}
+def playing_card():
+    """One of his cards, 63 by 82 mm, lying with its face up (+Z) and its top away from you (+Y): a spade on both sides."""
+    s = Shape(5)
+    s.extrude([(-29, -41), (29, -41), (31.5, -38.5), (31.5, 38.5), (29, 41), (-29, 41), (-31.5, 38.5), (-31.5, -38.5)], 0.8, "ivory", bevel=0)
+    for z, flip in ((0.7, 1), (0.1, -1)):
+        with s.at(0, 0, z, scale=(1, 1, flip)):
+            s.extrude([(-27, -37), (27, -37), (27, 37), (-27, 37)], 0.3, "ink", bevel=0)
+            with s.at(0, 0, 0.2):
+                s.extrude(spade(17), 0.3, "light", bevel=0)
+    return s
+
+
+def card():
+    return playing_card(), {}, dict(texture=256, ao=6.0)
+
+
+MODELS = {"Rival": body, "RivalHead": head, "RivalHat": hat, "RivalCard": card}
 
 
 # MARK: Posing him
@@ -831,14 +847,7 @@ def holding(act, side, cards):
     made = []
     me = bpy.data.meshes.get("PlayingCard")
     if not me:
-        s = Shape(5)
-        s.extrude([(-29, -41), (29, -41), (31.5, -38.5), (31.5, 38.5), (29, 41), (-29, 41), (-31.5, 38.5), (-31.5, -38.5)], 0.8, "ivory", bevel=0)
-        for z, flip in ((0.7, 1), (0.1, -1)):
-            with s.at(0, 0, z, scale=(1, 1, flip)):
-                s.extrude([(-27, -37), (27, -37), (27, 37), (-27, 37)], 0.3, "ink", bevel=0)
-                with s.at(0, 0, 0.2):
-                    s.extrude(spade(17), 0.3, "light", bevel=0)
-        for home in (model_kit.finish("PlayingCard", s, texture=256, floor=False),):
+        for home in (model_kit.finish("PlayingCard", playing_card(), texture=256, floor=False),):
             me = home.objects[0].data
             for o in home.objects:
                 o.hide_render = True
