@@ -361,7 +361,9 @@ extension GameController {
         if let left = endTimer {
             endTimer = left - realDT
             updateCombat(dt: dt * Self.decidedTempo)
-            if left - realDT <= 0 { showResults() }
+            // (Not with one of them in mid-air: that lands first. If you keep throwing them, it's had its second.)
+            let flying = combatants.contains { $0.state == .airborne && Layout.inBounds($0.position) }
+            if left - realDT <= (flying ? -1 : 0) { showResults() }
             return
         }
         // (Not while it's still teaching you.)

@@ -508,7 +508,7 @@ func tutorialChecks() {
     w.step()
     check(g.tutorialStep == nil && g.ai.enabled && g.popups.contains { $0.text == "DESTROY THEIR CORE" }, "one shot and the battle is on, with what it's about on screen")
     if let core = w.base(.enemy, .core) { g.damage(core, core.hp + 1, from: nil, team: .player) }
-    w.idle(3)
+    w.idle(3 + Tuning.prizeStay)
     check(g.progress.tutorialDone, "the tutorial is done for good")
     check(g.result?.unlocked == .drones && g.progress.unlocked.contains(.drones), "beating level 1 unlocks Drones")
     w.setUp(level: 1)
@@ -3078,7 +3078,8 @@ func modChecks() {
     let plain = g.spawn(.troopers, team: .player, at: SIMD3(-0.1, 0, 0.3), cardLevel: 2)
     let squad = g.spawn(.troopers, team: .player, at: SIMD3(0.1, 0, 0.3), cardLevel: 3)
     check(plain.count == 3 && plain.allSatisfy { !$0.modded && rank(of: $0) == nil }, "below level 3 a card has no mod")
-    check(squad.count == 4 && squad.allSatisfy { $0.modded && rank(of: $0) == 1 }, "level 3 switches it on: Fourth Man brings a fourth trooper, each with its rank on its back")
+    check(squad.count == 4 && squad.allSatisfy(\.modded), "level 3 switches it on: Fourth Man brings a fourth trooper")
+    check(squad.map { rank(of: $0) } == [1, nil, nil, nil], "and the squad's leader wears its rank")
     check((plain + squad).allSatisfy { panels(of: $0.visual) == Palette.cyan && lamps(of: $0.visual) == Palette.cyan }, "and as blue as the rest of yours")
     check((1...Tuning.maxCardLevel).map(GameController.chevrons) == [0, 0, 1, 2, 3], "and one more chevron for every level after that")
     rankChecks()
