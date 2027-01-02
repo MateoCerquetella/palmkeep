@@ -69,6 +69,12 @@ their players and your hand in goal cost a charge, so you choose. Two minutes or
 keepers. Keepers run on a rail, as on a real table: you can see where they'll be. Each of the five sides has one thing the matter with
 it, and says so before the match.
 
+## Boss Rush
+
+For whoever has learned the three warlords' tricks: all of them in a row, against the clock. They take and deal more than in the
+campaign, so your towers can't win it while you watch. It's the same every time, with no storms and nothing out of your walls, so a
+better time is yours and not luck's.
+
 ## How it should feel
 
 - **Weight.** A hit is a flash, then fire, then smoke, with light on the deck and a shake of a few millimetres that

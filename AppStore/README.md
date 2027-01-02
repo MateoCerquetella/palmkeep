@@ -35,6 +35,7 @@ YOUR ROOM IS IN IT. Portals burn open in your walls, snipers set up on your furn
 - 15 cards with five levels each, and a deck to build from them
 - Three bosses: one throws your robots, one builds turrets, one brings a hammer. A flick in time stops them
 - Scrap Ball: five sides to beat, and the last one has the Overlord in goal
+- Boss Rush: all three bosses in a row, against the clock
 - Gauntlet, a Daily Run that's the same for everyone, and Last Stand: eight waves through one gate
 - Room Lab, to bring in whatever you like and practice on it
 - A board that fits itself to your table, floats above it, or stands on a rooftop out in Neon City
