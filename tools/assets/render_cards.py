@@ -234,6 +234,7 @@ MODELS = {}
 def scripts():
     import own_city
     import own_models
+    import own_play
     import own_props
     import robots_architect
     import robots_foreman
@@ -241,7 +242,7 @@ def scripts():
     import robots_squad
     import robots_swarm
     robots = {k: v for m in (robots_swarm, robots_squad, robots_heavy, robots_foreman, robots_architect) for k, v in m.ROBOTS.items()}
-    return robots, {**own_models.MODELS, **own_props.MODELS, **own_city.MODELS}
+    return robots, {**own_models.MODELS, **own_props.MODELS, **own_city.MODELS, **own_play.MODELS}
 
 
 def load(name, cuts=4):
@@ -1733,7 +1734,118 @@ def hack():
     bolts([(top + Vector((0, 0, -0.02)), top + Vector((x, y, z))) for x, y, z in ((-0.26, -0.05, 0.20), (0.18, -0.10, 0.26), (-0.10, -0.10, 0.30))], 0.0045, 0.2, 5, 2, hot(((1.0, 0.05, 0.42), (0.6, 0.3, 1.0), (0.7, 0.9, 1.0)), 26, "Leak arcs"))
 
 
-CARDS = {f.__name__: f for f in (troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack, buzzsaw)}
+def bumper():
+    """It ran into the wrong thing."""
+    set_air(stops=((0.0, (0.005, 0.003, 0.014)), (0.26, (0.062, 0.010, 0.052)), (0.58, (0.030, 0.012, 0.074)), (1.0, (0.006, 0.006, 0.032))),
+            glows=((0.34, 0.42, 0.42, 0.24, (0.80, 0.05, 0.42), 0.5), (0.84, 0.74, 0.30, 0.22, (0.02, 0.26, 0.44), 0.5)), density=0.10, start=3.8, seed=21.0, sheen=1.0)
+    eye = Vector((0.16, -3.2, 1.02))
+    pad = Actor("Bumper", (0.0, 0.0, 0.0), yaw=12, size=1.55, glow=1.5)
+    hit = Vector((0.62, -0.42, 0.0)).normalized()
+    # The cap is down on the side it was hit.
+    cap, joint = pad.objects["BumperCap"], pad.matrix @ Vector((0, 0, 15.5))
+    cap.matrix_world = (Matrix.Translation(joint - Vector((0, 0, 0.05))) @ Matrix.Rotation(math.radians(11), 4, Vector((-hit.y, hit.x, 0)))
+                        @ Matrix.Translation(-joint) @ cap.matrix_world)
+
+    def flung(p, a):
+        nudge(p, "Jaw", pitch=26)
+        nudge(p, "Chest", pitch=-8, yaw=8)
+        nudge(p, "ArmL", roll=-58, pitch=-46)
+        nudge(p, "ArmR", roll=46, pitch=-62)
+        nudge(p, "ForearmL", pitch=-14)
+        nudge(p, "ThighL", pitch=-44, roll=-16)
+        nudge(p, "ThighR", pitch=36, roll=12)
+        nudge(p, "ShinL", pitch=34)
+    deck(wet=0.72, seed=71)
+    haze(0.022, colour=(0.95, 0.82, 0.95), forward=0.4, high=(9, 10, 8))
+    lens = Lens(eye, (0.05, 0, 0.9), 45, tilt=-5.0).frame([pad], 0.150, 0.500, 0.44)
+    prey = Actor("Scrapper", lens.point(0.60, 0.685, 2.75), yaw=-20, pitch=-24, roll=34, size=1.30, clip="fly", t=0.12, push=flung, pivot=(0, 0, 20), side=RED, glow=1.6)
+    lens.focus(prey.spot("Chest"), 1.6)
+    studio((0, 0, 0.5), 2.6, key=0.95, rim=1.35, under=(0.90, 0.12, 0.55), low=2.2)
+    studio(prey.spot("Chest"), 2.0, key=0.90, rim=1.5, side=RED, low=1.4, under=(0.10, 0.50, 1.0))
+    lamp((-1.2, 6.5, 2.4), (0, 0, 0.8), 2.0, 420, (1.0, 0.16, 0.55), haze=True)
+    at = pad.matrix @ Vector((0, 0, 20.5)) + hit * 0.71
+    away = (prey.spot("Chest") - at).normalized()
+    ball(at, 0.17, soft("Blow", (0.75, 0.95, 1.0), 34.0, 1.6))
+    ball(at, 0.40, soft("Halo", (0.20, 0.62, 1.0), 1.9, 3.0))
+    glint(at + away * 0.12, 26, (0.55, 0.85, 1.0), 0.06)
+    sparks(at, away, 62, 190, 3.6, seed=3, age=(0.02, 0.42), trail=0.04, width=0.0055, look=hot(ICE, 34, "Blue"))
+    sparks(at, away + Vector((0, 0, 0.3)), 84, 60, 2.6, seed=5, age=(0.04, 0.5), trail=0.03, width=0.005)
+    # The way it came off it: streaks that run along after it.
+    rng, trail = random.Random(5), []
+    side = away.cross(Vector((0, 1, 0))).normalized()
+    for k in range(13):
+        off = side * rng.uniform(-0.34, 0.34) + Vector((0, rng.uniform(0.0, 0.4), 0))
+        a, b = rng.uniform(0.10, 0.35), rng.uniform(0.55, 0.95)
+        trail.append(([at + off * (0.35 + 0.65 * q) + away * (a + (b - a) * q) for q in (0, 0.25, 0.5, 0.75, 1.0)], rng.uniform(0.004, 0.010), rng.uniform(0.35, 0.8)))
+    ribbons("Trail", trail, hot(ICE, 15, "Trail"))
+    # And a ring of light that runs out from it over the deck.
+    ring = [Vector((math.cos(q) * 1.27, math.sin(q) * 1.27, 0.02)) for q in (2 * math.pi * i / 72 for i in range(73))]
+    ribbons("Ring", [(ring[i:i + 13], 0.016, 0.85) for i in range(0, 60, 12)], hot(ICE, 24, "Ring"))
+    chips(at, away, 60, 26, 1.1, size=(0.02, 0.07), seed=4, dress=wardrobe(side=RED, armour=GUNMETAL))
+    embers((-1.5, -2.0, 0.1), (1.6, 1.4, 2.3), 46, seed=8, size=0.006, look=hot(ICE, 12, "Dust"))
+
+
+def magnet():
+    """Nobody walks away from it."""
+    set_air(stops=((0.0, (0.004, 0.004, 0.016)), (0.26, (0.026, 0.014, 0.084)), (0.62, (0.016, 0.014, 0.070)), (1.0, (0.005, 0.006, 0.030))),
+            glows=((0.50, 0.44, 0.46, 0.28, (0.12, 0.14, 0.72), 0.5), (0.20, 0.74, 0.30, 0.20, (0.34, 0.04, 0.46), 0.5)), density=0.08, start=4.6, seed=23.0, sheen=0.8)
+    eye, centre = Vector((0.0, -4.5, 1.55)), Vector((0.0, 0.15, 0.0))
+    coil = Actor("Magnet", centre, yaw=14, size=1.55, glow=1.9)
+    coil.spin("MagnetRing", (0, 0, 1), 16)
+    lamp_at = coil.matrix @ Vector((0, 0, 34))
+    dragged = dict(side=RED, glow=1.5)
+
+    def grabs(p, a):
+        nudge(p, "ArmL", roll=-50, pitch=-44)
+        nudge(p, "ArmR", roll=40, pitch=-66)
+        nudge(p, "ForearmL", pitch=-20)
+        nudge(p, "Head", pitch=-12, yaw=10)
+        nudge(p, "ThighL", pitch=-30)
+        nudge(p, "ThighR", pitch=18)
+
+    def snaps(p, a):
+        nudge(p, "Jaw", pitch=24)
+        nudge(p, "ArmL", roll=-60, pitch=-52)
+        nudge(p, "ArmR", roll=52, pitch=-40)
+        nudge(p, "ThighL", pitch=-36)
+        nudge(p, "ThighR", pitch=22)
+    deck(wet=0.66, seed=73)
+    haze(0.018, colour=(0.82, 0.84, 1.0), forward=0.3, high=(11, 11, 10))
+    lens = Lens(eye, (0.0, 0, 1.15), 42, tilt=3.0).frame([coil], 0.235, 0.545, 0.5).focus(lamp_at, 1.6)
+    # All of them on their way in, feet off the floor, leaning to it.
+    one = Actor("Gunbot", (-0.90, -0.50, 0.17), yaw=52, pitch=-6, roll=22, size=1.35, clip="held", t=0.1, push=grabs, **dragged)
+    two = Actor("Scrapper", (0.90, -0.60, 0.22), yaw=-46, pitch=-8, roll=-24, size=1.35, clip="fly", t=0.3, push=snaps, **dragged)
+    three = Actor("Drone", lens.point(0.60, 0.805, 4.7), yaw=-14, pitch=-22, roll=-20, size=1.35, clip="fly", t=0.2, pivot=(0, 0, 38), **dragged)
+    studio((0, 0, 0.8), 3.2, key=0.85, rim=1.1, under=(0.30, 0.30, 1.0), low=1.8)
+    for bot in (one, two):
+        studio(bot.spot("Chest"), 2.0, key=0.55, rim=1.2, side=RED, low=1.2, under=(0.30, 0.40, 1.0))
+    studio(three.spot("Body"), 2.0, key=0.55, rim=1.3, side=RED, low=1.6, under=(0.30, 0.40, 1.0))
+    lamp((0.4, 7.0, 3.0), (0, 0, 1.0), 2.4, 420, (0.30, 0.26, 1.0), haze=True)
+    ball(lamp_at, 0.20, soft("Core", (0.62, 0.88, 1.0), 40.0, 1.5))
+    ball(lamp_at, 0.62, soft("Halo", (0.22, 0.40, 1.0), 2.2, 2.8))
+    glint(lamp_at + Vector((0, -0.25, 0.25)), 46, (0.45, 0.62, 1.0), 0.10)
+    # The field: out of its crown, over, and down to the deck all round.
+    rng, field = random.Random(7), []
+    for k in range(18):
+        a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / 18
+        out = Vector((math.cos(a), math.sin(a), 0))
+        for reach in (1.15, 1.95, 2.9):
+            reach *= rng.uniform(0.9, 1.1)
+            line = []
+            for i in range(27):
+                down = math.radians(7 + 86 * i / 26)
+                r = reach * math.sin(down) ** 2
+                line.append(centre + Vector((0, 0, 0.62 * (1 - i / 26))) + out * (r * math.sin(down)) + Vector((0, 0, max(0.0, r * math.cos(down)) * 1.15 + 0.01)))
+            start = rng.randrange(0, 9)
+            field.append((line[start:start + rng.randrange(11, 19)], rng.uniform(0.0035, 0.0085), rng.uniform(0.45, 0.95) * (1.1 - 0.18 * reach)))
+    ribbons("Field", field, hot(((0.10, 0.06, 0.80), (0.16, 0.42, 1.0), (0.72, 0.92, 1.0)), 20, "Field"))
+    # Loose metal goes the same way.
+    chips(centre + Vector((0, 0, 0.55)), (0, 0, 0.15), 170, 54, 2.0, size=(0.02, 0.075), seed=6, paint="steel", flat=0.45)
+    bolts([(lamp_at, one.spot("Chest")), (lamp_at, two.spot("Chest")), (lamp_at, three.spot("Body"))], 0.009, 0.15, 9, 2, hot(ICE, 26, "Arc"))
+    embers((-1.8, -2.2, 0.1), (1.8, 1.6, 2.6), 50, seed=9, size=0.006, look=hot(ICE, 12, "Dust"))
+
+
+CARDS = {f.__name__: f for f in (troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack, buzzsaw, bumper, magnet)}
 SHOTS = {"draft": (0.5, 1, 28), "half": (0.75, 1, 64), "final": (2.0, 2, 96)}      # how big it's rendered, how much that's shrunk, samples
 
 
