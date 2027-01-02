@@ -1,6 +1,6 @@
 """Palmkeep's key art: the three districts that fill the menu's window (key-docks, key-heights, key-core), a layer close to the
 lens for each (key-docks-front ...), the tyrant at home for the loading screen and the store (key-boss), the five mode posters
-(poster-gauntlet, poster-daily, poster-siege, poster-lab, poster-ball), a feat's (feat-save) and the app icon's three layers (icon).
+(poster-gauntlet, poster-daily, poster-siege, poster-lab, poster-ball, poster-rush), a feat's (feat-save) and the app icon's three layers (icon).
 
     blender -b --factory-startup -noaudio --python tools/assets/render_key.py -- <folder> <picture>[:<variant>][,...] [draft|half|stage|best|final]
 
@@ -467,6 +467,41 @@ def penalty(v):
     lens.wide = POSTER[0] / POSTER[1]
     lens.data.shift_y = 0.5 - 0.485                                                                         # (the horizon, from the bottom)
     lens.focus(bot.spot("LidT"), 2.4)
+
+
+def rush(v):
+    """All three of them. One after the other, they promised."""
+    rc.set_air(stops=((0.0, (0.004, 0.002, 0.007)), (0.46, (0.030, 0.005, 0.012)), (0.62, (0.040, 0.007, 0.024)), (1.0, (0.008, 0.005, 0.026))),
+               glows=((0.50, 0.60, 0.42, 0.30, (0.50, 0.040, 0.022), 0.5), (0.94, 0.72, 0.30, 0.34, (0.16, 0.05, 0.34), 0.4), (0.04, 0.66, 0.28, 0.30, (0.42, 0.13, 0.02), 0.4)),
+               density=0.032, start=6.5, seed=9.0, fill=(0.18, 0.15, 0.30), light=0.08)
+    eye = Vector((0.0, -3.7, 0.44))
+
+    def stare(up=0.0, jaw=0.0, lean=0.0):
+        def push(p, a):
+            nudge(p, "Chest", pitch=lean)
+            rc.gaze(p, "Head", a.inside(eye + Vector((0, 0, up))), 0.9)
+            if jaw:
+                nudge(p, "Jaw", pitch=jaw)
+        return push
+    dress = dict(side=RED, armour=rc.GUNMETAL, dim=1.0, glow=1.7, floor=0.0)
+    last = Actor("Overlord", (0.02, 1.35, 0), size=2.12, clip="taunt", t=0.85, push=stare(jaw=10, lean=8), **dress)
+    first = Actor("Foreman", (-0.84, 0.10, 0), yaw=14, size=1.30, clip="hoist", t=0.95, push=stare(), **dress)
+    second = Actor("Architect", (0.86, 0.20, 0), yaw=-16, size=1.34, clip="taunt", t=0.7, push=stare(), **dress)
+    rc.deck(wet=0.74, seed=21, x=(-7, 7), y=(-5, 12), tint=(0.046, 0.034, 0.044))
+    haze(0.0065, colour=(1.0, 0.84, 0.80), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
+    # What's behind them, and what each of them stands in.
+    lamp((0.05, 3.9, 2.9), (0.0, 0.4, 0.9), 1.8, 900, (1.0, 0.12, 0.06), haze=True)
+    lamp((-3.4, 3.2, 3.6), first.spot("Chest"), 0.7, 620, (1.0, 0.46, 0.12), haze=True)
+    lamp((3.4, 3.0, 3.6), second.spot("Chest"), 0.7, 560, (0.62, 0.30, 1.0), haze=True)
+    lamp((-2.6, -2.6, 2.6), first.spot("Head"), 1.3, 110, (0.92, 0.94, 1.0), floor=False)
+    lamp((2.6, -2.6, 2.4), second.spot("Head"), 1.3, 100, (0.92, 0.94, 1.0), floor=False)
+    lamp((0.9, -1.9, 3.4), last.spot("Head"), 1.2, 210, (0.94, 0.90, 1.0), floor=False)
+    lamp((0.0, -0.5, 0.10), last.spot("Head"), 0.8, 120, (1.0, 0.34, 0.18), floor=False)                    # from below, into its face
+    embers((-1.8, -1.2, 0.1), (1.9, 3.0, 3.0), 60, seed=11, size=0.007)
+    lens = Lens(eye, eye + Vector((0.0, 10, 0.0)), 44)
+    lens.wide = POSTER[0] / POSTER[1]
+    lens.data.shift_y = 0.5 - 0.455
+    lens.focus(first.spot("Head"), 4.0)
 
 
 def flat_glow(at, size, rgb, strength, edge, most=1.0):
@@ -1299,7 +1334,7 @@ PICTURES = {"title": (title, STAGE, {"bottom": (0.70, 1.0, 0.45)}),
             "key-docks": (docks, STAGE, MENU | {"left": (0.58, 0.32, 0.77), "bottom": (0.69, 0.87, 0.83)}),
             "key-heights": (heights, STAGE, MENU), "key-core": (core, STAGE, MENU), "key-boss": (boss, STAGE, {"bottom": (0.72, 0.88, 0.88)}),
             "poster-gauntlet": (gauntlet, POSTER, FOOT), "poster-daily": (daily, POSTER, FOOT), "poster-siege": (siege, POSTER, {"bottom": (0.62, 0.82, 0.93), "top": (0.22, 0.0, 0.55)}), "poster-lab": (lab, POSTER, {"bottom": (0.63, 0.82, 0.92)}),
-            "poster-ball": (penalty, POSTER, FOOT), "feat-save": (save, rc.SIZE, {})}
+            "poster-ball": (penalty, POSTER, FOOT), "poster-rush": (rush, POSTER, FOOT), "feat-save": (save, rc.SIZE, {})}
 SHOTS = {"draft": (0.42, 1, 28), "half": (0.75, 1, 64), "final": (1.0, 1, 192), "best": (2.0, 2, 72), "stage": (1.0, 1, 128)}     # how big it's rendered, how much that's shrunk, samples
 
 
