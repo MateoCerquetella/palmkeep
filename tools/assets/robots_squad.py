@@ -12,7 +12,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 from model_kit import FRONT, SIDE, Shape, drop_buried, egg
-from rig_kit import Biped, hump, step, track, turned, wave
+from rig_kit import Biped, hump, sprint, step, track, turned, wave
 
 SIDES = (("L", 1), ("R", -1))
 
@@ -376,6 +376,13 @@ class Squaddie(Biped):
             y, z, pitch = step(t + off, self.stride, self.lift, self.duty, toe=self.toe, heel=self.heel)
             self.foot(p, side, y=y, z=z - self.ankle * (1 - math.cos(math.radians(pitch))), pitch=pitch)
 
+    def run(self, p, t):
+        super().run(p, t)
+        for side, off in (("L", 0.0), ("R", 0.5)):  # (as in walk)
+            y, z, pitch = sprint(t + off, self.dash, self.high, toe=self.toe, heel=self.heel)
+            self.foot(p, side, x=-0.9 if side == "L" else 0.9, y=y, z=z - self.ankle * (1 - math.cos(math.radians(pitch))) * max(0.0, 1 - z / self.high), pitch=pitch,
+                      yaw=-0.7 * self.toes if side == "L" else 0.7 * self.toes)
+
     def dangle(self, p, t, swing=1.0, up=0.0):
         """Legs pedalling in the air, the whole body lifted so nothing reaches the ground."""
         self.loose(p, arms=False)
@@ -703,6 +710,48 @@ def trooper_clips(b):
         p.move("Pack", z=0.7 * down)
         b.eyes(p, 0.6, 1.1)
 
+    # A match: the rifle's slung across its back, muzzle over its left shoulder, and both hands are free.
+
+    def slung(p, late=0.0):
+        b.carry(p, (-3.4 + 0.3 * late, 14.6, 25.2 + 0.5 * late, -55 + 2 * late, 0, 90))
+
+    def waits(p, t):
+        """Waiting for the ball: knees bent, on its toes, from one foot to the other, its hands out."""
+        over, bounce = wave(t), abs(wave(t, 1, 0.25))
+        slung(p, bounce - 0.5)
+        for side, m in SIDES:
+            lift = max(0.0, -m * over) ** 1.5
+            b.foot(p, side, x=2.6 * m, y=-1.2, z=1.5 * lift + b.roll(10 * lift), pitch=10 * lift)
+            b.free(p, side, ((14.8 + 0.6 * bounce) * m, -8.6, 23.6 + 1.4 * bounce + 1.0 * m * over), thumb=(-0.25 * m, -0.5, 1), bend=(1, 0.7, -0.4))
+        p.move("Hips", x=1.9 * over, y=0.9, z=-2.3 + 0.9 * bounce)
+        p.turn("Hips", pitch=7, roll=2.0 * over)
+        p.turn("Chest", pitch=9 - 1.5 * bounce, roll=-3.0 * over, yaw=3 * over)
+        b.head(p, pitch=-14 + 1.5 * bounce, roll=1.5 * over, yaw=-3 * over)
+        p.move("Pack", z=-0.4 * bounce)
+        b.eyes(p, 0.8 * blink(t * 1.1, 0.5), 1.05)
+
+    def run(p, t):
+        """Flat out, its fists going."""
+        b.run(p, t)
+        beat = math.cos(4 * math.pi * (t - 0.22))
+        slung(p, -beat)
+        for side, m in SIDES:
+            f = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.02)) * m      # the left hand is in front as the right foot lands
+            back, front = Vector((14.2 * m, 5.0, 21.5)), Vector((8.6 * m, -13.2, 31.0))
+            b.free(p, side, back.lerp(front, f) + Vector((1.6 * m * math.sin(math.pi * f), 0, -2.0 * math.sin(math.pi * f))), thumb=(-0.3 * m, -0.5 + 0.4 * f, 1),
+                   bend=(0.55, 1, -0.5))
+        p.move("Pack", z=-0.6 * beat)
+        p.turn("Pack", pitch=3.5 * math.cos(4 * math.pi * (t - 0.26)))
+        b.eyes(p, 0.72, 1.04)
+
+    def kick(p, t):
+        """Through the ball as the clip starts."""
+        up = b.punt(p, t)
+        slung(p, 1.5 * up)
+        b.free(p, "L", Vector((14.5, -8.0, 24)).lerp(Vector((9.0, -15.5, 32)), up), thumb=(-0.4, -0.3, 1), bend=(1, 0.7, -0.4))
+        b.free(p, "R", Vector((-14.5, -8.0, 24)).lerp(Vector((-17.0, 5.5, 25)), up), thumb=(0.3, -0.4, 1), bend=(0.8, 0.8, -0.2))
+        b.eyes(p, 1 - 0.45 * up, 1.06)
+
     def bump(p, t):
         """You've won: it holds its fist out to yours. It looks up at you, down at the fist, and nods it at you twice. Well?"""
         s = t * 2.4
@@ -720,7 +769,7 @@ def trooper_clips(b):
         b.eyes(p, 0.74 * blink(s, 0.5, 2.1), 1.06)
 
     return b.clips(idle=(2.8, idle), walk=(0.6, walk), attack=(0.85, attack), held=(0.8, held), fly=(0.55, fly), hit=(0.4, hit), die=(1.1, die),
-                   rise=(0.72, rise), taunt=(1.4, taunt), cheer=(0.8, cheer), bump=(2.4, bump))
+                   rise=(0.72, rise), taunt=(1.4, taunt), cheer=(0.8, cheer), bump=(2.4, bump), ready=(1.1, waits), run=(0.37, run), kick=(0.42, kick))
 
 
 # MARK: Hazmat
@@ -1064,7 +1113,27 @@ def hazmat_clips(b):
         b.eyes(p, 0.55, 1.12)
         flame(p, 1.2 + 0.7 * pump, 1.1)
 
-    return b.clips(idle=(2.8, idle), walk=(0.62, walk), attack=(0.45, attack), held=(0.8, held), fly=(0.55, fly), hit=(0.42, hit), die=(1.08, die),
+    def run(p, t):
+        """As fast as that suit goes: everything on it bounces, and the tanks arrive late."""
+        b.run(p, t)
+        over, beat = wave(t, 1, 0.07), math.cos(4 * math.pi * (t - 0.22))
+        p.turn("Hips", roll=3.0 * over)
+        p.turn("Chest", roll=3.5 * over)
+        b.head(p, roll=-5.0 * wave(t, 1, -0.05), pitch=2.5 * math.cos(4 * math.pi * (t - 0.27)))
+        b.carry(p, more(ready, 0.9 * over, 0, -0.9 * beat + 0.8, -6 + 3 * beat, 0, 8 * math.cos(2 * math.pi * (t - 0.06))))
+        tanks(p, z=-1.3 * math.cos(4 * math.pi * (t - 0.30)), pitch=4 * math.cos(4 * math.pi * (t - 0.32)), roll=5 * wave(t, 1, -0.14))
+        b.eyes(p, 0.85, 1.05)
+        flame(p, 1.2 + 0.25 * wave(t, 3), 1.05)
+
+    def kick(p, t):
+        up = b.punt(p, t)
+        b.carry(p, more(ready, -2.0 * up, 1.5 * up, 2.0 * up, 14 * up, 0, -26 * up))
+        b.free(p, "L", Vector((9.0, -12.0, 24)).lerp(Vector((12.0, -15.5, 31)), up), k=min(1.0, 1.4 * up), thumb=(-0.4, -0.3, 1), bend=(1, 0.5, -0.4))
+        tanks(p, z=1.2 * up, pitch=7 * up)
+        b.eyes(p, 1 - 0.4 * up, 1.06)
+        flame(p, 1 + 0.4 * up, 1.0)
+
+    return b.clips(run=(0.42, run), kick=(0.42, kick), idle=(2.8, idle), walk=(0.62, walk), attack=(0.45, attack), held=(0.8, held), fly=(0.55, fly), hit=(0.42, hit), die=(1.08, die),
                    rise=(0.74, rise), taunt=(1.55, taunt), cheer=(1.1, cheer))
 
 

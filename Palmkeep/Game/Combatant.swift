@@ -147,6 +147,8 @@ final class Combatant {
     var guarding = false
     /// Waiting its turn behind another big one (GameController.queues).
     var waiting = false
+    /// What it does meanwhile.
+    var rests = Puppet.Clip.idle
     var inbound: (from: SIMD3<Float>, to: SIMD3<Float>, time: Float, duration: Float, arc: Float)?
     /// A sniper on a perch in your room (GameController+Snipers): it never walks.
     var perched = false
@@ -435,11 +437,15 @@ final class Combatant {
                 puppet.loop(.walk)
             }
         case .moving where guarding || waiting:
-            puppet.loop(.idle)
+            puppet.loop(rests)
         case .moving:
-            // Walk at the pace the feet actually cover, so they don't slide.
+            // At the pace the feet actually cover, so they don't slide: a walk, or a run past what a walk can keep up with.
             let pace = puppet.gait.map { stats.speed / ($0 * stats.scale) } ?? stats.speed / 0.03
-            puppet.loop(isFlying ? .fly : .walk, speed: min(max(pace, 0.1), 2.5))
+            if pace > 1.7, let sprint = puppet.sprint {
+                puppet.loop(.run, speed: min(max(stats.speed / (sprint * stats.scale), 0.6), 1.8))
+            } else {
+                puppet.loop(isFlying ? .fly : .walk, speed: min(max(pace, 0.1), 2.5))
+            }
         case .attacking where isStructure && target == nil:
             puppet.loop(.idle)
         case .attacking:

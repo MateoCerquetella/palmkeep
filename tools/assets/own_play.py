@@ -123,6 +123,7 @@ def magnet():
 # MARK: Scrap Ball
 
 GOAL = (65.0, 46.0, 36.0)  # half the opening, its height, how deep it is
+RAIL = 32.0  # how far in front of its line the keeper's rail is (BallField.keeperPost)
 
 
 def ball_goal():
@@ -179,7 +180,33 @@ def ball_goal():
                 s.tube([(side * (half + 4.0), 6.0, z), (side * (half + 3.0), y, z)], 0.42, "steel", sides=4, smooth=1)
     with s.at(0, 2.0, 0):  # the line
         s.box(2 * half, 3.2, 0.7, "light", bevel=0)
+    with s.at(0, -RAIL, 0):  # the keeper's rail: two rods in a groove, with a stop at each end
+        s.box(2 * half + 26.0, 8.0, 0.4, "dark", bevel=0)
+        for y in (-2.3, 2.3):
+            s.tube([(-half - 12.0, y, 0.75), (half + 12.0, y, 0.75)], 0.75, "steel", sides=6, smooth=1)
+        for side in (-1, 1):
+            with s.at(side * (half + 13.0)):
+                s.box(5.0, 10.0, 5.0, "grey", top=(0.8, 0.86, 0, 0), bevel=0.7)
+                with s.at(z=4.6):
+                    s.box(2.4, 5.0, 0.9, "light", bevel=0.2, foot=True)
     return s, dict(texture=512, ao=7.0, roughness=0.42, metallic=0.25)
+
+
+def ball_sled():
+    """What a keeper stands in: a tray that runs on its goal's rail, as in table football. Its floor is the deck, near enough,
+    and the rim goes round its feet."""
+    s = Shape(107)
+    with s.at(scale=(1, 0.74, 1)):
+        s.prism(8, 16.0, 0.6, "dark", turn=22.5, bevel=0)
+        s.ring(8, 14.8, 18.8, 2.3, "hull", start=22.5, bevel=0.5)
+        with s.at(z=2.1):
+            s.ring(8, 16.1, 17.4, 0.7, "light", start=22.5, bevel=0)
+    for side in (-1, 1):
+        with s.at(side * 17.6):
+            s.box(5.4, 10.4, 3.4, "grey", top=(0.78, 0.86, 0, 0), bevel=0.6)
+            with s.at(z=3.1):
+                s.box(2.6, 5.6, 0.8, "accent", bevel=0.2, foot=True)
+    return s, dict(texture=256, ao=3.0, roughness=0.42, metallic=0.3)
 
 
 def ball_board():
@@ -202,4 +229,5 @@ def ball_board():
     return s, dict(texture=256, ao=4.0, roughness=0.45, metallic=0.25)
 
 
-MODELS = {"RankPlate": rank_plate, "Bumper": bumper, "Magnet": magnet, "BallGoal": ball_goal, "BallBoard": ball_board}
+MODELS = {"RankPlate": rank_plate, "Bumper": bumper, "Magnet": magnet, "BallGoal": ball_goal, "BallBoard": ball_board,
+          "BallSled": ball_sled}

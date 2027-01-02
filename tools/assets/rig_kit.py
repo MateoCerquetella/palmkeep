@@ -27,7 +27,7 @@ from model_kit import MM, finish, select_only, tris, window
 
 FPS = 30
 CLIPS = ("idle", "walk", "attack", "held", "fly", "hit", "die", "rise", "taunt", "cheer")
-LOOPS = {"idle", "walk", "attack", "held", "fly", "cheer", "hoist", "weld", "twin"}  # (the last three: bosses' own)
+LOOPS = {"idle", "walk", "run", "ready", "attack", "held", "fly", "cheer", "hoist", "weld", "twin"}  # (the last three: bosses' own)
 FORWARD, BACK, UP = Vector((0, -1, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 RED, CYAN = (0.95, 0.03, 0.05), (0.02, 0.62, 0.95)
 
@@ -94,6 +94,23 @@ def step(phase, stride, lift, duty=0.6, push=20.0, strike=-10.0, toe=5.0, heel=4
         pitch = track(k, (0, push), (0.4, push * 0.6), (0.85, strike * 1.3), (1, strike))
     edge = toe if pitch > 0 else heel
     return y, z + edge * math.sin(math.radians(abs(pitch))), pitch
+
+
+def sprint(phase, stride, high, duty=0.36, push=36.0, strike=5.0, toe=5.0, heel=4.0):
+    """One foot's trip through a run, as step(): down on the ball of the foot a little in front, off the toe, the heel flung
+    up behind (high: how far the ankle rises), the knee through. Less than half of it on the ground: between one foot
+    and the other there's none."""
+    phase %= 1.0
+    edge = toe if strike > 0 else heel
+    down, off = edge * math.sin(math.radians(abs(strike))), toe * math.sin(math.radians(push))
+    if phase < duty:
+        k = phase / duty
+        pitch = strike * (1 - smooth(k / 0.35)) + push * smooth((k - 0.42) / 0.58)
+        return stride * (k - 0.5), (toe if pitch > 0 else heel) * math.sin(math.radians(abs(pitch))), pitch
+    k = (phase - duty) / (1 - duty)
+    y = stride * track(k, (0, 0.5), (0.24, 0.80, "out"), (0.80, -0.64), (1, -0.5, "in"))
+    z = track(k, (0, off), (0.36, high, "out"), (0.72, 0.5 * high), (1, down, "in"))
+    return y, z, track(k, (0, push), (0.30, 1.75 * push), (0.74, -6), (1, strike))
 
 
 # MARK: Bones and poses
@@ -246,12 +263,13 @@ class Biped:
 
     def __init__(self, bones, hands, elbows=(0.5, 1.0, -0.3), gun=None, grips=None, crouch=1.5, lean=4.0, spread=0.0,
                  stride=14.0, lift=4.0, duty=0.58, bob=0.8, sway=0.9, twist=7.0, swing=5.0, walk_lean=6.0, toe=5.0, heel=4.0,
-                 knees=(0.15, -1.0, 0.0), hop=9.0):
+                 knees=(0.15, -1.0, 0.0), hop=9.0, dash=12.0, high=10.0):
         self.bones, self.hands, self.gun, self.grips = bones, {k: Vector(v) for k, v in hands.items()}, gun, grips or {}
         self.elbows, self.knees = elbows, knees
         self.crouch, self.lean, self.spread = crouch, lean, spread
         self.stride, self.lift, self.duty, self.bob, self.sway = stride, lift, duty, bob, sway
         self.twist, self.swing, self.walk_lean, self.toe, self.heel, self.hop = twist, swing, walk_lean, toe, heel, hop
+        self.dash, self.high = dash, high    # a run's stride on the ground, and how far its ankles come up
         self.has = bones.pivot.__contains__
 
     # Building blocks
@@ -323,6 +341,39 @@ class Biped:
             if side not in self.grips:
                 c = math.cos(2 * math.pi * t) * sign      # the left hand is back as the left foot lands
                 self.hand(p, side, self.hands[side] + Vector((0, self.swing * c, self.swing * 0.25 * (1 - abs(c)) * -1)))
+
+    def run(self, p, t):
+        """Flat out: leaning into it, both feet off the ground twice a round."""
+        for side, off in (("L", 0.0), ("R", 0.5)):
+            y, z, pitch = sprint(t + off, self.dash, self.high, toe=self.toe, heel=self.heel)
+            self.foot(p, side, y=y, z=z, pitch=pitch)
+        # L lands at t = 0, and that side's hip is in front. Lowest in the middle of each landing, highest between them.
+        over, turn, beat = wave(t, 1, 0.07), math.cos(2 * math.pi * t), math.cos(4 * math.pi * (t - 0.18))
+        p.move("Hips", x=0.5 * self.sway * over, y=-0.8, z=-1.3 * self.bob * beat - 0.9)
+        p.turn("Hips", pitch=self.walk_lean * 0.6, roll=2.5 * over, yaw=-self.twist * turn)
+        p.turn("Chest", pitch=self.walk_lean * 0.9, roll=-3.5 * over, yaw=2.3 * self.twist * turn)
+        self.head(p, pitch=-self.walk_lean * 1.3 + 2.5 * beat, yaw=-1.2 * self.twist * turn)
+        for side, sign in (("L", 1), ("R", -1)):
+            if side not in self.grips:
+                c = turn * sign      # the left hand is back as the left foot lands
+                self.hand(p, side, self.hands[side] + Vector((0, 1.7 * self.swing * c, -0.9 * self.swing * c)))
+
+    def punt(self, p, t, seconds=0.42):
+        """Its right foot goes through the ball as the clip starts, and on up; its arms go the other way. Returns how far up it is."""
+        s = t * seconds
+        up = track(s, (0, 0.3), (0.09, 1, "out"), (0.16, 0.94), (0.31, 0.06), (0.42, 0))
+        toes = 16 * hump(s, 0.0, 0.26)
+        leg = self.bones.pivot["ThighR"].z - self.bones.pivot["FootR"].z
+        self.foot(p, "R", x=1.0 * up, y=-0.88 * leg * up, z=0.7 * leg * max(0.0, (up - 0.25) / 0.75), pitch=-36 * up)
+        self.foot(p, "L", y=1.2 * up, z=self.toe * math.sin(math.radians(toes)), pitch=toes)
+        p.move("Hips", x=0.8 * up, y=0.9 * up, z=0.8 * up)
+        p.turn("Hips", pitch=-9 * up, yaw=15 * up)
+        p.turn("Chest", pitch=-5 * up, yaw=-32 * up)
+        self.head(p, pitch=11 * up, yaw=15 * up)
+        for side, m in (("L", 1), ("R", -1)):
+            if side not in self.grips:
+                self.hand(p, side, self.hands[side] + Vector((3 * m, -5 * m, 4)) * up)
+        return up
 
     def held(self, p, t):
         """Dangling from something: legs pedal, arms wave."""
@@ -469,11 +520,11 @@ def rest_points(home, shape):
 
 
 def solve_clips(name, bones, clips, points, floating=()):
-    """[(clip, first frame, [{bone: local matrix}])] with each frame lifted out of the ground, and the gait."""
+    """[(clip, first frame, [{bone: local matrix}])] with each frame lifted out of the ground, and how fast it walks and runs."""
     missing = [c for c in CLIPS if c not in clips]
     if missing:
         raise RuntimeError(f"{name} has no {missing}")
-    made, gait = [], None
+    made, gait = [], {}
     for clip in CLIPS + tuple(c for c in clips if c not in CLIPS):  # a boss brings some of its own
         seconds, fn = clips[clip]
         n = max(2, round(seconds * FPS))
@@ -492,7 +543,7 @@ def solve_clips(name, bones, clips, points, floating=()):
             frames.append(local)
             lows.append(low)
             tops.append(max(s[:, 2].max() for s in spots.values()))
-            if clip == "walk":
+            if clip in ("walk", "run"):
                 soles.append(np.vstack([spots[b] for b in sorted(spots)]))
         if clip in LOOPS:
             gap = max((a.to_translation() - b.to_translation()).length + 10 * (a.to_quaternion().rotation_difference(b.to_quaternion()).angle)
@@ -500,15 +551,15 @@ def solve_clips(name, bones, clips, points, floating=()):
             if gap > 0.3:
                 print(f"POP {name} {clip}: its end doesn't meet its start ({gap:.2f})")
         print(f"CLIP {name:9s} {clip:6s} {n / FPS:4.2f} s  lowest {min(lows):6.2f} to {max(lows):5.2f} mm, top {max(tops):5.1f} mm")
-        if clip == "walk":
+        if soles:
             speeds = []
             for a, b in zip(soles, soles[1:]):
                 down = (a[:, 2] < 0.6) & (b[:, 2] < 0.6)
                 if down.sum():
                     speeds.append(float(np.median(b[down, 1] - a[down, 1])) * FPS * MM)
             if speeds and np.median(speeds) > 0.002:
-                gait = float(np.median(speeds))
-                print(f"GAIT {name} {gait:.4f} m/s")
+                gait[clip] = float(np.median(speeds))
+                print(f"GAIT {name} {clip} {gait[clip]:.4f} m/s")
         made.append((clip, frames))
     return made, gait
 
@@ -636,19 +687,20 @@ def finish_character(name, shape, parents, clips, out=None, floating=(), points=
 
 def clip_table(path, tables, gaits, paths=None):
     """Writes ArtClips.swift, keeping the rows of characters that weren't built this time."""
-    rows, speeds, tracks, section = {}, {}, {}, None
+    rows, speeds, runs, tracks, section = {}, {}, {}, {}, None
     if os.path.exists(path):
         for line in open(path):
             if "static let" in line:
-                section = speeds if "gait" in line else tracks if "points" in line else rows
+                section = speeds if "gait" in line else runs if "sprint" in line else tracks if "points" in line else rows
             elif line.startswith('        "') and section is not None:
                 section[line.split('"')[1]] = line.rstrip("\n")
     for name, table in tables.items():
         entries = ", ".join(f'"{k}": ({a:.4f}, {b:.4f})' for k, a, b in table)
         rows[name] = f'        "{name}": [{entries}],'
-        speeds.pop(name, None)
-        if gaits.get(name):
-            speeds[name] = f'        "{name}": {gaits[name]:.4f},'
+        for clip, found in (("walk", speeds), ("run", runs)):
+            found.pop(name, None)
+            if (gaits.get(name) or {}).get(clip):
+                found[name] = f'        "{name}": {gaits[name][clip]:.4f},'
         tracks.pop(name, None)
         if (paths or {}).get(name):
             spots = ", ".join(f'"{k}": [{", ".join(f"{v:.4f}" for v in line)}]' for k, line in paths[name].items())
@@ -662,6 +714,9 @@ def clip_table(path, tables, gaits, paths=None):
              "    /// the walk at speed / (gait * model scale) keeps the feet from sliding. Flyers have none.",
              "    static let gait: [String: Double] = ["]
     text += [speeds[n] for n in sorted(speeds)] + ["    ]", "",
+             "    /// The same for the run clip, of those that have one.",
+             "    static let sprint: [String: Double] = [" + ("" if runs else ":]")]
+    text += [runs[n] for n in sorted(runs)] + (["    ]"] if runs else []) + ["",
              f"    /// Where something a robot holds or works on is through some of its clips: x, y, z on its own axes at the model's",
              f"    /// size, {FPS} times a second.",
              f"    static let rate: Float = {FPS}",

@@ -19,7 +19,7 @@ enum Art {
     static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar", "RankPlate", "Bumper", "Magnet", "BallGoal", "BallBoard",
+                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar", "RankPlate", "Bumper", "Magnet", "BallGoal", "BallBoard", "BallSled",
                             "CityNear", "CityTraffic", "SkyTrain", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
@@ -105,7 +105,7 @@ enum Art {
         }
         guard let base = instance(name, shadows: false) else { return nil }
         tint(base, to: team.color)
-        if ArtClips.table[name] != nil || ["Turret", "BallGoal", "BallBoard"].contains(name) { armour(base, of: team) }
+        if ArtClips.table[name] != nil || ["Turret", "BallGoal", "BallBoard", "BallSled"].contains(name) { armour(base, of: team) }
         if team == .player && ["Core", "GunTower"].contains(name) { armour(base, tint: yourSteel) }
         tinted[key] = base
         let copy = base.clone(recursive: true)
@@ -353,12 +353,14 @@ final class Puppet {
         case grab, hoist, hurl, weld, twin
         /// The Trooper holds its fist out to yours.
         case bump
+        /// Faster than it can walk; and for a match, waiting for the ball and sending it on its way.
+        case run, ready, kick
 
         /// Clips that cycle; the rest play once.
         var loops: Bool {
             switch self {
-            case .idle, .walk, .attack, .held, .fly, .cheer, .hoist, .weld, .twin, .bump: return true
-            case .hit, .die, .rise, .taunt, .grab, .hurl: return false
+            case .idle, .walk, .attack, .held, .fly, .cheer, .hoist, .weld, .twin, .bump, .run, .ready: return true
+            case .hit, .die, .rise, .taunt, .grab, .hurl, .kick: return false
             }
         }
     }
@@ -399,12 +401,15 @@ final class Puppet {
     private var paced = Puppet.pace
     /// The walk's ground speed at 1x (m/s at export size), when the importer measured one.
     let gait: Float?
+    /// The same for its run, if it has one.
+    let sprint: Float?
     /// What one of its joints carries (`carry`): where the robot's mesh is from there, and the joints from its root to that one.
     private var load: (thing: Entity, body: ModelEntity, base: Transform, joints: [Int], at: SIMD3<Float>)?
 
     /// Nil when the model has no animation (procedural fallbacks, a failed load).
     init?(_ model: Entity, name: String) {
         gait = ArtClips.gait[name].map { Float($0) }
+        sprint = ArtClips.sprint[name].map { Float($0) }
         guard let table = ArtClips.table[name], let target = Puppet.animated(in: model) else {
             if ArtClips.table[name] != nil { print("Palmkeep: \(name) has no animation, using the static model") }
             return nil
@@ -439,6 +444,7 @@ final class Puppet {
     }
 
     func length(of clip: Clip) -> Float { clips[clip]?.length ?? 0 }
+    func has(_ clip: Clip) -> Bool { clips[clip] != nil }
 
     /// Keeps a looping clip going. `cutIn` interrupts a one-shot (a hit can't delay a grab).
     func loop(_ clip: Clip, speed: Float = 1, cutIn: Bool = false) {

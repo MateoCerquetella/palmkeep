@@ -1175,6 +1175,31 @@ def crusher():
             act(p, add(c, hips=(1.9 * over, -0.2, fall + 0.5), hipsr=(3, 3.0 * over, -7 * turn), chest=(3 + 4.5 * shake, 4.5 * over, 12 * turn + 3),
                        head=(-4 + 5 * ring(beat * 0.55 - 0.05, 8, 4), -6 * over, -7 * turn - 3), jaw=2 + 5 * abs(shake), lids=3 * abs(shake) + 1))
 
+        def run(p, t):
+            """On all fours, the ape: both fists down and pull, both feet through under them and push, and for a moment nothing's down."""
+            c = dict(stand, **both(air=0, elbow=(0.9, 0.7, 0.1)))
+            long, duty = 19.0, 0.36
+            for side, off in (("L", 0.0), ("R", 0.06)):                 # the fists, a little after one another
+                y, z, _ = stomp(t - off, long, 8.5, duty, hang=0.66)
+                up = min(1.0, z / 8.5)
+                c["down" + side] = (2.6, y - 5.5, z, -4 + 34 * up, 0, -8)
+            for side, off in (("L", 0.50), ("R", 0.44)):                # its feet
+                y, z, pitch = stomp(t - off, long, 6.0, duty, push=32, hang=0.70)
+                c["foot" + side] = (1.0, y + 0.5, z, pitch, 12)
+            rock = math.cos(2 * math.pi * (t - 0.18))                   # nose down on its fists, up as it comes off its feet
+            high = math.cos(4 * math.pi * (t - 0.43))                   # highest between one pair and the other
+            act(p, clear(add(c, hips=(0, -1.5 + 1.5 * math.cos(2 * math.pi * (t - 0.9)), 0.6 + 1.5 * high), hipsr=(9 + 11 * rock, 0, 1.5 * wave(t)), chest=(6 + 7 * math.cos(2 * math.pi * (t - 0.12)), 0, 3),
+                             head=(-13 - 13 * math.cos(2 * math.pi * (t - 0.10)), 0, -4), jaw=9 + 6 * rock, lids=5 + 4 * math.cos(4 * math.pi * (t - 0.10)))))
+
+        def kick(p, t):
+            """It has no foot for it. A right hook, along the ground and through: the fist is at the ball as the clip starts."""
+            x = t * 0.5
+            c = play(x, (0, {**stand, "airR": 1, "armR": (-34, 20, 25.0, 0, 0, 0, 1), "chest": (10, 0, 4), "hipsr": (4, 0, 6), "hips": (0, -1.2, -1.4), "elbowR": (1, 0.3, 0.1)}),
+                     (0.08, {"armR": (-74, -26, 27.4, 0, 0, 0, 1), "chest": (3, 0, 34), "hipsr": (0, 0, 14), "hips": (1.2, -2.2, -0.6), "head": (2, 0, -32), "jaw": 16, "lids": 6}, "out"),
+                     (0.18, {"armR": (-88, -30, 26.6, 0, 0, 0, 1), "chest": (1, 0, 36), "hipsr": (-2, 0, 15), "head": (1, 0, -34)}),
+                     (0.34, {"armR": (-26, 24, 22.0, 0, 0, 0, 1), "chest": (4, 0, 2)}), (0.42, {"airR": 0, "jaw": 2, "lids": 1}, "in"), (0.5, {k: v for k, v in stand.items()}))
+            act(p, clear(c))
+
         def attack(p, t):
             """Both fists over its head and through the floor at 0.3 s. It stays down on them, blows off steam, heaves itself up."""
             x = t * 1.4
@@ -1292,7 +1317,7 @@ def crusher():
             act(p, add(c, hips=(2.4 * lean, 0, 0.6 - 1.6 * ring(beat * 0.5, 7, 3.2) - 0.8), hipsr=(0, 4 * lean, 0), chest=(-9 + 3 * ring(beat * 0.5, 8, 5), 6 * lean, 8 * wave(t, 1, 0.1) + 3), head=(-5, -5 * lean, -3)))
 
         made = {"idle": (2.8, idle), "walk": (1.1, walk), "attack": (1.4, attack), "held": (0.73, held), "fly": (0.5, fly), "hit": (0.4, hit),
-                "die": (1.1, die), "rise": (0.7, rise), "taunt": (1.5, taunt), "cheer": (1.0, cheer)}
+                "die": (1.1, die), "rise": (0.7, rise), "taunt": (1.5, taunt), "cheer": (1.0, cheer), "run": (0.6, run), "kick": (0.5, kick)}
         return made
 
     return s, parents, clips, dict(ao=9.0, roughness=0.42, metallic=0.3)

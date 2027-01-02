@@ -3,7 +3,7 @@ import math
 from contextlib import contextmanager
 
 from model_kit import FRONT, SIDE, Shape, egg, facing
-from rig_kit import FPS, LOOPS, Biped, Pose, hump, jolt, smooth, step, track, turned, wave
+from rig_kit import FPS, LOOPS, Biped, Pose, hump, jolt, smooth, sprint, step, track, turned, wave
 from mathutils import Matrix, Vector
 
 # A ball's front, top and sides as a pod's 0, 90 and poles: shells made in it are eyelids, hinged at the two sides.
@@ -300,7 +300,8 @@ def scrapper():
                        held=(0.7, spun(b.held, 1, lambda t: 16 + 12 * wave(t, 2))),
                        fly=(0.5, spun(b.fly, 1, lambda t: 26)), hit=(0.36, spun(b.hit, 0, lambda t: 20 * hump(t, 0, 0.7))),
                        die=(0.9, spun(b.die, 1, lambda t: 22 * track(t, (0, 0), (0.3, 1), (1, 1)) + 8 * jolt(t, 0.46, 8, 3))),
-                       cheer=(0.7, spun(b.cheer, 1, lambda t: 12 + 12 * wave(t, 2))))
+                       cheer=(0.7, spun(b.cheer, 1, lambda t: 12 + 12 * wave(t, 2))),
+                       kick=(0.42, spun(b.punt, 2, lambda t: 26 * hump(t, 0, 0.6))))
 
     return s, parents, clips, dict(texture=512, ao=7.0, roughness=0.4, metallic=0.25)
 
@@ -604,6 +605,36 @@ def gunbot():
             p.head += Vector((0, track((2 * t + 0.1) % 1, (0, -2.2), (0.6, 0.9, "linear"), (1, -2.2)), 0))
             p.gaze[0] = 2
 
+        def run(p, t):
+            """Long legs, flat out: the rifle up out of the way, and the head out in front, dead level."""
+            for side, off in (("L", 0.0), ("R", 0.5)):
+                y, z, pitch = sprint(t + off, 14.5, 11.5, toe=b.toe, heel=b.heel)
+                b.foot(p, side, y=y, z=z, pitch=pitch)
+            over, turn, beat = wave(t, 1, 0.07), math.cos(2 * math.pi * t), math.cos(4 * math.pi * (t - 0.18))
+            p.move("Hips", x=0.5 * over, y=-1.0, z=-1.1 * beat - 1.0)
+            p.turn("Hips", pitch=8, roll=2.5 * over, yaw=-5 * turn)
+            p.turn("Chest", pitch=9, roll=-3 * over, yaw=12 + 11 * turn)
+            p.aim = [-44 + 5 * math.cos(4 * math.pi * (t - 0.24)), 26 + 4 * turn, 0.0]
+            p.head += Vector((0, -2.6 - 0.8 * math.cos(4 * math.pi * (t - 0.05)), 0.2))
+            p.gaze = [4, 0, 2 * over]
+            p.lids[0] -= 4
+
+        def kick(p, t):
+            """Through the ball as the clip starts, and on up. The eye follows it."""
+            s = t * 0.42
+            up = track(s, (0, 0.3), (0.09, 1, "out"), (0.16, 0.94), (0.31, 0.06), (0.42, 0))
+            toes = 16 * hump(s, 0.0, 0.26)
+            b.foot(p, "R", x=1.0 * up, y=3.6 * (1 - up) - 13.5 * up, z=10.5 * max(0.0, (up - 0.25) / 0.75), pitch=-36 * up, yaw=-22 * (1 - up))
+            b.foot(p, "L", y=-2.2 + 2.6 * up, z=b.toe * math.sin(math.radians(toes)), pitch=toes, yaw=10)
+            p.move("Hips", x=0.8 * up, y=1.0 * up, z=0.8 * up)
+            p.turn("Hips", pitch=-9 * up, yaw=14 * up)
+            p.turn("Chest", pitch=-6 * up, yaw=-16 * up)
+            p.aim[0] -= 26 * up
+            p.aim[1] += 10 * up
+            p.head += Vector((0, 1.0, 0.8)) * up
+            p.gaze[0] -= 5 * up
+            p.wide = 1 - 0.1 * up
+
         def attack(p, t):
             """The shot leaves as the clip starts: the kick runs up the arm into the neck, then it takes aim again."""
             def kick(t):
@@ -762,7 +793,7 @@ def gunbot():
             return go
 
         made = dict(idle=(2.8, idle), walk=(0.5, walk), attack=(0.85, attack), held=(0.7, held), fly=(0.5, fly), hit=(0.4, hit),
-                    die=(1.1, die), rise=(0.7, rise), taunt=(1.5, taunt), cheer=(0.8, cheer))
+                    die=(1.1, die), rise=(0.7, rise), taunt=(1.5, taunt), cheer=(0.8, cheer), run=(0.4, run), kick=(0.42, kick))
         return trail(bones, {k: (seconds, posed(fn)) for k, (seconds, fn) in made.items()},
                      (("Whip", (-4.05, 4.3, 35.0), 42, 14), ("Whip2", (-5.0, 6.9, 43.2), 34, 22)))
 

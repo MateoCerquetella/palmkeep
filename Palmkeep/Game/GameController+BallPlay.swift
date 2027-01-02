@@ -16,9 +16,10 @@ extension GameController {
         guard let pitch, let me = pitch.players.first(where: { $0.robot === c }) else { return }
         setState(c, .moving)
         me.rest = max(0, me.rest - dt)
+        me.planted -= dt
         c.waiting = true
-        // (Cheering, it stays where it is.)
-        guard c.act == nil else { return }
+        // (Cheering or in the middle of a kick, it stays where it is.)
+        guard c.act == nil, me.planted <= 0 else { return }
         guard pitch.restart == nil, endTimer == nil else {
             run(c, to: me.post, at: pace(of: c), looking: SIMD3<Float>(0, 0, 0), dt: dt)
             return
@@ -86,9 +87,9 @@ extension GameController {
     private func kick(_ c: Combatant, _ me: BallPlayer) {
         guard let pitch else { return }
         let ball = pitch.ball.position, goal = BallField.goal(of: c.team.opponent), range = simd_distance(ball.flat, goal)
-        if let puppet = c.puppet { puppet.once(.attack, speed: max(1, puppet.length(of: .attack) / 0.4), blend: 0.05) }
         face(c, toward: ball)
         if range < Tuning.ballRange, abs(ball.x) < 0.17 {
+            swing(c, me)
             // The corner their keeper isn't in.
             let keeper = pitch.players.first { $0.keeps && $0.team != c.team }?.robot
             let line = ball.x * 0.3, side: Float = (keeper?.position.x ?? line + Float.random(in: -1...1)) > line ? -1 : 1
@@ -98,12 +99,20 @@ extension GameController {
             me.rest = 1
             return
         }
-        // With it, the way that's clearest.
+        // With it, the way that's clearest. (Its run is all you see of that.)
         let straight = simd_normalize((goal - ball).flat)
         let ways = [Float(0), 0.4, -0.4, 0.85, -0.85].map { rotateY(straight, by: $0) }
         let best = ways.max { clear($0, from: ball, for: c.team) < clear($1, from: ball, for: c.team) } ?? straight
         kickBall(by: c, along: best, speed: Tuning.ballDribble * Float.random(in: 0.9...1.15))
         me.rest = 0.45
+    }
+
+    /// Its foot through the ball. (One without a clip for that does what it does in a fight.)
+    private func swing(_ c: Combatant, _ me: BallPlayer) {
+        guard let puppet = c.puppet else { return }
+        let clip: Puppet.Clip = puppet.has(.kick) ? .kick : .attack
+        puppet.once(clip, speed: max(1, puppet.length(of: clip) / 0.42), blend: 0.05)
+        me.planted = 0.3
     }
 
     /// How good a way on that is: forward, off the boards and not into one of the others.
@@ -133,12 +142,13 @@ extension GameController {
         if coming && me.sees > Tuning.ballSeen { x = ball.x + v.x * max((home.z - ball.z) / v.z, 0) }
         x = min(max(x, -BallField.goalHalf + 0.012), BallField.goalHalf - 0.012)
         let reach = c.stats.radius + Tuning.ballRadius, near = simd_distance(ball.flat, c.position.flat) - reach
-        // A ball that's lying about in front of it, it comes out for.
-        let loose = simd_length(v.flat) < 0.3 && simd_distance(ball.flat, home) < 0.1
-        run(c, to: loose ? ball.flat - SIMD3<Float>(0, 0, c.team.forward * reach * 0.9) : SIMD3<Float>(x, 0, home.z), at: speed, looking: ball, dt: dt)
+        // (Along its rail: it slides, and never leaves it.)
+        let far = x - c.position.x
+        c.position = SIMD3<Float>(c.position.x + max(-speed * dt, min(speed * dt, far)), 0, home.z)
+        face(c, toward: ball, rate: 6 * dt)
         guard me.rest <= 0, near < 0.008, simd_length(v.flat) < 0.45 else { return }
         // Away with it, up the side.
-        if let puppet = c.puppet { puppet.once(.attack, speed: max(1, puppet.length(of: .attack) / 0.4), blend: 0.05) }
+        swing(c, me)
         let way = rotateY(SIMD3<Float>(0, 0, c.team.forward), by: (ball.x > 0 ? 1 : -1) * c.team.forward * Float.random(in: 0.15...0.7))
         kickBall(by: c, along: way, speed: Float.random(in: 0.6...0.85), loft: 0.2)
         me.rest = 0.8
@@ -160,12 +170,16 @@ extension GameController {
         face(c, toward: far > 0.05 ? dest : p, rate: 10 * dt)
     }
 
-    /// Nobody's pushed through the boards.
+    /// Nobody's pushed through the boards, and no keeper off its rail.
     func keepOnField() {
         guard let pitch else { return }
-        for c in pitch.players.compactMap(\.robot) where c.state == .moving || c.state == .stunned {
-            let p = BallField.inside(c.position, radius: c.stats.radius)
-            if p != c.position { c.position = p }
+        for player in pitch.players {
+            if let c = player.robot, c.state == .moving || c.state == .stunned {
+                var p = BallField.inside(c.position, radius: c.stats.radius)
+                if player.keeps { p = SIMD3<Float>(min(max(p.x, -BallField.goalHalf), BallField.goalHalf), p.y, player.post.z) }
+                if p != c.position { c.position = p }
+                player.sled?.position.x = p.x
+            }
         }
     }
 }

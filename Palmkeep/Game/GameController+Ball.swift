@@ -16,8 +16,11 @@ final class BallPlayer {
     /// Seconds until it kicks again, and until another one comes on for the one you threw off.
     var rest: Float = 0
     var bench: Float = 0
-    /// Keepers: how long a shot has been on its way.
+    /// Keepers: how long a shot has been on its way, and the tray it stands in, on the rail in front of its goal.
     var sees: Float = 0
+    var sled: Entity?
+    /// It stands still until a kick's done (seconds).
+    var planted: Float = 0
 
     init(_ team: Team, _ card: CardKind, at post: SIMD3<Float>, keeps: Bool) {
         (self.team, self.card, self.post, self.keeps) = (team, card, post, keeps)
@@ -105,7 +108,14 @@ extension GameController {
             for (k, card) in crew.field.enumerated() {
                 made.players.append(BallPlayer(side, card, at: BallField.post(k, of: crew.field.count, side), keeps: false))
             }
-            made.players.append(BallPlayer(side, crew.keeper, at: BallField.keeperPost(side), keeps: true))
+            let keeper = BallPlayer(side, crew.keeper, at: BallField.keeperPost(side), keeps: true)
+            if let sled = Art.instance("BallSled", team: side) {
+                sled.position = keeper.post
+                sled.orientation = goal.orientation
+                made.root.addChild(sled)
+                keeper.sled = sled
+            }
+            made.players.append(keeper)
         }
         board.addChild(made.root)
         pitch = made
@@ -129,6 +139,10 @@ extension GameController {
         face(c, toward: SIMD3<Float>(0, 0, 0))
         player.robot = c
         player.rest = 0.4
+        player.planted = 0
+        if c.puppet?.has(.ready) == true { c.rests = .ready }
+        // (As modelled the tray fits a trooper.)
+        player.sled?.scale = SIMD3<Float>(repeating: max(1, c.stats.radius / 0.011))
         guard phase == .battle else {
             (c.state, c.waiting) = (.moving, true)
             return
