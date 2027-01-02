@@ -73,12 +73,13 @@ Cards have five levels, bought with the scrap you win. A deck holds 5 to 8.
 ### Modes
 
 - **Campaign.** Twelve missions in three districts, a boss at the end of each, and a closing film after the last. Every mission has a bonus goal worth 120 scrap. Stars open the next district, and wins unlock cards.
+- **Scrap Ball** (win mission 1). Two goals, a robot for a ball, and five sides to beat. Flick the ball in, as often as you like. Throwing one of their players off the field, or stopping a shot with your hand, costs one of your flicks. First to five goals wins.
 - **Gauntlet** (win mission 4). Round after round, each a bit tougher, with a boss every fourth. From round two each round has a protocol (Overcharge, Zero-G, Bomb Rain, Black Ice, Grid Storm or Overclock), and after each win you pick one of three augments to keep. One loss ends the run.
 - **Daily Run.** A Gauntlet seeded by the date: the same rounds for everyone today.
 - **Last Stand** (win mission 2). No enemy base, only a gate. Eight waves come through it.
 - **Room Lab.** Bring in whatever you like and practice on it. Nothing counts.
 
-Twenty **feats** count across all of them and pay scrap once each.
+Twenty-three **feats** count across all of them and pay scrap once each.
 
 ### Settings
 
@@ -118,7 +119,7 @@ Palmkeep/
   Arena/      ArenaView (RealityView, attachments, gestures), HUDView (scoreboard, tray, popups), BattlePanels (brief, pause, results)
   Tracking/   TrackingService (ARKit hands, planes, head pose), HandPose, RoomWalls
   Game/
-    Battle, Cards, Campaign, Gauntlet, Siege, Feats, Map, Settings    the rules and the numbers
+    Battle, Cards, Campaign, Gauntlet, Siege, Ball, Feats, Map, Settings    the rules and the numbers
     Combatant, EnemyAI                                                units and buildings at runtime, the Rogue AI
     GameController                                                    observed state, frame loop, popups
       +Board      finding a table, moving, resizing, floating, shaking
@@ -128,6 +129,7 @@ Palmkeep/
       +Hands      the flick, robots in the air, ring-outs
       +Sling      the slingshot and its shockbots
       +Crawlers   the robots that climb on your hands
+      +Ball       Scrap Ball: the field, the ball and your hands on it (+BallPlay: what the robots do)
       +Pits       the gap and the shaft
       +Boss +Foreman +Architect                                             the three bosses and their tricks
       +Bombs +Buzzsaw +Drops +DropPod +Events +Hack +Mods +Traffic          one file per feature
@@ -168,7 +170,7 @@ ONLY=sling,crawler tools/headless/build.sh         # just some of the checks
 BALANCE_ONLY=1 RUNS=8 tools/headless/build.sh      # just the balance report
 ```
 
-There are over 1,000 checks. They place, resize and float the board; play cards; flick, shoot and charge with a simulated hand; shake off crawlers; let breaches, snipers, pods and bosses happen; run the tutorial, the Gauntlet and Last Stand; and look for every model, clip, picture and sound the game asks for.
+There are over 1,000 checks. They place, resize and float the board; play cards; flick, shoot and charge with a simulated hand; shake off crawlers; let breaches, snipers, pods and bosses happen; run the tutorial, the Gauntlet, Last Stand and Scrap Ball; and look for every model, clip, picture and sound the game asks for.
 
 For balance, bots play every level through the same entry points as your hands. The checks fail if doing nothing ever wins, if a skilled player can't beat every level, or if a casual one doesn't find the late game harder.
 

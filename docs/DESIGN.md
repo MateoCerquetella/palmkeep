@@ -62,6 +62,13 @@ flicks beat Crushers; EMP buys time against anything.
 What the Rogue AI can do grows with the campaign: breaches at mission 2; crawlers and grid events at 3; a boss at 4;
 snipers, bombs, shields, climbers and hover traffic at 5; drop pods at 9.
 
+## Scrap Ball
+
+Table football with your finger: the move you already know, on something that's round. The ball costs nothing, so you never wait for it;
+their players and your hand in goal cost a charge, so you choose. Two minutes or five goals, and level means a golden goal without
+keepers. Keepers run on a rail, as on a real table: you can see where they'll be. Each of the five sides has one thing the matter with
+it, and says so before the match.
+
 ## How it should feel
 
 - **Weight.** A hit is a flash, then fire, then smoke, with light on the deck and a shake of a few millimetres that

@@ -32,6 +32,8 @@ sniper, a pod, a boss or robots to flick, and refills your energy, flicks and sh
 | Magnet | Drop it among their robots, then flick one of the pile | They slide to it from all sides, and your flick sends the pile flying |
 | Before a fight | Open a mission's brief and put a finger in one of the red holograms | It looks at you and taunts you. Your finger makes its picture shake |
 | Fist bump | Win, and hold your fist to the one the robot holds out | It jumps, and it's 15 scrap. The card you've won comes up out of their wreck before the results do |
+| Scrap Ball | Modes > Scrap Ball. Flick the ball, then hold your hand in front of your goal when they shoot | The ball goes where your finger went, as often as you like, and your own robots duck out of its way. Your hand stops a shot, for a flick. A goal stops the clock; the whistle starts it again |
+| Their keeper | In the same match, flick the robot in goal | It flies off, and the goal's empty for four seconds. (A heavy one only reels) |
 | Gloves | Settings > Armored gloves | Armour up to your elbows, on your own hands, that keeps up with them. Its lamps go red or out while a crawler has hold of you |
 | Leaning in | Put your face right up to the board, and flick a robot from there | The robots stay solid and grow, and the flick lands. What's on your hands (a glove, a crawler, your arm's cards) stays on them, at its own size. (Held at your nose it can still fade: visionOS does that) |
 | Lights | Up close, look at a robot's eyes, a gun's mouth, your core and your gloves | White in the middle, the side's colour round it, some of that colour on the armour beside it: blue for yours, red for theirs. Bright, but nothing that blinds you in a dark room |
