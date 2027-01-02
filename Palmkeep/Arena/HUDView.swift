@@ -204,7 +204,7 @@ struct PopupView: View {
 
 // MARK: - Scoreboard (floats over their base)
 
-/// Your stars, the clock, their stars. The boss and a live grid event join it only while they're there.
+/// Your stars and your base, the clock, theirs. The boss and a live grid event join it only while they're there.
 struct Scoreboard: View {
     let game: GameController
 
@@ -213,12 +213,12 @@ struct Scoreboard: View {
             HStack(spacing: 6) {
                 if let run = game.siege {
                     // Last Stand: the stars you still hold, one per building standing.
-                    side("Still standing", stars: max(0, 3 - game.enemyStars), color: Look.cyan)
+                    side("Still standing", stars: max(0, 3 - game.enemyStars), left: game.baseLeft.you, color: Look.cyan)
                     middle("Wave \(run.wave) of \(Siege.waves)", line: game.siegeLine)
                 } else {
-                    side("You", stars: game.starsShown, color: Look.cyan)
+                    side("You", stars: game.starsShown, left: game.baseLeft.you, color: Look.cyan)
                     middle(clock, line: game.overtime ? "Overtime, double energy" : game.lab ? "Room Lab" : goal)
-                    side("Them", stars: game.enemyStars, color: Look.red, mirrored: true)
+                    side("Them", stars: game.enemyStars, left: game.baseLeft.them, color: Look.red, mirrored: true)
                 }
             }
             if let boss = game.bossUp { BossBar(boss: boss).transition(.opacity) }
@@ -243,12 +243,14 @@ struct Scoreboard: View {
         .allowsHitTesting(false)
     }
 
-    private func side(_ name: String, stars: Int, color: Color, mirrored: Bool = false) -> some View {
-        VStack(spacing: 7) {
-            Stars(count: stars, size: 30, off: Color.white.opacity(0.17), on: color)
-            Text(name).font(Look.font(18, .semibold)).foregroundStyle(Color.white.opacity(0.85))
+    /// Its stars, and how much of its base is left: who's ahead, long before a tower falls.
+    private func side(_ name: String, stars: Int, left: Double, color: Color, mirrored: Bool = false) -> some View {
+        VStack(spacing: 6) {
+            Stars(count: stars, size: 30, off: Color.white.opacity(0.17), on: color).frame(height: 30)
+            Meter(value: left, color: color).frame(width: 132, height: 10)
+            Text(name).font(Look.font(18, .semibold)).foregroundStyle(Color.white.opacity(0.85)).frame(height: 22)
         }
-        .frame(width: 172, height: 92)
+        .frame(width: 172, height: 98)
         .background {
             ZStack {
                 PanelFill()
@@ -258,7 +260,7 @@ struct Scoreboard: View {
             .clipShape(Cut(corner: 20, mirrored: mirrored))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name): \(stars) of 3 stars")
+        .accessibilityLabel("\(name): \(stars) of 3 stars, \(Int(left * 100)) percent of the base left")
     }
 
     /// The clock (or the wave), and what you're after under it: the bonus goal, struck out once it's lost.

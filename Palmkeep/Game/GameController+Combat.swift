@@ -751,6 +751,10 @@ extension GameController {
         for other in rest {
             effects.later(0.06 + 0.3 * min(simd_distance(other.flat, c.flat), 0.7)) { [weak self] in self?.goDark(other) }
         }
+        effects.later(0.12) { [weak self] in
+            guard let self, let half = board?.findEntity(named: Slab.half(c.team)) else { return }
+            slabOut += Slab.putOut(half)
+        }
         for (i, tower) in rest.filter(\.isBaseBuilding).enumerated() {
             setState(tower, .dead)
             tower.target = nil

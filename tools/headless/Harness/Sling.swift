@@ -101,8 +101,13 @@ func slingChecks() {
     g.ai.enabled = false
     let rest = Layout.slingRest
     func places() -> [Shockbot.Place] { w.sling.bots.map(\.place) }
-    check(w.sling.root.parent === g.board && places() == [.pouch, .cup(0), .cup(1)] && Tuning.shockbots == 3,
+    check(w.sling.root.parent === g.board && places() == [.pouch, .waiting(0), .waiting(1)] && Tuning.shockbots == 3,
           "a slingshot stands on your core: one shockbot in the pouch, two behind it")
+    for (i, bot) in w.sling.bots.dropFirst().enumerated() {
+        let off = bot.position - Layout.coreSpot(.player)
+        check(bot.position == Layout.slingWait(i) && abs(off.x) > 0.06 && Layout.inBounds(bot.position, margin: 0.01),
+              "the next ones wait on the floor beside your core, clear of its foot (\(off.x))")
+    }
     check(simd_distance(rest.xz, Layout.coreSpot(.player).xz) < 0.02 && rest.y > 0.1, "right on top of it")
     w.fight()
     w.quiet()
@@ -150,7 +155,7 @@ func slingChecks() {
     check(robots.allSatisfy { !$0.isAlive } && g.stats.shockKills == 3, "it takes out the squad it lands in (\(robots.map(\.hp)))")
     check(g.flickCharges == flicks && g.stats.flicks == 0, "without spending a flick")
     w.idle(0.8)
-    check(places() == [.gone, .pouch, .cup(1)] && w.sling.loaded === w.sling.bots[1], "the next shockbot hops into the pouch")
+    check(places() == [.gone, .pouch, .waiting(1)] && w.sling.loaded === w.sling.bots[1], "the next shockbot hops into the pouch")
 
     // What you saw is what you get, even when opening your fingers jerks your hand.
     w.quiet()
@@ -376,7 +381,7 @@ func slingChecks() {
           "nothing hangs in the air behind the results")
     w.idle(3)
     g.prepareLevel(3)
-    check(g.board!.children.filter { $0.name == "sling" }.count == 1 && places() == [.pouch, .cup(0), .cup(1)], "the next battle starts with three shockbots")
+    check(g.board!.children.filter { $0.name == "sling" }.count == 1 && places() == [.pouch, .waiting(0), .waiting(1)], "the next battle starts with three shockbots")
     w.fight()
     if let core = w.base(.player, .core) { g.damage(core, core.hp + 1, from: nil, team: .enemy) }
     check(g.sling == nil && !g.board!.children.contains { $0.name == "sling" }, "it goes down with your core")

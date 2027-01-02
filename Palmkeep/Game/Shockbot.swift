@@ -8,8 +8,8 @@ import simd
 @MainActor
 final class Shockbot {
     enum Place: Equatable {
-        /// Waiting in a cup behind the fork.
-        case cup(Int)
+        /// Waiting its turn beside your core.
+        case waiting(Int)
         /// In the pouch, or on its way into it.
         case pouch
         case air
@@ -122,7 +122,7 @@ final class Shockbot {
         part(0.5 + 0.5 * power, dt: dt)
     }
 
-    /// Hopping from its cup into the pouch, `k` of the way there: a roll forward, shut.
+    /// Jumping up into the pouch, `k` of the way there: a roll forward, shut.
     func hop(_ k: Float, dt: Float) {
         entity.orientation = Self.tilted(2 * .pi * (k - 1) - Self.chin)
         part(0, dt: dt)

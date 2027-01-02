@@ -129,8 +129,8 @@ enum Models {
     // MARK: - The board
 
     /// The board is a physical slab lying on your table: a graphite body with a chamfered edge,
-    /// a brushed-metal rim, deck plates (a baked texture: seams, bolts, wear) tinted cool on your
-    /// half and warm on theirs, and a recessed trench across the middle with a magenta light in
+    /// a brushed-metal rim, deck plates (a baked texture: seams, bolts, wear) enamelled blue on your
+    /// half and red on theirs, and a recessed trench across the middle with a magenta light in
     /// its floor. Lit by the room (PBR) and casting a shadow onto the table, so it reads as an
     /// object rather than a projection. Few, opaque parts: no hairline grid, no stacked
     /// transparent layers (they cost overdraw, and the real table showing through them is what
@@ -138,6 +138,12 @@ enum Models {
     static func slab(_ arena: MapLayout) -> Entity {
         let slab = Entity()
         slab.name = "slab"
+        // What lights up on each side hangs together: it goes out with that side's core (`Slab.light`).
+        for team in [Team.player, .enemy] {
+            let half = Entity()
+            half.name = Slab.half(team)
+            slab.addChild(half)
+        }
         let w = Layout.halfWidth * 2
         let d = Layout.halfDepth * 2
         let t = Slab.thickness
@@ -155,13 +161,16 @@ enum Models {
         // The deck, a half each, the arena's own picture across both.
         let half = Layout.halfDepth - trench / 2
         let skin = Profile.measure("deck pictures") { Slab.loadTextures(arena.skin) }
-        for (sign, tint) in [(Float(1), Slab.playerTint), (Float(-1), Slab.enemyTint)] {
-            let middle = sign * (trench / 2 + half / 2)
+        for (team, tint) in [(Team.player, Slab.playerTint), (.enemy, Slab.enemyTint)] {
+            let middle = -team.forward * (trench / 2 + half / 2)
+            guard let holder = slab.findEntity(named: Slab.half(team)) else { continue }
+            let floor: ModelEntity
             if let skin {
-                add(slab, Slab.sheet(width: w, from: middle - half / 2, to: middle + half / 2), Slab.deck(skin, tint: tint), at: .zero)
+                floor = add(holder, Slab.sheet(width: w, from: middle - half / 2, to: middle + half / 2), Slab.deck(skin), at: .zero)
             } else {
-                add(slab, box(w, deckDepth, half), Slab.deck(nil, tint: tint), at: SIMD3<Float>(0, -deckDepth / 2, middle))
+                floor = add(holder, box(w, deckDepth, half), Slab.plain(tint), at: SIMD3<Float>(0, -deckDepth / 2, middle))
             }
+            floor.name = "floor"
         }
         if arena == .docks, let edge = Slab.loadTextures("edge") {
             // The way off is along both long sides: they're painted for it.
@@ -207,26 +216,26 @@ enum Models {
         // (The slab's body casts the shadow.)
         guard let mine = Art.instance("BoardRim", team: .player, shadows: false), let theirs = Art.instance("BoardRim", team: .enemy, shadows: false),
               let bare = Art.instance("BoardRim", shadows: false) else { return false }
-        func lay(_ name: String, of art: Entity, at p: SIMD3<Float>, turn: Float, length: Float? = nil) {
+        func lay(_ name: String, of art: Entity, at p: SIMD3<Float>, turn: Float, length: Float? = nil, on holder: Entity? = nil) {
             guard let part = piece(name, of: art) else { return }
             part.position = p
             part.orientation = yawRotation(turn)
             // The straight pieces are modelled 100 mm long.
             if let length { part.scale.x = length / 0.1 }
-            slab.addChild(part)
+            (holder ?? slab).addChild(part)
         }
         let arm: Float = 0.044, mid: Float = 0.022
-        for (art, sz) in [(mine, Float(1)), (theirs, Float(-1))] {
-            let back: Float = sz > 0 ? 0 : .pi
-            lay("RimBar", of: art, at: SIMD3<Float>(0, 0, sz * d / 2), turn: back, length: w - 2 * arm)
+        for (art, team, sz) in [(mine, Team.player, Float(1)), (theirs, .enemy, -1)] {
+            let back: Float = sz > 0 ? 0 : .pi, holder = slab.findEntity(named: Slab.half(team))
+            lay("RimBar", of: art, at: SIMD3<Float>(0, 0, sz * d / 2), turn: back, length: w - 2 * arm, on: holder)
             for sx: Float in [-1, 1] {
                 // The corner piece is the near right one; quarter turns make the others.
                 let turn: Float = sx > 0 ? (sz > 0 ? 0 : .pi / 2) : (sz > 0 ? -.pi / 2 : .pi)
-                lay("RimCorner", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * d / 2), turn: turn)
-                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w * 0.23, 0, sz * d / 2), turn: back)
+                lay("RimCorner", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * d / 2), turn: turn, on: holder)
+                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w * 0.23, 0, sz * d / 2), turn: back, on: holder)
                 let middle = (mid + d / 2 - arm) / 2
-                lay("RimBar", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2, length: d / 2 - arm - mid)
-                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2)
+                lay("RimBar", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2, length: d / 2 - arm - mid, on: holder)
+                lay("RimBlock", of: art, at: SIMD3<Float>(sx * w / 2, 0, sz * middle), turn: sx * .pi / 2, on: holder)
             }
         }
         for sx: Float in [-1, 1] { lay("RimMid", of: bare, at: SIMD3<Float>(sx * w / 2, 0, 0), turn: sx * .pi / 2) }
@@ -590,7 +599,7 @@ enum Models {
         let shoulder = SIMD3<Float>(-0.7, 1.2, 0.8)
         for (from, color, lux) in inCity ? [(shoulder, UIColor(red: 0.95, green: 0.97, blue: 1, alpha: 1), Float(2500))]
                                          : [(shoulder, UIColor(red: 1, green: 0.93, blue: 0.84, alpha: 1), Float(1800)),
-                                            (SIMD3<Float>(0.6, 0.36, -1.2), UIColor(red: 0.66, green: 0.82, blue: 1, alpha: 1), Float(2600))] {
+                                            (SIMD3<Float>(0.6, 0.36, -1.2), UIColor(red: 0.66, green: 0.82, blue: 1, alpha: 1), Float(3800))] {
             let lamp = Entity()
             lamp.components.set(DirectionalLightComponent(color: color, intensity: lux))
             lamps.addChild(lamp)

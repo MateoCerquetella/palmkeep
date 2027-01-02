@@ -57,6 +57,23 @@ final class HealthBar {
     }
 }
 
+/// How much of each side's base is left, 0 to 1. If the stars are even when time's up, whoever has more of it wins.
+struct BaseLeft: Equatable {
+    var you = 1.0
+    var them = 1.0
+}
+
+extension BaseLeft {
+    /// From what's left of the six buildings (`GameController.structureHealth`). Without its core there's nothing left of a base.
+    init(_ buildings: [Double]) {
+        func share(_ three: ArraySlice<Double>) -> Double {
+            three[three.startIndex + 1] == 0 ? 0 : (three.reduce(0, +) / 3 * 40).rounded(.up) / 40
+        }
+        you = share(buildings[0..<3])
+        them = share(buildings[3..<6])
+    }
+}
+
 extension GameController {
     /// The six base buildings' bars, over each one once it's hurt. Kept in a list rather than looked up by name: this runs
     /// every frame.

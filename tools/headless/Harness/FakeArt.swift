@@ -27,7 +27,9 @@ enum FakeArt {
         Art.install(model("Turret", joints: [("TurretHead", nil, SIMD3(0, 0, 0.02), .zero)]), as: "Turret")
         // Each core has a crystal that turns.
         for name in ["Core", "EnemyCore"] {
-            Art.install(model(name, joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)]), as: name)
+            let file = model(name, joints: [("CoreSpin", nil, SIMD3(0, 0, 0.045), .zero)])
+            paint(file, lamps: true)
+            Art.install(file, as: name)
         }
         // Each gunship has two fans that turn.
         for name in ["ShipPlayer", "ShipEnemy"] {
@@ -40,8 +42,9 @@ enum FakeArt {
         for name in ["GunTower", "EnemyTower", "Wreck"]
             + Art.propNames where name != "Shockbot" {
             let file = model(name, joints: (pieces[name] ?? []).map { ($0, nil, SIMD3(0.01, 0, 0), .zero) })
-            // The gloves' lamps are found by their paint.
+            // The gloves' lamps are found by their paint, and the towers' go down and out.
             if name == "Glove" { paint(file) }
+            if ["GunTower", "EnemyTower"].contains(name) { paint(file, lamps: true) }
             Art.install(file, as: name)
         }
     }

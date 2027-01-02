@@ -69,7 +69,9 @@ final class Combatant {
     var lifetime: Float?
     var hitFlash: Float = 0
     /// White all over, for what's `left` of the moment your finger hits it, and its `own` look.
-    private var bleached: (left: Float, own: [(entity: Entity, model: ModelComponent)])?
+    private var bleached: (left: Float, own: Art.Look)?
+    /// A building whose power a boss is running on: what it wore before its lamps went down.
+    private var powered: Art.Look?
     /// Seconds left of a landing squash.
     var squash: Float = 0
     static let squashTime: Float = 0.32
@@ -285,15 +287,30 @@ final class Combatant {
     /// Your finger hits it: white for that beat and a few frames more.
     func bleach() {
         unbleach()
-        var own: [(entity: Entity, model: ModelComponent)] = []
-        Art.bleach(visual, &own)
+        let own = Art.look(of: visual)
+        Art.bleach(own)
         bleached = (0.04, own)
     }
 
     /// Its own colours again.
     func unbleach() {
-        bleached?.own.forEach { $0.entity.components.set($0.model) }
+        if let bleached { Art.putOn(bleached.own) }
         bleached = nil
+    }
+
+    var isDrained: Bool { powered != nil }
+
+    /// A building's lamps down to embers (whoever mans it keeps theirs), or back up.
+    func drain(_ down: Bool) {
+        guard down != isDrained else { return }
+        if let powered {
+            Art.putOn(powered)
+            self.powered = nil
+        } else {
+            let walls = entity.children.filter { $0.name != "towerHead" }
+            powered = walls.flatMap { Art.look(of: $0) }
+            walls.forEach { Art.tint($0, to: team.color.dimmed(0.5)) }
+        }
     }
 
     func tickVisual(dt: Float) {

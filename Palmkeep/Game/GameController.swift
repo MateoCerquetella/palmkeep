@@ -130,6 +130,8 @@ final class GameController {
     /// 0...1 per base building: player left, core, right; enemy left, core, right.
     /// Read by the 3D health bars each frame, not by SwiftUI: no need to observe it.
     @ObservationIgnored var structureHealth: [Double] = Array(repeating: 1, count: 6)
+    /// How much of each base is left, for the scoreboard. In fortieths: each change redraws it.
+    var baseLeft = BaseLeft()
     @ObservationIgnored var healthBars: [HealthBar] = []
     var flickCharges = Tuning.flickCharges
     var flickRefill: Double = 0
@@ -144,6 +146,8 @@ final class GameController {
     var boardVersion = 0
     var tutorialStep: Int?
     var bossUp: BossUp?
+    /// Seconds to the next building a boss takes the power of, or gives it back to (GameController+Boss).
+    @ObservationIgnored var drainWait: Float = 0
     // MARK: - Settings (persisted)
 
     var soundEffectsOn = Prefs.bool(Prefs.soundEffects, default: true) {
@@ -356,6 +360,8 @@ final class GameController {
     /// What's cut into the deck and lies under it (Depths.swift), and the deck's look the slab was built with.
     @ObservationIgnored var depths: Depths?
     @ObservationIgnored var slabSkin: String?
+    /// What the half of it wore whose core fell, and whose lights went out with it (`Slab.putOut`).
+    @ObservationIgnored var slabOut: Art.Look = []
     @ObservationIgnored var boardDressed = false
     /// Robot models built ahead for the cards this fight can bring, by `stockKey`.
     @ObservationIgnored var unitStock: [String: [(root: Entity, visual: Entity, puppet: Puppet?)]] = [:]

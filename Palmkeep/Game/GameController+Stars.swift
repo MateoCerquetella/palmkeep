@@ -42,7 +42,7 @@ extension GameController {
     func starSpot(_ i: Int) -> SIMD3<Float> {
         let half = Self.scoreboardHeight / 2
         let middle = mounted["scoreboard"]?.position ?? Self.scoreboardFoot + SIMD3<Float>(0, half / 1360, 0)
-        return middle + panelTurn.act(SIMD3<Float>(Float(i - 1) * 47 - 242, 71 + scoreboardExtra - half, 6) / 1360)
+        return middle + panelTurn.act(SIMD3<Float>(Float(i - 1) * 47 - 242, 78 + scoreboardExtra - half, 6) / 1360)
     }
 
     func sendStar(_ place: Int, from p: SIMD3<Float>, after wait: Float = 0) {

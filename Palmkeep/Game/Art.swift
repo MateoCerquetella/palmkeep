@@ -114,7 +114,7 @@ enum Art {
     }
 
     /// The armour of their robots and turrets: gunmetal, like their towers. Yours is as white as the file has it.
-    static let enemyArmour = UIColor(red: 0.42, green: 0.4, blue: 0.43, alpha: 1)
+    static let enemyArmour = UIColor(red: 0.56, green: 0.53, blue: 0.56, alpha: 1)
 
     /// Your core and your towers: a grey between your white robots and their gunmetal, so a robot stands out in front of them.
     static let yourSteel = UIColor(red: 0.62, green: 0.65, blue: 0.7, alpha: 1)
@@ -138,15 +138,24 @@ enum Art {
         for child in entity.children { armour(child, tint: tint) }
     }
 
-    /// A robot the moment it's hit: white all over. `own` gets what it wore, to be put on again.
-    static func bleach(_ entity: Entity, _ own: inout [(entity: Entity, model: ModelComponent)]) {
-        if let model = entity.components[ModelComponent.self] {
-            own.append((entity, model))
+    /// What a model wears, part by part: for putting on again what's about to be painted over.
+    typealias Look = [(entity: Entity, model: ModelComponent)]
+
+    static func look(of entity: Entity) -> Look {
+        (entity.components[ModelComponent.self].map { [(entity, $0)] } ?? []) + entity.children.flatMap { look(of: $0) }
+    }
+
+    static func putOn(_ look: Look) {
+        for (entity, model) in look { entity.components.set(model) }
+    }
+
+    /// A robot the moment it's hit: white all over.
+    static func bleach(_ look: Look) {
+        putOn(look.map { entity, model in
             var white = model
             white.materials = model.materials.map { _ in Models.glow(.white) }
-            entity.components.set(white)
-        }
-        for child in entity.children { bleach(child, &own) }
+            return (entity, white)
+        })
     }
 
     /// `panels`: another colour for the painted ones than for the lamps.

@@ -13,7 +13,7 @@ enum Slab {
     /// The trench across the middle.
     static let trench: Float = 0.012
 
-    /// Your half a little cool, theirs a little warm: enough to tell them apart without neon.
+    /// Your half and theirs without the arena's picture, which has both painted in (tools/assets/arena_paint.py).
     static let playerTint = UIColor(red: 0.80, green: 0.93, blue: 1.0, alpha: 1)
     static let enemyTint = UIColor(red: 1.0, green: 0.80, blue: 0.80, alpha: 1)
 
@@ -56,31 +56,56 @@ enum Slab {
     /// How far the painted edge of the docks reaches in from the board's sides.
     static let edgeBand: Float = 0.012
 
-    /// The deck of one half, wearing its arena's picture (`sheet` puts it in place).
-    @MainActor static func deck(_ skin: Textures?, tint: UIColor) -> PhysicallyBasedMaterial {
+    /// The deck, wearing its arena's picture (`sheet` puts it in place).
+    @MainActor static func deck(_ skin: Textures) -> PhysicallyBasedMaterial {
         var m = PhysicallyBasedMaterial()
-        if let skin {
-            m.baseColor = .init(tint: tint, texture: .init(skin.albedo))
-            m.roughness = .init(scale: 1, texture: .init(skin.roughness))
-            m.normal = .init(texture: .init(skin.normal))
-            if let glow = skin.glow {
-                // Only the picture: a colour is added to it, and white lit up the whole floor.
-                m.emissiveColor = .init(texture: .init(glow))
-                m.emissiveIntensity = 1
-            }
-        } else {
-            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            tint.getRed(&r, green: &g, blue: &b, alpha: &a)
-            m.baseColor = .init(tint: UIColor(red: r * 0.11, green: g * 0.11, blue: b * 0.12, alpha: 1))
-            m.roughness = .init(floatLiteral: 0.55)
+        m.baseColor = .init(texture: .init(skin.albedo))
+        m.roughness = .init(scale: 1, texture: .init(skin.roughness))
+        m.normal = .init(texture: .init(skin.normal))
+        if let glow = skin.glow {
+            // Only the picture: a colour is added to it, and white lit up the whole floor.
+            m.emissiveColor = .init(texture: .init(glow))
+            m.emissiveIntensity = 1
         }
         m.metallic = .init(floatLiteral: 0.15)
         return m
     }
 
+    /// A deck that has no picture.
+    @MainActor static func plain(_ tint: UIColor) -> PhysicallyBasedMaterial {
+        var m = PhysicallyBasedMaterial()
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        tint.getRed(&r, green: &g, blue: &b, alpha: &a)
+        m.baseColor = .init(tint: UIColor(red: r * 0.11, green: g * 0.11, blue: b * 0.12, alpha: 1))
+        m.roughness = .init(floatLiteral: 0.55)
+        m.metallic = .init(floatLiteral: 0.15)
+        return m
+    }
+
+    /// The part of the slab that's one side's: its floor and its rim.
+    static func half(_ team: Team) -> String { "half\(team.rawValue)" }
+
+    /// Puts out every light in one side's half. Returns what it wore, for the next fight.
+    @MainActor static func putOut(_ half: Entity) -> Art.Look {
+        let own = Art.look(of: half)
+        for part in half.children {
+            guard part.name == "floor", var model = part.components[ModelComponent.self] else {
+                Art.tint(part, to: Palette.deck)
+                continue
+            }
+            model.materials = model.materials.map { material in
+                guard var floor = material as? PhysicallyBasedMaterial else { return material }
+                floor.emissiveIntensity = 0
+                return floor
+            }
+            part.components.set(model)
+        }
+        return own
+    }
+
     /// The docks' painted edge: a tile ten times as long as it's wide, over and over.
     @MainActor static func edge(_ skin: Textures, length: Float) -> PhysicallyBasedMaterial {
-        var m = deck(skin, tint: .white)
+        var m = deck(skin)
         m.textureCoordinateTransform = .init(scale: SIMD2<Float>((length / (10 * edgeBand)).rounded(), 1))
         return m
     }

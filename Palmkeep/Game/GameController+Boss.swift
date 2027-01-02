@@ -32,6 +32,20 @@ extension GameController {
         }
     }
 
+    /// A boss runs on its base: as long as it's there their lamps are down to embers, and it's what burns brightest over on that side.
+    /// It takes them one building at a time, and they come back the same way.
+    func tickDrain(dt: Float) {
+        drainWait -= dt
+        guard drainWait <= 0, endTimer == nil else { return }
+        let boss = combatants.first { $0.isBoss && $0.isAlive }
+        let next = combatants.first { $0.team == .enemy && $0.isBaseBuilding && $0.isAlive && $0.isDrained != (boss != nil) }
+        guard let next else { return }
+        drainWait = Tuning.drainEvery
+        next.drain(boss != nil)
+        if let boss { effects.bolt(from: next.aimPoint, to: boss.aimPoint, color: next.team.color) }
+        play(.shockCrackle, at: next.aimPoint)
+    }
+
     /// Whether it's time for its next trick.
     func isDue(_ boss: Combatant, first: Float, every: Float) -> Bool {
         boss.bossClock >= (boss.tricks == 0 ? first : every + (level.district == 0 ? Tuning.bossSlack : 0))
@@ -120,6 +134,9 @@ extension GameController {
 // MARK: - The Overlord
 
 extension Tuning {
+    /// Seconds from one building a boss draws on to the next.
+    static let drainEvery: Float = 0.3
+
     /// Seconds between stomps (in Overdrive, less), and before the first.
     static let stompEvery: Float = 8
     static let stompEveryEnraged: Float = 5

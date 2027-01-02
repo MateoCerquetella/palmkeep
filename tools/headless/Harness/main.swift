@@ -263,6 +263,8 @@ func battleChecks() {
               && wrecks[0].orientation.act(SIMD3(0, 1, 0)).y > 0.999, "it leaves a wreck standing where it stood")
         check(g.playerStars == 1, "a turret is a star")
         check(g.starsShown == 1 && g.starFlights.isEmpty, "which has reached the scoreboard")
+        check(g.baseLeft == BaseLeft(g.structureHealth) && g.baseLeft.them <= 0.675 && g.baseLeft.them > 0.3,
+              "and their base's bar is down by that third (\(g.baseLeft.them))")
         check(g.canDeploy(.troopers, at: SIMD3(-0.15, 0, -0.1), team: .player), "taking a turret opens their side of that lane")
         check(!g.canDeploy(.troopers, at: SIMD3(0.15, 0, -0.1), team: .player), "but not the other lanes")
     }
@@ -304,6 +306,7 @@ func battleChecks() {
         check(g.phase == .battle && g.starsShown == 3 && g.starFlights.isEmpty && !(g.board?.children.contains { $0.name == "flyingStar" } ?? true),
               "both are there before the results are up (\(g.starsShown))")
         check(g.healthBars.allSatisfy { !$0.holder.isEnabled } && units.allSatisfy { $0.healthBar?.holder.isEnabled != true }, "with no health bars in the picture")
+        check(isLit(.player, in: g) && !isLit(.enemy, in: g) && g.baseLeft.them == 0, "their half of the floor has gone dark with it, and yours hasn't")
         w.idle(1.1)
         check(g.phase == .results && g.result?.won == true, "and the battle is won")
         check(g.result?.stars == 3 && (g.result?.scrap ?? 0) > 0, "results: 3 stars and scrap")
@@ -316,6 +319,7 @@ func battleChecks() {
     g.playNext()
     check(g.phase == .ready && g.levelID == 3, "Next goes to level 3")
     check(g.trophy == nil && g.board?.findEntity(named: "trophy") == nil, "the stars go with the results")
+    check(isLit(.enemy, in: g) && g.slabOut.isEmpty, "and their lights are back on")
 }
 
 @MainActor
@@ -918,9 +922,8 @@ func warmUpChecks() {
     }
     // The floor's pictures.
     func deckPaint() -> TextureResource? {
-        g.board?.findEntity(named: "slab")?.children.compactMap {
-            ($0.components[ModelComponent.self]?.materials.first as? PhysicallyBasedMaterial)?.baseColor.texture?.resource
-        }.first
+        let floor = g.board?.findEntity(named: Slab.half(.player))?.findEntity(named: "floor")
+        return (floor?.components[ModelComponent.self]?.materials.first as? PhysicallyBasedMaterial)?.baseColor.texture?.resource
     }
     g.levelID = 5
     g.placeBoard(at: .zero)
@@ -2887,6 +2890,13 @@ func feelChecks() {
 func paints(of entity: Entity) -> [UIColor] {
     let own = (entity.components[ModelComponent.self]?.materials ?? []).map { ($0 as? UnlitMaterial)?.color.tint ?? ($0 as? PhysicallyBasedMaterial)?.baseColor.tint ?? .black }
     return own + entity.children.flatMap { paints(of: $0) }
+}
+
+/// Whether that side's half of the floor has its lights on.
+@MainActor
+func isLit(_ team: Team, in g: GameController) -> Bool {
+    let floor = g.board?.findEntity(named: Slab.half(team))?.findEntity(named: "floor")
+    return ((floor?.components[ModelComponent.self]?.materials.first as? PhysicallyBasedMaterial)?.emissiveIntensity ?? 0) > 0
 }
 
 @MainActor

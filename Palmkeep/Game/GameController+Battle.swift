@@ -41,6 +41,7 @@ extension GameController {
         updateChallenge()
         bossSpawned = false
         bossUp = nil
+        drainWait = 0
         roomStats = RoomStats()
         nextBreach = Tuning.firstBreach
         nextNest = Tuning.firstNest
@@ -48,6 +49,7 @@ extension GameController {
         nextCrawlers = Tuning.firstCrawlers
         room = scanRoom()
         structureHealth = Array(repeating: 1, count: 6)
+        baseLeft = BaseLeft()
         hand = [nil, nil, nil, nil]
         nextCard = nil
         tutorialStep = nil
@@ -399,6 +401,7 @@ extension GameController {
         Profile.measure("ai") { ai.tick(dt: dt, overtime: overtime, game: self) }
         tickBoss()
         tickBosses(dt: dt)
+        tickDrain(dt: dt)
         tickSupply(dt: dt)
         tickEvents(dt: dt)
         tickSkyway(dt: dt)
@@ -529,6 +532,8 @@ extension GameController {
         }
         if zip(values, structureHealth).contains(where: { abs($0 - $1) > 0.008 }) || values.contains(0) && values != structureHealth {
             structureHealth = values
+            let left = BaseLeft(values)
+            if left != baseLeft { baseLeft = left }
         }
         if let boss = combatants.first(where: { $0.isBoss && $0.isAlive }), let who = boss.boss {
             let share = Double(boss.hp / boss.maxHP)

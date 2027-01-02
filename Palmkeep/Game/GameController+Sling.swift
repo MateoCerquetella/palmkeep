@@ -40,8 +40,8 @@ extension Tuning {
     static let slingLookBack: Double = 0.05
     /// A hand ARKit loses for longer than this lets the bot down gently.
     static let slingLostHand: Float = 0.4
-    /// Seconds for the next bot to hop into the pouch.
-    static let slingReload: Float = 0.35
+    /// Seconds for the next bot to jump up into the pouch.
+    static let slingReload: Float = 0.45
     /// From this far off the bots watch your hand come (metres of your room).
     static let slingWatch: Float = 0.3
 }
@@ -50,9 +50,9 @@ extension Layout {
     /// Where the pouch hangs, and the two tips its bands run from (board space).
     static var slingRest: SIMD3<Float> { coreSpot(.player) + SIMD3<Float>(0, 0.118, 0.016) }
     static func slingTip(_ side: Float) -> SIMD3<Float> { coreSpot(.player) + SIMD3<Float>(side * 0.027, 0.128, 0.01) }
-    /// The two cups behind the fork, where the next ones wait.
-    static func slingCup(_ i: Int) -> SIMD3<Float> {
-        coreSpot(.player) + SIMD3<Float>(i == 0 ? -0.0195 : 0.0195, 0.103, -0.0195)
+    /// Where the next ones wait: on the floor, either side of your core. Up by the fork they looked like two more heads of it.
+    static func slingWait(_ i: Int) -> SIMD3<Float> {
+        coreSpot(.player) + SIMD3<Float>(i == 0 ? -0.07 : 0.07, Tuning.shockbotRadius, 0.016)
     }
 }
 
@@ -129,15 +129,15 @@ final class Sling {
         root.addChild(fork)
         pouch = Models.slingPouch()
         root.addChild(pouch)
-        bands = (0..<2).map { _ in ModelEntity(mesh: Models.box(1, 1, 1), materials: [Models.glow(Palette.cyan)]) }
+        bands = (0..<2).map { _ in ModelEntity(mesh: Models.box(1, 1, 1), materials: [Models.glow(Palette.gold)]) }
         dots = (0..<14).map { _ in ModelEntity(mesh: Models.sphere(0.0024), materials: [Models.glow(.white)]) }
         ring = Models.ring(Palette.gold, fill: 0.5)
         ring.name = "slingRing"
         reticle = Models.slingReticle()
-        halo = Models.facing(.glow, Palette.cyan, across: 0.075, strength: 0.8)
+        halo = Models.facing(.glow, Palette.gold, across: 0.075, strength: 0.8)
         halo.name = "slingHalo"
         bots = (0..<Tuning.shockbots).map { i in
-            i == 0 ? Shockbot(place: .pouch, at: Layout.slingRest) : Shockbot(place: .cup(i - 1), at: Layout.slingCup(i - 1))
+            i == 0 ? Shockbot(place: .pouch, at: Layout.slingRest) : Shockbot(place: .waiting(i - 1), at: Layout.slingWait(i - 1))
         }
         (bands + rays.map(\.entity) + dots).forEach { root.addChild($0) }
         ([ring, reticle, halo] + bots.map(\.entity)).forEach { root.addChild($0) }
@@ -460,7 +460,7 @@ extension GameController {
         }
         sling.loose += dt
         if sling.grip == nil, sling.loose > 0.2, !sling.bots.contains(where: { $0.place == .pouch }),
-           let next = sling.bots.first(where: { if case .cup = $0.place { true } else { false } }) {
+           let next = sling.bots.first(where: { if case .waiting = $0.place { true } else { false } }) {
             next.move(to: .pouch)
             play(.shockHop, at: Layout.slingRest)
         }
@@ -584,18 +584,18 @@ extension GameController {
             let length = simd_distance(a, b)
             band.position = (a + b) / 2
             band.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: (b - a) / max(length, 1e-5))
-            // Stretched, it gets thinner.
-            let thick = 0.0015 * min(1, 0.02 / max(length, 0.02) + 0.55)
-            band.scale = SIMD3<Float>(thick, thick, length)
+            // A strap, standing on its edge. Stretched, it gets narrower.
+            let wide = 0.0042 * min(1, 0.02 / max(length, 0.02) + 0.55)
+            band.scale = SIMD3<Float>(0.0011, wide, length)
             sling.rays[side < 0 ? 0 : 1].draw(from: a, to: b, width: 0.016, eye: effects.eye)
         }
         let watched = sling.watched ?? effects.eye
         for bot in sling.bots {
             // (They all wake up for a hand on its way to them.)
-            if case .cup = bot.place { bot.wait(watching: watched, keen: 0, dozing: sling.watched == nil, dt: dt) }
+            if case .waiting = bot.place { bot.wait(watching: watched, keen: 0, dozing: sling.watched == nil, dt: dt) }
             guard bot.place == .pouch else { continue }
             let k = min(bot.time / Tuning.slingReload, 1), eased = k * k * (3 - 2 * k)
-            bot.position = lerp(bot.from, at, eased) + SIMD3<Float>(0, 0.02 * sin(k * .pi), 0)
+            bot.position = lerp(bot.from, at, eased) + SIMD3<Float>(0, 0.045 * sin(k * .pi), 0)
             bot.entity.scale = SIMD3<Float>(repeating: 1 + 0.18 * sling.swell)
             if k < 1 {
                 bot.hop(eased, dt: dt)
@@ -618,7 +618,7 @@ extension GameController {
         let look = sling.left == 0 ? "empty" : sling.aim.map { $0.isFull ? "full" : "aim" } ?? "ready"
         guard look != sling.look else { return }
         sling.look = look
-        let color = ["empty": Palette.smoke, "full": Palette.magenta, "aim": Palette.gold][look] ?? Palette.cyan
+        let color = ["empty": Palette.smoke, "full": Palette.magenta][look] ?? Palette.gold
         for band in sling.bands { band.model?.materials = [Models.glow(color)] }
         for ray in sling.rays {
             ray.entity.isEnabled = look != "empty"
@@ -702,11 +702,13 @@ extension GameController {
 // MARK: - Models
 
 extension Models {
-    /// The fork, standing on your core: its origin is the core's. Without the model, two posts.
+    /// The fork, standing on your core: its origin is the core's. Its lamps are gold, like everything that's for your hands.
+    /// Without the model, two posts.
     static func slingFork() -> Entity {
         let root = Entity()
         root.name = "slingFork"
-        if let art = Art.instance("Sling", team: .player) {
+        if let art = Art.instance("Sling") {
+            Art.tint(art, to: Palette.gold)
             root.addChild(art)
             return root
         }
@@ -721,7 +723,8 @@ extension Models {
     static func slingPouch() -> Entity {
         let root = Entity()
         root.name = "slingPouch"
-        if let art = Art.instance("SlingPouch", team: .player) {
+        if let art = Art.instance("SlingPouch") {
+            Art.tint(art, to: Palette.gold)
             root.addChild(art)
         } else {
             add(root, box(0.02, 0.013, 0.002, corner: 0.001), matte(Palette.steel), at: SIMD3<Float>(0, 0, 0.0095))

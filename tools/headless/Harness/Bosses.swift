@@ -53,8 +53,11 @@ func bossChecks() {
         check(g.bossUp != nil && stands > GameController.scoreboardFoot.y + 252 / 1360 + 0.04, "over its own health bar (\(stands))")
         guard let boss else { continue }
         boss.stats.speed = 0
+        let base = g.combatants.filter { $0.team == .enemy && $0.isBaseBuilding }
         w.idle(1.4)
-        check(boss.puppet?.current == .taunt && boss.rooted > 0, "it shows off before it starts")
+        check(base.count == 3 && base.allSatisfy(\.isDrained) && !g.combatants.contains { $0.team == .player && $0.isDrained },
+              "its base's lamps go down for it, and yours don't")
+        let low = base.map { paints(of: $0.entity) }
         if who != .overlord { _ = mine(.troopers, at: boss.position + SIMD3(0.05, 0, 0.05), in: w) }
         w.idle(6)
         check(boss.tricks > 0 || boss.windup != nil, "and gets to its first trick (\(boss.tricks))")
@@ -69,6 +72,9 @@ func bossChecks() {
               "gone, it leaves nothing behind")
         w.idle(who.end + 0.9)
         check(g.energy > 9.9 && g.flickCharges == g.maxFlickCharges, "its power is yours: your energy and your flicks are full")
+        // (It goes down in slow motion, and they wait for that.)
+        w.idle(0.8)
+        check(!base.contains(where: \.isDrained) && zip(base, low).allSatisfy { paints(of: $0.entity) != $1 }, "and its base's lamps are back up")
         check(g.bossUp == nil && g.musicForPhase.map { SoundBank.Music.battles.contains($0) } ?? false, "and nothing on the scoreboard, and the fight has its music back")
     }
     // The model says where the claw and the torches are, for as long as the clip runs.
