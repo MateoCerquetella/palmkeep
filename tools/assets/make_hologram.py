@@ -4,7 +4,7 @@ out as a material RealityKit can load:
     python3 tools/assets/make_hologram.py        # -> Palmkeep/Resources/Hologram.usda
 
 `look()` is the whole picture. It only sees a few nodes (`Usda`), so the same sums can be drawn by something else: Blender, for a preview.
-The game sets its inputs (Models.hologram): `tint`, its colour; `picture`, the model's own paint, with `painted` at 1; `lamp`, how much this part
+The game sets its inputs (Hologram.swift): `tint`, its colour; `picture`, the model's own paint, with `painted` at 1; `lamp`, how much this part
 shines by itself, its eyes at 1. What makes it one clean figure and not an X-ray is the game drawing its depth first."""
 import os
 
@@ -88,14 +88,12 @@ class Usda:
                          opacityThreshold=("float", 0.0), applyPostProcessToneMap=("bool", 0), hasPremultipliedAlpha=("bool", 0))
 
 
-def material(name, painted):
-    """`painted`: with the model's own paint showing. Without it, it's the same light on a plain shape."""
+def material(name):
     at = "/Root/" + name
-    g, asks = Usda(at), ["color3f inputs:tint = (0.2, 0.9, 1)", "float inputs:lamp = 0"]
-    if painted: asks += ["float inputs:painted = 1", "asset inputs:picture = @./Hologram.jpg@"]
+    g = Usda(at)
+    asks = ["color3f inputs:tint = (0.2, 0.9, 1)", "float inputs:lamp = 0", "float inputs:painted = 1", "asset inputs:picture = @./Hologram.jpg@"]
     wire = lambda key, sort: (at + ".inputs:" + key, sort)
-    paint = g.picture(wire("picture", "asset")) if painted else 0.0
-    color, covers = look(g, wire("tint", "color3f"), wire("painted", "float") if painted else 0.0, paint, wire("lamp", "float"))
+    color, covers = look(g, wire("tint", "color3f"), wire("painted", "float"), g.picture(wire("picture", "asset")), wire("lamp", "float"))
     out, _ = g.surface(color, covers)
     return '    def Material "%s"\n    {\n%s\n        token outputs:mtlx:surface.connect = <%s>\n\n%s    }\n' % (
         name, "\n".join("        " + ask for ask in asks), out, "\n".join(g.lines))
@@ -104,8 +102,7 @@ def material(name, painted):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, "..", "..", "Palmkeep", "Resources", "Hologram.usda")
-    text = '#usda 1.0\n(\n    defaultPrim = "Root"\n    metersPerUnit = 1\n    upAxis = "Y"\n)\n\ndef Xform "Root"\n{\n%s\n}\n' % "\n".join(
-        [material("Hologram", True), material("Plain", False)])
+    text = '#usda 1.0\n(\n    defaultPrim = "Root"\n    metersPerUnit = 1\n    upAxis = "Y"\n)\n\ndef Xform "Root"\n{\n%s\n}\n' % material("Hologram")
     open(path, "w").write(text)
     print("%s: %d nodes" % (os.path.normpath(path), text.count("def Shader")))
 

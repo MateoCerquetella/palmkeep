@@ -10,13 +10,10 @@ enum Hologram {
 
     /// Called by `Art.preload`. Without it, they're solid and only glow.
     static func load() async {
-        for name in ["Hologram", "Plain"] where shader == nil {
-            do {
-                shader = try await ShaderGraphMaterial(named: "/Root/\(name)", from: "Hologram.usda", in: Bundle.main)
-                print("Palmkeep: \(name) is ready (\(shader?.parameterNames ?? []))")
-            } catch {
-                print("Palmkeep: \(name) in Hologram.usda unavailable (\(error))")
-            }
+        do {
+            shader = try await ShaderGraphMaterial(named: "/Root/Hologram", from: "Hologram.usda", in: Bundle.main)
+        } catch {
+            print("Palmkeep: Hologram.usda unavailable (\(error))")
         }
     }
 
