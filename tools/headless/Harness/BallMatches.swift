@@ -237,6 +237,10 @@ func ballChecks() {
     (g.ball!.you, g.ball!.them) = (2, 2)
     w.idle(0.3)
     check(g.ball!.golden && g.phase == .battle && g.pitch!.players.allSatisfy { !$0.keeps || $0.robot == nil }, "level when the time's up: the keepers leave")
+    // (The others off the field and the ball in the middle: with no keepers, one of them would score before this does, or stand in its
+    // way, or the ball would roll in by itself.)
+    g.clearField(but: g.pitch!.players.filter(\.keeps))
+    g.put(.zero)
     w.idle(Tuning.ballBench + 0.5)
     check(g.pitch!.players.allSatisfy { !$0.keeps || $0.robot == nil }, "for good")
     let scrap = g.progress.scrap, feats = g.progress.feats.count
