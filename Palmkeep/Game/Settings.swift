@@ -24,6 +24,9 @@ enum Prefs {
     static let usedSlam = "usedSlam"
     /// Set once you've bumped a robot's fist: until then the one that holds it out says what it wants.
     static let usedBump = "usedBump"
+    /// Set once you've flicked a robot into a Bumper, and out of a Magnet's pile: until then the card says what it's for.
+    static let usedBumper = "usedBumper"
+    static let usedMagnet = "usedMagnet"
     /// Set once you've got a crawler off your hand: until then the first one on it brings up the film of how.
     static let freedHand = "freedHand"
 

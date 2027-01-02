@@ -24,7 +24,7 @@ final class CardSlot {
     }
 }
 
-/// Where a carried card will land: its robots standing there as light, or a spell's reach. Red where it can't.
+/// Where a carried card will land: what it puts there, made of light, or a spell's reach. Red where it can't.
 @MainActor
 final class Ghost {
     let kind: CardKind
@@ -52,11 +52,15 @@ final class Ghost {
                 robots.append(made.root)
             }
         case .building:
-            let made = Models.turret(.player)
-            made.head.orientation = yawRotation(.pi)
-            robots.append(made.root)
+            if kind == .bumper {
+                robots.append(Models.bumper(.player).root)
+            } else {
+                let made = Models.turret(.player)
+                made.head.orientation = yawRotation(.pi)
+                robots.append(made.root)
+            }
         case .spell:
-            break
+            if kind == .magnet { robots.append(Models.magnet(.player).root) }
         }
         for robot in robots { root.addChild(robot) }
     }
@@ -182,7 +186,7 @@ extension GameController {
             activeSlot = i
             noteCarryingHand()
             play(.cardLift, at: slot.home)
-            showZones(true)
+            showZones()
         }
         if slot.carried == nil { slot.offArm = armDeck.raised }
         let p = local(world)
@@ -228,7 +232,7 @@ extension GameController {
             showZones(false)
         } else {
             activeSlot = i
-            showZones(true)
+            showZones()
             play(.cardLift, at: GameController.cardHome(i))
         }
     }
@@ -249,13 +253,14 @@ extension GameController {
     func canDeploy(_ kind: CardKind, at p: SIMD3<Float>, team: Team) -> Bool {
         guard Layout.inBounds(p, margin: 0.001) else { return false }
         if kind.role == .spell { return true }
+        let room = kind.role != .building || !shutsTheWay(p) && !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
+        if kind.goesAnywhere { return room }
         let z = team == .player ? p.z : -p.z
         var ok = z >= Layout.deployFront && z <= Layout.deployBack
         if !ok && team == .player && z >= Layout.pushFront && z < Layout.deployFront {
             for lane in [0, 2] where isPushOpen(lane: lane) && abs(p.x - Layout.lanes[lane]) <= Layout.pushWidth / 2 { ok = true }
         }
-        guard ok else { return false }
-        return kind.role != .building || !shutsTheWay(p) && !solids.contains { simd_distance($0.at, p.xz) < $0.radius + 0.03 }
+        return ok && room
     }
 
     private func tryDeploy(slot i: Int, at p: SIMD3<Float>) {
@@ -267,8 +272,8 @@ extension GameController {
             return
         }
         guard canDeploy(kind, at: p, team: .player) else {
-            // A robot could land there, so it's your side: the turret is too close to a building, or in the way across.
-            let yours = canDeploy(.troopers, at: p, team: .player)
+            // A robot could land there, so it's your side: a building is too close to another, or in the way across.
+            let yours = kind.goesAnywhere || canDeploy(.troopers, at: p, team: .player)
             popup(yours ? "NO ROOM HERE" : "YOUR SIDE ONLY", at: SIMD3<Float>(p.x, 0.05, p.z), style: .callout, tone: .red)
             play(.nope, at: p)
             return
@@ -300,6 +305,9 @@ extension GameController {
 
     // MARK: - Markers
 
+    /// Your side of the board, while you hold a card that only goes there.
+    func showZones() { showZones(activeSlot.flatMap { cards[$0] }.map { !$0.kind.goesAnywhere } ?? false) }
+
     func showZones(_ on: Bool) {
         board?.findEntity(named: "deployZone")?.isEnabled = on
         for lane in [0, 2] {
@@ -327,9 +335,10 @@ extension GameController {
         guard let ring = ghost.ring else { return }
         let squad = ghost.robots.count
         // A spell's reach, or the ground its robots take.
-        let radius = kind.role == .spell ? kind.spell.radius * (1 + sin(Float(clock) * 8) * 0.04)
+        let radius = kind.role == .spell ? Self.reach(of: kind, level: progress.level(of: kind)) * (1 + sin(Float(clock) * 8) * 0.04)
             : kind.stats.radius + 0.01 + (squad > 1 ? 0.008 + 0.004 * Float(squad) : 0)
-        ring.position.y = 0.0015
+        // (Round the Magnet, which stands clear of buildings and holes.)
+        ring.position = (kind == .magnet ? ghost.robots.first?.position ?? .zero : .zero) + SIMD3<Float>(0, 0.0015, 0)
         ring.scale = SIMD3<Float>(radius, 1, radius)
         guard kind == .buzzsaw else { return }
         if ghost.path == nil {

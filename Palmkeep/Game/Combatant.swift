@@ -67,6 +67,8 @@ final class Combatant {
     var age: Float = 0
     /// Buildings only: seconds left before it powers down.
     var lifetime: Float?
+    /// And how many it had: its card's, and more with an overclocked turret.
+    var power: Float { (card?.lifetime ?? 0) + (modded && card == .turret ? Tuning.overclockTime : 0) }
     var hitFlash: Float = 0
     /// White all over, for what's `left` of the moment your finger hits it, and its `own` look.
     private var bleached: (left: Float, own: Art.Look)?
@@ -131,6 +133,14 @@ final class Combatant {
     var underglow: Entity?
     /// In the air from a charged flick: stuns robots where it lands.
     var chargedFlight = false
+    /// In the air off a Bumper it walked into, which is no flick: it lands on its feet.
+    var thrown = false
+    /// Bumpers it has come off since it was flicked.
+    var bonks = 0
+    /// A Bumper that has just thrown something: which way, and how long ago.
+    var kick: (way: SIMD3<Float>, age: Float)?
+    /// Which way a Magnet is dragging it, a unit long. (None: zero.)
+    var pull = SIMD3<Float>.zero
     var walkPhase = Float.random(in: 0...6)
     /// Coming in from your room (a wall breach): flies or leaps from `from` to its spot on the board.
     /// Last Stand: at its post on the guard line, waiting (it idles instead of walking on the spot).
@@ -207,7 +217,7 @@ final class Combatant {
         switch role {
         case .core: height = 0.06
         case .tower: height = 0.07
-        case .building: height = 0.05
+        case .building: height = card == .bumper ? 0.018 : 0.05
         case .unit: height = crawler != nil ? 0.007 : isDrone ? Tuning.hover + 0.026 * stats.scale : (stats.flying ? 0.05 : 0.022) * stats.scale
         }
         return entity.position + SIMD3<Float>(0, height, 0)
@@ -379,18 +389,19 @@ final class Combatant {
                 way = simd_quatf(angle: sin(age * 1.7 + walkPhase) * 0.12, axis: SIMD3<Float>(0, 0, 1))
                     * simd_quatf(angle: state == .moving ? 0.1 : 0.03 * sin(age * 2.3), axis: SIMD3<Float>(1, 0, 0))
             }
-            let lean = simd_length(flinch)
+            // Away from the finger, or over toward a magnet, shaking.
+            let tilt = flinch == .zero ? pull * 0.42 : flinch, lean = simd_length(tilt)
             if lean > 0 {
-                // Away from the finger, shaking.
-                let away = entity.orientation.inverse.act(flinch / lean)
+                let away = entity.orientation.inverse.act(tilt / lean)
                 way = simd_quatf(angle: lean + 0.08 * sin(age * 45), axis: simd_cross(SIMD3<Float>(0, 1, 0), away)) * way
             }
             // Not at once: a robot that lands rolls back onto its feet.
             let left = simd_slerp(visual.orientation, way, 1 - exp(-20 * dt))
             if abs((left.inverse * way).real) < 0.99999 { way = left }
         }
-        leaning += ((flinch == .zero ? 0 : 1) - leaning) * (1 - exp(-20 * dt))
-        if flinch == .zero && leaning < 0.01 { leaning = 0 }
+        let leans = flinch != .zero || pull != .zero
+        leaning += ((leans ? 1 : 0) - leaning) * (1 - exp(-20 * dt))
+        if !leans && leaning < 0.01 { leaning = 0 }
         // It turns about its middle, not its feet. (Most stand still most of the time: nothing to write.)
         let pivot = middle * (1 - leaning)
         let at = pivot - way.act(pivot - hover)
@@ -407,7 +418,7 @@ final class Combatant {
         }
         switch state {
         case .spawning, .stunned:
-            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : offersFist ? .bump : cheers ? .cheer : .idle)
+            puppet.loop(inbound != nil ? (isFlying ? .fly : .walk) : pull != .zero ? .held : offersFist ? .bump : cheers ? .cheer : .idle)
         case .climbing:
             switch hook?.phase {
             case .aim?, .flight?: puppet.loop(.attack, speed: 1.3)

@@ -173,10 +173,24 @@ extension GameController {
             let time: Float = 0.24
             velocity = (over - c.position).flat / time + SIMD3<Float>(0, Tuning.gravity * time / 2, 0)
         }
-        c.velocity = velocity
+        if c.pull != .zero {
+            // Out of a Magnet's pile.
+            stats.piled += 1
+            UserDefaults.standard.set(true, forKey: Prefs.usedMagnet)
+        }
+        takeOff(c, at: velocity)
         c.chargedFlight = charged && !c.stats.heavy
+    }
+
+    /// Off its feet and into the air, tumbling.
+    func takeOff(_ c: Combatant, at velocity: SIMD3<Float>) {
+        c.velocity = velocity
+        c.chargedFlight = false
+        c.thrown = false
+        c.bonks = 0
+        c.pull = .zero
         c.spin = SIMD3<Float>(Float.random(in: -1...1), 0.3, Float.random(in: -1...1)) * 14
-        if !wasInRoom { c.position.y = max(c.position.y, 0.004) }
+        if !c.inRoom { c.position.y = max(c.position.y, 0.004) }
         c.target = nil
         c.bowled = []
         c.age = 0
@@ -207,18 +221,22 @@ extension GameController {
         c.velocity.y -= Tuning.gravity * dt
         c.position += c.velocity * dt
         if beats(Effects.streaksPerSecond, c.age, dt), !c.pitDrop {
-            // (What the Foreman throws isn't your doing.)
-            let color = c.toss != nil ? Palette.red : c.chargedFlight ? Palette.magenta : Palette.gold
-            effects.streak(at: c.aimPoint, velocity: c.velocity, color: color, width: c.toss != nil ? 0.034 : c.chargedFlight ? 0.075 : 0.06)
+            // (What the Foreman or a Bumper throws isn't your doing.)
+            let color = c.toss != nil ? Palette.red : c.thrown ? c.team.opponent.color : c.chargedFlight ? Palette.magenta : Palette.gold
+            effects.streak(at: c.aimPoint, velocity: c.velocity, color: color, width: c.toss != nil || c.thrown ? 0.034 : c.chargedFlight ? 0.075 : 0.06)
         }
         if c.state == .falling {
             updateFall(c, dt: dt)
             return
         }
-        // Bowling: anything of theirs it hits takes a knock too.
-        for other in combatants where other !== c && other.team == c.team && other.isTargetable && !other.isFlying && !c.bowled.contains(other.id) {
+        ricochet(c)
+        guard c.state == .airborne else { return }
+        // Bowling: anything of theirs it hits takes a knock too. (Not a Bumper's.)
+        for other in combatants where !c.thrown && other !== c && other.team == c.team && other.isTargetable && !other.isFlying && !c.bowled.contains(other.id) {
             let d = simd_distance(c.flat, other.flat)
-            guard d < c.stats.radius + other.stats.radius + 0.004, c.position.y < (other.isStructure ? 0.08 : 0.04) else { continue }
+            // (A Magnet's pile goes up together.)
+            let piled = other.pull != .zero
+            guard d < c.stats.radius + other.stats.radius + (piled ? 0.02 : 0.004), c.position.y < (other.isStructure ? 0.08 : piled ? 0.075 : 0.04) else { continue }
             c.bowled.insert(other.id)
             if other.isStructure, let toss = c.toss, toss > 0 {
                 damage(other, toss, from: nil, team: c.team.opponent)
@@ -252,10 +270,11 @@ extension GameController {
             // A hard landing.
             c.position.y = 0
             let impact = max(0, -c.velocity.y)
-            let hurt = c.toss == 0 ? 0 : flickDamage * (0.6 + impact)
+            let hurt = c.toss == 0 || c.thrown ? 0 : flickDamage * (0.6 + impact)
             c.toss = nil
             c.velocity = .zero
-            c.stun = 0.7
+            c.stun = c.thrown ? 0.35 : 0.7
+            c.thrown = false
             c.squash = Combatant.squashTime
             setState(c, .stunned)
             effects.puff(at: c.position + SIMD3<Float>(0, 0.004, 0), color: Palette.smoke, count: 4, size: 0.003, speed: 0.05)

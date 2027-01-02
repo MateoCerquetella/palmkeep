@@ -285,8 +285,8 @@ func battleChecks() {
 
     // A turret runs down over its lifetime.
     let built = g.spawn(.turret, team: .player, at: SIMD3(0, 0, 0.15), cardLevel: 1).first!
-    w.idle(CardKind.turretLifetime + 1)
-    check(!built.isAlive, "a deployed turret powers down after \(Int(CardKind.turretLifetime)) s")
+    w.idle(CardKind.turret.lifetime + 1)
+    check(!built.isAlive, "a deployed turret powers down after \(Int(CardKind.turret.lifetime)) s")
 
     // Crushers ignore troops and go for buildings.
     let crusher = g.spawn(.crusher, team: .player, at: SIMD3(0.15, 0, 0.1), cardLevel: 1).first!
@@ -2229,11 +2229,9 @@ func artChecks() {
     check(missing.isEmpty, "every model the game asks for is in the app (missing: \(missing))")
     // The pictures the menu, the cards, the boards and the effects are made of. Without one the app draws something plain.
     var pictures = ["Film/intro.mp4", "Film/ending.mp4"]
-    for card in CardKind.allCases {
-        pictures.append("Pictures/card-\(card.rawValue).jpg")
-        let face = card.artName(for: .enemy)
-        if !face.isEmpty { pictures.append("Pictures/portrait-\(face).png") }
-    }
+    pictures += CardKind.allCases.map { "Pictures/card-\($0.rawValue).jpg" }
+    let theirs = Set(Campaign.levels.flatMap(\.enemyDeck) + Gauntlet.enemyPool + Siege.level.enemyDeck).map { $0.artName(for: .enemy) }
+    pictures += Set(theirs).filter { !$0.isEmpty }.map { "Pictures/portrait-\($0).png" }
     for boss in Boss.allCases { pictures.append("Pictures/portrait-\(boss.artName).png") }
     for name in ["poster-gauntlet", "poster-daily", "poster-siege", "poster-lab", "key-title", "key-ending", "key-docks", "key-heights", "key-core"] { pictures.append("Pictures/\(name).jpg") }
     for deck in ["docks", "heights", "core", "edge"] {
@@ -2710,6 +2708,8 @@ func main() {
             ("mod", modChecks),
             ("elbow", elbowChecks),
             ("saw", sawChecks),
+            ("bumper", bumperChecks),
+            ("magnet", magnetChecks),
             ("room", roomChecks),
             ("breach", breachChecks),
             ("scrapyard", scrapyardChecks),
@@ -3115,7 +3115,7 @@ func modChecks() {
 
     // Overclock: a modded turret lasts longer.
     let turret = g.spawn(.turret, team: .player, at: SIMD3(0.05, 0, 0.2), cardLevel: 3).first!
-    check(turret.lifetime == CardKind.turretLifetime + Tuning.overclockTime && turret.stats.interval < CardKind.turret.stats.interval,
+    check(turret.lifetime == CardKind.turret.lifetime + Tuning.overclockTime && turret.stats.interval < CardKind.turret.stats.interval,
           "Overclock: a modded turret fires faster and lasts \(Int(Tuning.overclockTime)) s longer")
 
     // Aftershock: a second beam on the same spot.

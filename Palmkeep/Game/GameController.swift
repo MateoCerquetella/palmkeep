@@ -75,6 +75,8 @@ struct BattleStats {
     var shockbots = 0, shockKills = 0
     /// Times you've slammed your table, and the most robots one of them threw.
     var slams = 0, bestSlam = 0
+    /// Robots you've flicked into a Bumper, and out of a Magnet's pile.
+    var bonks = 0, piled = 0
     /// Packs of crawlers sent at you, and how many you've got off your hands.
     var crawlerPacks = 0, crawlers = 0
 }
@@ -365,6 +367,7 @@ final class GameController {
     @ObservationIgnored var sparePortal: (entity: Entity, radius: Float, name: String)?
     /// Buzzsaws rolling down the board.
     @ObservationIgnored var saws: [Buzzsaw] = []
+    @ObservationIgnored var magnets: [Magnet] = []
     /// The slingshot on your core and its three shockbots (GameController+Sling).
     @ObservationIgnored var sling: Sling?
     /// What's cut into the deck and lies under it (Depths.swift), and the deck's look the slab was built with.

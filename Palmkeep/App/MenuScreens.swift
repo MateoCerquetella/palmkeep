@@ -214,6 +214,8 @@ private extension Feat {
         case .firstSpark: "card-emp"
         case .overload: "poster-lab"
         case .handsOff: "portrait-Crawler"
+        case .pinball: "card-bumper"
+        case .magnetic: "card-magnet"
         }
     }
 }

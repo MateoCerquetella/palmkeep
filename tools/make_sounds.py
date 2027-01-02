@@ -1095,6 +1095,43 @@ def s_slam():
     return finish(reverb(x, wet=0.24, size=0.8, decay=0.84, tail=0.3), D, sat=2.0, loud=-8.5, fade=0.2)
 
 
+def s_bonk():
+    """A pinball bumper: the coil fires, the rubber gives, and the bell under it rings."""
+    D = 0.62
+    coil = mix((thump(260, 92, 0.22, glide=0.02, decay=0.04, click=0.9), 1.0), (burst(0.012, 900, 7000, 0.0001, 0.002), 0.7),
+               (mul(osc(seg([(0, 410), (0.05, 190), (0.14, 170)], 0.14, "exp"), 0.14, "square"), perc(0.14, 0.0006, 0.022)), 0.28))
+    boing = mul(osc([v * (1 + 0.05 * math.sin(TAU * 31 * i / RATE)) for i, v in enumerate(seg([(0, 620), (0.05, 330), (0.34, 300)], 0.34, "exp"))], 0.34, "tri"),
+                perc(0.34, 0.001, 0.07))
+    ring = mix((bell(hz(86), 0.55, decay=0.16, ratio=2.76, index=1.2, bright=0.3), 1.0), (bell(hz(93), 0.5, decay=0.11, ratio=3.1, index=0.9), 0.5))
+    x = mix((norm(coil), 1.0), (norm(boing), 0.42, 0.004), (norm(ring), 0.5, 0.006))
+    return finish(reverb(x, wet=0.1, size=0.3, decay=0.6, tail=0.05), D, sat=1.5, loud=-13, fade=0.08)
+
+
+def s_magnet():
+    """A breaker goes in, the coil winds up and holds, beating slower than your heart, and lets go. As long as the card lasts."""
+    on, off, D = 0.35, 2.95, 3.5
+    breaker = mix((thump(150, 52, 0.4, decay=0.08, click=0.6), 1.0), (metal(310, 0.4, decay=0.06), 0.7), (burst(0.016, 1200, 8000, 0.0002, 0.003), 0.5))
+    power = seg([(0, 0), (0.1, 0.05), (on, 0.55), (on + 0.5, 1), (off - 0.05, 1), (off + 0.28, 0), (D, 0)], D)
+    pitch = seg([(0, 48), (on, 62), (on + 0.55, 98), (off - 0.05, 104), (off + 0.35, 40), (D, 38)], D, "exp")
+    beat = [0.62 + 0.38 * (0.5 - 0.5 * math.cos(TAU * 2.5 * max(0.0, i / RATE - on))) for i in range(n(D))]
+    coil = mix((osc(pitch, D, "saw"), 0.8), (osc([v * 1.007 for v in pitch], D, "saw"), 0.8), (osc([v * 2 for v in pitch], D, "square", 0.3), 0.25))
+    coil = svf(norm(coil), [260 + 1500 * p * b for p, b in zip(power, beat)], 2.0, "lp")
+    hoop = mul(osc([v * 9.02 for v in pitch], D), [0.5 * p * b for p, b in zip(power, beat)])
+    air = mul(norm(svf(noise(D, R), [500 + 2600 * b for b in beat], 2.4, "bp")), [p * b * b for p, b in zip(power, beat)])
+    x = mix((mul(norm(coil), [p * b for p, b in zip(power, beat)]), 1.0), (hoop, 0.2), (air, 0.24),
+            (mul(arcing(D, rate=0.16), power), 0.16), (norm(breaker), 0.85),
+            (norm(mix((thump(170, 44, 0.45, decay=0.1, click=0.5), 1.0), (metal(262, 0.45, decay=0.07), 0.6))), 0.7, off))
+    return finish(reverb(x, wet=0.14, size=0.5, decay=0.72, tail=0.12), D, sat=1.5, loud=-14, fade=0.2)
+
+
+def s_clang():
+    """Steel on steel: a robot stuck to it."""
+    D = 0.42
+    x = mix((thump(240, 95, 0.16, decay=0.025, click=0.5), 0.8), (metal(470, 0.4, decay=0.075, ratios=(1.0, 1.51, 2.32, 2.97, 4.1)), 1.0),
+            (burst(0.01, 1800, 9000, 0.0001, 0.002), 0.5), (mul(debris(0.3, 5, start=0.03, span=0.2), [1.0] * n(0.3)), 0.12))
+    return finish(reverb(x, wet=0.12, size=0.35, decay=0.65, tail=0.05), D, sat=1.3, loud=-16, fade=0.06)
+
+
 SOUNDS = {
     "cityRain": s_cityRain, "cityAir": s_cityAir, "trainPass": s_trainPass, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
     "tyrantHit": s_tyrantHit,
@@ -1113,6 +1150,7 @@ SOUNDS = {
     "botYelp3": s_botYelp3, "botDown": s_botDown,
     "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite, "bombBeep": s_bombBeep,
     "fistReady": s_fistReady, "slam": s_slam, "fistOut": s_fistOut, "bump": s_bump,
+    "bonk": s_bonk, "magnet": s_magnet, "clang": s_clang,
 }
 
 if __name__ == "__main__":

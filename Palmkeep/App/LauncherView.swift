@@ -290,7 +290,7 @@ struct MenuBar: View {
 
     private func item(_ item: AppModel.LauncherTab) -> some View {
         let on = item == tab
-        let ready = item == .deck && game.nextUpgrade != nil
+        let fresh = item == .deck && !game.progress.fresh.isEmpty, ready = item == .deck && game.nextUpgrade != nil
         return Button {
             UISounds.play(.click, volume: 0.6)
             tab = item
@@ -307,8 +307,14 @@ struct MenuBar: View {
                     }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if ready {
-                        // The same mark as on the card it's about.
+                    // The same mark as on the card it's about.
+                    if fresh {
+                        Text("NEW").font(Look.font(11, .black)).foregroundStyle(Menu.ink)
+                            .padding(.horizontal, 5).frame(height: 20)
+                            .background { Look.gold.clipShape(Cut(corner: 5)) }
+                            .offset(x: 10, y: 6)
+                            .accessibilityLabel("New card")
+                    } else if ready {
                         Image(systemName: "arrow.up").font(.system(size: 11, weight: .black)).foregroundStyle(Menu.ink)
                             .frame(width: 20, height: 20)
                             .background { Look.gold.clipShape(Cut(corner: 5)) }

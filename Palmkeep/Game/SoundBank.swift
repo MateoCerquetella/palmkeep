@@ -11,6 +11,8 @@ enum Sound: String, CaseIterable {
     case fistReady, slam
     /// A robot of yours holds its fist out: well? And yours meets it.
     case fistOut, bump
+    /// A Bumper throws something, a Magnet's whole pull, and a robot stuck to it.
+    case bonk, magnet, clang
     /// The bosses' own.
     case foremanHorn, clawGrab, clawThrow, architectVoice, weld
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
@@ -28,6 +30,8 @@ enum Sound: String, CaseIterable {
         case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3, .fistOut: return -7
         case .victory, .defeat, .horn, .bigExplode, .roar, .foremanHorn, .architectVoice, .clawGrab, .orbitalBoom, .shockHit, .powerOut: return -3
         case .slam: return -1
+        case .clang: return -9
+        case .magnet: return -4
         case .bump: return -2
         default: return -5
         }
@@ -37,7 +41,7 @@ enum Sound: String, CaseIterable {
     var spacing: Double {
         switch self {
         case .laser, .hit: return 0.05
-        case .punch, .explode, .flame, .cannon: return 0.07
+        case .punch, .explode, .flame, .cannon, .clang: return 0.07
         case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown: return 0.25
         default: return 0.02
         }
@@ -46,8 +50,8 @@ enum Sound: String, CaseIterable {
     /// Heard over and over in a fight, so no two are quite alike: how much faster or slower one can be.
     var variety: Double {
         switch self {
-        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld: return 0.07
-        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop: return 0.1
+        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld, .bonk: return 0.07
+        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop, .clang: return 0.1
         default: return 0
         }
     }

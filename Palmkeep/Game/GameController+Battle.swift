@@ -138,6 +138,8 @@ extension GameController {
                 rack.addChild(Models.bolt(team.color))
                 rack.addChild(Models.shell(team.color))
             }
+            if progress.activeDeck.contains(.bumper) { rack.addChild(Models.bumper(.player).root) }
+            if progress.activeDeck.contains(.magnet) { rack.addChild(Models.magnet(.player).root) }
             if progress.activeDeck.contains(.buzzsaw) || level.enemyDeck.contains(.buzzsaw) {
                 rack.addChild(Models.buzzsaw(.player, radius: Tuning.sawBlade, halfWidth: CardKind.buzzsaw.spell.radius).root)
             }
@@ -212,6 +214,7 @@ extension GameController {
         projectiles.removeAll()
         pendingSpells.removeAll()
         clearSaws()
+        clearMagnets()
         clearSling()
         closeBreach(sealed: false)
         clearClosedBreaches()
@@ -431,6 +434,7 @@ extension GameController {
         Profile.measure("spells") {
             updateSpells(dt: dt)
             updateSaws(dt: dt)
+            updateMagnets(dt: dt)
             moveSling(dt: dt)
         }
         smoulder(dt: dt)
@@ -580,7 +584,7 @@ extension GameController {
             slowMo = (0.5, 0.3)
             if scorer == .player, case .tower = c.role {
                 // Their side of that lane opens up for your deploys.
-                showZones(activeSlot != nil)
+                showZones()
             }
         }
         // Each star out of the fire and up to the scoreboard.
@@ -671,7 +675,7 @@ extension GameController {
                 p.siegeBest = max(p.siegeBest, held)
             } else if outcome.won {
                 p.stars[levelID] = max(p.stars[levelID] ?? 0, outcome.stars)
-                if let card = outcome.unlocked, !p.unlocked.contains(card) { p.unlocked.append(card) }
+                if let card = outcome.unlocked { p.win(card) }
                 if outcome.challengeNew, !p.challenges.contains(levelID) { p.challenges.append(levelID) }
             }
             p.scrap += outcome.scrap
@@ -679,7 +683,8 @@ extension GameController {
             let added: [(Lifetime, Int)] = [(.ringOuts, stats.ringOuts), (.strikes, stats.strikes), (.bombTosses, stats.bombTosses),
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
                                             (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops),
-                                            (.shockKills, stats.shockKills), (.crawlers, stats.crawlers)]
+                                            (.shockKills, stats.shockKills), (.crawlers, stats.crawlers), (.bonks, stats.bonks),
+                                            (.piled, stats.piled)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()
@@ -798,6 +803,13 @@ extension GameController {
         p.deck[i] = new
         progress = p
         if GameController.persistsProgress { p.save() }
+    }
+
+    /// You've been to the deck: nothing in it is new any more.
+    func sawNewCards() {
+        guard !progress.fresh.isEmpty else { return }
+        progress.fresh = []
+        if GameController.persistsProgress { progress.save() }
     }
 
     func resetProgress() {

@@ -447,7 +447,7 @@ enum Models {
 
     /// Hangs a model's moving part on `pivot`, which has the game's axes. The part's own are Blender's, Z up:
     /// turning it by those tips it over. A model without that part just doesn't move.
-    private static func hang(_ name: String, of art: Entity, on pivot: Entity) {
+    static func hang(_ name: String, of art: Entity, on pivot: Entity) {
         guard let part = art.findEntity(named: name) else { return }
         pivot.position = part.position(relativeTo: pivot.parent)
         pivot.addChild(part, preservingWorldTransform: true)

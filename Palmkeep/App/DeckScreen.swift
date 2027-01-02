@@ -41,7 +41,8 @@ struct DeckScreen: View {
                 }
                 .padding(.top, 12)
                 HStack(spacing: 11) {
-                    ForEach(rest) { card in tile(card, width: rest.count > 6 ? 78 : 104, height: rest.count > 6 ? 104 : 132) }
+                    let wide = min(104, (710 - 11 * CGFloat(rest.count - 1)) / CGFloat(max(rest.count, 1)))
+                    ForEach(rest) { card in tile(card, width: wide, height: wide * 1.3) }
                 }
             }
             .frame(width: 710, alignment: .topLeading)
@@ -57,8 +58,11 @@ struct DeckScreen: View {
                     .padding(.top, 104)
             }
         }
-        .onAppear { picked = game.nextUpgrade ?? deck.first ?? .troopers }
-        .onDisappear { game.modUnlocked = nil }
+        .onAppear { picked = game.progress.fresh.first ?? game.nextUpgrade ?? deck.first ?? .troopers }
+        .onDisappear {
+            game.modUnlocked = nil
+            game.sawNewCards()
+        }
     }
 
     private func tile(_ card: CardKind, width: CGFloat, height: CGFloat) -> some View {
@@ -67,7 +71,7 @@ struct DeckScreen: View {
             tap(card)
         } label: {
             CardFace(card: card, level: open ? game.progress.level(of: card) : 0, picked: card == picked,
-                     upgrade: card == game.nextUpgrade, width: width, height: height)
+                     upgrade: card == game.nextUpgrade, fresh: game.progress.fresh.contains(card), width: width, height: height)
         }
         .buttonStyle(.plain)
         .leansIn()
@@ -99,6 +103,8 @@ struct CardFace: View {
     let level: Int
     var picked = false
     var upgrade = false
+    /// You've just got it.
+    var fresh = false
     /// How much bigger than in the deck screen its words are.
     var type: CGFloat = 1
     /// The share of its cost you haven't got yet: that much of it is in the shade.
@@ -151,7 +157,13 @@ struct CardFace: View {
                 .foregroundStyle(Menu.ink)
                 .frame(width: (small ? 32 : 46) * type, height: (small ? 30 : 42) * type)
                 .background { (level > 0 && short == 0 ? Look.cyan : Color(white: 0.6)).clipShape(Cut(corner: corner * 0.72)) }
-            if upgrade {
+            if fresh {
+                Text("NEW").font(Look.font(small ? 12 : 16, .black)).foregroundStyle(Menu.ink)
+                    .padding(.horizontal, small ? 6 : 9).frame(height: small ? 24 : 32)
+                    .background { Look.gold.clipShape(Cut(corner: 7)) }
+                    .padding(small ? 4 : 7)
+                    .frame(width: width, alignment: .topTrailing)
+            } else if upgrade {
                 Image(systemName: "arrow.up")
                     .font(.system(size: small ? 12 : 16, weight: .black))
                     .foregroundStyle(Menu.ink)
@@ -324,7 +336,8 @@ struct CardStat: Identifiable {
             var all: [CardStat] = []
             if spell.damage > 0 { all.append(bar("Damage", Double(spell.damage), most: 420, grows: true, "\(Int(Double(spell.damage) * boost))")) }
             if spell.stun > 0 { all.append(bar("Stuns for", Double(spell.stun), most: 4, grows: false, String(format: "%.1f s", spell.stun))) }
-            all.append(bar(card == .buzzsaw ? "Width" : "Reach", Double(spell.radius), most: 0.08, grows: false, "\(Int((spell.radius * 200).rounded())) cm"))
+            if card == .magnet { all.append(bar("Pulls for", Double(Tuning.magnetTime), most: 4, grows: false, String(format: "%.1f s", Tuning.magnetTime))) }
+            all.append(bar(card == .buzzsaw ? "Width" : "Reach", Double(spell.radius), most: 0.105, grows: false, "\(Int((spell.radius * 200).rounded())) cm"))
             return all
         }
         let s = card.stats
@@ -334,7 +347,7 @@ struct CardStat: Identifiable {
         if s.speed > 0 {
             all.append(bar("Speed", Double(s.speed), most: 0.055, grows: false, s.speed > 0.045 ? "Very fast" : s.speed > 0.036 ? "Fast" : s.speed > 0.025 ? "Steady" : "Slow"))
         } else {
-            all.append(bar("Lasts", Double(CardKind.turretLifetime), most: 60, grows: false, "\(Int(CardKind.turretLifetime)) s"))
+            all.append(bar("Lasts", Double(card.lifetime), most: 60, grows: false, "\(Int(card.lifetime)) s"))
         }
         return all
     }

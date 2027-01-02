@@ -28,7 +28,7 @@ struct UnitStats {
 }
 
 enum CardKind: String, CaseIterable, Identifiable, Codable {
-    case troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack, buzzsaw
+    case troopers, scrappers, hazmat, drones, gunship, crusher, mech, titan, turret, orbital, emp, hack, buzzsaw, bumper, magnet
 
     var id: String { rawValue }
 
@@ -36,16 +36,19 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
 
     var role: Role {
         switch self {
-        case .turret: return .building
-        case .orbital, .emp, .hack, .buzzsaw: return .spell
+        case .turret, .bumper: return .building
+        case .orbital, .emp, .hack, .buzzsaw, .magnet: return .spell
         default: return .unit
         }
     }
 
+    /// Not only on your half.
+    var goesAnywhere: Bool { role == .spell || self == .bumper }
+
     var cost: Int {
         switch self {
-        case .scrappers, .buzzsaw: return 2
-        case .troopers, .drones, .emp: return 3
+        case .scrappers, .buzzsaw, .bumper: return 2
+        case .troopers, .drones, .emp, .magnet: return 3
         case .hazmat, .turret, .orbital, .hack: return 4
         case .crusher, .gunship: return 5
         case .mech: return 6
@@ -58,8 +61,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
     var rarity: Rarity {
         switch self {
         case .troopers, .scrappers, .drones: return .common
-        case .hazmat, .turret, .emp, .buzzsaw: return .rare
-        case .crusher, .orbital, .mech, .hack, .gunship: return .epic
+        case .hazmat, .turret, .emp, .buzzsaw, .bumper: return .rare
+        case .crusher, .orbital, .mech, .hack, .gunship, .magnet: return .epic
         case .titan: return .legendary
         }
     }
@@ -82,6 +85,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case (.emp, _): return "EMP"
         case (.hack, _): return "Hack"
         case (.buzzsaw, _): return "Buzzsaw"
+        case (.bumper, _): return "Bumper"
+        case (.magnet, _): return "Magnet"
         }
     }
 
@@ -101,6 +106,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .emp: return "Stuns everything in range."
         case .hack: return "Takes over their biggest robot in range."
         case .buzzsaw: return "A saw blade rolls down the board. Knocks robots back."
+        case .bumper: return "Throws back whoever touches it. Flick a robot into it for energy."
+        case .magnet: return "Drags their robots into a pile. Then flick it."
         }
     }
 
@@ -119,6 +126,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .emp: return "bolt.circle.fill"
         case .hack: return "antenna.radiowaves.left.and.right"
         case .buzzsaw: return "gearshape.fill"
+        case .bumper: return "circle.circle.fill"
+        case .magnet: return "arrow.down.right.and.arrow.up.left"
         }
     }
 
@@ -134,6 +143,8 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .mech: return "Mech"
         case .titan: return "Overlord"
         case .turret: return "Turret"
+        case .bumper: return "Bumper"
+        case .magnet: return "Magnet"
         case .orbital, .emp, .hack, .buzzsaw: return ""
         }
     }
@@ -167,6 +178,11 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .turret:
             return UnitStats(hp: 520, damage: 20, interval: 0.6, range: 0.11, sight: 0.11, speed: 0,
                              targetsAir: true, heavy: true, scale: 1, radius: 0.016)
+        case .bumper:
+            // (Its damage is what a throw does, and its interval how long it needs for the next.)
+            return UnitStats(hp: 420, damage: 25, interval: 0.9, range: 0.014, sight: 0.014, speed: 0, heavy: true, radius: 0.021)
+        case .magnet:
+            return UnitStats(hp: 1, damage: 0, interval: 1, range: 0, sight: 0, speed: 0, radius: 0.024)
         case .orbital, .emp, .hack, .buzzsaw:
             return UnitStats(hp: 1, damage: 0, interval: 1, range: 0, sight: 0, speed: 0)
         }
@@ -181,11 +197,14 @@ enum CardKind: String, CaseIterable, Identifiable, Codable {
         case .hack: return (0.06, 0, 0)
         // Half the width of the path it rolls; it doesn't stun.
         case .buzzsaw: return (0.018, 120, 0)
+        // What's in reach of it slides in (Tuning.magnetTime).
+        case .magnet: return (0.105, 0, 0)
         default: return (0, 0, 0)
         }
     }
 
-    static let turretLifetime: Float = 35
+    /// Seconds a building stands before its power runs out.
+    var lifetime: Float { self == .bumper ? 30 : 35 }
     /// Structures take this share of spell damage.
     static let spellStructureShare: Float = 0.4
 }
@@ -216,6 +235,8 @@ extension CardKind {
         case .emp: return CardMod(name: "Overload", text: "Wider, and stuns a second longer.")
         case .hack: return CardMod(name: "Rewire", text: "The hacked robot hits harder and stays yours longer.")
         case .buzzsaw: return CardMod(name: "Serrated", text: "A wider blade that rolls further.")
+        case .bumper: return CardMod(name: "Kickback", text: "Throws them twice as far, even off the edge.")
+        case .magnet: return CardMod(name: "Discharge", text: "Reaches further, and zaps them all as it lets go.")
         }
     }
 }

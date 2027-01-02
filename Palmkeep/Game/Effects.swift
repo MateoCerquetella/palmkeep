@@ -403,6 +403,23 @@ final class Effects {
         light(at: p, size: strong ? 0.03 : 0.018, color, length: 0.2)
     }
 
+    /// A robot comes off a Bumper: a flash on the rubber, and sparks after it.
+    func bonk(at p: SIMD3<Float>, along way: SIMD3<Float>, color: UIColor) {
+        show(.flash, color, at: p, from: 0.022, to: 0.04, life: 0.1, strength: SIMD2(1, 0.4), nearer: 0.01)
+        sparks(at: p, color: color, count: 5, speed: 0.2, along: way * 1.2)
+    }
+
+    /// A Magnet's pull: a ring closes in on it over the deck, and light slides in from all round.
+    func pull(to p: SIMD3<Float>, reach: Float, color: UIColor) {
+        let side = reach * 2 / 0.9, life: Float = 0.4
+        show(.ring, color, at: p + SIMD3<Float>(0, 0.002, 0), .flat, from: side, to: side * 0.24, life: 0.62, strength: SIMD2(0.7, 0), hold: 0.5)
+        for _ in 0..<7 {
+            let a = Float.random(in: 0..<2 * .pi), out = SIMD3<Float>(cos(a), 0, sin(a)), far = reach * Float.random(in: 0.7...1)
+            show(.streak, color, at: p + out * far + SIMD3<Float>(0, 0.006, 0), .along(-out), from: SIMD2(0.006, 0.02), to: SIMD2(0.006, 0.05),
+                 life: life, hold: 0.6, velocity: -out * (far - 0.03) / life)
+        }
+    }
+
     /// A jet of fire: small blasts, one after the other, thrown from `a` to `b`.
     func flame(from a: SIMD3<Float>, to b: SIMD3<Float>) {
         for k in 0..<4 {

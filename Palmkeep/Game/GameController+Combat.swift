@@ -30,25 +30,29 @@ extension GameController {
         let lane = Layout.nearestLane(p.x)
         let modded = cardLevel >= CardKind.modLevel
         if card.role == .building {
-            if modded { stats.interval /= 1.3 }
-            let made = Models.turret(team)
+            let bumps = card == .bumper
+            if modded && !bumps { stats.interval /= 1.3 }
+            let made: (root: Entity, head: Entity) = bumps ? Models.bumper(team) : Models.turret(team)
             let c = Combatant(team: team, role: .building, card: card, stats: stats, lane: lane, entity: made.root, visual: made.root)
             c.head = made.head
             c.cardLevel = cardLevel
             c.modded = modded
             wearRank(c)
             made.root.addChild(Models.shade(0.05, 0.05))
-            c.lifetime = CardKind.turretLifetime + (modded ? Tuning.overclockTime : 0)
+            c.lifetime = c.power
             c.position = landing(stats, 0, of: 1, at: p)
-            c.head?.orientation = yawRotation(team == .player ? .pi : 0)
+            if !bumps { made.head.orientation = yawRotation(team == .player ? .pi : 0) }
             let bar = HealthBar(width: 0.03, height: 0.0018, team: team)
-            bar.holder.position = SIMD3<Float>(0, 0.06, 0)
+            bar.holder.position = SIMD3<Float>(0, bumps ? 0.042 : 0.06, 0)
             made.root.addChild(bar.holder)
             c.healthBar = bar
             board.addChild(made.root)
             combatants.append(c)
             effects.beamIn(at: c.position, color: team.color, radius: 0.022, height: 0.1)
             play(.build, at: c.position)
+            if bumps && team == .player && !Prefs.bool(Prefs.usedBumper, default: false) {
+                remind(.flick, "BUMPER", "Flick a robot into it.", life: 6)
+            }
             return [c]
         }
         var made: [Combatant] = []
@@ -139,8 +143,8 @@ extension GameController {
                 }
             case .stunned:
                 c.stun -= dt
-                // A little burst five times a second (once per tick of a 0.2 s beat, not every frame of it).
-                if Int(c.age * 5) != Int((c.age - dt) * 5) {
+                // A little burst five times a second (once per tick of a 0.2 s beat, not every frame of it). A Magnet has its own.
+                if c.pull == .zero, Int(c.age * 5) != Int((c.age - dt) * 5) {
                     effects.stunSparks(at: c.aimPoint + SIMD3<Float>(0, 0.02 * c.stats.scale, 0))
                 }
                 // A climber stunned on the way up carries on climbing.
@@ -161,6 +165,8 @@ extension GameController {
                 if c.rooted > 0 { c.rooted -= dt }
                 if c.windup != nil || c.rooted > 0 {
                     // A boss at its trick stands its ground.
+                } else if c.card == .bumper {
+                    tickBumper(c, dt: dt)
                 } else if c.isStructure {
                     thinkStructure(c, dt: dt)
                 } else if c.perched {
@@ -176,7 +182,7 @@ extension GameController {
             if c.burn > 0 && c.isAlive { tickBurn(c, dt: dt) }
             if let life = c.lifetime, c.isAlive {
                 c.lifetime = life - dt
-                c.hp -= c.maxHP / (CardKind.turretLifetime + (c.modded ? Tuning.overclockTime : 0)) * dt
+                c.hp -= c.maxHP / c.power * dt
                 if c.hp <= 0 { kill(c, by: nil) }
             }
             Profile.measure("unitVisuals") {
@@ -429,9 +435,9 @@ extension GameController {
                 }
             }
         }
-        // Nothing gets shoved off the table or down a hole; only a flick does that.
+        // Nothing gets shoved off the table or down a hole; only a flick does that, and a Magnet on the other side of one.
         for (k, u) in units.enumerated() {
-            var p = u.isFlying ? pos[k] : avoidPits(pos[k], radius: u.stats.radius)
+            var p = u.isFlying || u.pull != .zero ? pos[k] : avoidPits(pos[k], radius: u.stats.radius)
             p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
             p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
             if p != u.position { u.position = p }
@@ -841,6 +847,8 @@ extension GameController {
             pendingSpells.append((card, team, p, 0, cardLevel, false))
         case .buzzsaw:
             launchSaw(team: team, at: p, cardLevel: cardLevel)
+        case .magnet:
+            placeMagnet(team: team, at: p, cardLevel: cardLevel)
         default:
             break
         }
@@ -892,7 +900,7 @@ extension GameController {
         case .emp:
             if modded {
                 // Overload.
-                spell.radius *= Tuning.overloadRadius
+                spell.radius = Self.reach(of: .emp, level: cardLevel)
                 spell.stun += Tuning.overloadStun
             }
             effects.empBurst(at: p, radius: spell.radius, color: team.color)

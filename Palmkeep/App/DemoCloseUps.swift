@@ -16,7 +16,7 @@ extension Demo {
         let scenes: [(name: String, play: (GameController) async -> Void)] = [
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
             ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
-            ("slam", slam), ("lastBlow", lastBlow), ("bump", bump),
+            ("slam", slam), ("bumper", bumper), ("magnet", magnet), ("lastBlow", lastBlow), ("bump", bump),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -489,6 +489,65 @@ extension Demo {
             lend(to: game)
             await wait(1.5, game)
         }
+    }
+
+    /// What runs into the Bumper is thrown off it, and what you flick into it goes further.
+    private static func bumper(_ game: GameController) async {
+        await stage(.docks, game)
+        let at = SIMD3<Float>(0.02, 0, 0.05), on = at + SIMD3<Float>(0, 0.022, -0.02)
+        _ = game.spawn(.bumper, team: .player, at: at, cardLevel: 3)
+        await wait(1, game)
+        lean(game, on: on, away: 0.34, down: 0.5, round: 0.35)
+        await still("c-bumper", game, on: on, away: 0.34, down: 0.5, round: 0.35)
+        let theirs = send(.scrappers, .enemy, at: at + SIMD3<Float>(0.005, 0, -0.06), game, count: 4)
+        for _ in 0..<600 where !theirs.contains(where: { $0.state == .airborne }) { await wait(0.01, game) }
+        await wait(0.08, game)
+        await still("c-bumper-throws", game, on: on, away: 0.34, down: 0.5, round: 0.35)
+        for c in theirs { game.kill(c, by: nil) }
+        await wait(1.5, game)
+        guard let board = game.board, let prey = send(.troopers, .enemy, at: at + SIMD3<Float>(0.095, 0, 0.012), game, count: 1).first else { return }
+        prey.stats.speed = 0
+        await wait(1, game)
+        let turn = board.orientation(relativeTo: game.root) * yawRotation(.pi / 2 - 0.1)
+        let tip = board.convert(position: prey.aimPoint + SIMD3<Float>(0.03, 0, 0), to: game.root)
+        lend(right: .flicked.at(tip, \.middleTip, turn: turn), to: game)
+        game.flickCharges = 3
+        game.fingerFlick(at: tip, velocity: turn.act(SIMD3<Float>(0, 0, -2)))
+        let bonks = game.stats.bonks
+        for _ in 0..<200 where game.stats.bonks == bonks { await wait(0.005, game) }
+        await wait(0.03, game)
+        await still("c-pinball", game, on: on + SIMD3<Float>(0.02, 0.01, 0), away: 0.44, down: 0.5, round: 0.2)
+        lend(to: game)
+    }
+
+    /// The Magnet drags them into a pile, and your finger does the rest.
+    private static func magnet(_ game: GameController) async {
+        await stage(.docks, game)
+        let at = SIMD3<Float>(-0.05, 0, 0.0), on = at + SIMD3<Float>(0, 0.02, 0)
+        let theirs = send(.troopers, .enemy, at: at + SIMD3<Float>(0.075, 0, -0.03), game) + send(.scrappers, .enemy, at: at + SIMD3<Float>(-0.07, 0, -0.02), game)
+            + send(.drones, .enemy, at: at + SIMD3<Float>(0.01, 0, -0.08), game)
+        for c in theirs { (c.stats.speed, c.cooldown) = (0, 99) }
+        await wait(1.2, game)
+        lean(game, on: on, away: 0.42, down: 0.58, round: 0.25)
+        game.showGhost(for: .magnet, at: at, valid: true, shown: true)
+        await still("c-magnet-aim", game, on: on, away: 0.42, down: 0.58, round: 0.25)
+        game.hideGhost()
+        game.cast(.magnet, team: .player, at: at, cardLevel: 1)
+        await wait(0.8, game)
+        await still("c-magnet", game, on: on, away: 0.42, down: 0.58, round: 0.25)
+        await wait(1, game)
+        await still("c-magnet-pile", game, on: on, away: 0.34, down: 0.5, round: 0.25)
+        guard let board = game.board, let one = theirs.filter({ $0.isAlive && !$0.isFlying }).max(by: { $0.position.x < $1.position.x }) else { return }
+        let way = simd_normalize((at - one.position).flat)
+        let turn = board.orientation(relativeTo: game.root) * yawRotation(atan2(-way.x, -way.z))
+        let tip = board.convert(position: one.aimPoint - way * 0.034, to: game.root)
+        lend(right: .flicked.at(tip, \.middleTip, turn: turn), to: game)
+        game.flickCharges = 3
+        game.fingerFlick(at: tip, velocity: turn.act(SIMD3<Float>(0, 0, -2.2)))
+        await wait(0.2, game)
+        await still("c-magnet-flick", game, on: on, away: 0.46, down: 0.5, round: 0.25)
+        lend(to: game)
+        await wait(2, game)
     }
 
     /// You've won: they come to your edge, and one of them wants its fist bumped.

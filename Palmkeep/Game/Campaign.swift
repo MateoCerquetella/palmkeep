@@ -106,13 +106,13 @@ enum Campaign {
               brief: "A scouting party. Learn the ropes."),
         Level(id: 2, name: "Dock Rats", district: 0, enemyDeck: [.scrappers, .troopers, .drones],
               ai: AIProfile(style: .swarmer, income: 0.7, reaction: 2, pushAt: 6), toughness: 0.85,
-              unlocks: .emp, brief: "They come in swarms. Flick the strays."),
+              unlocks: .bumper, brief: "They come in swarms. Flick the strays."),
         Level(id: 3, name: "Crane Yard", district: 0, enemyDeck: [.scrappers, .troopers, .drones, .turret],
               ai: AIProfile(style: .turtler, income: 0.82, reaction: 1.8, pushAt: 8), toughness: 0.92,
               unlocks: .crusher, brief: "They dig in behind turrets, and send crawlers after your hands."),
         Level(id: 4, name: "The Foreman", district: 0, enemyDeck: [.scrappers, .troopers, .crusher],
               ai: AIProfile(style: .balanced, income: 0.78, reaction: 1.6, pushAt: 7), toughness: 0.86,
-              boss: (.foreman, 50), unlocks: .buzzsaw, brief: "It runs the docks, and it throws whatever it can grab."),
+              boss: (.foreman, 50), unlocks: .magnet, brief: "It runs the docks, and it throws whatever it can grab."),
 
         Level(id: 5, name: "Skyline", district: 1, enemyDeck: [.scrappers, .drones, .crusher, .emp],
               ai: AIProfile(style: .rusher, income: 0.92, reaction: 1.4, pushAt: 5), toughness: 1.02,
@@ -122,7 +122,7 @@ enum Campaign {
               unlocks: .gunship, brief: "Turrets everywhere. Bring a tank, or fly over them."),
         Level(id: 7, name: "Drone Nest", district: 1, enemyDeck: [.drones, .scrappers, .gunship, .emp],
               ai: AIProfile(style: .swarmer, income: 1.28, reaction: 1.1, pushAt: 6), toughness: 1.48,
-              brief: "The sky is full. Bring ranged."),
+              unlocks: .emp, brief: "The sky is full. Bring ranged."),
         Level(id: 8, name: "The Architect", district: 1, enemyDeck: [.crusher, .troopers, .orbital, .turret, .drones],
               ai: AIProfile(style: .balanced, income: 1.1, reaction: 1.1, pushAt: 7), toughness: 1.12,
               boss: (.architect, 50), unlocks: .titan, brief: "It builds faster than you can break."),
@@ -132,7 +132,7 @@ enum Campaign {
               unlocks: .hack, brief: "Every trick they have."),
         Level(id: 10, name: "Firewall", district: 2, enemyDeck: [.turret, .crusher, .troopers, .orbital, .emp],
               ai: AIProfile(style: .turtler, income: 1.34, reaction: 0.9, pushAt: 9), toughness: 1.5,
-              brief: "Break the wall before it breaks you."),
+              unlocks: .buzzsaw, brief: "Break the wall before it breaks you."),
         Level(id: 11, name: "Overclock", district: 2, enemyDeck: [.scrappers, .drones, .crusher, .emp, .gunship, .buzzsaw],
               ai: AIProfile(style: .rusher, income: 1.26, reaction: 0.85, pushAt: 5), toughness: 1.42,
               brief: "Everything, faster. Mind their buzzsaw."),
@@ -151,6 +151,8 @@ struct Progress: Codable, Equatable {
     var scrap = 0
     var cardLevels: [CardKind: Int] = [:]
     var unlocked: [CardKind] = Campaign.starterDeck
+    /// Cards you've got and haven't looked at in the deck yet.
+    var fresh: [CardKind] = []
     /// Up to 8 cards; empty means "everything unlocked".
     var deck: [CardKind] = []
     var tutorialDone = false
@@ -189,6 +191,15 @@ struct Progress: Codable, Equatable {
         // A feat added later still decodes the rest.
         feats = (try? c.decodeIfPresent([String].self, forKey: .feats))?.compactMap(Feat.init(rawValue:)) ?? []
         endingSeen = try c.decodeIfPresent(Bool.self, forKey: .endingSeen) ?? false
+        fresh = try c.decodeIfPresent([CardKind].self, forKey: .fresh) ?? []
+        // A card that came with an update is yours if you've won its mission already.
+        for card in Campaign.levels.filter({ (stars[$0.id] ?? 0) > 0 }).compactMap(\.unlocks) { win(card) }
+    }
+
+    mutating func win(_ card: CardKind) {
+        guard !unlocked.contains(card) else { return }
+        unlocked.append(card)
+        fresh.append(card)
     }
 
     static let key = "palmkeep.progress.v2"

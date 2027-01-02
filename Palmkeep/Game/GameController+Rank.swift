@@ -27,6 +27,13 @@ extension GameController {
         let plate = Entity()
         plate.name = Art.rankName
         plate.addChild(piece)
+        if c.card == .bumper {
+            // On its drum, on your side.
+            c.visual.addChild(plate)
+            plate.position = SIMD3<Float>(0, 0.0075, 0.0185)
+            plate.orientation = yawRotation(.pi)
+            return
+        }
         if c.role == .building, let head = c.head {
             // On the back of its gun, so it turns with it.
             c.visual.addChild(plate)
