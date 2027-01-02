@@ -783,8 +783,8 @@ def figure(out=None, texture=None):
 
 # MARK: Looking at him
 
-def stand(act, bones, homes, at=Matrix.Identity(4), tilt=(-7, 5, 6)):
-    """Copies of his parts, posed, in metres. tilt: the hat's pitch, roll and yaw."""
+def stand(act, bones, homes, at=Matrix.Identity(4), tilt=(-7, 5, 6), lift=0.0):
+    """Copies of his parts, posed, in metres. tilt: the hat's pitch, roll and yaw; lift: how far it's off his head."""
     import bpy
     from rig_kit import turned
     act.body.solve()
@@ -806,13 +806,23 @@ def stand(act, bones, homes, at=Matrix.Identity(4), tilt=(-7, 5, 6)):
     put("Rival", act.body, eye)
     head = act.body.world("Head") @ Matrix.Translation(act.body.bones.pivot["Head"])
     put("RivalHead", act.face, head)
-    put("RivalHat", HatPose(bones["RivalHat"]), head @ act.face.world("Hat") @ Matrix.Translation(act.face.bones.pivot["Hat"]) @ turned(*tilt))
+    put("RivalHat", HatPose(bones["RivalHat"]), head @ act.face.world("Hat") @ Matrix.Translation(act.face.bones.pivot["Hat"]) @ Matrix.Translation((0, 0, lift)) @ turned(*tilt))
     return made
 
 
 def HatPose(bones):
     from rig_kit import Pose
     return Pose(bones)
+
+
+def tips(side):
+    """The end of each finger of a hand at rest, in the body's space."""
+    out = {}
+    for name, turn, long, _, tip in fingers():
+        if tip:
+            p = grip() @ turn @ Vector((0, long, 0))
+            out[name[:-1]] = Vector((-p.x, p.y, p.z)) if side == "L" else p
+    return out
 
 
 def holding(act, side, cards):
@@ -871,8 +881,9 @@ def acting(bones, mood="cocky", hands="fan"):
     return act
 
 
-def look(folder, bones, homes):
-    """Pictures of him: a portrait, his whole figure, the way you see him over the board, and his faces."""
+def stage(homes, folder, row=False):
+    """The light, a wall and a camera. Returns shoot(name, at, aim, lens, wide, high, across). row: for many of him side by side, seen
+    from far off (across: how many metres the picture shows)."""
     import bpy
     os.makedirs(folder, exist_ok=True)
     scene = bpy.context.scene
@@ -892,8 +903,13 @@ def look(folder, bones, homes):
     scene.world = world
 
     def lamp(name, at, aim, size, power, colour):
-        light = bpy.data.lights.new(name, "AREA")
-        light.size, light.energy, light.color = size, power, colour
+        light = bpy.data.lights.new(name, "SUN" if row else "AREA")
+        if row:
+            # As bright on him as the lamp is from where it stands.
+            light.angle, light.energy = 0.3, power / (Vector(at) - Vector(aim)).length_squared / math.pi
+        else:
+            light.size, light.energy = size, power
+        light.color = colour
         o = bpy.data.objects.new(name, light)
         o.location = at
         o.rotation_euler = (Vector(aim) - o.location).to_track_quat("-Z", "Y").to_euler()
@@ -902,10 +918,11 @@ def look(folder, bones, homes):
     lamp("Fill", (1.1, -1.0, 0.5), (0, 0, 0.3), 0.8, 7, (0.72, 0.84, 1))
     lamp("Rim", (0.8, 0.9, 0.9), (0, 0, 0.35), 0.5, 34, (0.62, 0.80, 1))
     lamp("RimRed", (-0.9, 0.7, 0.4), (0, 0, 0.3), 0.5, 16, (1, 0.25, 0.2))
-    wall = bpy.data.meshes.new("Wall")
-    wall.from_pydata([(-6, 2.2, -3), (6, 2.2, -3), (6, 2.2, 5), (-6, 2.2, 5)], [], [(0, 1, 2, 3)])
-    wall.materials.append(model_kit.flat_material("Wall", (0.05, 0.055, 0.075), roughness=0.9))
-    scene.collection.objects.link(bpy.data.objects.new("Wall", wall))
+    if not row:
+        wall = bpy.data.meshes.new("Wall")
+        wall.from_pydata([(-6, 2.2, -3), (6, 2.2, -3), (6, 2.2, 5), (-6, 2.2, 5)], [], [(0, 1, 2, 3)])
+        wall.materials.append(model_kit.flat_material("Wall", (0.05, 0.055, 0.075), roughness=0.9))
+        scene.collection.objects.link(bpy.data.objects.new("Wall", wall))
     eye = bpy.data.objects.new("Eye", bpy.data.cameras.new("Eye"))
     eye.data.clip_start = 0.01
     scene.collection.objects.link(eye)
@@ -915,16 +932,26 @@ def look(folder, bones, homes):
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
 
-    def shoot(name, at, aim, lens, wide, high):
+    def shoot(name, at, aim, lens, wide, high, across=None):
         eye.location = at
         eye.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
         eye.data.lens = lens
+        if across:
+            eye.data.type, eye.data.ortho_scale = "ORTHO", across
         r = scene.render
         r.resolution_x, r.resolution_y = wide, high
         r.image_settings.file_format, r.image_settings.quality = "JPEG", 92
         r.filepath = os.path.join(folder, f"rival-{name}.jpg")
         bpy.ops.render.render(write_still=True)
         print(f"LOOK rival-{name}.jpg")
+    return shoot
+
+
+def look(folder, bones, homes):
+    """Pictures of him: a portrait, his whole figure, the way you see him over the board, and his faces."""
+    import bpy
+    shoot = stage(homes, folder)
+    scene = bpy.context.scene
     shots = {
         "portrait": ("cocky", (-0.30, -1.15, 0.50), (0.0, -0.02, 0.405), 95, 1100, 1200),
         "figure": ("cocky", (0.0, -1.9, 0.44), (0.0, 0, 0.27), 60, 1200, 1100),
