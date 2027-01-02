@@ -2,7 +2,7 @@ import Foundation
 // Headless ARKit stand-in: compiles TrackingService/HandPose. Providers never deliver
 // anchors; the harness injects hand poses directly through TrackingService's DEBUG hook,
 // and tells a session what the system would (Harness/Tracking.swift).
-@_exported import RealityKit
+@_exported import simd
 
 public protocol DataProvider: AnyObject {}
 public protocol Anchor { var originFromAnchorTransform: simd_float4x4 { get } }

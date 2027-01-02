@@ -1,4 +1,5 @@
 import Foundation
+import RealityKit
 import simd
 
 /// The arm deck (optional: Settings > Cards on your arm). Raise either forearm across your view,

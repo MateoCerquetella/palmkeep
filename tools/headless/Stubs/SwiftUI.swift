@@ -2,7 +2,7 @@
 // Type-checking stand-in for the slice of SwiftUI (and RealityView) Palmkeep's UI uses.
 // Nothing here renders; it exists so `build.sh --typecheck-only` can catch type errors
 // between the UI files and the game code on Linux. Modifiers erase to AnyView.
-@_exported import RealityKit
+import RealityKit
 @_exported import Observation
 @_exported import UIKit
 

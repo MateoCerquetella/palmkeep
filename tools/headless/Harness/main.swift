@@ -2,6 +2,7 @@
 // for RealityKit and ARKit, with bots that drag cards and flick robots using simulated hands.
 // Every scenario asserts on the outcome; the process exits non-zero on any failure.
 import Foundation
+import QuartzCore
 import RealityKit
 import UIKit
 
