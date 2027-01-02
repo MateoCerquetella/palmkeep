@@ -4,6 +4,7 @@ itself (Palmkeep/Game/RivalBody.swift does the sums of `Act`), so what's exporte
 
   Palmkeep/Resources/Moves/rival.moves   every stance of every move, 24 a second, two bytes a number
   Palmkeep/Game/RivalMoves.swift         which move is where in it, and what the numbers are
+  tools/headless/Harness/RivalGolden.swift   where he is in some of them, for the checks
 
 Millimetres and degrees, in the model's axes: +X his left, -Y toward you, +Z up.
 
@@ -248,7 +249,7 @@ def point(t, s):
     """You."""
     k = track(t, (0, 0), (0.30, 1, "back"), (1.35, 1), (1.9, 0))
     jab = hump(t, 0.52, 0.74) + hump(t, 0.80, 1.02)
-    arm = Stance(s).hand("R", (-92, -352 - 30 * jab, 336), fingers=(0.10, -1, 0.10), back=(-0.55, 0.08, 0.83), elbow=(0.9, 0.3, -0.7), shoulder=(4, 20)).grip("R", "point")
+    arm = Stance(s).hand("R", (-108, -352 - 30 * jab, 274), fingers=(0.10, -1, 0.17), back=(-0.55, 0.08, 0.83), elbow=(0.9, 0.3, -0.7), shoulder=(4, 20)).grip("R", "point")
     s.update(toward(s, arm, k))
     s.shift(y=-20 * k)
     s.torso(waist=(5 * k, 0, 4 * k), chest=(4 * k, 0, 9 * k), neck=(-3 * k, 0, -4 * k), head=(-3 * k + 3 * jab, 4 * k, -9 * k))
@@ -310,9 +311,9 @@ def clap(t, s):
     """Very slowly, the flat of his hand on the back of the one with the cards."""
     k = track(t, (0, 0), (0.45, 1, "out"), (2.35, 1), (2.9, 0))
     beat = sum(hump(t, a - 0.28, a + 0.30) for a in (0.85, 1.45, 2.05))
-    left = Stance(s).hand("L", (66, -236, 226), fingers=(-0.62, -0.20, 0.75), back=(-0.45, -0.85, 0.20), elbow=(0.9, 0.4, -0.7)).grip("L", "fan")
+    left = Stance(s).hand("L", (72, -246, 168), fingers=(-0.62, -0.20, 0.75), back=(-0.45, -0.85, 0.20), elbow=(0.9, 0.4, -0.7)).grip("L", "fan")
     s.update(toward(s, left, k))
-    hand = Stance(s).hand("R", (-72 - 74 * (1 - beat), -300, 214 + 10 * (1 - beat)), fingers=(0.40, -0.10, 0.90), back=(-0.90, -0.30, 0.34), elbow=(0.95, 0.2, -0.5), shoulder=(2, 14)).grip("R", "flat")
+    hand = Stance(s).hand("R", (-66 - 74 * (1 - beat), -310, 156 + 10 * (1 - beat)), fingers=(0.40, -0.10, 0.90), back=(-0.90, -0.30, 0.34), elbow=(0.95, 0.2, -0.5), shoulder=(2, 14)).grip("R", "flat")
     s.update(toward(s, hand, k))
     s.torso(chest=(3 * k, 0, 0), head=(4 * k, -9 * k, 0))
     s.face("cocky", "bored", 0.8 * k)
@@ -425,6 +426,88 @@ def duck(t, s):
     s.face("cocky", "squint", k)
 
 
+def wince(t, s):
+    """Ow. He can't watch: his head away and one eye shut."""
+    k = track(t, (0, 0), (0.12, 1, "snap"), (0.45, 0.92), (0.95, 0))
+    s.shift(y=16 * k, z=-5 * k)
+    s.torso(chest=(-3 * k, 0, 5 * k), neck=(0, 4 * k, 4 * k), head=(5 * k, 8 * k, 12 * k))
+    s["L.up"] = s["R.up"] = 11 * k
+    s["L.z"] += 18 * k
+    s.face("cocky", "squint", k)
+    s["topL"] += 0.35 * k
+    s["topR"] -= 0.55 * k
+
+
+def nod(t, s):
+    """Just as he planned it."""
+    k = track(t, (0, 0), (0.18, 1), (0.75, 1), (1.05, 0))
+    n = hump(t, 0.10, 0.42) + 0.6 * hump(t, 0.46, 0.76)
+    s.torso(chest=(1.5 * n, 0, 0), neck=(4 * n, 0, 0), head=(9 * n - 3 * k, -5 * k, 0))
+    s.face("cocky", "smug", 0.75 * k)
+
+
+def peek(t, s):
+    """A look at your cards, over the top of his own. Who, him?"""
+    k = track(t, (0, 0), (0.60, 1), (1.50, 1), (1.66, 0, "snap"))
+    off = track(t, (1.60, 0), (1.78, 1, "out"), (2.35, 1), (2.7, 0))
+    s.shift(x=-18 * k, y=-58 * k, z=30 * k)
+    s.torso(waist=(9 * k, 3 * k, 0), chest=(7 * k, 4 * k, 0), neck=(-7 * k, 5 * k, 0), head=(7 * k - 8 * off, 9 * k - 5 * off, 15 * off))
+    left = Stance(s).hand("L", (74, -214, 250), fingers=(-0.50, -0.14, 0.86), back=(0.08, -1, 0.02), elbow=(0.9, 0.3, -0.7), shoulder=(8, 8)).grip("L", "fan")
+    s.update(toward(s, left, k))
+    s.face("cocky", "scheming", k)
+    s["topL"] -= 0.35 * k
+    s["lookY"] += -17 * k + 15 * off
+    s["lookX"] += 15 * off
+    s["smileL"] -= 7 * off
+    s["smileR"] += 2 * off
+
+
+def doze(t, s):
+    """Nobody's playing: his hat over his eyes. (Goes round.)"""
+    b = wave(t, 0.25)
+    s.shift(y=26, z=-16 + 4 * b)
+    s.torso(waist=(-8, 0, 0), chest=(-4 + 1.8 * b, 0, 0), neck=(7, 3, 0), head=(17 + 2.2 * b, 9, 0))
+    s.hand("L", (128, -168, 92 + 4 * b), fingers=(-0.52, -0.62, 0.58), back=(0.34, -0.62, 0.70), elbow=(0.95, 0.5, -0.3)).grip("L", "fan")
+    s.hand("R", (-150, RIM_Y + 128, RIM_Z + 42), fingers=(0.24, -0.97, -0.02), back=(0, 0.02, 1), elbow=(1, 0.5, 0), rim=1).grip("R", "table", "rest", 0.6)
+    s.face("bored")
+    s["topL"] = s["topR"] = 1.62
+    s["lowL"] = s["lowR"] = 0.42
+    s["jaw"] = 3 + 3 * max(0.0, b)
+    s["hat.pitch"], s["hat.z"] = 19, -3
+
+
+def offer(t, s):
+    """His fist, out over the board. Well? (Goes round.)"""
+    w = wave(t, 0.5)
+    s.shift(y=-34, z=-6 + 2 * wave(t, 0.5, 0.2))
+    s.torso(waist=(7, 0, 3), chest=(6, 0, 9), neck=(-5, 0, -4), head=(-1, 8 + 1.5 * w, -6))
+    s.hand("R", *KNUCKLES, elbow=(0.9, 0.4, -0.5), shoulder=(0, 24)).grip("R", "fist")
+    s["R.z"] += 4 * w
+    s["L.z"] -= 22
+    s["L.x"] += 14
+    s.face("cocky", "bored", 0.45)
+    s["smileL"], s["smileR"] = 6, -3
+
+
+KNUCKLES = (-88, -398, 148), (0.05, -1, 0.02), (-0.16, 0.03, 1)
+
+
+def bump(t, s):
+    """Knuckles! And his hand goes up in smoke, from where `offer` holds it."""
+    k = track(t, (0, 1), (1.05, 1), (1.6, 0))
+    back = track(t, (0, 0), (0.12, 1, "snap"), (0.5, 0.86), (1.1, 0.7))
+    s.shift(y=(-34 + 30 * back) * k, z=-6 * k)
+    s.torso(waist=((7 - 5 * back) * k, 0, 3 * k), chest=((6 - 6 * back) * k, 0, 9 * (1 - back) * k), neck=(-5 * k, 0, -4 * k), head=((-1 - 6 * back) * k, 8 * k, -6 * k))
+    fist = Stance(s).hand("R", *KNUCKLES, elbow=(0.9, 0.4, -0.5), shoulder=(0, 24)).grip("R", "fist")
+    boom = Stance(s).hand("R", (-176, -262, 262), fingers=(-0.18, -0.50, 0.85), back=(-0.20, 0.86, 0.46), elbow=(0.9, 0.3, -0.7), shoulder=(8, 10)).grip("R", "fist", "open", smooth((t - 0.06) / 0.14))
+    for i, f in enumerate(FINGERS[1:]):
+        boom[f"R.{f}1"] += 13 * wave(t, 4.2, 0.17 * i) * track(t, (0.2, 0), (0.32, 1), (0.9, 1), (1.1, 0))
+    s.update(toward(s, toward(fist, boom, back), k))
+    s["L.z"] -= 22 * k * (1 - back)
+    s["L.x"] += 14 * k
+    s.face("cocky", "laughing", 0.7 * k * back)
+
+
 # MARK: The cards
 
 def pluck(t, s):
@@ -511,38 +594,45 @@ def slump(t, s):
     s["R.up"] += 4 * sob
 
 
-# name: (its stances, seconds, loops, which parts of him it has: the rest carry on with what they were doing)
+# name: (its stances, seconds, loops, which parts of him it has: the rest carry on with what they were doing, how much of his gaze he keeps:
+# at 0 the move has all of it)
 ALL = "torso armL armR face hat"
 MOVES = {
-    "still": (still, 8.0, True, "torso armL armR"),
-    "drum": (drum, 1.6, True, "torso armR"),
-    "tense": (tense, 3.0, True, "torso armL armR"),
-    "greet": (greet, 2.1, False, "torso armR face hat"),
-    "laugh": (laugh, 2.7, False, ALL),
-    "startle": (startle, 1.35, False, ALL),
-    "rage": (rage, 2.1, False, ALL),
-    "facepalm": (palm_to_face, 2.55, False, ALL),
-    "point": (point, 1.9, False, "torso armR face"),
-    "wag": (wag, 2.05, False, "torso armR face"),
-    "shrug": (shrug, 1.65, False, "torso armL armR face"),
-    "tick": (tick, 2.1, False, "torso armL armR face"),
-    "present": (present, 2.25, False, "torso armR face"),
-    "clap": (clap, 2.9, False, "torso armL armR face"),
-    "tie": (fix_tie, 2.0, False, "torso armR face hat"),
-    "think": (think, 3.1, False, "torso armR face"),
-    "beckon": (beckon, 1.85, False, "torso armR face"),
-    "explain": (explain, 1.65, False, "torso armR"),
-    "hatless": (hatless, 2.05, False, "torso armL armR face"),
-    "hatOn": (hat_on, 1.6, False, "torso armR face hat"),
-    "dazed": (dazed, 1.8, True, "torso armL armR face"),
-    "slap": (slap, 0.95, False, "torso armR face"),
-    "duck": (duck, 1.25, False, "torso armL armR face"),
-    "pluck": (pluck, 0.42, False, "torso armL armR"),
-    "throw": (throw, 0.85, False, "torso armL armR"),
-    "gloat": (gloat, 4.0, True, "torso armL armR face"),
-    "cheer": (cheer, 2.1, False, ALL),
-    "slam": (slam, 1.95, False, ALL),
-    "slump": (slump, 4.0, True, "torso armL armR face"),
+    "still": (still, 8.0, True, "torso armL armR", 1),
+    "drum": (drum, 1.6, True, "torso armR", 1),
+    "tense": (tense, 3.0, True, "torso armL armR", 1),
+    "greet": (greet, 2.1, False, "torso armR face hat", 0.7),
+    "laugh": (laugh, 2.7, False, ALL, 0.35),
+    "startle": (startle, 1.35, False, ALL, 0.8),
+    "rage": (rage, 2.1, False, ALL, 0.9),
+    "facepalm": (palm_to_face, 2.55, False, ALL, 0),
+    "point": (point, 1.9, False, "torso armR face", 1),
+    "wag": (wag, 2.05, False, "torso armR face", 0.8),
+    "shrug": (shrug, 1.65, False, "torso armL armR face", 0.7),
+    "tick": (tick, 2.1, False, "torso armL armR face", 0.7),
+    "present": (present, 2.25, False, "torso armR face", 0.4),
+    "clap": (clap, 2.9, False, "torso armL armR face", 1),
+    "tie": (fix_tie, 2.0, False, "torso armR face hat", 0.5),
+    "think": (think, 3.1, False, "torso armR face", 0.3),
+    "beckon": (beckon, 1.85, False, "torso armR face", 1),
+    "explain": (explain, 1.65, False, "torso armR", 1),
+    "hatless": (hatless, 2.05, False, "torso armL armR face", 0),
+    "hatOn": (hat_on, 1.6, False, "torso armR face hat", 0.3),
+    "dazed": (dazed, 1.8, True, "torso armL armR face", 0),
+    "slap": (slap, 0.95, False, "torso armR face", 0.6),
+    "duck": (duck, 1.25, False, "torso armL armR face", 0.6),
+    "wince": (wince, 0.95, False, "torso armL armR face", 0.2),
+    "nod": (nod, 1.05, False, "torso face", 0.9),
+    "peek": (peek, 2.7, False, "torso armL face", 0.1),
+    "doze": (doze, 4.0, True, ALL, 0),
+    "offer": (offer, 2.0, True, "torso armL armR face", 1),
+    "bump": (bump, 1.6, False, "torso armL armR face", 0.9),
+    "pluck": (pluck, 0.42, False, "torso armL armR", 0.3),
+    "throw": (throw, 0.85, False, "torso armL armR", 0.3),
+    "gloat": (gloat, 4.0, True, "torso armL armR face", 0.7),
+    "cheer": (cheer, 2.1, False, ALL, 0.3),
+    "slam": (slam, 1.95, False, ALL, 0.3),
+    "slump": (slump, 4.0, True, "torso armL armR face", 0),
 }
 
 
@@ -554,12 +644,29 @@ def stance(move, t):
 
 # MARK: What the game gets
 
+def game(v):
+    """A direction or a place from Blender's axes (left, back, up) to the game's (left, up, toward you)."""
+    return (v[0], v[2], -v[1])
+
+
+def vector(v, digits=5):
+    """Written down for Swift."""
+    return "SIMD3<Float>(" + ", ".join(f"{x:.{digits}f}".rstrip("0").rstrip(".").replace("-0", "0") if abs(x) < 10 ** -digits / 2 else f"{x:.{digits}f}".rstrip("0").rstrip(".") for x in v) + ")"
+
+
+def quaternion(m):
+    q = m.to_quaternion()
+    x, y, z = game((q.x, q.y, q.z))
+    return f"simd_quatf(ix: {x:.5f}, iy: {y:.5f}, iz: {z:.5f}, r: {q.w:.5f})"
+
+
 def export(repository):
-    """The stances, and where each move's are."""
+    """The stances and where each move's are; what the game has to know of his hands; and some stances worked out here, for its checks."""
+    import own_rival
     data, rows = bytearray(), []
-    for name, (_, long, loops, parts) in MOVES.items():
+    for name, (_, long, loops, parts, watch) in MOVES.items():
         frames = round(long * FPS) + (0 if loops else 1)
-        rows.append((name, len(data) // (2 * len(CHANNELS)), frames, loops, [g for g in GROUPS if g in parts.split()]))
+        rows.append((name, len(data) // (2 * len(CHANNELS)), frames, loops, [g for g in GROUPS if g in parts.split()], watch))
         for i in range(frames):
             s = stance(name, i * long / (frames if loops else frames - 1))
             for _, channel, scale in CHANNELS:
@@ -567,17 +674,40 @@ def export(repository):
                 if abs(v) > 32767:
                     raise RuntimeError(f"{name}: {channel} is {s[channel]}")
                 data += struct.pack("<h", v)
-    folder = os.path.join(repository, "Palmkeep/Resources/Moves")
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, "rival.moves"), "wb") as f:
+    for folder in ("Palmkeep/Resources/Moves", "Palmkeep/Game", "tools/headless/Harness"):
+        os.makedirs(os.path.join(repository, folder), exist_ok=True)
+    with open(os.path.join(repository, "Palmkeep/Resources/Moves/rival.moves"), "wb") as f:
         f.write(data)
     cases = ", ".join(f"`{n}`" if n in ("throw",) else n for n in MOVES)
     spans, start = [], 0
     for group in GROUPS:
         size = sum(1 for g, *_ in CHANNELS if g == group)
-        spans.append(f"        case .{group}: return {start}..<{start + size}")
+        spans.append(f"            case .{group}: return {start}..<{start + size}")
         start += size
+    at = {n: i for i, n in enumerate(NAMES)}
+    arm = at["L.x"]
+    channel = {n: at[c] for n, c in (("shift", "x"), ("waist", "waist.pitch"), ("chest", "chest.pitch"), ("neck", "neck.pitch"), ("head", "head.pitch"), ("armL", "L.x"), ("armR", "R.x"))}
+    limb = {n: at[c] - arm for n, c in (("wrist", "L.x"), ("up", "L.up"), ("ahead", "L.ahead"), ("fingers", "L.fx"), ("back", "L.bx"), ("elbow", "L.ex"), ("withHead", "L.head"), ("onRim", "L.rim"), ("bends", "L.Thumb1"))}
+    face = {n: at[c] for n, c in (("lidTop", "topL"), ("lidLow", "lowL"), ("slant", "slantL"), ("brow", "browL"), ("frown", "frownL"), ("smile", "smileL"), ("jaw", "jaw"), ("look", "lookX"), ("tie", "tie"), ("hat", "hat.pitch"))}
+
+    def lets(table):
+        return "        static let " + ", ".join(f"{n} = {i}" for n, i in table.items())
+    # His hands: the axes each joint of a right hand bends and spreads about, and where the cards go.
+    grip, frames = own_rival.grip(), {name: turn for name, turn, *_ in own_rival.fingers()}
+    knuckles = []
+    for finger in FINGERS:
+        joints = [grip @ frames[f"{finger}{k}"] for k in (1, 2, 3)]
+        knuckles.append("        " + ", ".join(f"({vector(game(m.col[0].to_3d().normalized()), 4)}, {vector(game(m.col[2].to_3d().normalized()), 4)})" for m in joints) + ",")
+    flip = Matrix.Diagonal((-1, 1, 1, 1))
+
+    def held(m, left):
+        hand = flip @ grip @ flip if left else grip
+        wrist = hand.to_translation()
+        card = Matrix.Translation(-wrist) @ hand @ m
+        return f"({quaternion(card)}, {vector([x / 1000 for x in game(card.to_translation())])})"
     lines = [
+        "import simd",
+        "",
         "// Made by tools/assets/rival_moves.py: what the numbers in Resources/Moves/rival.moves are. Don't edit.",
         "",
         "extension Rival {",
@@ -590,30 +720,114 @@ def export(repository):
         f"        case {', '.join(GROUPS)}",
         "        var span: Range<Int> {",
         "            switch self {",
-        *[("    " + line) for line in spans],
+        *spans,
         "            }",
         "        }",
         "    }",
         "",
-        "    /// A move: its stances in the file, how long it takes, and the parts of him it has.",
+        "    /// Where things are in a stance.",
+        "    enum Channel {",
+        lets(channel),
+        "        /// From an arm's first number.",
+        lets(limb),
+        lets(face),
+        "    }",
+        "",
+        "    /// A move: its stances in the file, how long it takes, the parts of him it has, and how much of his gaze it leaves him (at 0 it decides",
+        "    /// where he looks).",
         "    struct Take {",
         "        let first, count: Int",
         "        let length: Float",
         "        let loops: Bool",
         "        let parts: [Part]",
+        "        let watch: Float",
         "    }",
         "",
-        f"    static let channels = {len(CHANNELS)}",
+        f"    static let channels = {len(CHANNELS)}, perSecond: Float = {FPS}",
         "    static let scales: [Float] = [" + ", ".join(str(s) for _, _, s in CHANNELS) + "]",
         "    static let takes: [Move: Take] = [",
-        *[f"        .{n}: Take(first: {a}, count: {c}, length: {MOVES[n][1]}, loops: {str(loop).lower()}, parts: [{', '.join('.' + p for p in parts)}])," for n, a, c, loop, parts in rows],
+        *[f"        .{n}: Take(first: {a}, count: {c}, length: {MOVES[n][1]}, loops: {str(loop).lower()}, parts: [{', '.join('.' + p for p in parts)}], watch: {watch})," for n, a, c, loop, parts, watch in rows],
         "    ]",
+        "",
+        "    /// His face, as the numbers of Part.face.",
+        "    enum Mood: String, CaseIterable {",
+        f"        case {', '.join(FACES)}",
+        "    }",
+        "    static let faces: [Mood: [Float]] = [",
+        *[f"        .{mood}: [{', '.join(f'{f[n]:g}' for n in FACE[0] + FACE[1])}]," for mood, f in FACES.items()],
+        "    ]",
+        "",
+        "    static let fingers = [" + ", ".join(f'"{f}"' for f in FINGERS) + "]",
+        "    /// What each joint of a right hand bends about, and spreads about: three a finger.",
+        "    static let knuckles: [(across: SIMD3<Float>, up: SIMD3<Float>)] = [",
+        *knuckles,
+        "    ]",
+        "    /// Where the cards of his fan are in his left hand, and the one he plays in his right: from the wrist of a hand that hangs down.",
+        "    static let fan: [(turn: simd_quatf, at: SIMD3<Float>)] = [",
+        *[f"        {held(m, True)}," for m in own_rival.fan()],
+        "    ]",
+        f"    static let plucked: (turn: simd_quatf, at: SIMD3<Float>) = {held(own_rival.CARD_UP, False)}",
+        f"    /// The rim of the board, from the foot he hovers on, where the moves were made for.",
+        f"    static let rim = {vector([x / 1000 for x in game((0, RIM_Y, RIM_Z))])}",
         "}",
         "",
     ]
     with open(os.path.join(repository, "Palmkeep/Game/RivalMoves.swift"), "w") as f:
         f.write("\n".join(lines))
+    golden(os.path.join(repository, "tools/headless/Harness/RivalGolden.swift"), {n: a for n, a, *_ in rows})
     print(f"MOVES {len(rows)} moves, {len(data) // (2 * len(CHANNELS))} stances of {len(CHANNELS)}, {len(data) // 1024} KB")
+
+
+# Stances the game's checks work out for themselves and compare: (move, which of its stances).
+SAMPLES = (("still", 12), ("greet", 20), ("laugh", 10), ("rage", 16), ("facepalm", 24), ("point", 15), ("throw", 4), ("dazed", 9), ("slump", 30), ("offer", 7), ("hatOn", 16), ("cheer", 14))
+
+
+def golden(path, firsts):
+    """Where his head, hands, fingertips and hat are in some stances, by the rig he's rendered with."""
+    import own_rival
+    from rig_kit import Bones, turned
+    bones, lines = {}, []
+    for name in ("Rival", "RivalHead"):
+        shape, parents, _ = own_rival.MODELS[name]()
+        bones[name] = Bones(shape, parents)
+    at = own_rival.grip()
+    for name, turn, *_ in own_rival.fingers():
+        own_rival.BENT[name] = at @ turn
+
+    def skeleton(b):
+        def way(bone):
+            return "root" if bone == "root" else way(b.parent[bone]) + "/" + bone
+        return [f'        ("{way(n)}", {vector([x / 1000 for x in game(b.pivot[n] - (b.pivot[b.parent[n]] if n != "root" else b.pivot[n]))])}),' for n in b.order]
+    for name, label in (("Rival", "body"), ("RivalHead", "head")):
+        lines += [f"    /// The joints of {name}, each from the one it hangs from.", f"    static let {label}: [(String, SIMD3<Float>)] = [", *skeleton(bones[name]), "    ]", ""]
+    tips = {(side, f): p for side in "LR" for f, p in own_rival.tips(side).items()}
+    lines += ["    /// The ends of his fingers at rest.", "    static let tips: [String: SIMD3<Float>] = [",
+              *[f'        "{f}3{side}": {vector([x / 1000 for x in game(p)])},' for (side, f), p in tips.items()], "    ]", ""]
+    lines += ["    /// The stance in the file, and where things are in it.", "    static let places: [(stance: Int, move: String, points: [String: SIMD3<Float>])] = ["]
+    for move, i in SAMPLES:
+        _, long, loops, *_ = MOVES[move]
+        frames = round(long * FPS) + (0 if loops else 1)
+        s = stance(move, i * long / (frames if loops else frames - 1))
+        a = act(bones, s)
+        a.body.solve()
+        a.face.solve()
+        head = a.body.world("Head") @ Matrix.Translation(a.body.bones.pivot["Head"])
+        hat = head @ a.face.world("Hat") @ Matrix.Translation(a.face.bones.pivot["Hat"]) @ Matrix.Translation((0, 0, s["hat.z"])) @ turned(-7 + s["hat.pitch"], 5 + s["hat.roll"], 6 + s["hat.yaw"])
+        points = {"Head": head @ Vector(), "Crown": head @ Vector((0, 0, 100)), "Nose": head @ Vector((0, -100, 0)), "Hat": hat @ Vector(), "HatFront": hat @ Vector((0, -100, 0)),
+                  "HandL": a.body.spot("HandL"), "HandR": a.body.spot("HandR")}
+        for (side, f), p in tips.items():
+            points[f"{f}3{side}"] = a.body.world(f"{f}3{side}") @ p
+        for bone in ("JawL", "Jaw", "EyeL", "LidTopR", "BrowL", "LipR"):
+            if bone in bones["RivalHead"].pivot:
+                points[f"face.{bone}"] = a.face.world(bone) @ (bones["RivalHead"].pivot[bone] + Vector((10, -20, 30)))
+        lines.append(f'        ({firsts[move] + i}, "{move}", [')
+        row = [f'"{n}": {vector([x / 1000 for x in game(p)])}' for n, p in points.items()]
+        lines += ["            " + ", ".join(row[k:k + 4]) + "," for k in range(0, len(row), 4)]
+        lines.append("        ]),")
+    lines.append("    ]")
+    with open(path, "w") as f:
+        f.write("\n".join(["import simd", "", "// Made by tools/assets/rival_moves.py, for the checks: Ace as Blender stands him. Don't edit.", "",
+                           "enum RivalGolden {", *lines, "}", ""]))
 
 
 # MARK: Looking at them
