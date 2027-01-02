@@ -52,7 +52,7 @@ class Shape:
         self.curved = layers.int.new("curved")
         self.rng = random.Random(seed)
         self.matrix = Matrix.Identity(4)
-        self.bend = None        # (cut step, function) for parts wrapped onto a curved shell
+        self.bend = None        # (cut step, function, axes it cuts along: Y) for parts wrapped onto a curved shell
         self.nodes = [None]     # child objects: (name, pivot); index 0 is the model itself
         self.current = 0
 
@@ -139,15 +139,16 @@ class Shape:
         if self.matrix.determinant() < 0:  # mirrored: turn it the right way out
             bmesh.ops.reverse_faces(t, faces=t.faces[:])
         if self.bend:
-            step, fn = self.bend
+            step, fn, *axes = self.bend
             for v in t.verts:
                 v.co = self.matrix @ v.co
-            ys = [v.co.y for v in t.verts]
-            k = math.ceil((min(ys) + 1e-3) / step)
-            while k * step < max(ys) - 1e-3:
-                bmesh.ops.bisect_plane(t, geom=t.verts[:] + t.edges[:] + t.faces[:], dist=1e-5,
-                                       plane_co=(0, k * step, 0), plane_no=(0, 1, 0))
-                k += 1
+            for axis in axes or (1,):
+                way = Vector([float(i == axis) for i in range(3)])
+                spread = [v.co[axis] for v in t.verts]
+                k = math.ceil((min(spread) + 1e-3) / step)
+                while k * step < max(spread) - 1e-3:
+                    bmesh.ops.bisect_plane(t, geom=t.verts[:] + t.edges[:] + t.faces[:], dist=1e-5, plane_co=way * (k * step), plane_no=way)
+                    k += 1
             for v in t.verts:
                 v.co = fn(v.co)
         else:
@@ -488,6 +489,8 @@ def bake_shader(image, look):
     mottle = s.noise(at, 110, 4)
     fine = s.noise(at, 620, 3)
     drips = s.noise(at, 330, 3, stretch=(1.0, 1.0, 0.16))
+    if look.get("pattern"):
+        paint = look["pattern"](s, at, paint)
     col = s.mix(s.math("MULTIPLY", s.span(mottle, 0.42, 0.72), 0.22), paint, s.mix(1.0, paint, (0.62, 0.62, 0.66), "MULTIPLY"))
     col = s.mix(s.math("MULTIPLY", s.span(fine, 0.60, 0.74), 0.22), col, s.mix(1.0, paint, (0.55, 0.53, 0.5), "MULTIPLY"))
     low = s.span(s.add("SeparateXYZ", {0: at}, out=2), 0.012 if look["ground"] else -1, 0.0 if look["ground"] else -2)
@@ -500,16 +503,38 @@ def bake_shader(image, look):
     # Shadow where the sky can't reach: a touch cool, never black.
     col = s.mix(s.span(wide, 0.05, 0.95), s.mix(1.0, col, (0.26, 0.28, 0.33), "MULTIPLY"), col)
     col = s.mix(s.span(tight, 0.15, 0.95), s.mix(1.0, col, (0.48, 0.48, 0.52), "MULTIPLY"), col)
-    out = s.tree.nodes.new("ShaderNodeOutputMaterial")
-    t.links.new(s.add("Emission", {"Color": col}), out.inputs[0])
+    onto(s, col, image)
+    return m
+
+
+def onto(s, colour, image):
+    """The end of a shader that's baked into a picture."""
+    t = s.tree
+    t.links.new(s.add("Emission", {"Color": colour}), t.nodes.new("ShaderNodeOutputMaterial").inputs[0])
     target = t.nodes.new("ShaderNodeTexImage")
     target.image = image
     t.nodes.active = target
     target.select = True
+
+
+def feel_shader(image, look):
+    """How rough (green) and how metallic (blue) the surface is: its paint's own, duller where dirt sits, a little uneven."""
+    m = bpy.data.materials.new("BakeFeel")
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    s = Nodes(m.node_tree)
+    parts = s.add("SeparateColor", {0: s.add("Attribute", attribute_name="paint_feel")})
+    rough, metal = parts.node.outputs[1], parts.node.outputs[2]
+    at = s.add("NewGeometry", out="Position")
+    smudge = s.math("MULTIPLY", s.math("SUBTRACT", s.noise(at, 90, 4), 0.5), 0.34)
+    grime = s.math("MULTIPLY", s.span(s.add("AmbientOcclusion", {"Distance": look["ao"] * MM}, out="AO", samples=16), 0.8, 0.2), 0.30)
+    wear = s.math("MULTIPLY", s.add("Attribute", attribute_name="paint_wear", out="Fac"), 0.35)
+    rough = s.math("ADD", s.math("ADD", rough, smudge), grime, clamp=True)
+    onto(s, s.add("CombineColor", {0: 1.0, 1: rough, 2: s.math("ADD", metal, wear, clamp=True)}), image)
     return m
 
 
-def body_material(name, image, roughness, metallic):
+def body_material(name, image, roughness, metallic, feel=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -520,6 +545,14 @@ def body_material(name, image, roughness, metallic):
     t.links.new(tex.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = roughness
     b.inputs["Metallic"].default_value = metallic
+    if feel:
+        tex = t.nodes.new("ShaderNodeTexImage")
+        tex.image, tex.location = feel, (-620, -100)
+        parts = t.nodes.new("ShaderNodeSeparateColor")
+        parts.location = (-320, -100)
+        t.links.new(tex.outputs["Color"], parts.inputs[0])
+        t.links.new(parts.outputs[1], b.inputs["Roughness"])
+        t.links.new(parts.outputs[2], b.inputs["Metallic"])
     return m
 
 
@@ -543,8 +576,10 @@ def select_only(objects):
     layer.objects.active = objects[0]
 
 
-def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, floor=True, jointed=False):
-    """Turns a Shape into objects in a collection called name: an unwrapped, baked body plus flat accents."""
+def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, floor=True, jointed=False, feel=None, pattern=None):
+    """Turns a Shape into objects in a collection called name: an unwrapped, baked body plus flat accents.
+    feel: {paint: (roughness, metallic)} for a body whose paints differ, baked into a second picture (the others take roughness
+    and metallic). pattern: f(nodes, position, paint) -> paint, printed on before the dirt."""
     dropped = drop_buried(shape, floor, jointed)
     bm = shape.bm
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
@@ -577,18 +612,25 @@ def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, flo
     me.attributes["node"].data.foreach_get("value", node)
     rgb = me.attributes.new("paint_rgb", "FLOAT_COLOR", "CORNER")
     amount = me.attributes.new("paint_wear", "FLOAT", "CORNER")
+    touch = me.attributes.new("paint_feel", "FLOAT_COLOR", "CORNER") if feel else None
     for p in me.polygons:
         colour, chip = PAINT[PAINTS[paint[p.index]]] if paint[p.index] < ACCENT else ((0.5, 0.5, 0.5), 0)
         k = shade[p.index]
         for i in p.loop_indices:
             rgb.data[i].color = (*(c * k for c in colour), 1)
             amount.data[i].value = wear[p.index] * chip
+            if feel:
+                own = feel.get(PAINTS[paint[p.index]] if paint[p.index] < ACCENT else None, (roughness, metallic))
+                touch.data[i].color = (1, *own, 1)
         p.material_index = {ACCENT: 1, LIGHT: 2, GOLD: 3}.get(paint[p.index], 0)
     whole = bpy.data.objects.new(name + "Bake", me)
     home.objects.link(whole)
 
-    image = bpy.data.images.new(f"{name}_body", texture, texture, alpha=False)
-    baker = bake_shader(image, {"ao": ao, "ground": floor})
+    def blank(part, **how):
+        return bpy.data.images.new(f"{name}_{part}", texture, texture, alpha=False, **how)
+
+    image = blank("body")
+    baker = bake_shader(image, {"ao": ao, "ground": floor, "pattern": pattern})
     for _ in range(4):
         me.materials.append(baker)
     select_only([whole])
@@ -611,24 +653,40 @@ def finish(name, shape, texture=512, ao=14.0, roughness=0.42, metallic=0.25, flo
         scene.cycles.samples = 24
         scene.cycles.seed = 7
         bpy.ops.object.bake(type="EMIT", margin=6, use_clear=True)
+        if feel:
+            second = blank("feel", is_data=True)
+            feeler = feel_shader(second, {"ao": ao})
+            for i in range(4):
+                me.materials[i] = feeler
+            bpy.ops.object.bake(type="EMIT", margin=6, use_clear=True)
         for o in hidden:
             o.hide_render = False
-    with tempfile.TemporaryDirectory() as work:
-        path = os.path.join(work, f"{name}_body.jpg")
-        image.file_format = "JPEG"
-        image.save(filepath=path, quality=86)
-        bpy.data.images.remove(image)
-        image = bpy.data.images.load(path, check_existing=False)
-        image.name = f"{name}_body"
-        image.pack()
-    image.filepath_raw = image.packed_files[0].filepath = f"//{name}_body.jpg"  # raw: the other one reloads it
 
+    def packed(image, part, quality):
+        """A baked picture as the JPEG that goes into the file."""
+        data = image.colorspace_settings.name
+        with tempfile.TemporaryDirectory() as work:
+            path = os.path.join(work, f"{name}_{part}.jpg")
+            image.file_format = "JPEG"
+            image.save(filepath=path, quality=quality)
+            bpy.data.images.remove(image)
+            image = bpy.data.images.load(path, check_existing=False)
+            image.name = f"{name}_{part}"
+            image.colorspace_settings.name = data
+            image.pack()
+        image.filepath_raw = image.packed_files[0].filepath = f"//{name}_{part}.jpg"  # raw: the other one reloads it
+        return image
+
+    image = packed(image, "body", 86)
+    second = packed(second, "feel", 80) if feel else None
     slots = [p.material_index for p in me.polygons]  # clearing the materials forgets these
     me.materials.clear()
     bpy.data.materials.remove(baker)
-    for extra in ("paint", "shade", "wear", "node", "curved", "paint_rgb", "paint_wear"):
+    if feel:
+        bpy.data.materials.remove(feeler)
+    for extra in ("paint", "shade", "wear", "node", "curved", "paint_rgb", "paint_wear") + (("paint_feel",) if feel else ()):
         me.attributes.remove(me.attributes[extra])
-    for m in (body_material(f"{name}Body", image, roughness, metallic),
+    for m in (body_material(f"{name}Body", image, roughness, metallic, second),
               flat_material("Accent", (0.90, 0.35, 0.05), roughness=0.4),
               flat_material("Light", (1.0, 0.0, 0.0), glow=1.0, roughness=0.3),
               flat_material("Gold", (1.0, 0.55, 0.10), glow=1.6, roughness=0.3)):

@@ -145,6 +145,7 @@ class Pose:
         self.angles = {b: [0.0, 0.0, 0.0] for b in bones.pivot}
         self.offset = {b: Vector() for b in bones.pivot}
         self.size = {b: Vector((1, 1, 1)) for b in bones.pivot}
+        self.spun = {}    # bone -> a rotation about axes of its own
         self.goals = {}   # bone -> what it must do
         self.fixed = {}   # bone -> its solved local matrix
 
@@ -153,6 +154,10 @@ class Pose:
     def turn(self, bone, pitch=0.0, roll=0.0, yaw=0.0):
         for i, v in enumerate((pitch, roll, yaw)):
             self.angles[bone][i] += v
+
+    def spin(self, bone, turn):
+        """turn(), by a matrix: a finger bends about an axis that's none of the model's."""
+        self.spun[bone] = turn.to_4x4()
 
     def move(self, bone, x=0.0, y=0.0, z=0.0):
         """mm, along the axes of the bone it hangs from."""
@@ -171,7 +176,11 @@ class Pose:
 
     def level(self, bone, pitch=0.0, roll=0.0, yaw=0.0):
         """Turned this way in model space whatever it hangs from: a foot flat on the ground, a level gun."""
-        self.goals[bone] = ("level", pitch, roll, yaw)
+        self.goals[bone] = ("level", turned(pitch, roll, yaw))
+
+    def face(self, bone, turn):
+        """level(), by a rotation matrix."""
+        self.goals[bone] = ("level", turn.to_4x4())
 
     def free(self, *bones):
         """Forget the goals of these bones, so turn() decides."""
@@ -184,7 +193,7 @@ class Pose:
         if bone in self.fixed:
             return self.fixed[bone]
         at = self.bones.pivot[bone]
-        return Matrix.Translation(at + self.offset[bone]) @ turned(*self.angles[bone]) \
+        return Matrix.Translation(at + self.offset[bone]) @ turned(*self.angles[bone]) @ self.spun.get(bone, Matrix.Identity(4)) \
             @ Matrix.Diagonal((*self.size[bone], 1)) @ Matrix.Translation(-at)
 
     def world(self, bone):
@@ -207,7 +216,7 @@ class Pose:
             at = self.bones.pivot[bone]
             if goal[0] == "level":
                 now = above @ (at + self.offset[bone])
-                self.fixed[bone] = above.inverted() @ Matrix.Translation(now) @ turned(*goal[1:]) @ Matrix.Translation(-at)
+                self.fixed[bone] = above.inverted() @ Matrix.Translation(now) @ goal[1] @ Matrix.Translation(-at)
             else:
                 self.stretch(bone, above, *goal[1:])
         return self
@@ -581,20 +590,8 @@ def follow(bones, clips, points):
     return out
 
 
-def finish_character(name, shape, parents, clips, out=None, floating=(), points=None, **look):
-    """Bakes the Shape, skins it to its bones, lays the clips on one timeline and exports <out>/<name>.usdz.
-    clips: the dict, or a function of the Bones that returns it. floating: clips that may dip below the ground
-    (a flyer's). points: see follow(). Returns (table row, gait, points' paths) for clip_table()."""
-    bones = Bones(shape, parents)
-    if callable(clips):
-        clips = clips(bones)
-    home = finish(name, shape, jointed=True, **({"floor": False} | look))
-    spots = rest_points(home, shape)
-    made, gait = solve_clips(name, bones, clips, spots, floating)
-    scene = bpy.context.scene
-    scene.render.fps = FPS
-
-    # One mesh, every vertex on one bone.
+def skin_onto(name, home, bones):
+    """One mesh, every vertex on one bone, and the armature it hangs on. Returns both."""
     parts = [o for o in home.objects if o.type == "MESH"]
     for o in parts:
         bone = re.sub(r"\.\d+$", "", o.name)
@@ -636,6 +633,47 @@ def finish_character(name, shape, parents, clips, out=None, floating=(), points=
         bpy.ops.object.mode_set(mode="OBJECT")
     body.parent = arm
     body.modifiers.new("Rig", "ARMATURE").object = arm
+    return arm, body
+
+
+def usdz(path, arm, body, name, moving):
+    """<path>: a skinned model, with its timeline if it's moving."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    select_only([arm, body])
+    with window():
+        bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, export_materials=True, generate_preview_surface=True,
+                              evaluation_mode="RENDER", convert_orientation=True, export_global_forward_selection="NEGATIVE_Z",
+                              export_global_up_selection="Y", export_lights=False, export_cameras=False, export_animation=moving,
+                              export_armatures=True, only_deform_bones=False, root_prim_path="/root", triangulate_meshes=True,
+                              accessibility_label=name)
+    print(f"EXPORTED {name}.usdz  {tris(body)} tris  {os.path.getsize(path) // 1024} KB")
+
+
+def finish_rig(name, shape, parents, out=None, **look):
+    """A Shape baked, skinned to its bones and exported as it stands, without a clip: the game poses it bone by bone.
+    Returns its bones and its collection (the parts, still apart, if there's no out)."""
+    bones = Bones(shape, parents)
+    home = finish(name, shape, jointed=True, **({"floor": False} | look))
+    if out:
+        arm, body = skin_onto(name, home, bones)
+        print(f"RIGGED {name}: {len(bones.order)} bones, {tris(body)} tris")
+        usdz(os.path.join(out, f"{name}.usdz"), arm, body, name, moving=False)
+    return bones, home
+
+
+def finish_character(name, shape, parents, clips, out=None, floating=(), points=None, **look):
+    """Bakes the Shape, skins it to its bones, lays the clips on one timeline and exports <out>/<name>.usdz.
+    clips: the dict, or a function of the Bones that returns it. floating: clips that may dip below the ground
+    (a flyer's). points: see follow(). Returns (table row, gait, points' paths) for clip_table()."""
+    bones = Bones(shape, parents)
+    if callable(clips):
+        clips = clips(bones)
+    home = finish(name, shape, jointed=True, **({"floor": False} | look))
+    spots = rest_points(home, shape)
+    made, gait = solve_clips(name, bones, clips, spots, floating)
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    arm, body = skin_onto(name, home, bones)
 
     # The timeline: every bone keyed on every frame, clips two frames apart.
     keys, table, frame = {}, [], 0
@@ -672,16 +710,7 @@ def finish_character(name, shape, parents, clips, out=None, floating=(), points=
     scene.frame_set(0)
     print(f"RIGGED {name}: {len(bones.order)} bones, {tris(body)} tris, {frame - 1} frames")
     if out:
-        os.makedirs(out, exist_ok=True)
-        path = os.path.join(out, f"{name}.usdz")
-        select_only([arm, body])
-        with window():
-            bpy.ops.wm.usd_export(filepath=path, selected_objects_only=True, export_materials=True, generate_preview_surface=True,
-                                  evaluation_mode="RENDER", convert_orientation=True, export_global_forward_selection="NEGATIVE_Z",
-                                  export_global_up_selection="Y", export_lights=False, export_cameras=False, export_animation=True,
-                                  export_armatures=True, only_deform_bones=False, root_prim_path="/root", triangulate_meshes=True,
-                                  accessibility_label=name)
-        print(f"EXPORTED {name}.usdz  {tris(body)} tris  {os.path.getsize(path) // 1024} KB")
+        usdz(os.path.join(out, f"{name}.usdz"), arm, body, name, moving=True)
     return table, gait, follow(bones, clips, points or {})
 
 
