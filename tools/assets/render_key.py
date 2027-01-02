@@ -478,8 +478,10 @@ def rush(v):
 
     def stare(up=0.0, jaw=0.0, lean=0.0):
         def push(p, a):
-            nudge(p, "Chest", pitch=lean)
-            rc.gaze(p, "Head", a.inside(eye + Vector((0, 0, up))), 0.9)
+            if lean:
+                nudge(p, "Chest", pitch=lean)
+            if "Head" in p.bones.pivot:
+                rc.gaze(p, "Head", a.inside(eye + Vector((0, 0, up))), 0.9)
             if jaw:
                 nudge(p, "Jaw", pitch=jaw)
         return push
@@ -491,17 +493,17 @@ def rush(v):
     haze(0.0065, colour=(1.0, 0.84, 0.80), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
     # What's behind them, and what each of them stands in.
     lamp((0.05, 3.9, 2.9), (0.0, 0.4, 0.9), 1.8, 900, (1.0, 0.12, 0.06), haze=True)
-    lamp((-3.4, 3.2, 3.6), first.spot("Chest"), 0.7, 620, (1.0, 0.46, 0.12), haze=True)
-    lamp((3.4, 3.0, 3.6), second.spot("Chest"), 0.7, 560, (0.62, 0.30, 1.0), haze=True)
-    lamp((-2.6, -2.6, 2.6), first.spot("Head"), 1.3, 110, (0.92, 0.94, 1.0), floor=False)
-    lamp((2.6, -2.6, 2.4), second.spot("Head"), 1.3, 100, (0.92, 0.94, 1.0), floor=False)
+    lamp((-3.4, 3.2, 3.6), (-0.8, 0.1, 0.8), 0.7, 620, (1.0, 0.46, 0.12), haze=True)
+    lamp((3.4, 3.0, 3.6), (0.84, 0.2, 0.8), 0.7, 560, (0.62, 0.30, 1.0), haze=True)
+    lamp((-2.6, -2.6, 2.6), (-0.8, 0.1, 1.0), 1.3, 110, (0.92, 0.94, 1.0), floor=False)
+    lamp((2.6, -2.6, 2.4), (0.84, 0.2, 1.1), 1.3, 100, (0.92, 0.94, 1.0), floor=False)
     lamp((0.9, -1.9, 3.4), last.spot("Head"), 1.2, 210, (0.94, 0.90, 1.0), floor=False)
     lamp((0.0, -0.5, 0.10), last.spot("Head"), 0.8, 120, (1.0, 0.34, 0.18), floor=False)                    # from below, into its face
     embers((-1.8, -1.2, 0.1), (1.9, 3.0, 3.0), 60, seed=11, size=0.007)
     lens = Lens(eye, eye + Vector((0.0, 10, 0.0)), 44)
     lens.wide = POSTER[0] / POSTER[1]
     lens.data.shift_y = 0.5 - 0.455
-    lens.focus(first.spot("Head"), 4.0)
+    lens.focus(Vector((0, 0.1, 0.9)), 4.0)
 
 
 def flat_glow(at, size, rgb, strength, edge, most=1.0):
