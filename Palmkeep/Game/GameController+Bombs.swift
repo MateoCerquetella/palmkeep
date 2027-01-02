@@ -87,7 +87,7 @@ extension GameController {
         guard c.bomb else { return }
         disarm(c)
         let p = SIMD3<Float>(c.position.x, 0, c.position.z)
-        effects.explosion(at: p + SIMD3<Float>(0, 0.012, 0), size: 0.05, color: Palette.red)
+        effects.explosion(at: p + SIMD3<Float>(0, 0.012, 0), size: Effects.bomb, color: Palette.red)
         effects.shockwave(at: p + SIMD3<Float>(0, 0.002, 0), radius: Tuning.bombRadius, color: Palette.red, life: 0.4)
         effects.scorch(at: p, radius: Tuning.bombRadius * 0.7)
         rattle(0.6)

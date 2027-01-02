@@ -163,7 +163,7 @@ extension GameController {
         guard let crate = supply else { return }
         removeSupply()
         let at = crate.spot + SIMD3<Float>(0, 0.012, 0)
-        effects.explosion(at: at, size: 0.05, color: Palette.gold)
+        effects.explosion(at: at, size: Effects.bomb, color: Palette.gold)
         effects.shockwave(at: crate.spot + SIMD3<Float>(0, 0.002, 0), radius: Tuning.supplyBlastRadius, color: Palette.gold)
         effects.scorch(at: crate.spot, radius: Tuning.supplyBlastRadius * 0.6)
         rattle(0.5)

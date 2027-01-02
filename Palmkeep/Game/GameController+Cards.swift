@@ -45,7 +45,7 @@ final class Ghost {
                 let made = Models.unit(kind, team: .player)
                 made.root.orientation = yawRotation(.pi)
                 made.visual.scale = SIMD3<Float>(repeating: kind.stats.scale)
-                if kind.stats.flying { made.visual.position.y = made.puppet == nil ? 0.05 * kind.stats.scale : 0.012 }
+                if kind.stats.flying { made.visual.position.y = made.puppet == nil ? 0.05 * kind.stats.scale : Tuning.hover }
                 // They look up as you lift them.
                 made.puppet?.once(.taunt, blend: 0)
                 if let puppet = made.puppet { puppets.append(puppet) }

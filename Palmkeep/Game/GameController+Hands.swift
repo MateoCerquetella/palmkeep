@@ -83,12 +83,8 @@ extension GameController {
         stats.flicks += 1
         let charged = charge >= 1
         let power = GameController.flickPower(speed: speed, charged: charged) * (zeroG ? Tuning.zeroGPower : 1)
+        connect(victim, along: dir, charged: charged)
         launch(victim, along: dir, power: power, charged: charged)
-        hitStop(charged ? 0.1 : 0.06)
-        effects.sparks(at: p, color: charged ? Palette.magenta : Palette.gold, count: charged ? 12 : 6, speed: 0.2)
-        effects.shockwave(at: SIMD3<Float>(p.x, 0.002, p.z), radius: charged ? 0.05 : 0.03, color: charged ? Palette.magenta : Palette.gold, life: 0.25)
-        play(.flick, at: p)
-        if charged { play(.zap, at: p) }
         return 1
     }
 
@@ -115,10 +111,17 @@ extension GameController {
         // Away from you, toward the nearest long edge: the best odds of a ring-out.
         let side: Float = c.position.x >= 0 ? 1 : -1
         let dir = simd_normalize(SIMD3<Float>(side * 0.9, 0, -0.45))
+        connect(c, along: dir, charged: false)
         launch(c, along: dir, power: 1.9 * (zeroG ? Tuning.zeroGPower : 1))
-        hitStop(0.06)
-        effects.sparks(at: c.aimPoint, color: Palette.gold, count: 6, speed: 0.2)
-        play(.flick, at: c.position)
+    }
+
+    /// Your finger hits a robot: for a beat everything holds, with the robot lit up white, and it leaves bits behind.
+    private func connect(_ c: Combatant, along dir: SIMD3<Float>, charged: Bool) {
+        c.bleach()
+        hitStop(charged ? 0.1 : 0.06)
+        effects.wallop(at: c.aimPoint, along: dir, color: charged ? Palette.magenta : Palette.gold, side: c.team.color, strong: charged)
+        play(.flick, at: c.aimPoint)
+        if charged { play(.zap, at: c.aimPoint) }
     }
 
     /// The moment of contact holds for a beat (time almost stops), so a flick lands with weight.
@@ -202,7 +205,11 @@ extension GameController {
     func updateAirborne(_ c: Combatant, dt: Float) {
         c.velocity.y -= Tuning.gravity * dt
         c.position += c.velocity * dt
-        if beats(Effects.streaksPerSecond, c.age, dt), !c.pitDrop { effects.streak(at: c.aimPoint, velocity: c.velocity, color: Palette.gold) }
+        if beats(Effects.streaksPerSecond, c.age, dt), !c.pitDrop {
+            // (What the Foreman throws isn't your doing.)
+            let color = c.toss != nil ? Palette.red : c.chargedFlight ? Palette.magenta : Palette.gold
+            effects.streak(at: c.aimPoint, velocity: c.velocity, color: color, width: c.toss != nil ? 0.034 : c.chargedFlight ? 0.075 : 0.06)
+        }
         if c.state == .falling {
             updateFall(c, dt: dt)
             return

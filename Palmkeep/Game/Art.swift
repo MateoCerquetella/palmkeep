@@ -138,6 +138,17 @@ enum Art {
         for child in entity.children { armour(child, tint: tint) }
     }
 
+    /// A robot the moment it's hit: white all over. `own` gets what it wore, to be put on again.
+    static func bleach(_ entity: Entity, _ own: inout [(entity: Entity, model: ModelComponent)]) {
+        if let model = entity.components[ModelComponent.self] {
+            own.append((entity, model))
+            var white = model
+            white.materials = model.materials.map { _ in Models.glow(.white) }
+            entity.components.set(white)
+        }
+        for child in entity.children { bleach(child, &own) }
+    }
+
     /// `panels`: another colour for the painted ones than for the lamps.
     static func tint(_ entity: Entity, to color: UIColor, panels: UIColor? = nil) {
         // Saturated accents (panels, eyes, stripes) take the team colour. A model with none, like a

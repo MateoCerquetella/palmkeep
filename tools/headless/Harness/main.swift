@@ -2859,11 +2859,13 @@ func feelChecks() {
     check(robot.visual.scale.x > robot.visual.scale.y * 1.2, "a hit squashes it wide and low, it doesn't swell")
     w.idle(0.3)
     g.flickCharges = 2
+    let wore = paints(of: robot.visual)
     g.tapFlick(robot)
     w.step()
     check(g.slowMo.left > 0 && g.slowMo.scale < 0.1 && clipSpeed(robot) < 0.1, "a flick holds the moment of contact for a beat, robots and all")
+    check(!wore.isEmpty && !isWhite(wore) && isWhite(paints(of: robot.visual)), "with the robot lit up white")
     w.idle(0.1)
-    check(g.slowMo.left <= 0 && clipSpeed(robot) > 1, "and lets go")
+    check(g.slowMo.left <= 0 && clipSpeed(robot) > 1 && paints(of: robot.visual) == wore, "and lets go, in its own colours again")
     var landed = false
     for _ in 0..<Int(2 / dt) {
         w.step()
@@ -2871,7 +2873,24 @@ func feelChecks() {
         if !robot.isAlive { break }
     }
     check(landed || !robot.isAlive, "a hard landing on the board squashes it flat")
+    // One that flick finishes off goes down in its own colours, and so does one that's hacked that very moment.
+    let big = g.spawn(.crusher, team: .enemy, at: SIMD3(0.1, 0, -0.05), cardLevel: 1).first!
+    w.idle(0.7)
+    let own = paints(of: big.visual)
+    big.hp = 1
+    g.tapFlick(big)
+    check(!big.isAlive && paints(of: big.visual) == own, "one the flick finishes off goes down in its own colours")
 }
+
+/// The colours of everything an entity wears.
+@MainActor
+func paints(of entity: Entity) -> [UIColor] {
+    let own = (entity.components[ModelComponent.self]?.materials ?? []).map { ($0 as? UnlitMaterial)?.color.tint ?? ($0 as? PhysicallyBasedMaterial)?.baseColor.tint ?? .black }
+    return own + entity.children.flatMap { paints(of: $0) }
+}
+
+@MainActor
+func isWhite(_ paints: [UIColor]) -> Bool { !paints.isEmpty && paints.allSatisfy { $0 == .white } }
 
 @MainActor
 func soundLoadChecks() {

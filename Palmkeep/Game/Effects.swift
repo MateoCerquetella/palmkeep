@@ -311,12 +311,15 @@ final class Effects {
                  fade: !blast, hold: (length + 0.45) / life, floor: height > 0 ? ground(position) : nil, clip: clip, isNeeded: true), at: position)
     }
 
-    /// Glowing bits that burst out and fall.
-    func sparks(at p: SIMD3<Float>, color: UIColor, count: Int = 6, speed: Float = 0.16, size: Float = 0.0016) {
+    /// How big the big ones are (their fireballs' radius): the more it means, the bigger.
+    static let bomb: Float = 0.035, tower: Float = 0.05, boss: Float = 0.075, core: Float = 0.1
+
+    /// Glowing bits that burst out and fall: all round, or more the way of `along` the longer that is.
+    func sparks(at p: SIMD3<Float>, color: UIColor, count: Int = 6, speed: Float = 0.16, size: Float = 0.0016, along: SIMD3<Float> = .zero) {
         for _ in 0..<count where live.count < budget {
             // One shared mesh scaled to size: a new size would be a new mesh to build mid-fight.
             let bit = particle(Models.box(1, 1, 3), Models.glow(color))
-            let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)))
+            let dir = simd_normalize(SIMD3<Float>(Float.random(in: -1...1), Float.random(in: 0.2...1.2), Float.random(in: -1...1)) + along)
             bit.orientation = rotation(from: SIMD3<Float>(0, 0, 1), to: dir)
             add(Live(entity: bit, life: Float.random(in: 0.22...0.4), velocity: dir * speed * Float.random(in: 0.6...1.2), gravity: 0.9,
                      scaleFrom: SIMD3<Float>(repeating: size), scaleTo: SIMD3<Float>(repeating: size * 0.05)), at: p)
@@ -332,8 +335,9 @@ final class Effects {
         }
     }
 
-    /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on whatever is under them.
-    func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004) {
+    /// Chunks of a broken robot: tumbling metal and team-coloured panels that bounce on whatever is under them. `along`: what
+    /// threw them (m/s).
+    func debris(at p: SIMD3<Float>, color: UIColor, count: Int = 7, size: Float = 0.004, along: SIMD3<Float> = .zero) {
         let metal = Models.metal(Palette.smoke, roughness: 0.4)
         let panel = Models.metal(Art.paint(color), roughness: 0.4)
         let floor = ground(p)
@@ -341,7 +345,7 @@ final class Effects {
             // Three shared meshes, scaled: each distinct size would be a new mesh to build.
             let s = size * [0.9, 1.3, 1.7][i % 3]
             let chunk = particle(Models.scrap(i), i % 3 == 0 ? panel : metal)
-            let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12))
+            let v = SIMD3<Float>(Float.random(in: -0.12...0.12), Float.random(in: 0.12...0.3), Float.random(in: -0.12...0.12)) + along
             add(Live(entity: chunk, life: Float.random(in: 0.9...1.4), velocity: v, gravity: 1.2,
                      scaleFrom: SIMD3<Float>(repeating: s), scaleTo: SIMD3<Float>(repeating: s * 0.05), hold: 0.6,
                      spin: Float.random(in: 8...18), floor: floor), at: p)
@@ -382,6 +386,15 @@ final class Effects {
     func impact(at p: SIMD3<Float>, color: UIColor) {
         show(.flash, color, at: p, from: 0.01, to: 0.017, life: 0.08, strength: SIMD2(1, 0.4), nearer: 0.006)
         sparks(at: p, color: color, count: 3, speed: 0.1, size: 0.0012)
+    }
+
+    /// Your finger hits a robot of `side`'s: a burst of white light in a glow of `color`, and bits of its armour go the way it does.
+    func wallop(at p: SIMD3<Float>, along way: SIMD3<Float>, color: UIColor, side: UIColor, strong: Bool) {
+        show(.flash, at: p, from: 0.036, to: strong ? 0.08 : 0.06, life: 0.1, strength: SIMD2(1, 0.5), nearer: 0.024)
+        show(.glow, color, at: p, from: 0.07, to: strong ? 0.18 : 0.13, life: 0.3, nearer: 0.016)
+        sparks(at: p, color: color, count: strong ? 14 : 9, speed: 0.3, along: way * 1.4)
+        debris(at: p, color: side, count: strong ? 6 : 4, size: 0.0042, along: way * 0.28)
+        light(at: p, size: strong ? 0.03 : 0.018, color, length: 0.2)
     }
 
     /// A jet of fire: small blasts, one after the other, thrown from `a` to `b`.

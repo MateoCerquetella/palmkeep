@@ -68,6 +68,8 @@ final class Combatant {
     /// Buildings only: seconds left before it powers down.
     var lifetime: Float?
     var hitFlash: Float = 0
+    /// White all over, for what's `left` of the moment your finger hits it, and its `own` look.
+    private var bleached: (left: Float, own: [(entity: Entity, model: ModelComponent)])?
     /// Seconds left of a landing squash.
     var squash: Float = 0
     static let squashTime: Float = 0.32
@@ -128,6 +130,8 @@ final class Combatant {
     /// Coming in from your room (a wall breach): flies or leaps from `from` to its spot on the board.
     /// Last Stand: at its post on the guard line, waiting (it idles instead of walking on the spot).
     var guarding = false
+    /// Waiting its turn behind another big one (GameController.queues).
+    var waiting = false
     var inbound: (from: SIMD3<Float>, to: SIMD3<Float>, time: Float, duration: Float, arc: Float)?
     /// A sniper on a perch in your room (GameController+Snipers): it never walks.
     var perched = false
@@ -181,6 +185,8 @@ final class Combatant {
         }
     }
     var isFlying: Bool { stats.flying }
+    /// A robot that flies. (Gunships are modelled round their middle, and have no clips.)
+    private var isDrone: Bool { stats.flying && puppet != nil }
     /// Can't be targeted: in the air after a flick, falling off the table, on your hand, or in a claw.
     var isTargetable: Bool { isAlive && state != .airborne && state != .spawning && state != .latched && state != .gripped }
     /// Off the board, out in your room (or on your hand), right now.
@@ -197,7 +203,7 @@ final class Combatant {
         case .core: height = 0.06
         case .tower: height = 0.07
         case .building: height = 0.05
-        case .unit: height = crawler != nil ? 0.007 : (stats.flying ? 0.05 : 0.022) * stats.scale
+        case .unit: height = crawler != nil ? 0.007 : isDrone ? Tuning.hover + 0.026 * stats.scale : (stats.flying ? 0.05 : 0.022) * stats.scale
         }
         return entity.position + SIMD3<Float>(0, height, 0)
     }
@@ -208,8 +214,10 @@ final class Combatant {
         "Foreman": (0.054, 0.036), "Architect": (0.07, 0.024),
     ]
     private var build: (tall: Float, half: Float)? { puppet.flatMap { Self.builds[$0.name] } }
-    /// From the deck to the top of its head. (A drone hovers 12 mm up.)
-    var height: Float { ((build?.tall ?? 0.07) + (stats.flying && puppet != nil ? 0.012 : 0)) * stats.scale }
+    /// From the deck to the top of its head.
+    var height: Float { (build?.tall ?? 0.07) * stats.scale + (isDrone ? Tuning.hover : 0) }
+    /// How high off the deck it begins: two that don't share any height don't touch.
+    var clearance: Float { isDrone ? Tuning.hover : isFlying ? 0.03 * stats.scale : 0 }
     var halfWidth: Float { max((build?.half ?? 0) * stats.scale, stats.radius) }
     /// How high it reaches: its health bar, or a boss's arm at the top of its swing.
     var crown: Float {
@@ -274,7 +282,25 @@ final class Combatant {
 
     static let upright = simd_quatf(angle: 0, axis: SIMD3<Float>(0, 1, 0))
 
+    /// Your finger hits it: white for that beat and a few frames more.
+    func bleach() {
+        unbleach()
+        var own: [(entity: Entity, model: ModelComponent)] = []
+        Art.bleach(visual, &own)
+        bleached = (0.04, own)
+    }
+
+    /// Its own colours again.
+    func unbleach() {
+        bleached?.own.forEach { $0.entity.components.set($0.model) }
+        bleached = nil
+    }
+
     func tickVisual(dt: Float) {
+        if let left = bleached?.left {
+            bleached?.left = left - dt
+            if left <= dt { unbleach() }
+        }
         hitFlash = max(0, hitFlash - dt)
         squash = max(0, squash - dt)
         let base = stats.scale
@@ -315,7 +341,7 @@ final class Combatant {
     private func balance(dt: Float) {
         let middle = SIMD3<Float>(0, aimPoint.y - position.y, 0)
         // Ships (no clips) are modelled round their middle: that flies where shots aim.
-        let hover = SIMD3<Float>(0, isFlying ? (puppet == nil ? middle.y : 0.012) + sin(age * 3 + walkPhase) * 0.003 : 0, 0)
+        let hover = SIMD3<Float>(0, isFlying ? (isDrone ? Tuning.hover : middle.y) + sin(age * 3 + walkPhase) * 0.003 : 0, 0)
         let isShip = isFlying && puppet == nil
         if isShip && state != .stunned {
             for (i, fan) in fans.enumerated() { fan.orientation = yawRotation(age * (i == 0 ? 24 : -24)) }
@@ -377,7 +403,7 @@ final class Combatant {
             } else {
                 puppet.loop(.walk)
             }
-        case .moving where guarding:
+        case .moving where guarding || waiting:
             puppet.loop(.idle)
         case .moving:
             // Walk at the pace the feet actually cover, so they don't slide.

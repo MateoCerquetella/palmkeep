@@ -54,11 +54,13 @@ extension GameController {
 
     // MARK: - Walking
 
-    /// Where a robot on its way from `p` to `goal` heads right now: over the nearest bridge, or round the shaft.
-    /// `lean` (±1) is the way it goes when both are as short.
-    func way(from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float) -> SIMD3<Float> {
+    /// Where a robot on its way from `p` to `goal` heads right now: over the nearest bridge, or round the shaft. (One that flies goes
+    /// straight over.) `lean` (±1) is the way it goes when both are as short.
+    func way(from p: SIMD3<Float>, to goal: SIMD3<Float>, radius: Float, lean: Float, flies: Bool = false) -> SIMD3<Float> {
         var next = goal
-        if mapLayout == .heights {
+        if flies {
+            // Only the buildings are as high as that.
+        } else if mapLayout == .heights {
             next = wayAcross(from: p, to: goal, radius: radius, lean: lean)
         } else if let shaft = mapLayout.shaft {
             next = round(shaft.xz, clear: Tuning.shaftRadius + radius + 0.003, from: p, to: goal, lean: lean)
@@ -103,6 +105,21 @@ extension GameController {
         let mine = off(p.x), other = off(q.x)
         guard max(mine + a.stats.radius, other + b.stats.radius) > Tuning.bridgeHalf + 0.001 else { return nil }
         return mine == other ? a.id > b.id : mine > other
+    }
+
+    /// A big one right behind another of its side on a bridge, or at its foot, waits its turn till that's moved on: pressed up against
+    /// its back, the two are one lump.
+    func queues(_ c: Combatant, for dest: SIMD3<Float>) -> Bool {
+        let way: Float = dest.z > c.position.z ? 1 : -1, foot = Tuning.gapHalf + c.halfWidth
+        guard mapLayout == .heights, c.stats.heavy, !c.isFlying, c.position.z * way < foot else { return false }
+        return combatants.contains { other in
+            // (Behind one that's walking too, it only keeps off its heels.)
+            let p = other.position, arms = c.halfWidth + other.halfWidth
+            let room = other.state == .moving && !other.waiting ? arms * 0.7 : arms + (c.waiting ? 0.02 : 0.012)
+            return other !== c && other.team == c.team && other.stats.heavy && other.role == .unit && other.isAlive && !other.isFlying && !other.inRoom
+                && [.moving, .attacking, .stunned].contains(other.state) && abs(p.z) < foot && abs(p.x - c.position.x) < Tuning.bridgeHalf * 1.5
+                && (p.z - c.position.z) * way > 0.01 && simd_distance(c.flat, other.flat) < room
+        }
     }
 
     /// Along the line that just clears a circle on the deck, on the side the straight way passes its middle.

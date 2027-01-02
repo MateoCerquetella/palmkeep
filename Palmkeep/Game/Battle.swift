@@ -165,6 +165,8 @@ enum Tuning {
     /// bridge or in a crowd they make do. A boss's own keep further off.
     static let elbowRoom: Float = 0.005
     static let bossRoom: Float = 0.02
+    /// How far off the deck a drone hovers: over the heads of most.
+    static let hover: Float = 0.04
 
     static let boardScaleRange: ClosedRange<Float> = 0.5...2.2
 

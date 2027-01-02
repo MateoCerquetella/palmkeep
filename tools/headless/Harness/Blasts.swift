@@ -68,8 +68,27 @@ func blastChecks() {
         w.idle(1.6)
         check(there && boss.entity.parent == nil, "a dying boss goes down, and is gone in its last blast")
     }
-    // Energy you win flies to your bar, wherever that is.
     w.idle(4)
+    // The more it means, the bigger it goes up.
+    func biggest(_ act: () -> Void) -> Float {
+        act()
+        var most: Float = 0
+        for _ in 0..<Int(1.8 / dt) {
+            w.step()
+            for card in fx.root.children where card.isEnabled && (card as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-blast") == true { most = max(most, card.scale.x) }
+        }
+        w.idle(2)
+        return most
+    }
+    let bomber = g.spawn(.crusher, team: .enemy, at: SIMD3(-0.1, 0, 0.05), cardLevel: 1).first!
+    bomber.bomb = true
+    w.idle(0.7)
+    let bomb = biggest { g.detonate(bomber, flicked: true) }
+    let tower = biggest { if let t = w.base(.enemy, .tower(lane: 2)) { g.damage(t, t.hp + 1, from: nil, team: .player) } }
+    let boss = biggest { if let b = g.spawnBoss(.overlord, at: SIMD3(0, 0, -0.1)) { w.idle(0.7); g.kill(b, by: nil) } }
+    check(bomb > 0.1 && tower > bomb * 1.2 && boss > tower * 1.2, String(format: "a bomb, a tower and a boss go up each bigger than the last (%.2f, %.2f, %.2f m)", bomb, tower, boss))
+    // Energy you win flies to your bar, wherever that is.
+    w.idle(2)
     fx.clear()
     func darts() -> [Entity] { fx.root.children.filter { $0.isEnabled && ($0 as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-streak") == true } }
     g.winEnergy(3, from: SIMD3(-0.2, 0.02, -0.1))
@@ -142,7 +161,7 @@ func blastChecks() {
             most = max(most, end.effects.count)
             for card in end.effects.root.children where card.isEnabled && (card as? ModelEntity)?.model?.mesh.kind.hasPrefix("fx-blast") == true { biggest = max(biggest, card.scale.x) }
         }
-        check(shells >= 3 && biggest > 0.2, "with \(shells) shells in the air the core's last blast still shows (\(most) pieces at once, of \(end.effects.budget))")
+        check(shells >= 3 && biggest > 0.35, "with \(shells) shells in the air the core's last blast still shows (\(most) pieces at once, of \(end.effects.budget))")
         check(doomed.dropFirst().allSatisfy { !$0.isAlive && $0.entity.parent === end.effects.root }, "and their robots lie where they dropped")
         busy.idle(3)
         end.effects.budget = 0

@@ -51,4 +51,54 @@ func elbowChecks() {
     w.idle(3)
     check(simd_distance(boss.position, place) < 0.001, "nobody shoves a boss")
     check(-overlap(boss, crusher) > 0.004, "its own robots clear its arms (\(-overlap(boss, crusher) * 1000) mm between them)")
+
+    // Drones hover over most heads, out of each other, and clear of what's taller: it doesn't walk round them.
+    w = quietFight(level: 2)
+    g = w.game
+    let giant = g.spawn(.crusher, team: .enemy, at: SIMD3(0, 0, 0.05), cardLevel: 1).first!
+    (giant.stats.speed, giant.stats.damage, giant.hp, giant.maxHP) = (0, 0, 1e6, 1e6)
+    let drones = g.spawn(.drones, team: .player, at: SIMD3(0, 0, 0.06), cardLevel: 1)
+    w.idle(3)
+    let stood = giant.position
+    var closest: Float = 1, pair: Float = 0, shots = 0
+    let fired = drones.map(\.attacks).reduce(0, +)
+    for _ in 0..<Int(4 / dt) {
+        w.step()
+        for (i, a) in drones.enumerated() {
+            closest = min(closest, -overlap(a, giant))
+            for b in drones[..<i] { pair = max(pair, overlap(a, b)) }
+        }
+    }
+    shots = drones.map(\.attacks).reduce(0, +) - fired
+    check(drones.count >= 2 && closest > -0.003, "drones keep out of a Crusher's arms (\(closest * 1000) mm off at the nearest)")
+    check(pair < 0.006, "and out of each other (\(pair * 1000) mm over at worst)")
+    check(shots > 4 && simd_distance(giant.position, stood) < 0.001, "they go on shooting (\(shots) shots), and it isn't pushed about by them")
+    check(drones.allSatisfy { $0.visual.position.y > 0.03 && $0.aimPoint.y > 0.06 && $0.height > 0.09 }, "a hand's breadth up, where you aim at them")
+    for c in drones + [giant] { g.kill(c, by: nil) }
+    // They fly round a tower, not through it.
+    let tower = w.base(.player, .tower(lane: 0))!
+    let flyer = g.spawn(.drones, team: .player, at: SIMD3(tower.position.x, 0, min(tower.position.z + 0.06, Layout.halfDepth - 0.02)), cardLevel: 1).first!
+    var through: Float = 1
+    for _ in 0..<Int(8 / dt) where flyer.position.z > tower.position.z - 0.08 {
+        w.step()
+        if flyer.state == .moving { through = min(through, simd_distance(flyer.flat, tower.flat) - tower.stats.radius) }
+    }
+    check(flyer.position.z < tower.position.z && through > 0.004, "a drone flies round a tower, not through it (\(through * 1000) mm clear)")
+
+    // On a bridge one big one fights, and the next waits its turn behind it.
+    w = quietFight(level: 6)
+    g = w.game
+    let lane = g.bridges[1]
+    let guardian = g.spawn(.crusher, team: .player, at: SIMD3(lane, 0, Tuning.gapHalf + 0.02), cardLevel: 1).first!
+    (guardian.stats.speed, guardian.stats.damage, guardian.hp, guardian.maxHP) = (0, 0, 1e6, 1e6)
+    let first = g.spawn(.crusher, team: .enemy, at: SIMD3(lane, 0, -0.06), cardLevel: 1).first!
+    w.idle(1.5)
+    let next = g.spawn(.crusher, team: .enemy, at: SIMD3(lane, 0, -0.2), cardLevel: 1).first!
+    for c in [first, next] { (c.stats.damage, c.hp, c.maxHP) = (0, 1e6, 1e6) }
+    w.idle(7)
+    check(g.mapLayout == .heights && first.state == .attacking && next.waiting && overlap(first, next) < 0.002,
+          "on a bridge the next big one waits behind the one that's fighting (\(-overlap(first, next) * 1000) mm between their arms)")
+    g.kill(first, by: nil)
+    w.idle(5)
+    check(!next.waiting && next.state == .attacking, "and takes its place when it falls")
 }

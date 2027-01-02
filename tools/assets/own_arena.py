@@ -792,7 +792,7 @@ def mid_seam(s):
 # MARK: The whole board, from the chair
 
 CYAN, RED = (0.20, 0.90, 1.00), (1.00, 0.24, 0.32)                  # Palette.cyan and .red
-COOL, WARM = (0.80, 0.93, 1.00), (1.00, 0.80, 0.80)                 # Slab.playerTint and .enemyTint
+COOL, WARM = (1.0, 1.0, 1.0), (1.0, 1.0, 1.0)                       # (The sides' colours are in the pictures.)
 MODELS, TEXTURES = (os.path.normpath(os.path.join(HERE, "..", "..", "Palmkeep", "Resources", n)) for n in ("Models", "Textures"))
 
 # Who stands where: (robot or building, side, x and z on a board 480 wide as the game counts them, turn, clip, moment).

@@ -65,7 +65,7 @@ extension GameController {
             if team == .enemy {
                 // Hit-testable (a sniper or climber out in your room can be pinched), but no hover
                 // glow: on the board they're flicked, not pinched.
-                let h: Float = (stats.flying ? 0.07 : 0.05) * stats.scale
+                let h = stats.flying ? c.height : 0.05 * stats.scale
                 Models.interactive(model.root, size: SIMD3<Float>(stats.radius * 2.6, h, stats.radius * 2.6),
                                    center: SIMD3<Float>(0, h / 2, 0), hover: false)
             }
@@ -227,6 +227,7 @@ extension GameController {
         if c.target.map({ !$0.isTargetable }) ?? false || c.stateTime.truncatingRemainder(dividingBy: 0.3) < dt {
             retarget(c)
         }
+        c.waiting = false
         if let t = c.target {
             let d = c.distance(to: t)
             // Right at the edge of its reach it would walk and swing in turns, a frame of each.
@@ -242,7 +243,7 @@ extension GameController {
             }
             setState(c, .moving)
             c.guarding = false
-            walk(c, toward: t.position, dt: dt)
+            march(c, toward: t.position, dt: dt)
             return
         }
         setState(c, .moving)
@@ -251,6 +252,16 @@ extension GameController {
         c.guarding = siege != nil && c.team == .player && atPost(c, dest)
         if c.guarding {
             face(c, toward: c.position - SIMD3<Float>(0, 0, 1), rate: 8 * dt)
+        } else {
+            march(c, toward: dest, dt: dt)
+        }
+    }
+
+    /// On its way, or waiting its turn.
+    private func march(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
+        if queues(c, for: dest) {
+            c.waiting = true
+            face(c, toward: dest, rate: 8 * dt)
         } else {
             walk(c, toward: dest, dt: dt)
         }
@@ -306,7 +317,7 @@ extension GameController {
     }
 
     func walk(_ c: Combatant, toward dest: SIMD3<Float>, dt: Float) {
-        let next = c.stats.flying ? dest : way(from: c.position, to: dest, radius: c.stats.radius, lean: c.id % 2 == 0 ? 1 : -1)
+        let next = way(from: c.position, to: dest, radius: c.stats.radius, lean: c.id % 2 == 0 ? 1 : -1, flies: c.isFlying)
         var dir = (next - c.position).flat
         let length = simd_length(dir)
         guard length > 1e-4 else { return }
@@ -368,7 +379,7 @@ extension GameController {
 
     /// Pushes friends apart so squads spread out instead of stacking.
     private func separate() {
-        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && $0.state != .gripped && !$0.isFlying && !$0.inRoom }
+        let units = combatants.filter { $0.role == .unit && $0.isAlive && $0.state != .airborne && $0.state != .gripped && !$0.inRoom }
         // Worked on a copy of the positions and written back once per robot: an entity's position
         // goes through RealityKit on every read and write, and this loop touches every pair.
         var pos = units.map(\.position)
@@ -384,12 +395,14 @@ extension GameController {
         for i in units.indices {
             let a = units[i]
             for j in units.indices where j > i {
-                let b = units[j]
+                let b = units[j], aloft = a.isFlying != b.isFlying
+                guard a.clearance < b.height, b.clearance < a.height else { continue }
                 var d = SIMD2<Float>(pos[j].x - pos[i].x, pos[j].z - pos[i].z)
                 // Their arms hang wider than their feet.
                 let big = a.stats.heavy && b.stats.heavy, boss = a.isBoss || b.isBoss
                 let friends = a.team == b.team, feet = a.stats.radius + b.stats.radius
-                let gap = feet + (friends ? Tuning.elbowRoom : big ? Tuning.foeRoomHeavy : Tuning.foeRoom)
+                // (What's in the air is level with the others' arms, not with their feet.)
+                let gap = aloft ? max(a.halfWidth + b.halfWidth, feet) : feet + (friends ? Tuning.elbowRoom : big ? Tuning.foeRoomHeavy : Tuning.foeRoom)
                 let room = friends ? max(0, (a.halfWidth + b.halfWidth) * ease + (boss ? Tuning.bossRoom : 0) - gap) : 0
                 let length = simd_length(d)
                 guard length < gap + room else { continue }
@@ -398,8 +411,8 @@ extension GameController {
                 let apart = simd_normalize(d), push = apart * min(max(gap - length, 0), 0.003) * 0.5
                 let drift = apart * min(gap + room - length, 0.01) * 0.04
                 let outA = push + drift - ways[i] * simd_dot(drift, ways[i]), outB = push + drift - ways[j] * simd_dot(drift, ways[j])
-                // Heavier units shove lighter ones, and nobody shoves a boss.
-                let wa: Float = a.isBoss ? 0 : b.isBoss ? 2 : a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
+                // Heavier units shove lighter ones, what flies gets out of the way of what walks, and nobody shoves a boss.
+                let wa: Float = aloft ? (a.isFlying ? 2 : 0) : a.isBoss ? 0 : b.isBoss ? 2 : a.stats.heavy && !b.stats.heavy ? 0.2 : b.stats.heavy && !a.stats.heavy ? 1.8
                     : givesWay(a, at: pos[i], to: b, at: pos[j]).map { $0 ? 2 : 0 } ?? 1
                 pos[i] -= SIMD3<Float>(outA.x, 0, outA.y) * wa
                 pos[j] += SIMD3<Float>(outB.x, 0, outB.y) * (2 - wa)
@@ -417,7 +430,7 @@ extension GameController {
         }
         // Nothing gets shoved off the table or down a hole; only a flick does that.
         for (k, u) in units.enumerated() {
-            var p = avoidPits(pos[k], radius: u.stats.radius)
+            var p = u.isFlying ? pos[k] : avoidPits(pos[k], radius: u.stats.radius)
             p.x = min(max(p.x, -Layout.halfWidth + 0.008), Layout.halfWidth - 0.008)
             p.z = min(max(p.z, -Layout.halfDepth + 0.008), Layout.halfDepth - 0.008)
             if p != u.position { u.position = p }
@@ -638,6 +651,7 @@ extension GameController {
 
     private func finishOff(_ c: Combatant, blown: Bool, spent: Bool) {
         guard c.isAlive || c.state == .falling else { return }
+        c.unbleach()
         let wasFalling = c.state == .falling
         let whole = !blown && !c.inRoom && c.state != .airborne && c.state != .gripped && c.state != .spawning
         setState(c, .dead)
@@ -705,9 +719,11 @@ extension GameController {
     /// A building goes up: blasts climb it, and once the fire hides it, a wreck is what's left.
     private func topple(_ c: Combatant) {
         let core = c.role == .core
-        let at = c.position, big: Float = core ? 0.042 : 0.03
-        effects.explosion(at: at + SIMD3<Float>(0, 0.035, 0), size: big, color: c.team.color)
-        effects.explosion(at: at + SIMD3<Float>(0.015, 0.075, 0.01), size: big * 0.6, color: c.team.color)
+        let at = c.position
+        effects.explosion(at: at + SIMD3<Float>(0.01, 0.03, 0.01), size: Effects.tower * 0.6, color: c.team.color)
+        effects.later(0.07) { [weak self] in
+            self?.effects.explosion(at: at + SIMD3<Float>(0, core ? 0.075 : 0.065, 0), size: Effects.tower * (core ? 1.2 : 1), color: c.team.color)
+        }
         effects.debris(at: at + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 14, size: 0.007)
         effects.scorch(at: at, radius: core ? 0.07 : 0.05)
         rattle(core ? 1 : 0.8)
@@ -723,8 +739,8 @@ extension GameController {
         // The core has one more in it.
         effects.later(Self.coreEnd) { [weak self] in
             guard let self else { return }
-            effects.explosion(at: at + SIMD3<Float>(0, 0.05, 0), size: 0.06, color: c.team.color)
-            effects.shockwave(at: at, radius: 0.24, color: c.team.color, life: 0.6)
+            effects.explosion(at: at + SIMD3<Float>(0, 0.07, 0), size: Effects.core, color: c.team.color)
+            effects.shockwave(at: at, radius: 0.4, color: c.team.color, life: 0.7)
             effects.debris(at: at + SIMD3<Float>(0, 0.05, 0), color: c.team.color, count: 16, size: 0.008)
             rattle(1)
             play(.orbitalBoom, at: at)
@@ -764,8 +780,8 @@ extension GameController {
         }
         effects.later(end) { [weak self] in
             guard let self else { return }
-            effects.explosion(at: p + SIMD3<Float>(0, middle * 0.6, 0), size: 0.055, color: c.team.color)
-            effects.shockwave(at: p, radius: 0.16, color: c.team.color, life: 0.5)
+            effects.explosion(at: p + SIMD3<Float>(0, middle, 0), size: Effects.boss, color: c.team.color)
+            effects.shockwave(at: p, radius: 0.24, color: c.team.color, life: 0.5)
             effects.debris(at: p + SIMD3<Float>(0, middle, 0), color: c.team.color, count: 14, size: 0.007)
             effects.scorch(at: p, radius: 0.06)
             rattle(1)

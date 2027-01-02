@@ -45,6 +45,7 @@ extension GameController {
     /// Puts a robot in the colour of the side it's on: gold for an elite of theirs, and gold panels on one of yours that has its upgrade.
     /// `home`: the side a hacked one is really on.
     func dress(_ c: Combatant, home: Bool = false) {
+        c.unbleach()
         let side = home ? c.hackedFrom ?? c.team : c.team
         let color = c.elite && side == .enemy ? Palette.gold : side.color
         Art.tint(c.visual, to: color, panels: c.modded && side == .player ? Palette.gold : color)

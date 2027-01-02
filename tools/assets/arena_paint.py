@@ -41,6 +41,8 @@ PAINTS = {
     "ember": ((0.060, 0.034, 0.016), 0.45, 0.0, None),        # the cable that glows
 }
 BARE = np.array((0.285, 0.285, 0.290), np.float32)  # metal with nothing left on it
+# The enamel each half is painted in: yours the one near you (the lower half of the picture), and theirs.
+YOURS, THEIRS = np.array(((0.013, 0.078, 0.215), (0.205, 0.0125, 0.0175)), np.float32)
 
 
 # MARK: Tools
@@ -245,6 +247,24 @@ class Skin:
         self.p += p
         self.q += q
 
+    def enamel(self, m, rough=0.30):
+        """Painted in the side's colour as far as m says, over whatever grain, ribs and dents the plate has."""
+        tone = self.rgb @ np.array((0.2126, 0.7152, 0.0722), np.float32)
+        own = np.array([max(0.01, sum(k * c for k, c in zip((0.2126, 0.7152, 0.0722), PAINTS.get(n, PAINTS["pit"])[0]))) for n in self.g.names], np.float32)
+        tone = np.clip(0.45 + 0.55 * tone / own[self.g.paint], 0.35, 1.5)
+        side = np.where((self.g.y < 0)[..., None], YOURS, THEIRS)
+        self.rgb += (side * tone[..., None] - self.rgb) * m[..., None]
+        self.rough += (rough - self.rough) * m
+
+    def light(self, paint, strength, spill=1.6):
+        """Lit from behind in the side's colour: the glass itself, and a little of it on the metal round it."""
+        g = self.g
+        lit = self.is_(paint).astype(np.float32)
+        near = lit * (0.72 + 0.28 * g.noise(26, 2, 80)) + 0.16 * blur(lit, spill / g.mm) * (1 - lit)
+        side = np.where((g.y < 0)[..., None], np.float32((0.09, 0.46, 1.0)), np.float32((1.0, 0.070, 0.055)))
+        glow = (strength * near)[..., None] * side
+        self.glow = glow if self.glow is None else self.glow + glow
+
     def is_(self, *paints):
         return np.isin(self.g.paint, [i for i, n in enumerate(self.g.names) if n in paints])
 
@@ -383,67 +403,53 @@ class Skin:
 # MARK: The floors
 
 def heights(g):
-    """Clean and expensive: satin plates, polished inlays, black glass."""
+    """Clean and expensive: enamelled plates round a pad of satin metal, polished inlays, lit glass."""
     s = Skin(g)
     s.metal(tilt=0.012, roll=0.030, tone=0.055)
     s.grooves()
     s.tread()
+    s.enamel(0.94 * s.is_("satin"))
     # Where feet and wheels go it's rubbed smoother; elsewhere a breath of dust.
     walked = span(g.noise(170, 2, 41), 0.40, 0.62)
     s.rough += (0.035 - 0.06 * walked) * (s.chip > 0)
     s.worn(0.7, 0.8)
     s.mix(g.lines(170, 42, (6, 40), (0.09, 0.20), 0.0015) * 0.28 * (s.chip > 0.3), BARE, 0.30)
     s.shelter()
+    s.light("pane", 0.34)
     return s
 
 
-# Where the rain stands on the docks: x, y (mm), half its length and width, which way it lies, how deep.
-PUDDLES = [(-96, -108, 74, 40, 12, 1.0), (118, -262, 86, 46, -14, 1.0), (62, 76, 58, 34, 24, 0.9), (-150, 262, 80, 44, 8, 1.0), (186, 176, 62, 40, -30, 0.95)]
-
-
 def docks(g):
-    """A cargo deck at night, after rain: heavy paint scuffed to the primer and the steel, rust at its bolts, puddles."""
+    """A cargo deck that's looked after: heavy plates, most of them in the side's paint, scuffed along their edges."""
     s = Skin(g)
     s.metal(tilt=0.009, roll=0.022, wave=0.012, tone=0.09)
     s.tread()
     coat = s.is_("deck", "patch", "treadplate").astype(np.float32)
+    # Two in three are in the side's colour, the others dark primer.
+    plates = s.is_("deck").astype(np.float32)
+    picked = np.array([0.0 if "row" not in p else float((p["row"] * 2 + p["col"]) % 3 != 1) for p in g.parts], np.float32)[g.part]
+    s.mix(plates * (1 - picked) * 0.9, (0.046, 0.049, 0.056), 0.44)
+    s.enamel(0.94 * plates * picked, 0.36)
     # The paint has faded and been touched up.
-    s.shade(1 + coat * 0.42 * (g.noise(150, 4, 51) - 0.5))
-    fresh = span(g.each(52), 0.55, 0.75) * s.is_("deck", "patch")
-    s.mix(0.45 * fresh, (0.060, 0.082, 0.102), 0.42)
-    # Things get dragged over it, mostly the way the plates lie: long rubs of dark rubber, pale scrapes.
-    drag = span(g.noise(9, 3, 53, along=3.0, stretch=11), 0.55, 0.78) * span(g.noise(95, 2, 54), 0.42, 0.68)
-    s.mix(0.30 * drag * coat, (0.034, 0.035, 0.038), 0.58)
+    s.shade(1 + coat * 0.30 * (g.noise(150, 4, 51) - 0.5))
+    # Things get dragged over it, mostly the way the plates lie: long rubs of dark rubber.
+    drag = span(g.noise(9, 3, 53, along=3.0, stretch=11), 0.58, 0.80) * span(g.noise(95, 2, 54), 0.46, 0.70)
+    s.mix(0.16 * drag * coat, (0.034, 0.035, 0.038), 0.50)
     # Paint gone, down to the primer or to the steel: along edges and round what stands up, in small flakes.
     near = np.exp(-g.rim / 2.6) + 0.8 * span(blur(g.edge, 2.0 / g.mm), 0.02, 0.20)
     flake, busy = g.noise(7.5, 4, 55, keep=0.6), span(g.noise(120, 4, 56, keep=0.6), 0.47, 0.66)
-    gone = flake + 0.13 * near + 0.15 * busy - 0.045
-    s.mix(coat * span(gone, 0.715, 0.735) * 0.75, (0.066, 0.045, 0.036), 0.62)
+    gone = flake + 0.15 * near + 0.06 * busy - 0.075
+    s.mix(coat * span(gone, 0.715, 0.735) * 0.75, (0.046, 0.038, 0.036), 0.55)
     bare = coat * span(gone + 0.05 * (g.noise(3.2, 2, 60) - 0.5), 0.745, 0.765)
     s.mix(bare, (0.136, 0.134, 0.133), 0.36)
     s.step(bare, -0.075)
     s.worn(0.8, 1.0)
-    marks = g.lines(520, 57, (4, 46), (0.12, 0.30), 0.0012)
+    marks = g.lines(130, 57, (4, 46), (0.12, 0.30), 0.0012)
     s.mix(marks * (0.20 + 0.35 * busy) * s.chip, BARE, 0.34)
-    # Rust: round the bolts, here and there along the welds.
-    spots = blur(s.is_("screw").astype(np.float32), 1.5 / g.mm) * 1.8 + 0.55 * blur(s.is_("bead").astype(np.float32), 1.2 / g.mm)
-    rust = np.clip(spots, 0, 1) * span(g.noise(21, 4, 58), 0.52, 0.70)
-    s.mix(0.50 * rust, (0.090, 0.041, 0.021), 0.74)
+    # A little rust round the bolts.
+    spots = np.clip(blur(s.is_("screw").astype(np.float32), 1.5 / g.mm) * 1.8, 0, 1)
+    s.mix(0.30 * spots * span(g.noise(21, 4, 58), 0.56, 0.74), (0.090, 0.041, 0.021), 0.66)
     s.shelter()
-    # Rain. It lies where the deck dips, runs into what's lower and leaves out what stands up.
-    level = np.full_like(g.z, -9)
-    for x, y, a, b, turn, deep in PUDDLES:
-        c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        u, v = ((g.x - x) * c + (g.y - y) * d) / a, ((g.y - y) * c - (g.x - x) * d) / b
-        level = np.maximum(level, deep * (1.15 - u * u - v * v))
-    depth = level + 2.7 * (g.noise(46, 5, 59) - 0.5) - np.clip(g.z, -0.5, 1) * 1.1 - 0.50
-    wet, damp = span(depth, 0.0, 0.08), span(depth + 0.5 * (g.noise(6, 3, 70) - 0.5), -0.22, -0.10)
-    s.shade(1 - 0.24 * damp - 0.16 * wet)
-    s.rough += (0.30 - s.rough) * 0.75 * damp * (1 - wet)
-    s.rough += (0.045 - s.rough) * wet
-    s.p, s.q = s.p * (1 - 0.985 * wet), s.q * (1 - 0.985 * wet)
-    skin = wet * (1 - span(depth, 0.06, 0.30)) * 0.10  # the water curls up at its edge
-    s.lean(-skin * np.gradient(depth, axis=1) / g.mm * 4, skin * np.gradient(depth, axis=0) / g.mm * 4)
     return s
 
 
@@ -473,6 +479,9 @@ def core(g):
     heat = 1 - span(r + 54 * (g.noise(70, 4, 61) - 0.5) + 9 * g.each(62), 58, 262)
     duct = r * np.abs(np.sin(np.radians(way % 60 - 30)))  # mm to the nearest one's middle (they lie at 30, 90, 150 ...)
     heat = np.maximum(heat, 0.46 * span(duct + 40 * (g.noise(48, 5, 76) - 0.5) + 14 * span(r, 180, 400), 36, 8) * (1 - 0.72 * span(r, 170, 400)))
+    # What isn't bronze is in the side's paint, out where it's cool enough for it to last. It went in blisters, not in a line.
+    lasts = span(heat + 0.34 * (g.noise(13, 4, 81, keep=0.6) - 0.5), 0.30, 0.16)
+    s.enamel(0.92 * burnt * lasts * (1 - 0.85 * near * rust), 0.34)
     for at, wide, colour in ((0.20, 0.17, (0.325, 0.164, 0.078)), (0.46, 0.18, (0.306, 0.115, 0.062)), (0.72, 0.11, (0.190, 0.100, 0.156)), (0.96, 0.19, (0.092, 0.146, 0.268))):
         s.mix(steel * np.exp(-((heat - at) / wide) ** 2) * 0.74, colour, None)
     s.shade(1 + ring * 0.30 * lines * heat)
