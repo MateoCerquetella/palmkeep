@@ -2277,8 +2277,8 @@ func artChecks() {
     let lamps = [Palette.cyan, Palette.steel].map { Art.lamp($0, picture) as? PhysicallyBasedMaterial }
     check(picture != nil && lamps[0]?.emissiveColor.texture?.resource === picture && lamps[1] != nil && lamps[1]?.emissiveColor.texture == nil,
           "a glove's lamp has its hot middle while it's lit, and none once it's out")
-    let lamplit: Set<String> = ["Architect", "BoardRim", "BombPack", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
-        "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
+    let lamplit: Set<String> = ["Architect", "BoardRim", "BombPack", "Bumper", "Buzzsaw", "CityStand", "ClimbHook", "Core", "Crawler", "Crusher", "Drone", "EnemyCore", "EnemyTower",
+        "Foreman", "GateFrame", "GunTower", "Gunbot", "Gunner", "HandleBar", "HandleCorner", "HandleTurn", "Hazmat", "Magnet", "Mech", "Overlord", "PropPod", "Scrapper", "ShipEnemy",
         "ShipPlayer", "Shockbot", "Sling", "SlingPouch", "Trooper", "Turret"]
     let dim = ["Glove", "PropAntenna"]   // (their armour isn't lit)
     let unlit = Art.names.filter { name in

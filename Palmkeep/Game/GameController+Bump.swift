@@ -90,7 +90,7 @@ extension GameController {
     }
 
     /// Where its fist is (board space): in front of it, as the clip has it (`bump` in tools/assets/robots_squad.py).
-    func fist(of c: Combatant) -> SIMD3<Float> { c.position + c.entity.orientation.act(SIMD3<Float>(0.001, 0.033, 0.021) * c.stats.scale) }
+    func fist(of c: Combatant) -> SIMD3<Float> { c.position + c.entity.orientation.act(SIMD3<Float>(-0.006, 0.031, 0.026) * c.stats.scale) }
 
     private func watchForBump(dt: Float) {
         guard var h = homecoming else { return }
