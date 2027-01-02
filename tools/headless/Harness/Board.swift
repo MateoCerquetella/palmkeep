@@ -420,5 +420,112 @@ func grabChecks() {
     g.tracking.injectTable(table, id: id)
     w.idle(Tuning.tableSteady + 0.05)
     check(onTable(table), "and onto your table if ARKit finds it a little later")
-    g.tracking.injectTable(nil)
+
+    // Which of them is yours. You sit at the origin, looking along -z.
+    defer { g.tracking.injectHead(nil); g.tracking.injectTable(nil) }
+    var head = matrix_identity_float4x4
+    head.columns.3 = SIMD4(0, 1.2, 0, 1)
+    g.tracking.injectHead(head)
+    func picks(_ tables: [TableSurface]) -> TableSurface? {
+        g.tracking.injectTable(nil)
+        for t in tables { g.tracking.injectTable(t) }
+        return g.tableInFront()?.surface
+    }
+    let dining = TableSurface(center: SIMD3(0, 0.74, -0.7), yaw: 0, width: 1.6, depth: 0.9, isTable: true)
+    let desk = TableSurface(center: SIMD3(0, 0.74, -0.5), yaw: 0, width: 1.2, depth: 0.6)
+    let stand = TableSurface(center: SIMD3(0.2, 0.5, -2.1), yaw: 0, width: 1.8, depth: 0.4)
+    let long = TableSurface(center: SIMD3(0, 0.74, -1.5), yaw: 0, width: 1, depth: 2.6, isTable: true)
+    let coffee = TableSurface(center: SIMD3(0.3, 0.42, -0.45), yaw: 0, width: 0.5, depth: 0.5)
+    check(picks([stand]) == nil, "a TV stand across the room is no table to play on")
+    check(picks([long])?.depth == 2.6, "a long table is, from its end")
+    check(picks([desk])?.depth == 0.6, "so is a desk ARKit has no name for")
+    check(picks([coffee, dining, stand])?.isTable == true, "but what it calls a table goes before something else a little nearer")
+    check(picks([desk, TableSurface(center: SIMD3(1.1, 0.74, -1.2), yaw: 0, width: 0.8, depth: 0.8, isTable: true)])?.depth == 0.6, "unless that one's over at the side")
+}
+
+/// The system can call a pinch off halfway: your hand goes out of sight, a call comes in. It never says that it's over, only that it isn't
+/// there any more (ArenaView's `BoardGestures`).
+@MainActor
+func calledOffChecks() {
+    print("Pinches that are called off")
+    let w = World()
+    w.setUp(level: 2)
+    let g = w.game
+    g.ai.enabled = false
+
+    // The board, before a fight.
+    let bar = g.board!.findEntity(named: "handle-move")!, from = bar.position(relativeTo: nil)
+    func slide(_ by: SIMD3<Float>) {
+        for k in 0...8 {
+            g.handleDrag(on: bar, to: from + by * (Float(k) / 8))
+            w.step()
+        }
+    }
+    g.systemPinch(.drag, on: true)
+    slide(SIMD3(0.1, 0, 0))
+    g.systemPinch(.drag, on: false)
+    w.idle(0.3)
+    let there = g.board!.position
+    check(g.handleDrag == nil && simd_distance(bar.position(relativeTo: nil), from + SIMD3(0.1, 0, 0)) < 0.002, "the board stays where you'd got it to")
+    g.systemPinch(.drag, on: true)
+    g.handleDrag(on: bar, to: from)
+    w.step()
+    check(g.handleDrag != nil && simd_distance(g.board!.position, there) < 0.002, "and the next pinch takes it from there")
+    g.systemPinch(.drag, on: false)
+    g.handleDragEnded(on: bar)
+    w.idle(0.3)
+
+    // A card.
+    w.fight()
+    w.quiet()
+    g.energy = 10
+    func carry(_ i: Int) {
+        g.systemPinch(.drag, on: true)
+        for k in 1...8 {
+            g.handleDrag(on: g.cards[i]!.root, to: w.world(lerp(GameController.cardHome(i), SIMD3(0.05, 0.04, 0.2), Float(k) / 8)))
+            w.step()
+        }
+    }
+    carry(1)
+    check(g.activeSlot == 1 && g.cards[1]?.carried != nil, "a card on its way to the board")
+    let energy = g.energy
+    g.systemPinch(.drag, on: false)
+    w.idle(0.5)
+    check(g.activeSlot == nil && g.cards[1]?.carried == nil && g.energy >= energy && w.mine.isEmpty, "goes back to the tray, and costs nothing")
+    // Let go as you mean to, whichever of the two comes first.
+    for first in [true, false] {
+        for c in w.mine { g.kill(c, by: nil) }
+        w.force(.troopers)
+        g.energy = 10
+        carry(0)
+        let card = g.cards[0]!.root
+        if first { g.systemPinch(.drag, on: false) }
+        g.handleDragEnded(on: card)
+        if !first { g.systemPinch(.drag, on: false) }
+        w.idle(0.5)
+        check(!w.mine.isEmpty && g.activeSlot == nil, "but one you let go of lands")
+    }
+
+    // The slingshot, from your lap.
+    w.quiet()
+    let bots = w.sling.left, rest = w.world(Layout.slingRest)
+    g.systemPinch(.sling, on: true)
+    for k in 0...10 {
+        g.dragSling(on: w.sling.pouch, to: rest + SIMD3(0, 0, 0.008 * Float(k)))
+        w.step()
+    }
+    check(w.sling.grip == .drag && w.sling.aim != nil, "the slingshot pulled back")
+    g.systemPinch(.sling, on: false)
+    w.idle(0.5)
+    check(w.sling.grip == nil && w.sling.left == bots, "goes slack and shoots nobody")
+
+    // Both hands at a distance, without hand tracking.
+    g.pause()
+    g.systemPinch(.zoom, on: true)
+    g.pinchZoom(1.2)
+    w.step()
+    g.systemPinch(.zoom, on: false)
+    w.idle(0.3)
+    check(g.pinchStart == nil && !g.dragSpent, "and the board isn't left waiting for your hands")
+    g.resume()
 }

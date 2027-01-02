@@ -17,7 +17,7 @@ func gloveChecks() {
     let at = w.world(SIMD3(0, 0.05, 0.3))
     w.step(right: HandPose(flickAt: at, loaded: false).withOutline())
     guard let glove = g.gloves[1] else { return check(false, "a tracked hand wears a glove") }
-    check(glove.root.isEnabled && glove.root.parent === g.root && g.gloves[0] == nil, "a tracked hand wears a glove, the other nothing")
+    check(glove.root.isEnabled && glove.root.parent === g.worn && g.gloves[0] == nil, "a tracked hand wears a glove, the other nothing")
     check(glove.palm.name == "PalmR" && glove.fingers.map { $0.map(\.name) } == [["Thumb1", "Finger2", "Finger3"]] + Array(repeating: ["Finger1", "Finger2", "Finger3"], count: 4),
           "a right one, three bones a finger")
     check(glove.lamps.count == 6 && glove.lamps.allSatisfy { !$0.isEmpty }, "with lamps on every finger and on the hand")

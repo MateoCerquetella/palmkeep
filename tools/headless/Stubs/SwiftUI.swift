@@ -495,6 +495,14 @@ public struct WindowResizability: Sendable {
 
 // MARK: - Gestures
 
+public struct Transaction {}
+@propertyWrapper public struct GestureState<Value> {
+    private let value: Value
+    public init(wrappedValue: Value) { value = wrappedValue }
+    public var wrappedValue: Value { value }
+    public var projectedValue: GestureState<Value> { self }
+}
+
 public protocol Gesture {}
 public struct Point3D {}
 public struct TapGesture: Gesture {
@@ -525,6 +533,7 @@ public struct EntityTargetedMagnify: Gesture {
     }
     public func onEnded(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedMagnify { self }
     public func onChanged(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedMagnify { self }
+    public func updating<S>(_ state: GestureState<S>, body: @escaping (Value, inout S, inout Transaction) -> Void) -> EntityTargetedMagnify { self }
 }
 public struct EntityTargetedGesture: Gesture {
     public struct Value {
@@ -534,6 +543,7 @@ public struct EntityTargetedGesture: Gesture {
     }
     public func onEnded(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedGesture { self }
     public func onChanged(_ action: @escaping @MainActor (Value) -> Void) -> EntityTargetedGesture { self }
+    public func updating<S>(_ state: GestureState<S>, body: @escaping (Value, inout S, inout Transaction) -> Void) -> EntityTargetedGesture { self }
 }
 
 // MARK: - RealityView

@@ -1511,7 +1511,10 @@ func siegeChecks() {
             if c.isBoss { bossWaves.insert(g.siege?.wave ?? 0) }
             g.kill(c, by: nil)
         }
-        if let n = g.siege?.cleared, cleared.last != n, n > 0 { cleared.append(n) }
+        if let n = g.siege?.cleared, cleared.last != n, n > 0 {
+            cleared.append(n)
+            if g.progress.siegeBest != n { failures.append("wave \(n) held isn't in the save") }
+        }
         // By the break after wave 2 the trooper has had time to walk up from your back line.
         if !guarded, g.siege?.cleared == 2, let mine = w.mine.first {
             check(abs(mine.position.z - Siege.guardZ) < 0.02 && mine.guarding, "your robots hold the guard line (z \(mine.position.z))")
@@ -2697,6 +2700,7 @@ func main() {
             ("gap", gapChecks),
             ("shaft", shaftChecks),
             ("grab", grabChecks),
+            ("calledOff", calledOffChecks),
             ("mod", modChecks),
             ("elbow", elbowChecks),
             ("saw", sawChecks),

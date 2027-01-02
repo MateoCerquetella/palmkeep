@@ -184,10 +184,10 @@ extension GameController {
         if let near = armDeck.near, hands[i].change == .closed { take(near, with: i) }
     }
 
-    /// The card at those fingertips (world), a little beyond its edges too.
+    /// The card at those fingertips (the scene's), a little beyond its edges too.
     private func card(at p: SIMD3<Float>) -> Int? {
         cards.enumerated().compactMap { i, slot -> (slot: Int, off: Float)? in
-            guard let q = slot?.root.convert(position: p, from: root),
+            guard let q = slot?.root.convert(position: p, from: nil),
                   abs(q.x) < 0.042, abs(q.z) < 0.056, abs(q.y) < 0.04 else { return nil }
             return (i, simd_length(q))
         }.min { $0.off < $1.off }?.slot
@@ -196,8 +196,8 @@ extension GameController {
     /// Those fingers have that card, from now until they open.
     func take(_ i: Int, with hand: Int) {
         guard let slot = cards[i], let pose = handPose(hand) else { return }
-        let at = slot.root.position(relativeTo: root)
-        dragCard(i, to: at)
+        let at = slot.root.position(relativeTo: nil)
+        dragCard(i, to: inRoom(at))
         guard slot.carried != nil else { return }
         carryingHand = hand
         armDeck.near = nil
@@ -222,8 +222,15 @@ extension GameController {
         held.unseen = 0
         carry = held
         // The fingertips part as they let go: it stays where it was.
-        if !hands[held.hand].pinch.isOpening { dragCard(held.slot, to: held.fingers + held.offset) }
+        if !hands[held.hand].pinch.isOpening { dragCard(held.slot, to: inRoom(held.fingers + held.offset)) }
         if hands[held.hand].change == .opened { letGoOfCard() }
+    }
+
+    /// The cards that follow your hands and not the board: the ones on your arm, and one that's been taken off it.
+    var cardsInHand: [Entity] {
+        guard armDeck.raised || carry != nil else { return [] }
+        let held = cards.enumerated().compactMap { i, slot in slot.flatMap { ($0.carried == nil ? armDeck.raised : carry?.slot == i) ? $0.root : nil } }
+        return armDeck.raised ? held + [nextCardEntity].compactMap { $0 } : held
     }
 
     /// They've opened: it lands, or goes back to your arm.
@@ -261,16 +268,16 @@ extension GameController {
     }
 
     private func onArm(_ x: Float, below: Float, scale: Float) -> CardPose {
-        let p = local(armDeck.center + armDeck.along * x - SIMD3<Float>(0, below, 0))
+        let p = seen(armDeck.center + armDeck.along * x - SIMD3<Float>(0, below, 0))
         // All at one tilt: turned to you one by one, they're a loose handful.
-        return CardPose(position: p, orientation: cardFacing(from: local(armDeck.center), eye: local(armDeck.eye)), scale: scale / max(boardScale, 0.01))
+        return CardPose(position: p, orientation: cardFacing(from: seen(armDeck.center), eye: seen(armDeck.eye)), scale: scale * realMetre)
     }
 
     /// Where the energy bar sits when the cards are on your arm: under the row, facing you.
     var armTrayPose: CardPose? {
         guard armDeck.raised else { return nil }
-        let p = local(armDeck.center - SIMD3<Float>(0, 0.058, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
-        return CardPose(position: p, orientation: turnToward(from: local(armDeck.center), eye: local(armDeck.eye)), scale: Tuning.armTrayScale / max(boardScale, 0.01))
+        let p = seen(armDeck.center - SIMD3<Float>(0, 0.058, 0) + simd_normalize(armDeck.eye - armDeck.center) * 0.01)
+        return CardPose(position: p, orientation: turnToward(from: seen(armDeck.center), eye: seen(armDeck.eye)), scale: Tuning.armTrayScale * realMetre)
     }
 
     /// Energy you've won: yours at once, and a dart for each point flies to your bar.

@@ -3,8 +3,10 @@ import RealityKit
 import UIKit
 import simd
 
-@MainActor
+/// What a pinch of the system's (ArenaView's gestures) can have hold of: a card or a handle, the slingshot, or the board with both hands.
+enum SystemPinch { case drag, sling, zoom }
 
+@MainActor
 extension GameController {
     // MARK: - Finger flick
 
@@ -39,16 +41,16 @@ extension GameController {
                !flickOff(hand: 1 - i, from: pose.thumbTip, to: pose.middleTip, velocity: snap.velocity) {
                 fingerFlick(at: pose.middleTip, velocity: snap.velocity, charge: snap.charge)
             }
-            if hands[i].middle.loaded { scare(from: local(pose.middleTip)) }
+            if hands[i].middle.loaded { scare(from: fingertip(pose.middleTip)) }
         }
     }
 
     /// The robot that finger would flick sees it coming and leans away: you can tell which one you'd hit. (A boss fears
     /// nobody, and a crawler wants your hand.)
-    private func scare(from p: SIMD3<Float>) {
+    private func scare(from tip: Fingertip) {
         guard phase == .battle, countdown == nil, endTimer == nil, flickCharges > 0 || zeroG,
-              let c = flickVictim(at: p), !c.isBoss, c.crawler == nil else { return }
-        let away = (c.aimPoint - p).flat
+              let c = flickVictim(at: tip), !c.isBoss, c.crawler == nil else { return }
+        let away = (c.aimPoint - tip.nearest(to: c.aimPoint)).flat
         let way = simd_length(away) > 0.002 ? simd_normalize(away) : c.entity.orientation.act(SIMD3<Float>(0, 0, -1))
         c.flinch = way * (c.stats.heavy ? 0.12 : 0.3)
     }
@@ -61,17 +63,17 @@ extension GameController {
         min(max((speed - 0.5) * 1.4, 0.6), 2.4) * (charged ? 1.35 : 1)
     }
 
-    /// Flicks the enemy robot nearest `tip` along `velocity` (both in your room). One robot a
+    /// Flicks the enemy robot nearest `tip` along `velocity` (both your real finger's). One robot a
     /// flick: to take out more, bowl it into the others.
     @discardableResult
     func fingerFlick(at tip: SIMD3<Float>, velocity: SIMD3<Float>, charge: Float = 0) -> Int {
         guard let board, phase == .battle, countdown == nil, endTimer == nil else { return 0 }
-        let p = local(tip)
-        let scale = max(boardScale, 0.01)
-        var dir = board.convert(direction: velocity, from: root) / scale
+        let finger = fingertip(tip)
+        var dir = board.convert(direction: velocity, from: root)
         let speed = simd_length(velocity)
         dir = simd_length(dir.flat) > 1e-4 ? simd_normalize(dir.flat) : SIMD3<Float>(0, 0, -1)
-        guard let victim = flickVictim(at: p, ahead: dir * Tuning.flickReach * 0.5) else { return 0 }
+        guard let victim = flickVictim(at: finger, ahead: dir * Tuning.flickReach * 0.5) else { return 0 }
+        let p = finger.nearest(to: victim.aimPoint)
         guard flickCharges > 0 || zeroG else {
             popup("RECHARGING", at: p + SIMD3<Float>(0, 0.02, 0), style: .callout, tone: .magenta, life: 0.8)
             play(.nope, at: p)
@@ -90,15 +92,14 @@ extension GameController {
         return 1
     }
 
-    /// The one a flick from `p` hits: the nearest in reach of the finger, or of where it's going.
-    private func flickVictim(at p: SIMD3<Float>, ahead: SIMD3<Float> = .zero) -> Combatant? {
+    /// The one a flick from there hits: the nearest in reach of the finger, or of where it's going.
+    private func flickVictim(at tip: Fingertip, ahead: SIMD3<Float> = .zero) -> Combatant? {
         let reach = Tuning.flickReach * (0.85 + 0.3 * flickSensitivity)
-        return combatants.filter { c in
-            guard c.team == .enemy, c.role == .unit, c.isTargetable else { return false }
-            let center = c.aimPoint
-            return min(simd_distance(center, p), simd_distance(center, p + ahead)) < reach + c.stats.radius
-                && abs(center.y - p.y) < 0.08
-        }.min { simd_distance($0.aimPoint, p) < simd_distance($1.aimPoint, p) }
+        return combatants.compactMap { c -> (robot: Combatant, off: Float)? in
+            guard c.team == .enemy, c.role == .unit, c.isTargetable else { return nil }
+            let center = c.aimPoint, p = tip.nearest(to: center), off = simd_distance(center, p)
+            return min(off, simd_distance(center, p + ahead)) < reach + c.stats.radius && abs(center.y - p.y) < 0.08 ? (c, off) : nil
+        }.min { $0.off < $1.off }?.robot
     }
 
     /// Without hand tracking: look at a robot and pinch to flick it away from you.
@@ -419,6 +420,33 @@ extension GameController {
                 return
             }
             e = current.parent
+        }
+    }
+
+    /// One of the system's pinches begins, or is over: let go, or called off halfway (your hand went out of sight, something came up over
+    /// the game) with no word of it but this.
+    func systemPinch(_ pinch: SystemPinch, on: Bool) { pinchesOver[pinch] = on ? nil : 0 }
+
+    /// Let go, it has had its time to say so (`handleDragEnded`). What it still holds was called off: nothing lands and nothing is shot,
+    /// and the board stays where it got to.
+    func clearPinches(dt: Float) {
+        for (pinch, time) in pinchesOver {
+            guard time > 0.1 else {
+                pinchesOver[pinch] = time + dt
+                continue
+            }
+            pinchesOver[pinch] = nil
+            switch pinch {
+            case .drag:
+                pinchRefused = false
+                if carry == nil, let i = activeSlot, cards[i]?.carried != nil { cancelDrag() }
+                endHandleDrag()
+            case .sling:
+                pinchRefused = false
+                if sling?.grip == .drag { dropSling() }
+            case .zoom:
+                endPinchZoom()
+            }
         }
     }
 

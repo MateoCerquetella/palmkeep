@@ -618,7 +618,7 @@ extension GameController {
             outcome.siegeWaves = held
             outcome.stars = won ? max(1, playerStars) : 0
             outcome.scrap = Int((Float(Siege.scrap(cleared: held, won: won)) * difficulty.scrap).rounded())
-            outcome.newBest = held > progress.siegeBest
+            outcome.newBest = held > run.best
             pendingResult = outcome
             return
         }

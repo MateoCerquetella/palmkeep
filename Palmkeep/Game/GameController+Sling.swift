@@ -104,6 +104,8 @@ final class Sling {
     var unseen: Float = 0
     /// Where your fingers were when they took it: board space, or for a drag the room's.
     var took = SIMD3<Float>.zero
+    /// From where you saw them then to there (`Fingertip`: nothing, unless you're leaning in).
+    var slip = SIMD3<Float>.zero
     /// They've moved enough since for this to be a pull.
     var isPulled = false
     /// The pouch's way from its rest (board units), and where it was over the last moments.
@@ -206,17 +208,16 @@ extension GameController {
                 } else if change == .opened {
                     release(sling)
                 } else {
-                    pull(sling, to: local(pose.pinchPoint) - Layout.slingRest, dt: dt)
+                    pull(sling, to: seen(pose.pinchPoint) + sling.slip - Layout.slingRest, dt: dt)
                 }
             } else if canTake(sling, hand: i, pose: pose, justClosed: change == .closed) {
-                take(sling, .hand(i), at: local(pose.pinchPoint))
+                take(sling, hand: i, pose: pose)
             }
         }
         guard let sling else { return }
-        let rest = board?.convert(position: Layout.slingRest, to: root) ?? .zero
         let isNear = canShoot && activeSlot == nil && sling.grip == nil && sling.loaded != nil && (0..<2).contains { i in
             guard let pose = poses[i], !hands[i].pinch.isClosed, !isJammed(i) else { return false }
-            return simd_distance(pose.pinchPoint, rest) < Tuning.slingReach
+            return gapToSling(pose) < Tuning.slingReach
         }
         if isNear != sling.isNear {
             sling.isNear = isNear
@@ -224,7 +225,7 @@ extension GameController {
             if isNear { play(.shockWake, at: Layout.slingRest) }
         }
         sling.swell += ((isNear ? 1 : 0) - sling.swell) * (1 - exp(-dt * 16))
-        sling.watched = poses.compactMap { $0.map { local($0.indexTip) } }.min { simd_distance($0, Layout.slingRest) < simd_distance($1, Layout.slingRest) }
+        sling.watched = poses.compactMap { $0.map { seen($0.indexTip) } }.min { simd_distance($0, Layout.slingRest) < simd_distance($1, Layout.slingRest) }
             .flatMap { simd_distance($0, Layout.slingRest) * boardScale < Tuning.slingWatch ? $0 : nil }
         guard case .hand(let i)? = sling.grip, poses[i] == nil else { return }
         sling.unseen += dt
@@ -233,10 +234,10 @@ extension GameController {
 
     /// Thumb and index finger have just closed on the bot, or a closed pinch is right on it.
     private func canTake(_ sling: Sling, hand i: Int, pose: HandPose, justClosed: Bool) -> Bool {
-        guard canShoot, activeSlot == nil, sling.loaded != nil, !hands[i].middle.loaded, hands[i].pinch.isClosed, let board else { return false }
+        guard canShoot, activeSlot == nil, sling.loaded != nil, !hands[i].middle.loaded, hands[i].pinch.isClosed else { return false }
         // A hand takes over from the look-and-pinch the same fingers just began.
         guard sling.grip == nil || sling.grip == .drag && sling.held < 0.25 else { return false }
-        let off = simd_distance(board.convert(position: Layout.slingRest, to: root), pose.pinchPoint)
+        let off = gapToSling(pose)
         guard simd_length(hands[i].reach.velocity()) < Tuning.slingSteady,
               justClosed ? off < Tuning.slingReach : off < Tuning.slingTouch && pose.pinchDistance < 0.02 else { return false }
         guard !isJammed(i) else {
@@ -244,6 +245,17 @@ extension GameController {
             return false
         }
         return true
+    }
+
+    /// How far those fingers are from the bot that's loaded (metres).
+    private func gapToSling(_ pose: HandPose) -> Float {
+        simd_distance(fingertip(pose.pinchPoint).nearest(to: Layout.slingRest), Layout.slingRest) * boardScale
+    }
+
+    private func take(_ sling: Sling, hand i: Int, pose: HandPose) {
+        let fingers = fingertip(pose.pinchPoint), at = fingers.nearest(to: Layout.slingRest)
+        take(sling, .hand(i), at: at)
+        sling.slip = at - fingers.seen
     }
 
     private func take(_ sling: Sling, _ grip: Sling.Grip, at p: SIMD3<Float>) {
@@ -257,15 +269,14 @@ extension GameController {
     /// The system says you're pinching the pouch. From your lap (look at it, pinch, pull) it's the
     /// same shot by drag; with your fingers right there, it's your hand's.
     func dragSling(on entity: Entity, to world: SIMD3<Float>) {
-        guard let sling, let board else { return }
+        guard let sling else { return }
         if sling.grip == nil {
             guard canShoot, activeSlot == nil, isEntity(entity, inside: sling.pouch), sling.loaded != nil, !refusesPinch() else { return }
-            let rest = board.convert(position: Layout.slingRest, to: root)
             let poses = [tracking.leftHand, tracking.rightHand]
-            let near = (0..<2).filter { i in !hands[i].middle.loaded && (poses[i].map { simd_distance($0.pinchPoint, rest) < Tuning.slingReach } ?? false) }
+            let near = (0..<2).filter { i in !hands[i].middle.loaded && (poses[i].map { gapToSling($0) < Tuning.slingReach } ?? false) }
             if let i = near.min(by: { poses[$0]!.pinchDistance < poses[$1]!.pinchDistance }), let pose = poses[i] {
                 hands[i].pinch.close(at: pose.pinchDistance)
-                take(sling, .hand(i), at: local(pose.pinchPoint))
+                take(sling, hand: i, pose: pose)
                 return
             }
             take(sling, .drag, at: world)

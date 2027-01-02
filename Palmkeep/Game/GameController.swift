@@ -241,6 +241,9 @@ final class GameController {
     @ObservationIgnored var drawnHands: [HandPose?] = [nil, nil]
     /// Without the gloves: a light between thumb and middle finger while a flick is loaded.
     @ObservationIgnored var flickTips: [Entity?] = [nil, nil]
+    /// What's on your hands, in the scene as it really is, however far you lean in (GameController+LeanIn).
+    let worn = Entity()
+    @ObservationIgnored var lean = LeanIn()
     @ObservationIgnored var boardPose = BoardPose(position: .zero, yaw: 0, scale: 1)
     /// 0 lying on the table, 1 floating, or on its way.
     @ObservationIgnored var floating: Float = 0
@@ -251,6 +254,8 @@ final class GameController {
     /// Both hands had the board: what's left of a one-hand drag doesn't count until it's let go.
     @ObservationIgnored var dragSpent = false
     @ObservationIgnored var pinchStart: Float?
+    /// The system's pinches that are over, and for how long (`clearPinches`).
+    @ObservationIgnored var pinchesOver: [SystemPinch: Float] = [:]
     @ObservationIgnored var placingTime: Float = 0
     /// The table the board was fitted to, as ARKit had it then, and how long ago the board went down.
     @ObservationIgnored var fittedTable: TableSurface?
@@ -478,7 +483,7 @@ final class GameController {
         watchStrain(rawDT)
         let realDT = min(max(rawDT, 0), 1.0 / 30.0)
         clock += Double(realDT)
-        leanIn()
+        leanIn(dt: realDT)
         // A shaken board is back in its place while this frame reads your hands against it.
         if jolt > 0 { poseBoard() }
         defer { shakeBoard(dt: realDT) }
@@ -499,6 +504,7 @@ final class GameController {
         guard board != nil else { return }
         keepPlace()
         followTable(dt: realDT)
+        clearPinches(dt: realDT)
         updateTwoHandGrab(dt: realDT)
         updateFloating(dt: realDT)
         Profile.measure("tray") {

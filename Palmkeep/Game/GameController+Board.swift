@@ -74,6 +74,10 @@ extension Tuning {
     static let tableSteady: Float = 0.6
     static let tableStill: Float = 0.02
     static let tableWait: Float = 4
+    /// A table whose edge is further from you than this (metres) isn't the one you're at.
+    static let tableReach: Float = 1
+    /// A flat thing that ARKit doesn't call a table counts as this much further off.
+    static let tableDoubt: Float = 0.6
     /// For this long after the board is down it still follows ARKit's better idea of the table.
     static let tableFollow: Float = 8
     /// A board on a detected table sits this far above ARKit's plane, so feet never dip below it.
@@ -130,7 +134,8 @@ extension GameController {
         tableHighlights.removeAll()
     }
 
-    /// The nearest table roughly ahead of you, within reach of a seated or standing player.
+    /// The nearest table roughly ahead of you, within reach. Something else that's flat and as high as one (a TV stand, a bed) has to be
+    /// a good deal nearer to be taken for it.
     func tableInFront() -> (id: UUID, surface: TableSurface)? {
         let tables = tracking.tables.map { (id: $0.key, surface: $0.value) }
         guard let head = tracking.devicePose() else { return tables.first }
@@ -138,13 +143,16 @@ extension GameController {
         var forward = -SIMD3<Float>(head.columns.2.x, 0, head.columns.2.z)
         if simd_length(forward) < 0.01 { forward = SIMD3<Float>(0, 0, -1) }
         forward = simd_normalize(forward)
+        func farness(_ table: TableSurface) -> Float {
+            simd_distance(table.center.flat, eye.flat) + (table.isTable ? 0 : Tuning.tableDoubt)
+        }
         return tables
             .filter {
                 let to = ($0.surface.center - eye).flat
-                return simd_length(to) < 2.2 && $0.surface.center.y < eye.y - 0.2
+                return $0.surface.gap(to: eye) < Tuning.tableReach && $0.surface.center.y < eye.y - 0.2
                     && simd_dot(simd_normalize(to + SIMD3<Float>(0, 0, 1e-5)), forward) > 0.2
             }
-            .min { simd_distance($0.surface.center.flat, eye.flat) < simd_distance($1.surface.center.flat, eye.flat) }
+            .min { farness($0.surface) < farness($1.surface) }
     }
 
     /// The table in front of you, once ARKit has stopped changing its mind about it.
@@ -164,7 +172,8 @@ extension GameController {
     /// No board yet: a table in front of you gets it as soon as ARKit has the whole of it; with none
     /// it goes down in front of you after a moment. Move or resize it after.
     func autoPlace(dt: Float) {
-        guard GameController.autoPlaces, phase == .placing, board == nil else { return }
+        // (Behind the system's questions there's no telling yet where you are, or your table.)
+        guard GameController.autoPlaces, phase == .placing, board == nil, !tracking.isStarting else { return }
         placingTime += dt
         let late = placingTime >= (tracking.tables.isEmpty ? Tuning.autoPlaceAfter : Tuning.tableWait)
         if let table = steadyTable(dt: dt) ?? (late ? tableInFront()?.surface : nil) {
@@ -177,7 +186,7 @@ extension GameController {
     /// Just placed, and you haven't touched it: the board still goes along with what ARKit learns
     /// about your table, or moves onto one it finds only now.
     func followTable(dt: Float) {
-        guard GameController.autoPlaces, phase == .ready, !boardMoved, handleDrag == nil, boardGrab == nil else { return }
+        guard GameController.autoPlaces, phase == .ready, !boardMoved, handleDrag == nil, boardGrab == nil, !tracking.isStarting else { return }
         sincePlaced += dt
         guard sincePlaced < Tuning.tableFollow, let table = steadyTable(dt: dt) else { return }
         if let fitted = fittedTable, table.change(from: fitted) < 0.03 { return }
@@ -350,7 +359,15 @@ extension GameController {
         func moved(_ p: SIMD3<Float>) -> SIMD3<Float> { (move * SIMD4<Float>(p, 1)).xyz }
         boardPose.position = moved(boardPose.position)
         boardPose.yaw += turn
-        if let table = fittedTable { fittedTable = TableSurface(center: moved(table.center), yaw: table.yaw + turn, width: table.width, depth: table.depth) }
+        if let table = fittedTable {
+            fittedTable?.center = moved(table.center)
+            fittedTable?.yaw = table.yaw + turn
+        }
+        // The rooftop you're fighting on goes with it.
+        if let city = cityOut?.root {
+            city.position = moved(city.position)
+            city.orientation = yawRotation(turn) * city.orientation
+        }
         // (Where ARKit had your table is news to come: nothing follows it there meanwhile.)
         boardMoved = true
         handleDrag = nil
@@ -489,12 +506,11 @@ extension GameController {
 
     /// A handle is being dragged (pinch it directly, or look at it and pinch). `world` is the drag
     /// point in your room (`inRoom`).
-    func dragHandle(named name: String, to world: SIMD3<Float>) {
-        guard let board, let parent = board.parent else { return }
+    func dragHandle(named name: String, to p: SIMD3<Float>) {
+        guard let board else { return }
         // Mid-fight the board stays put: pinch-drags on it there are for cards and flicks. And once
         // both hands have had hold of it, one of them letting go doesn't leave it to the other.
         guard boardAdjustable, boardGrab == nil, !dragSpent else { return }
-        let p = parent.convert(position: world, from: root)
         if handleDrag == nil {
             let kind: HandleDrag.Kind
             switch name {
@@ -641,8 +657,7 @@ extension GameController {
     // MARK: - Both hands
 
     func updateTwoHandGrab(dt: Float) {
-        guard boardAdjustable, let board, let parent = board.parent,
-              let left = tracking.leftHand, let right = tracking.rightHand else {
+        guard boardAdjustable, let board, let left = tracking.leftHand, let right = tracking.rightHand else {
             endTwoHandGrab()
             if tracking.leftHand == nil && tracking.rightHand == nil && handleDrag == nil { dragSpent = false }
             return
@@ -654,8 +669,7 @@ extension GameController {
             if !pinching[0] && !pinching[1] { dragSpent = false }
             return
         }
-        let l = parent.convert(position: left.pinchPoint, from: root)
-        let r = parent.convert(position: right.pinchPoint, from: root)
+        let l = inRoom(left.pinchPoint), r = inRoom(right.pinchPoint)
         let distance = simd_distance(l, r)
         let mid = (l + r) * 0.5
         let angle = atan2(r.x - l.x, r.z - l.z)
@@ -691,9 +705,9 @@ extension GameController {
         layoutHandles(held: true)
     }
 
-    /// Whether a hand (world) is at the board: over it or by its edge.
+    /// Whether a real hand is at the board: over it or by its edge.
     private func isNearBoard(_ p: SIMD3<Float>) -> Bool {
-        let q = local(p) * boardScale
+        let q = fingertip(p).nearest(to: .zero) * boardScale
         let edge = Self.reach(Layout.halfWidth) * boardScale + Tuning.grabReach
         return abs(q.x) < edge.x && abs(q.z) < edge.y && q.y > -0.2 && q.y < 0.5
     }

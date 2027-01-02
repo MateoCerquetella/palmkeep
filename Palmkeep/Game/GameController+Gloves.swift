@@ -195,7 +195,7 @@ extension GameController {
 
     private func glove(_ i: Int) -> Glove? {
         if gloves[i] == nil { gloves[i] = Glove(right: i == 1) }
-        if let glove = gloves[i], glove.root.parent !== root { root.addChild(glove.root) }
+        if let glove = gloves[i], glove.root.parent !== worn { worn.addChild(glove.root) }
         return gloves[i]
     }
 
@@ -257,11 +257,11 @@ extension GameController {
             return
         }
         let tip: Entity
-        if let existing = flickTips[i], existing.parent === root {
+        if let existing = flickTips[i], existing.parent === worn {
             tip = existing
         } else {
             tip = Entity()
-            root.addChild(tip)
+            worn.addChild(tip)
             flickTips[i] = tip
         }
         let charged = hands[i].middle.isCharged
@@ -276,6 +276,6 @@ extension GameController {
         let grow = min(hands[i].middle.heldTime / Tuning.flickChargeTime, 1)
         let pulse: Float = charged ? 1 + 0.25 * sin(Float(clock) * 18) : 1
         tip.scale = SIMD3<Float>(repeating: (0.6 + 0.4 * grow) * pulse)
-        if charged, beats(9, hands[i].middle.heldTime, dt) { effects.stunSparks(at: local(tip.position), color: Palette.magenta) }
+        if charged, beats(9, hands[i].middle.heldTime, dt) { effects.stunSparks(at: seen(tip.position), color: Palette.magenta) }
     }
 }

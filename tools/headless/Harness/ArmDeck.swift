@@ -9,6 +9,7 @@ func armDeckChecks() {
     let w = World()
     w.setUp(level: 2)
     let g = w.game
+    g.setBoardSize(1)
     g.ai.enabled = false
     w.tracking.injectHandsAuthorized(true)
     defer {
@@ -55,10 +56,10 @@ func armDeckChecks() {
 
     hold(left: across, 0.6)
     check(g.armDeck.raised && g.armDeck.onLeft && out, "raise your left forearm across your view: the cards hop to it")
-    /// Card `i`, the way it faces, and how big it is there (1 is life size).
-    func at(_ i: Int) -> SIMD3<Float> { g.cards[i]!.root.position(relativeTo: g.root) }
+    /// Card `i`, where you see it (your hands are there too), the way it faces, and how big it is (1 is life size).
+    func at(_ i: Int) -> SIMD3<Float> { g.cards[i]!.root.position(relativeTo: nil) }
     func face(_ i: Int) -> SIMD3<Float> { simd_normalize(w.board.convert(direction: g.cards[i]!.root.orientation.act(up), to: g.root)) }
-    func size(_ i: Int) -> Float { g.cards[i]!.root.scale.x * g.boardScale }
+    func size(_ i: Int) -> Float { g.cards[i]!.root.scale.x * g.boardScale * g.lean.grown }
     check((0..<4).allSatisfy { at($0).y > mid.y + 0.06 && simd_distance(at($0), mid) < 0.2 } && simd_dot(at(3) - at(0), right) > 0.15 && abs(at(3).y - at(0).y) < 0.01,
           "in a level row above it, left to right")
     check(simd_dot(face(1), simd_normalize(eye - at(1))) > 0.98, "facing you")
@@ -135,7 +136,7 @@ func armDeckChecks() {
     check(g.carry?.hand == 1 && g.activeSlot == 2 && g.cards[2]!.carried != nil, "close them and it's yours")
     // Over to the board, with the system's own idea of the drag shouting over it, and the arm coming down halfway.
     let spot = SIMD3<Float>(Layout.lanes[0], 0, Layout.deployFront + 0.08)
-    let over = w.world(spot + SIMD3(0, 0.06, 0))
+    let over = w.board.convert(position: spot + SIMD3(0, 0.06, 0), to: nil)
     var off: Float = 0, seen: Float = 1, sizes: [Float] = [], others: Float = 0
     let rest = [0, 1, 3].map(at)
     let down = arm(at: mid - SIMD3(0, 0.45, 0) - look * 0.3, along: right)
@@ -145,7 +146,7 @@ func armDeckChecks() {
         g.handleDrag(on: g.cards[2]!.root, to: SIMD3(3, 3, 3))
         w.step(left: k < 40 ? across : down, right: HandPose(holding: hand, gap: 0.01))
         if k > 10 { off = max(off, simd_distance(at(2), hand)) }
-        if w.local(at(2)).y * g.boardScale > 0.22 {
+        if g.seen(at(2)).y * g.boardScale > 0.22 {
             seen = min(seen, simd_dot(face(2), simd_normalize(eye - at(2))))
             sizes.append(size(2))
         }
@@ -164,7 +165,7 @@ func armDeckChecks() {
     check(kind.role != .unit || mine.count > units && mine.allSatisfy { simd_distance($0.flat, spot.xz) < 0.12 }, "right there")
     // The system notices late, and says so about the card that took its place.
     let charged = g.energy
-    g.handleDrag(on: g.cards[2]!.root, to: over)
+    g.handleDrag(on: g.cards[2]!.root, to: g.inRoom(over))
     let grabbed = g.cards[2]!.carried != nil
     g.handleDragEnded(on: g.cards[2]!.root)
     check(!grabbed && g.energy == charged, "and the system's drag, a moment late, doesn't play the next one too")
@@ -185,7 +186,7 @@ func armDeckChecks() {
     // Even with your arm over the board.
     let low = arm(at: w.world(SIMD3(0, 0.12, 0.12)), along: right)
     hold(left: low, 1.5)
-    let overBoard = w.local(at(1)).z < Layout.halfDepth - 0.02
+    let overBoard = g.seen(at(1)).z < Layout.halfDepth - 0.02
     let there = at(1)
     for _ in 0..<30 { w.step(left: low, right: HandPose(holding: there, gap: 0.05)) }
     pinch(there, left: low)
@@ -210,7 +211,7 @@ func armDeckChecks() {
     for _ in 0..<10 { w.step(left: across, right: HandPose(holding: lap, gap: 0.05)) }
     pinch(lap)
     let before = at(1)
-    g.handleDrag(on: g.cards[1]!.root, to: before)
+    g.handleDrag(on: g.cards[1]!.root, to: g.inRoom(before))
     let taken = g.carry?.hand == 1
     let way = w.world(SIMD3(0, 0.1, 0.15)) - before
     for k in 1...60 { w.step(left: across, right: HandPose(holding: lap + way * min(Float(k) / 40, 1), gap: 0.01)) }
@@ -227,7 +228,7 @@ func armDeckChecks() {
         (own.thumbTip, own.indexTip) = (at(3), at(3) + SIMD3(0, 0.05 - 0.0045 * Float(k), 0))
         w.step(left: own)
     }
-    g.handleDrag(on: g.cards[3]!.root, to: at(3))
+    g.handleDrag(on: g.cards[3]!.root, to: g.inRoom(at(3)))
     check(g.carry == nil && g.activeSlot == nil, "the raised hand's own fingers take nothing")
     g.handleDragEnded(on: g.cards[3]!.root)
 
@@ -236,7 +237,7 @@ func armDeckChecks() {
     g.energy = 10
     reach(1)
     pinch(at(1))
-    g.handleTap(on: g.cards[1]!.root, worldPoint: at(1))
+    g.handleTap(on: g.cards[1]!.root, worldPoint: g.inRoom(at(1)))
     open(at(1))
     let picked = g.activeSlot == 1 && g.cards[1]!.carried == nil
     g.handleTap(on: w.board, worldPoint: w.world(spot))

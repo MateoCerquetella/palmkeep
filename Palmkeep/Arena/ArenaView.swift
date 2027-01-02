@@ -71,46 +71,13 @@ struct ArenaView: View {
                 Attachment(id: popup.attachmentID) { PopupView(popup: popup) }
             }
         }
-        .gesture(
-            SpatialTapGesture()
-                .targetedToAnyEntity()
-                .onEnded { value in
-                    let point = value.convert(value.location3D, from: .local, to: .scene)
-                    game.handleTap(on: value.entity, worldPoint: game.inRoom(point))
-                }
-        )
-        // Cards and the board's handles: pinch them directly, or look at them and pinch, then move.
-        .simultaneousGesture(
-            DragGesture()
-                .targetedToAnyEntity()
-                .onChanged { value in
-                    let point = value.convert(value.location3D, from: .local, to: .scene)
-                    game.handleDrag(on: value.entity, to: game.inRoom(point))
-                }
-                .onEnded { value in game.handleDragEnded(on: value.entity) }
-        )
-        // The slingshot on your core: it's in your fingers the moment they close.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .targetedToAnyEntity()
-                .onChanged { value in
-                    game.dragSling(on: value.entity, to: game.inRoom(value.convert(value.location3D, from: .local, to: .scene)))
-                }
-                .onEnded { _ in game.endSlingDrag() }
-        )
-        // Look at the board and pinch with both hands, then pull apart or together: resize it.
-        .simultaneousGesture(
-            MagnifyGesture()
-                .targetedToAnyEntity()
-                .onChanged { value in game.pinchZoom(Float(value.magnification)) }
-                .onEnded { _ in game.endPinchZoom() }
-        )
+        .modifier(BoardGestures(game: game))
         // Your room steps back while you fight, or goes dark for the city, and the Home bar stays out from under your hands.
         .preferredSurroundingsEffect(dimming)
         .persistentSystemOverlays(game.phase == .battle && !game.paused ? .hidden : .automatic)
         // Bare hands and the game hide each other by which is nearer: a robot on your hand is on it, a card behind it is
         // behind it. Gloves are drawn over your hands, so there the game always is.
-        .upperLimbVisibility(game.handGlowOn ? .hidden : .automatic)
+        .upperLimbVisibility(game.wearsGloves && game.tracking.handTrackingAvailable ? .hidden : .automatic)
         .task {
             await appModel.tracking.start()
         }
@@ -151,7 +118,10 @@ struct ArenaView: View {
             // Taking the headset off or opening Control Center pauses the battle.
             if newPhase != .active { appModel.game.pause() }
             // What only paused goes on by itself. What was stopped meanwhile doesn't.
-            if newPhase == .active { Task { await appModel.tracking.start() } }
+            if newPhase == .active {
+                UISounds.goOn()
+                Task { await appModel.tracking.start() }
+            }
         }
     }
 
@@ -185,5 +155,58 @@ struct ArenaView: View {
         Task {
             await dismissImmersiveSpace()
         }
+    }
+}
+
+/// Your fingers, by way of the system. A pinch that's called off halfway never gets to `onEnded`, but its state falls back to false
+/// whichever way it's over: that's how the game hears of it (`systemPinch`).
+private struct BoardGestures: ViewModifier {
+    let game: GameController
+    @GestureState private var dragging = false
+    @GestureState private var slinging = false
+    @GestureState private var zooming = false
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(
+                SpatialTapGesture()
+                    .targetedToAnyEntity()
+                    .onEnded { value in
+                        let point = value.convert(value.location3D, from: .local, to: .scene)
+                        game.handleTap(on: value.entity, worldPoint: game.inRoom(point))
+                    }
+            )
+            // Cards and the board's handles: pinch them directly, or look at them and pinch, then move.
+            .simultaneousGesture(
+                DragGesture()
+                    .targetedToAnyEntity()
+                    .updating($dragging) { _, on, _ in on = true }
+                    .onChanged { value in
+                        let point = value.convert(value.location3D, from: .local, to: .scene)
+                        game.handleDrag(on: value.entity, to: game.inRoom(point))
+                    }
+                    .onEnded { value in game.handleDragEnded(on: value.entity) }
+            )
+            // The slingshot on your core: it's in your fingers the moment they close.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .targetedToAnyEntity()
+                    .updating($slinging) { _, on, _ in on = true }
+                    .onChanged { value in
+                        game.dragSling(on: value.entity, to: game.inRoom(value.convert(value.location3D, from: .local, to: .scene)))
+                    }
+                    .onEnded { _ in game.endSlingDrag() }
+            )
+            // Look at the board and pinch with both hands, then pull apart or together: resize it.
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .targetedToAnyEntity()
+                    .updating($zooming) { _, on, _ in on = true }
+                    .onChanged { value in game.pinchZoom(Float(value.magnification)) }
+                    .onEnded { _ in game.endPinchZoom() }
+            )
+            .onChange(of: dragging) { _, on in game.systemPinch(.drag, on: on) }
+            .onChange(of: slinging) { _, on in game.systemPinch(.sling, on: on) }
+            .onChange(of: zooming) { _, on in game.systemPinch(.zoom, on: on) }
     }
 }

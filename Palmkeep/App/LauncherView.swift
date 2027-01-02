@@ -5,6 +5,7 @@ import simd
 /// room's board (`play`), and Neon City round itself in between.
 struct LauncherView: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
@@ -48,6 +49,12 @@ struct LauncherView: View {
         .onChange(of: appModel.ending) { _, _ in Task { await openCity() } }
         .onChange(of: musicWanted, initial: true) { _, wanted in UISounds.music(wanted) }
         .onChange(of: rainWanted, initial: true) { _, wanted in UISounds.rain(wanted) }
+        // Back from Home, or a call: the system had stopped the music, and closed the city.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            UISounds.goOn()
+            Task { await openCity() }
+        }
         // Back from a fight (the arena closed): Neon City comes back round the launcher.
         .onChange(of: appModel.immersiveState) { _, state in
             if state == .closed && appModel.launcherOpen { Task { await openCity() } }

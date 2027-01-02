@@ -30,12 +30,15 @@ public final class ARKitSession {
         Self.latest = self
     }
     public func requestAuthorization(for types: [AuthorizationType]) async -> [AuthorizationType: AuthorizationStatus] {
-        Self.answers.filter { types.contains($0.key) }
+        if let think = Self.thinking { await think() }
+        return Self.answers.filter { types.contains($0.key) }
     }
     public func run(_ providers: [any DataProvider]) async throws { if Self.fails { throw Error() } }
     public func stop() {}
 
-    // For the harness: what you say when you're asked, whether it runs at all, the last session made, and what the system tells it.
+    // For the harness: what you say when you're asked, and how long you take over it, whether it runs at all, the last session made, and
+    // what the system tells it.
+    nonisolated(unsafe) public static var thinking: (() async -> Void)?
     nonisolated(unsafe) public static var answers: [AuthorizationType: AuthorizationStatus] = [:]
     nonisolated(unsafe) public static var fails = false
     nonisolated(unsafe) public static var latest: ARKitSession?
@@ -117,25 +120,27 @@ public final class WorldTrackingProvider: DataProvider {
     public init() {
         (anchorUpdates, sender) = AsyncStream.makeStream()
         Self.latest = self
+        for anchor in anchors { sender.yield(AnchorUpdate(event: .added, anchor: anchor)) }
     }
     public var state: DataProviderState { .running }
     public func queryDeviceAnchor(atTimestamp: Double) -> DeviceAnchor? { nil }
-    public func removeAnchor(forID id: UUID) async throws { lock.withLock { held.removeAll { $0.id == id } } }
+    public func removeAnchor(forID id: UUID) async throws { Self.lock.withLock { Self.held.removeAll { $0.id == id } } }
     public func addAnchor(_ anchor: WorldAnchor) async throws {
-        lock.withLock { held.append(anchor) }
+        Self.lock.withLock { Self.held.append(anchor) }
         sender.yield(AnchorUpdate(event: .added, anchor: anchor))
     }
 
-    // For the harness: the last one made, the anchors it holds, and the room's origin moving under them.
+    // For the harness: the last one made, the anchors the headset holds (from one session to the next), and the room's origin moving
+    // under them.
     nonisolated(unsafe) public static var latest: WorldTrackingProvider?
-    public var anchors: [WorldAnchor] { lock.withLock { held } }
+    public var anchors: [WorldAnchor] { Self.lock.withLock { Self.held } }
     /// (They're added and taken away on other threads, as on the headset.)
-    private var held: [WorldAnchor] = []
-    private let lock = NSLock()
+    nonisolated(unsafe) private static var held: [WorldAnchor] = []
+    private static let lock = NSLock()
     public func move(by move: simd_float4x4, tracked: Bool = true) {
-        let moved = lock.withLock {
-            held = held.map { WorldAnchor(id: $0.id, place: move * $0.originFromAnchorTransform, isTracked: tracked) }
-            return held
+        let moved = Self.lock.withLock {
+            Self.held = Self.held.map { WorldAnchor(id: $0.id, place: move * $0.originFromAnchorTransform, isTracked: tracked) }
+            return Self.held
         }
         moved.forEach { sender.yield(AnchorUpdate(event: .updated, anchor: $0)) }
     }

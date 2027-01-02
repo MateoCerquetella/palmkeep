@@ -10,6 +10,14 @@ struct TableSurface {
     var yaw: Float
     var width: Float
     var depth: Float
+    /// ARKit says it's a table, and not just something flat at that height.
+    var isTable = false
+
+    /// How far its edge is from under `eye` (metres): nothing, with your head over it.
+    func gap(to eye: SIMD3<Float>) -> Float {
+        let p = yawRotation(-yaw).act(eye - center)
+        return simd_length(SIMD2<Float>(max(abs(p.x) - width / 2, 0), max(abs(p.z) - depth / 2, 0)))
+    }
 }
 
 /// A wall ARKit found: where it is, which way it faces (either way: the game turns it toward
@@ -54,6 +62,8 @@ final class TrackingService {
     @ObservationIgnored private(set) var perches: [UUID: TableSurface] = [:]
 
     private(set) var isRunning = false
+    /// It's on its way: you may still be reading what the system asks you about your hands and your room.
+    private(set) var isStarting = false
     private(set) var handsAuthorized = false
     /// You said no to it: robots are flicked by looking and pinching until you allow it.
     private(set) var handsRefused = false
@@ -82,6 +92,8 @@ final class TrackingService {
         guard !isRunning else { return }
         generation += 1
         let myGeneration = generation
+        isStarting = true
+        defer { if generation == myGeneration { isStarting = false } }
         startedAt = CACurrentMediaTime()
         let session = ARKitSession()
 
@@ -163,6 +175,7 @@ final class TrackingService {
         ceilings.removeAll()
         perches.removeAll()
         isRunning = false
+        isStarting = false
     }
 
     /// The system can stop tracking under a fight, and you can change your mind about your hands in Settings. What's been stopped
@@ -184,7 +197,10 @@ final class TrackingService {
     /// Five goes in a row at most, each a second later than the last.
     private func startAgain() {
         goes = CACurrentMediaTime() - startedAt > 20 ? 1 : goes + 1
+        // (Anchors last from one session to the next: where your board was, it finds again.)
+        let kept = held
         stop()
+        held = kept
         guard goes <= 5 else { return }
         let mine = generation, wait = Double(goes)
         Task { [weak self] in
@@ -331,16 +347,16 @@ final class TrackingService {
             } else {
                 perches[anchor.id] = nil
             }
-            let classifiedTable = anchor.classification == .table
-            let unlabelledButTableHeight = anchor.classification != .floor
-                && anchor.classification != .ceiling
-                && center.y > 0.35 && center.y < 1.3
-            if (classifiedTable || unlabelledButTableHeight) && extent.width > 0.3 && extent.height > 0.25 {
+            let isTable = anchor.classification == .table
+            // (You don't play on a couch. It has a place for a sniper, though.)
+            let couldBe = ![.floor, .ceiling, .seat].contains(anchor.classification) && center.y > 0.35 && center.y < 1.3
+            if (isTable || couldBe) && extent.width > 0.3 && extent.height > 0.25 {
                 let xAxis = SIMD3<Float>(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z)
                 tables[anchor.id] = TableSurface(center: center,
                                                  yaw: atan2(-xAxis.z, xAxis.x),
                                                  width: extent.width,
-                                                 depth: extent.height)
+                                                 depth: extent.height,
+                                                 isTable: isTable)
             } else {
                 tables[anchor.id] = nil
             }

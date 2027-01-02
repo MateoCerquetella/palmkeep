@@ -5,6 +5,7 @@ import RealityKit
 /// Through your walls, it looks for them and keeps a window in each.
 struct CityView: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let city = appModel.city
@@ -41,6 +42,12 @@ struct CityView: View {
         }
         .task {
             if throughWalls { await roomWalls.start() }
+        }
+        // You've closed the menu with its X. Out here there'd be nothing left to press.
+        .onChange(of: appModel.launcherOpen) { _, open in
+            guard !open, appModel.immersiveState == .closed else { return }
+            appModel.launcherOpen = true
+            openWindow(id: AppModel.launcherID)
         }
         .onDisappear { roomWalls.stop() }
     }

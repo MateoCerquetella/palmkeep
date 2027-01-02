@@ -12,6 +12,8 @@ struct SiegeRun: Equatable {
     var wave = 1
     /// Waves beaten so far.
     var cleared = 0
+    /// Your best before this run.
+    var best = 0
 }
 
 /// The wave clock: what's still to come out of the gate, and when. Not observed (it changes every
@@ -98,7 +100,7 @@ extension GameController {
     /// Sets the mode's board up (from prepareLevel): the gate, a clean clock, the AI off.
     func setUpSiege() {
         guard siege != nil else { return }
-        siege = SiegeRun()
+        siege = SiegeRun(best: progress.siegeBest)
         siegeClock = SiegeClock()
         ai.enabled = false
         buildGate()
@@ -143,8 +145,12 @@ extension GameController {
                 for c in throughGate(group.card, count: group.count, wave: run.wave) { siegeClock.alive.insert(c.id) }
             }
         } else if siegeClock.alive.isEmpty {
-            // Wave beaten.
+            // Wave beaten: that's yours, even if you leave now.
             run.cleared = run.wave
+            if run.cleared > progress.siegeBest {
+                progress.siegeBest = run.cleared
+                if GameController.persistsProgress { progress.save() }
+            }
             if run.wave >= Siege.waves {
                 siege = run
                 playerStars = max(1, 3 - enemyStars)

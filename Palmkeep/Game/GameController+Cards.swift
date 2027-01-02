@@ -148,7 +148,7 @@ extension GameController {
                 slot.root.position = lerp(slot.root.position, carried, min(1, dt * 25))
                 slot.root.orientation = simd_slerp(slot.root.orientation, cardFacing(from: carried, eye: local(viewer().eye)), min(1, dt * 12))
                 // Over the board it's the robots that count: the card shrinks out of their way. (On your arm its size is its own, not the board's.)
-                let size = (isOut(slot, at: carried) ? 0.5 : 0.85) * (slot.offArm ? Tuning.armCardScale / max(boardScale, 0.01) : 1)
+                let size = (isOut(slot, at: carried) ? 0.5 : 0.85) * (slot.offArm ? Tuning.armCardScale * realMetre : 1)
                 slot.root.scale += (SIMD3<Float>(repeating: size) - slot.root.scale) * min(1, dt * 12)
             } else {
                 let selected = activeSlot == i || armDeck.near == i

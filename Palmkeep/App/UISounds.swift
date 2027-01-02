@@ -10,6 +10,8 @@ enum UISounds {
     #if canImport(AVFoundation)
     private static var players: [String: AVAudioPlayer] = [:]
     private static var loops: [String: AVAudioPlayer] = [:]
+    /// The ones that should be playing.
+    private static var wanted: Set<String> = []
     #endif
 
     /// The menu's music, one of its two songs each time.
@@ -21,9 +23,17 @@ enum UISounds {
     /// Wind up there instead, for a fight.
     static func wind(_ on: Bool) { loop("wind", on, file: "cityAir.wav", volume: 0.3) }
 
+    /// The system stops them while you're away (Home, a call).
+    static func goOn() {
+        #if canImport(AVFoundation)
+        for name in wanted { loops[name]?.play() }
+        #endif
+    }
+
     /// Round and round, faded in and out. Whatever you were already listening to keeps playing under it.
     private static func loop(_ name: String, _ on: Bool, file: String, volume: Float) {
         #if canImport(AVFoundation)
+        if on { wanted.insert(name) } else { wanted.remove(name) }
         if on {
             if loops[name] == nil, let url = Bundle.main.url(forResource: file, withExtension: nil) {
                 try? AVAudioSession.sharedInstance().setCategory(.ambient)
