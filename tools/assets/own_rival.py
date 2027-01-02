@@ -159,9 +159,27 @@ def moved(s, by):
 # MARK: The head. Drawn with the middle of his eyes at 0, and moved at the end to where it turns on the neck.
 
 NECK = (0, 14, -72)          # where that is
-HAT = (0, 6, 50)             # and where the hat sits
+HAT = (0, 7, 53)             # and where the hat sits
 EYE, BALL = (31.0, -61.5, 0.0), 17.0
-HOLE = (33.0, 0.5, 25.5, 21.5)
+
+
+def hole(a, out=0.0):
+    """The edge of his left eye's hole in the mask, an almond with its outer corner up: a in degrees from that corner, out: millimetres
+    wider all round."""
+    c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return 33.0 + (27.0 + out) * c, 0.6 + (17.2 + out) * math.copysign(abs(d) ** 1.22, d) + 5.4 * c - 1.6 * c * c
+
+
+def stripe(points, wide):
+    """The outline of a line this wide through these points, tapering to its ends."""
+    left, right = [], []
+    for i, p in enumerate(points):
+        a, b = Vector(points[max(i - 1, 0)]), Vector(points[min(i + 1, len(points) - 1)])
+        way = (b - a).normalized()
+        k = wide / 2 * (0.35 if i in (0, len(points) - 1) else 1)
+        left.append((p[0] - way.y * k, p[1] + way.x * k))
+        right.append((p[0] + way.y * k, p[1] - way.x * k))
+    return left + right[::-1]
 
 
 def cheeks(u, v):
@@ -183,33 +201,30 @@ def grin(u):
 
 
 def mask(s):
-    cx, cy, rx, rz = HOLE
-
-    def rim(a):
-        a = math.radians(a)
-        return cx + rx * math.cos(a), cy + rz * math.sin(a) + 3.0 * math.cos(a)
-    half = [(0.6, 66), (30, 68), (56, 62), (72, 48), (82, 30), (87.5, 14)]
-    half += [rim(a) for a in range(8, 355, 13)]
-    half += [(88, 11.6), (86, -4), (81, -18), (71, -30), (59, -37)] + [(u, grin(u)) for u in (54, 47, 39, 31, 23, 15, 8, 0.6)]
+    half = [(0.6, 50), (18, 50), (40, 49), (60, 45), (74, 37), (83, 27), (88, 15.5)]
+    half += [hole(a) for a in range(5, 358, 12)]
+    half += [(88.5, 13.4), (86, -4), (81, -18), (71, -30), (59, -37)] + [(u, grin(u)) for u in (54, 47, 39, 31, 23, 15, 8, 0.6)]
     for _, m in both(s):
         with wrapped(s, FACE):
             s.extrude(half, 6.0, "ivory", bevel=1.2, segments=2)
-            # The seat of the eye, set back in the hole.
-            with s.at(cx, cy, -4, scale=(rx / 24, rz / 24, 1)):
-                s.ring(30, 20.0, 24.8, 7.0, "ink", bevel=0.5, top0=21.8)
+            # A line round the eye, as if it was drawn there.
+            s.tube([(*hole(a, 0.5), 5.0) for a in range(0, 361, 12)], 1.7, "ink", sides=8, smooth=1)
+            # Where its plates meet: under the cheekbone, over the brow, beside the nose.
+            for points in ([(13, -12), (19, -22), (30, -27.5), (46, -27), (62, -21), (79, -12)], [(12, 47), (14, 30), (11.5, 19)], [(64, 42), (67, 30), (66, 19)]):
+                with s.at(0, 0, 5.55):
+                    s.extrude(stripe(points, 1.25), 0.75, "grey", bevel=0)
             # Slits in the cheek...
             for i in range(3):
-                with s.at(70 - 3.0 * i, -3.5 - 6.4 * i, 5.5, yaw=14):
-                    s.box(17 - 2.5 * i, 2.1, 0.9, "ink", bevel=0)
-            # ...a screw at the temple and one over the brow.
-            s.bolt(78, 22, 5.7, r=2.2, h=0.9, paint="brass")
-            s.bolt(60, 54, 5.7, r=2.2, h=0.9, paint="brass")
+                with s.at(74 - 2.6 * i, 4.5 - 6.2 * i, 5.5, yaw=14):
+                    s.box(13 - 1.5 * i, 2.1, 0.9, "ink", bevel=0)
+            # ...and a screw at the temple.
+            s.bolt(77, 27, 5.7, r=2.2, h=0.9, paint="brass")
     with wrapped(s, FACE):
         # A diamond under his left eye.
         with s.at(36, -33.5, 5.5):
             s.extrude([(0, 8.5), (5.2, 0), (0, -8.5), (-5.2, 0)], 1.3, "ruby", bevel=0.35)
         # The nose: a blade from the forehead to its tip.
-        rows = ((-38.5, 5.6, 5.4), (-35, 8.4, 12.0), (-29.5, 9.2, 19.5), (-17, 6.6, 16.5), (0, 4.5, 12.0), (16, 4.4, 9.4), (40, 3.4, 7.2), (62, 1.6, 6.2))
+        rows = ((-38.5, 5.6, 5.4), (-35, 8.4, 12.0), (-29.5, 9.2, 19.5), (-17, 6.6, 16.5), (0, 4.5, 12.0), (16, 4.4, 9.4), (32, 3.4, 7.4), (46, 1.6, 6.2))
         skin(s, [[(-w, v, 3), (-w * 0.60, v, 3 + (h - 3) * 0.62), (-min(1.2, w * 0.4), v, h), (min(1.2, w * 0.4), v, h), (w * 0.60, v, 3 + (h - 3) * 0.62), (w, v, 3)] for v, w, h in rows],
              lambda k, i: "ivory", bevel=0.5, sharp=34)
 
@@ -267,7 +282,7 @@ def mouth(s):
                 s.extrude([(u, grin(u) + 5.5 - 2.6 * (u / 56) ** 2) for u in line] + [(61, grin(58) + 2.0)] + [(u, grin(u) - 3.6 + 1.6 * (u / 56) ** 2) for u in line[::-1]], 3.8, "ivory", bevel=1.0, foot=True)
     with wrapped(s, FACE):
         with s.at(0, -45, 5):
-            s.lathe([(5.0, 0), (5.0, 4.6), (4.0, 5.6), (2.4, 5.6), (2.0, 5.0), (0, 5.0)], 18, ["brass", "brass", "brass", "dark", "dark"], bevel=0)
+            s.lathe([(3.4, 0), (3.4, 4.0), (2.6, 4.8), (0, 4.8)], 16, "ivory", bevel=0)
 
 
 def jaw(s):
@@ -324,7 +339,7 @@ def hat():
     s = Shape(73)
     n = 48
 
-    def loop(r, z, curl=1.0, rx=76.0, ry=91.0):
+    def loop(r, z, curl=1.0, rx=80.0, ry=95.0):
         """r millimetres out from where it sits, the sides turned up and the front down."""
         out = []
         for i in range(n):
@@ -344,14 +359,14 @@ def hat():
     # The band, a buckle with a spade on it, and a card stuck in it.
     skin(s, [loop(-3, 3, 0), loop(1.8, 3, 0), loop(1.5, 18, 0), loop(-3, 18, 0)], lambda k, i: "ruby", bevel=0.4, sharp=40)
     skin(s, [loop(-3, 18.2, 0), loop(1.0, 18.2, 0), loop(0.9, 20.4, 0), loop(-3, 20.4, 0)], lambda k, i: "light", bevel=0)
-    with s.at(0, -92.6, 11.0, pitch=-3), s.frame(*FRONT):
+    with s.at(0, -96.6, 11.0, pitch=-3), s.frame(*FRONT):
         s.extrude([(-15, -6), (-11, -10), (11, -10), (15, -6), (15, 6), (11, 10), (-11, 10), (-15, 6)], 3.6, "brass", bevel=0.9)
         with s.at(0, 0.4, 3.2):
             s.extrude([(-10.5, -6.6), (10.5, -6.6), (10.5, 6), (-10.5, 6)], 1.0, "ink", bevel=0.3)
             with s.at(0, 0, 0.8):
                 s.extrude(spade(5.4), 0.8, "light", bevel=0)
     turn = math.radians(-52)
-    with s.at(math.cos(turn) * 77.5, math.sin(turn) * 92.5, 13, yaw=-52 + 90 - 4, pitch=-5), s.frame(*FRONT), s.at(0, 0, 0.6, yaw=-13):
+    with s.at(math.cos(turn) * 81.5, math.sin(turn) * 96.5, 13, yaw=-52 + 90 - 4, pitch=-5), s.frame(*FRONT), s.at(0, 0, 0.6, yaw=-13):
         s.extrude([(-21, 0), (21, 0), (21, 55), (18, 58), (-18, 58), (-21, 55)], 1.1, "ivory", bevel=0.25)
         with s.at(0, 33, 0.8):
             s.extrude(spade(12.5), 0.9, "ink", bevel=0.15)
@@ -387,13 +402,11 @@ def quilt(s, at, paint):
 
 
 def hover(s):
-    """The ring he hangs on."""
-    s.lathe([(30, 9), (36, 2), (50, 0), (60, 4), (64, 12), (60, 21), (48, 26), (36, 27), (30, 22)], 40, ["dark", "light", "ink", "ink", "brass", "ink", "ink", "dark"], bevel=0)
-    s.lathe([(0, 6), (20, 8), (26, 14), (26, 30), (0, 34)], 24, ["light", "dark", "dark", "rubber"], bevel=0)
-    for i in s.around(4, start=45):
-        s.bar((22, 0, 16), (40, 0, 16), 7, 8, "steel", sink=4, bevel=0.5)
-        with s.at(62, 0, 8), s.frame((0, 1, 0), (0, 0, 1), (1, 0, 0)):
-            s.extrude([(-9, -3), (9, -3), (6, 11), (-6, 11)], 5, "ink", top=0.8, bevel=0.6, foot=True)
+    """What he hangs in the air on: a jet, and rings round it that touch nothing."""
+    s.lathe([(0, 2), (13, 3), (15, 0), (19, -1), (22, 3), (26, 12), (31, 24), (30, 30), (0, 32)], 30, ["light", "light", "steel", "brass", "ink", "ink", "ink", "dark"], bevel=0)
+    for r, z, thick in ((47, 14, 1.0), (35, -9, 0.8)):
+        s.lathe([(r, z), (r + 3.0, z - 2.4 * thick), (r + 8.0 * thick, z - 1.2), (r + 9.0 * thick, z + 2.6), (r + 7.4 * thick, z + 6.4 * thick), (r + 1.0, z + 5.6 * thick), (r, z)], 44,
+                ["light", "ink", "ink", "ink", "ink", "light"], bevel=0)
 
 
 def waist(s):
@@ -770,7 +783,7 @@ def figure(out=None, texture=None):
 
 # MARK: Looking at him
 
-def stand(act, bones, homes, at=Matrix.Identity(4), tilt=(5, 4, 5)):
+def stand(act, bones, homes, at=Matrix.Identity(4), tilt=(-7, 5, 6)):
     """Copies of his parts, posed, in metres. tilt: the hat's pitch, roll and yaw."""
     import bpy
     from rig_kit import turned
