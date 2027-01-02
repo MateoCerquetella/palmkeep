@@ -45,7 +45,7 @@ enum Art {
                 Halo.registerComponent()
                 for name in names where templates[name] == nil {
                     do {
-                        keep(try await Entity(named: name, in: Bundle.main), as: name)
+                        keep(try await read(name), as: name)
                     } catch {
                         print("Palmkeep: \(name).usdz unavailable, using the procedural model (\(error))")
                     }
@@ -57,6 +57,14 @@ enum Art {
             }
         }
         await loading?.value
+    }
+
+    /// As compiled for the headset (project.yml, "Small textures"), or as it is in the repository.
+    private static func read(_ name: String) async throws -> Entity {
+        if let compiled = Bundle.main.url(forResource: name, withExtension: "reality") {
+            do { return try await Entity(contentsOf: compiled) } catch { print("Palmkeep: \(name).reality doesn't load: \(error)") }
+        }
+        return try await Entity(named: name, in: Bundle.main)
     }
 
     private static func keep(_ template: Entity, as name: String) {

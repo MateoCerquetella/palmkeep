@@ -37,7 +37,30 @@ targets:
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "7"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        # (The script below reads the models' folder and writes into the app.)
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         SWIFT_EMIT_LOC_STRINGS: YES
         # Set your Apple team here or in Xcode > Signing & Capabilities.
         DEVELOPMENT_TEAM: ""
+    postBuildScripts:
+      # The models' pictures as the headset's GPU keeps them, a quarter of the memory of a plain one, and nothing to unpack when the game
+      # starts. `Art` takes X.reality before X.usdz.
+      - name: Small textures
+        basedOnDependencyAnalysis: false
+        shell: /bin/bash
+        script: |
+          made="$DERIVED_FILE_DIR/reality"
+          mkdir -p "$made"
+          export made
+          one() {
+            n=$(basename "$1" .usdz)
+            if [ ! -f "$made/$n.reality" ] || [ "$1" -nt "$made/$n.reality" ]; then
+              rm -rf "$made/$n.rkassets" && mkdir -p "$made/$n.rkassets" && cp "$1" "$made/$n.rkassets/"
+              xcrun realitytool compile --platform "$PLATFORM_NAME" --deployment-target "$XROS_DEPLOYMENT_TARGET" \
+                -o "$made/$n.reality" "$made/$n.rkassets" > "$made/$n.log" 2>&1 || { cat "$made/$n.log"; echo "warning: $n keeps its big textures"; rm -f "$made/$n.reality"; }
+            fi
+          }
+          export -f one
+          find "$SRCROOT/Palmkeep/Resources/Models" -name '*.usdz' -print0 | xargs -0 -P 4 -I{} bash -c 'one "$1"' _ {}
+          find "$made" -name '*.reality' -exec cp {} "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/" \;
+          echo "$(find "$made" -name '*.reality' | wc -l) models with small textures"

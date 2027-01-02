@@ -51,6 +51,9 @@ enum Demo {
         // The demo places the board itself, after it picks the level.
         GameController.autoPlaces = false
         try? await Task.sleep(for: .seconds(3))
+        #if targetEnvironment(simulator)
+        if stage == "assets" { return await assets() }
+        #endif
         await Art.preload()
         #if targetEnvironment(simulator)
         if stage == "loads" { return await loads(game) }
