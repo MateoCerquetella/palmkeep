@@ -469,12 +469,12 @@ def penalty(v):
     lens.focus(bot.spot("LidT"), 2.4)
 
 
-def flat_glow(at, size, rgb, strength, edge):
+def flat_glow(at, size, rgb, strength, edge, most=1.0):
     """A round light that lies flat behind something and faces you: hot in the middle, gone at its rim."""
     def build(s):
         flat = s.add("VectorMath", {0: s.add("TexCoord", out="Object"), 1: (1, 0, 1)}, operation="MULTIPLY")
         f = s.math("POWER", s.math("SUBTRACT", 1.0, s.add("VectorMath", {0: flat}, operation="LENGTH", out="Value"), clamp=True), edge)
-        return s.add("MixShader", {0: f, 1: s.add("BsdfTransparent"), 2: s.add("Emission", {"Color": (*rgb, 1), "Strength": strength})})
+        return s.add("MixShader", {0: s.math("MULTIPLY", f, most), 1: s.add("BsdfTransparent"), 2: s.add("Emission", {"Color": (*rgb, 1), "Strength": strength})})
     return ball(at, size, material("FlatGlow", build), squash=(1, 0.02, 1))
 
 
@@ -492,8 +492,8 @@ def save(v):
     rc.deck(wet=0.7, seed=14, x=(-6, 6), y=(-4, 9))
     haze(0.014, colour=(0.80, 0.90, 1.0), forward=0.4, low=(-6, -3, -0.3), high=(6, 9, 6))
     at = hit + Vector((-0.07, -0.05, -0.02))
-    flat_glow(at, 0.95, (0.75, 0.95, 1.0), 15.0, 2.4)
-    flat_glow(at + Vector((0, 0.01, 0)), 1.7, (0.20, 0.62, 1.0), 1.3, 1.7)
+    flat_glow(at, 0.70, (0.75, 0.95, 1.0), 6.0, 1.5, most=0.9)
+    flat_glow(at + Vector((0, 0.01, 0)), 1.25, (0.20, 0.62, 1.0), 0.9, 1.8, most=0.5)
     sparks(at, (-0.1, -1, 0.1), 84, 190, 3.4, seed=5, age=(0.05, 0.42), trail=0.04, width=0.0065, look=hot(ICE, 34, "Blue"))
     sparks(at, (-0.3, -0.8, 0.6), 74, 60, 2.6, seed=9, age=(0.06, 0.5), trail=0.03, width=0.006)
     lamp((-2.2, -3.0, 3.4), hit, 1.2, 120, (1.0, 0.94, 0.88))
