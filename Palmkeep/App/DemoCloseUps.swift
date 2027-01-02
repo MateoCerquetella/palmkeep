@@ -17,7 +17,7 @@ extension Demo {
             ("boss", boss), ("bridge", bridge), ("shells", shells), ("slingshot", slingshot), ("strike", strike), ("saw", saw),
             ("flinch", flinch), ("flick", flick), ("bombs", bombs), ("crawlers", crawlers), ("hole", hole), ("gate", gate),
             ("slam", slam), ("bumper", bumper), ("magnet", magnet), ("lastBlow", lastBlow), ("bump", bump),
-            ("heralds", heralds), ("prize", prize), ("ball", ball),
+            ("heralds", heralds), ("prize", prize), ("ball", ball), ("rush", rush),
         ]
         for scene in scenes where stage == "closeups" || stage == "closeups-" + scene.name { await scene.play(game) }
         print("PALMKEEP_SHOT done")
@@ -706,6 +706,50 @@ extension Demo {
         frame(game, .panel)
         try? await Task.sleep(for: .seconds(4))
         await shot("c-ball-won", game)
+    }
+
+    /// Boss Rush: the panel before it, the first warlord through the gate, the last one among your robots, and the time at the end.
+    private static func rush(_ game: GameController) async {
+        for level in 1...Siege.rushUnlock { game.progress.stars[level] = 3 }
+        (game.progress.rushBeaten, game.progress.rushBest) = (3, 187)
+        game.ball = nil
+        game.siege = SiegeRun(rush: true)
+        game.bareForCamera = false
+        game.prepareLevel(Siege.rushID)
+        frame(game, .panel)
+        try? await Task.sleep(for: .seconds(4))
+        await shot("c-rush-brief", game)
+        begin(game)
+        frame(game, .fight)
+        game.tray?.isEnabled = true
+        try? await Task.sleep(for: .seconds(Double(Tuning.countdown) + 0.5))
+
+        for n in 1...3 {
+            for _ in 0..<3000 where !(game.siege?.wave == n && game.combatants.contains { $0.isBoss && $0.isAlive }) {
+                mend(game)
+                await wait(0.05, game)
+            }
+            guard let boss = game.combatants.first(where: { $0.isBoss && $0.isAlive }) else { return }
+            _ = send(.crusher, .player, at: SIMD3<Float>(-0.07, 0, 0.0), game) + send(.troopers, .player, at: SIMD3<Float>(0.08, 0, 0.02), game)
+            await wait(n == 3 ? 2.4 : 1, game)
+            if n != 2 { await shot("c-rush-\(boss.boss?.rawValue ?? "")", game) }
+            if n < 3 {
+                // (Down at once: this is for the pictures.)
+                game.battleTime += 52
+                game.damage(boss, boss.hp + 1, from: nil, team: .player)
+            }
+        }
+        guard let last = game.combatants.first(where: { $0.isBoss && $0.isAlive }) else { return }
+        game.bareForCamera = true
+        await still("c-rush-close", game, on: last.position + SIMD3<Float>(0, 0.035, 0.03), away: 0.5, down: 0.36, round: 0.3)
+        game.photoFreeze = false
+        game.bareForCamera = false
+        game.battleTime = 141
+        game.damage(last, last.hp + 1, from: nil, team: .player)
+        for _ in 0..<600 where game.phase != .results { try? await Task.sleep(for: .seconds(0.05)) }
+        frame(game, .panel)
+        try? await Task.sleep(for: .seconds(4))
+        await shot("c-rush-won", game)
     }
 
     /// Leans in: `p` (on the board) in the middle of the picture, `away` metres off, from `down` radians above it and `round` to its left.
