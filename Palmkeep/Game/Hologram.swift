@@ -7,9 +7,9 @@ import UIKit
 @MainActor
 enum Hologram {
     /// A model's parts, by how bright they are: that tells them apart once they're made of light.
-    private static let eye: Float = 2.4, panel: Float = 1.5, armour: Float = 0.32
+    private static let eye: Float = 2.4, panel: Float = 1.5, armour: Float = 0.4
     /// How much of what's behind it its armour hides.
-    private static let covers: Float = 0.62
+    private static let covers: Float = 0.66
 
     /// Makes a model of light, or one that is already another colour.
     static func make(_ entity: Entity, _ color: UIColor) {
