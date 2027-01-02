@@ -59,8 +59,12 @@ struct BattleResult: Equatable {
     var gauntletRound: Int?
     /// A Last Stand: the waves it held (all of them if won).
     var siegeWaves: Int?
-    /// This win opened the Gauntlet.
+    /// This win opened the Gauntlet, or Scrap Ball.
     var gauntletOpened = false
+    var ballOpened = false
+    /// A Scrap Ball match: how it ended, and whether it's a side you'd never beaten.
+    var ball: BallMatch?
+    var ballNew = false
     /// Gauntlet elites flicked off the table.
     var elites = 0
     /// Feats this battle completed (their scrap is already paid).
@@ -79,6 +83,8 @@ struct BattleStats {
     var bonks = 0, piled = 0
     /// Packs of crawlers sent at you, and how many you've got off your hands.
     var crawlerPacks = 0, crawlers = 0
+    /// Scrap Ball: what your own finger shot at goal, and what your hand kept out of yours.
+    var shots = 0, saves = 0
 }
 
 /// Runs the game: placing the board, the battle, the results. Driven once per frame by
@@ -91,7 +97,7 @@ final class GameController {
     var phase: GamePhase = .placing
     var levelID = 1
     var level: Level {
-        let base = gauntlet?.level ?? (siege != nil ? Siege.level : (lab ? Campaign.lab : Campaign.level(levelID)))
+        let base = gauntlet?.level ?? ball.map { League.level($0.foe) } ?? (siege != nil ? Siege.level : (lab ? Campaign.lab : Campaign.level(levelID)))
         return lab ? base : difficulty.apply(to: base)
     }
     /// The Room Lab sandbox (GameController+Lab), its Rogue AI switch, and whether fallen robots climb back.
@@ -107,6 +113,9 @@ final class GameController {
     var siegeLine = ""
     @ObservationIgnored var siegeClock = SiegeClock()
     @ObservationIgnored var siegeGate: Entity?
+    /// A Scrap Ball match under way (Ball.swift), and its field (GameController+Ball).
+    var ball: BallMatch?
+    @ObservationIgnored var pitch: Pitch?
     /// This battle's arena (see Map.swift).
     var mapLayout: MapLayout = .docks
     var progress = Progress.load()
@@ -457,8 +466,8 @@ final class GameController {
         // A boss has its own, from the moment it lands. Until then there's only the pod to hear.
         case .battle where bossUp != nil: return bossUp!.health < Double(Tuning.enrageAt) ? .overdrive : .boss
         case .battle where pods.contains { $0.boss != nil }: return nil
-        case .battle: return overtime ? m.overtimes[fightsPlayed % m.overtimes.count]
-                                      : m.battles[fightsPlayed % m.battles.count]
+        case .battle: return overtime || ball?.golden == true ? m.overtimes[fightsPlayed % m.overtimes.count]
+                                                              : m.battles[fightsPlayed % m.battles.count]
         }
     }
 
@@ -563,6 +572,7 @@ final class GameController {
             // Units idle on the board between battles (results screen): keep them animating.
             for unit in combatants { unit.tickVisual(dt: dt) }
             moveSling(dt: dt)
+            restBall(dt: dt)
             // Wall time, not the clamped step: a slow frame mustn't hold the stars back.
             tickTrophy(dt: min(max(rawDT, 0), 0.25))
             tickHomecoming(dt: dt)

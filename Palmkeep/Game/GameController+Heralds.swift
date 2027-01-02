@@ -109,7 +109,8 @@ extension GameController {
 
     func sendHeralds() {
         clearHeralds()
-        guard let board else { return }
+        // (At Scrap Ball they're standing there themselves.)
+        guard let board, ball == nil else { return }
         let faces = toFace
         for (i, face) in faces.enumerated() {
             // The first in the middle, a step nearer to you; the others on either side of it.

@@ -52,7 +52,7 @@ extension Tuning {
 
 extension Level {
     /// Crawlers come after your hands from the third mission on.
-    var hasCrawlers: Bool { id >= 3 }
+    var hasCrawlers: Bool { id >= 3 && id != League.levelID }
 }
 
 /// What makes a robot a crawler: what it's doing about your hands.

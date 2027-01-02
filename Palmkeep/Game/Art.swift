@@ -14,12 +14,12 @@ enum Art {
                         "Foreman", "Architect", "Overlord",
                         "ShipPlayer", "ShipEnemy"] + propNames
     /// Props the game uses: the gloves, the slingshot and its shockbots, supply crates, the buzzsaw and the climbers' hook, the board's
-    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, bombs, the Last Stand gate, the results' stars; Neon City round
+    /// handles and rim and what's cut into it, the sniper's uplink, drop pods, bombs, the Last Stand gate, Scrap Ball's, the results' stars; Neon City round
     /// the menu.
     static let propNames = ["Glove", "Shockbot", "Sling", "SlingPouch", "SupplyCrate", "Buzzsaw", "ClimbHook",
                             "HandleCorner", "HandleBar", "HandleTurn",
                             "BoardRim", "ArenaHeights", "CityBelow", "ArenaCore",
-                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar", "RankPlate", "Bumper", "Magnet",
+                            "PropAntenna", "PropPod", "BombPack", "GateFrame", "TrophyStar", "RankPlate", "Bumper", "Magnet", "BallGoal", "BallBoard",
                             "CityNear", "CityTraffic", "SkyTrain", "CityRoof", "CityStand", "PropHoverCar", "PropAirCon", "PropPipes", "PropStreetLamp"]
 
     /// Turn off to compare against the procedural models.
@@ -105,7 +105,7 @@ enum Art {
         }
         guard let base = instance(name, shadows: false) else { return nil }
         tint(base, to: team.color)
-        if ArtClips.table[name] != nil || name == "Turret" { armour(base, of: team) }
+        if ArtClips.table[name] != nil || ["Turret", "BallGoal", "BallBoard"].contains(name) { armour(base, of: team) }
         if team == .player && ["Core", "GunTower"].contains(name) { armour(base, tint: yourSteel) }
         tinted[key] = base
         let copy = base.clone(recursive: true)

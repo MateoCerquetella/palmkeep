@@ -165,6 +165,8 @@ extension GameController {
                 if c.rooted > 0 { c.rooted -= dt }
                 if c.windup != nil || c.rooted > 0 {
                     // A boss at its trick stands its ground.
+                } else if pitch != nil {
+                    playBall(c, dt: dt)
                 } else if c.card == .bumper {
                     tickBumper(c, dt: dt)
                 } else if c.isStructure {
@@ -193,6 +195,7 @@ extension GameController {
             }
         }
         separate()
+        keepOnField()
         combatants.removeAll { c in
             if c.state == .dead && c.role == .unit { return true }
             return false

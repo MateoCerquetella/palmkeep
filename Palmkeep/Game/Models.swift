@@ -705,6 +705,26 @@ enum Models {
         return (try? MeshResource.generate(from: [d])) ?? box(0.01, 0.0004, 0.01)
     }
 
+    /// Scrap Ball's field, painted on the deck: the halfway line, the circle in the middle, and a box in front of each goal.
+    static func fieldLines() -> Entity {
+        let root = Entity(), wide: Float = 0.0022, r: Float = 0.055, box = SIMD2<Float>(0.105, 0.075)
+        func line(_ a: SIMD2<Float>, _ b: SIMD2<Float>) -> [SIMD3<Float>] {
+            let half = wide / 2, left = min(a.x, b.x) - half, right = max(a.x, b.x) + half, far = min(a.y, b.y) - half, near = max(a.y, b.y) + half
+            return [SIMD3<Float>(left, 0, near), SIMD3<Float>(right, 0, near), SIMD3<Float>(right, 0, far), SIMD3<Float>(left, 0, far)]
+        }
+        var shapes = [line(SIMD2(-BallField.halfX, 0), SIMD2(-r, 0)), line(SIMD2(r, 0), SIMD2(BallField.halfX, 0))]
+        for k in 0..<48 {
+            let a = Float(k) / 48 * 2 * .pi, b = Float(k + 1) / 48 * 2 * .pi
+            shapes.append([(r + wide / 2, a), (r + wide / 2, b), (r - wide / 2, b), (r - wide / 2, a)].map { SIMD3<Float>(cos($0.1) * $0.0, 0, -sin($0.1) * $0.0) })
+        }
+        for end: Float in [-1, 1] {
+            let z = end * BallField.line, near = z - end * box.y
+            shapes += [line(SIMD2(-box.x, z), SIMD2(-box.x, near)), line(SIMD2(box.x, z), SIMD2(box.x, near)), line(SIMD2(-box.x, near), SIMD2(box.x, near))]
+        }
+        add(root, flat(shapes, name: "fieldLines"), matte(UIColor(red: 0.78, green: 0.8, blue: 0.84, alpha: 1), roughness: 0.6), at: SIMD3<Float>(0, 0.0005, 0))
+        return root
+    }
+
     /// What a robot stands in: the dark under its feet, and its side's light spilling out round that. `lit`: a strong light. (One picture
     /// either way: in a crowd every layer under a robot is another seventy to draw.)
     static func stand(_ color: UIColor, radius: Float, lit: Bool = false) -> Entity {

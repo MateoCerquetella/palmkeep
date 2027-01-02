@@ -33,7 +33,7 @@ extension Tuning {
     static let ballDuck: Float = 1.1
     /// In one place this long, it gets bored.
     static let ballBored: Float = 3.5
-    /// A robot shoots from this near their goal, and no nearer than this from behind the ball is it lined up (board metres).
+    /// A robot shoots from this near the other goal (board metres). Further out it runs with the ball.
     static let ballRange: Float = 0.34
     /// How fast it goes when one's running with it.
     static let ballDribble: Float = 0.3

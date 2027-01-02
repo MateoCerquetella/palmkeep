@@ -96,8 +96,8 @@ extension GameController {
             let spot = slot == 1 ? Layout.coreSpot(team) : Layout.turretSpot(team, lane: slot == 0 ? 0 : 2)
             // Yours is on the front of its foot: over it, it would lie across whoever's fighting behind.
             bar.holder.position = spot + (k == 1 ? SIMD3<Float>(0, 0.014, 0.056) : SIMD3<Float>(0, slot == 1 ? 0.135 : 0.125, 0))
-            // Last Stand has no enemy base to show.
-            bar.show(Float(structureHealth[k]), visible: live && (team == .player || siege == nil), dt: dt, calls: team == .player)
+            // Last Stand has no enemy base to show, and Scrap Ball none at all.
+            bar.show(Float(structureHealth[k]), visible: live && ball == nil && (team == .player || siege == nil), dt: dt, calls: team == .player)
         }
     }
 }

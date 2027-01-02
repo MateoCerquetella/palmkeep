@@ -134,6 +134,15 @@ final class Shockbot {
         part(0, dt: dt)
     }
 
+    /// A step along the deck (Scrap Ball), or over it: end over end the way it goes, its lids nearly shut.
+    func roll(by step: SIMD3<Float>, radius: Float, dt: Float) {
+        let way = step.flat, far = simd_length(way)
+        if far > 1e-6 {
+            entity.orientation = (simd_quatf(angle: far / radius, axis: SIMD3<Float>(way.z, 0, -way.x) / far) * entity.orientation).normalized
+        }
+        part(0.25, dt: dt)
+    }
+
     private func turn(to goal: simd_quatf, dt: Float) {
         entity.orientation = simd_slerp(entity.orientation, goal, 1 - exp(-dt * 12))
     }

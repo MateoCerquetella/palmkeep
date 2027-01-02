@@ -7,6 +7,7 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
     /// The first two are saved under the names they had when the slingshot threw rocks.
     case firstSpark = "firstStone", overload = "rockfall", handsOff
     case pinball, magnetic
+    case hatTrick, safeHands, champion
 
     var id: String { rawValue }
 
@@ -33,6 +34,9 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .handsOff: return (.crawlers, 10)
         case .pinball: return (.bonks, 25)
         case .magnetic: return (.piled, 30)
+        case .hatTrick: return (.hatTricks, 1)
+        case .safeHands: return (.saves, 10)
+        case .champion: return (.ballWins, League.teams.count)
         }
     }
 
@@ -58,6 +62,9 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .handsOff: return "HANDS OFF"
         case .pinball: return "PINBALL WIZARD"
         case .magnetic: return "MAGNETIC"
+        case .hatTrick: return "HAT TRICK"
+        case .safeHands: return "SAFE HANDS"
+        case .champion: return "LEAGUE CHAMPION"
         }
     }
 
@@ -82,6 +89,9 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .handsOff: return "Get \(n) crawlers off your hands."
         case .pinball: return "Flick \(n) robots into a Bumper."
         case .magnetic: return "Send \(n) robots flying out of a Magnet's pile."
+        case .hatTrick: return "Flick in three goals in one Scrap Ball match."
+        case .safeHands: return "Keep \(n) shots out of your goal with your hand."
+        case .champion: return "Beat all \(n) sides at Scrap Ball."
         }
     }
 
@@ -107,6 +117,9 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
         case .handsOff: return "hand.wave.fill"
         case .pinball: return "circle.circle.fill"
         case .magnetic: return "arrow.down.right.and.arrow.up.left"
+        case .hatTrick: return "soccerball"
+        case .safeHands: return "hand.raised.fingers.spread.fill"
+        case .champion: return "trophy.circle.fill"
         }
     }
 
@@ -114,9 +127,9 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
     var reward: Int {
         switch self {
         case .firstOut, .firstSpark: return 20
-        case .sweeper, .bowler, .returnToSender, .scavenger, .chain, .pitfall, .overload, .handsOff, .pinball, .magnetic: return 80
+        case .sweeper, .bowler, .returnToSender, .scavenger, .chain, .pitfall, .overload, .handsOff, .pinball, .magnetic, .hatTrick, .safeHands: return 80
         case .netrunner, .bountyHunter, .runner, .veteran, .parry: return 120
-        case .gravity, .legend, .fullMarks: return 250
+        case .gravity, .legend, .fullMarks, .champion: return 250
         }
     }
 }
@@ -124,10 +137,10 @@ enum Feat: String, CaseIterable, Identifiable, Codable {
 /// The lifetime numbers feats read.
 enum Lifetime: String, Codable {
     /// Added up battle by battle.
-    case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins, interrupts, pitDrops, crawlers, bonks, piled
+    case ringOuts, strikes, bombTosses, hacks, elites, supplies, wins, interrupts, pitDrops, crawlers, bonks, piled, saves, hatTricks
     case shockKills = "rockKills"
     /// Bests and totals read straight off the save.
-    case bestCombo, gauntletBest, stars
+    case bestCombo, gauntletBest, stars, ballWins
 }
 
 extension Progress {
@@ -135,6 +148,7 @@ extension Progress {
         switch stat {
         case .gauntletBest: return gauntletBest
         case .stars: return totalStars
+        case .ballWins: return ballWins
         default: return counters[stat.rawValue] ?? 0
         }
     }

@@ -124,6 +124,7 @@ extension GameController {
         rattle(0.5)
         play(.thud, at: p)
         for c in combatants where c.role == .unit && c.isTargetable && !c.isFlying && !c.inRoom { c.squash = Combatant.squashTime }
+        hopBall(from: p, hard: 0.4)
     }
 
     /// The fist in your tray, pinched.
@@ -160,6 +161,7 @@ extension GameController {
             if c.team == .enemy && c.role == .unit && c.isTargetable && !c.stats.heavy { thrown += 1 }
             effects.later(Effects.slamReaches(far)) { [weak self] in self?.heave(c, away: away) }
         }
+        hopBall(from: fist, hard: 1)
         stats.bestSlam = max(stats.bestSlam, thrown)
         // With them all in the air, time takes a breath.
         if thrown > 0 { effects.later(0.16) { [weak self] in self?.slowMo = (0.45, 0.4) } }

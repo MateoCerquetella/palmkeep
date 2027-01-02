@@ -48,8 +48,13 @@ extension GameController {
     /// The robot that finger would flick sees it coming and leans away: you can tell which one you'd hit. (A boss fears
     /// nobody, and a crawler wants your hand.)
     private func scare(from tip: Fingertip) {
-        guard phase == .battle, countdown == nil, endTimer == nil, flickCharges > 0 || zeroG,
-              let c = flickVictim(at: tip), !c.isBoss, c.crawler == nil else { return }
+        guard phase == .battle, countdown == nil, endTimer == nil else { return }
+        let victim = flickVictim(at: tip)
+        if takesBall(tip, over: victim) {
+            pitch?.keen = true
+            return
+        }
+        guard flickCharges > 0 || zeroG, let c = victim, !c.isBoss, c.crawler == nil else { return }
         let away = (c.aimPoint - tip.nearest(to: c.aimPoint)).flat
         let way = simd_length(away) > 0.002 ? simd_normalize(away) : c.entity.orientation.act(SIMD3<Float>(0, 0, -1))
         c.flinch = way * (c.stats.heavy ? 0.12 : 0.3)
@@ -72,7 +77,12 @@ extension GameController {
         var dir = board.convert(direction: velocity, from: root)
         let speed = simd_length(velocity)
         dir = simd_length(dir.flat) > 1e-4 ? simd_normalize(dir.flat) : SIMD3<Float>(0, 0, -1)
-        guard let victim = flickVictim(at: finger, ahead: dir * Tuning.flickReach * 0.5) else { return 0 }
+        let ahead = dir * Tuning.flickReach * 0.5, found = flickVictim(at: finger, ahead: ahead)
+        if takesBall(finger, ahead: ahead, over: found) {
+            shootBall(along: dir, power: GameController.flickPower(speed: speed, charged: charge >= 1), charged: charge >= 1)
+            return 1
+        }
+        guard let victim = found else { return 0 }
         let p = finger.nearest(to: victim.aimPoint)
         guard flickCharges > 0 || zeroG else {
             popup("RECHARGING", at: p + SIMD3<Float>(0, 0.02, 0), style: .callout, tone: .magenta, life: 0.8)
@@ -212,6 +222,7 @@ extension GameController {
         if lab { return 1 }
         if let run = gauntlet { return min(1.7, 1 + 0.05 * Float(run.round - 1)) * difficulty.grip }
         if let run = siege { return Siege.grip(run.wave) * difficulty.grip }
+        if let match = ball { return (1 + 0.04 * Float(match.foe)) * difficulty.grip }
         return level.grip * difficulty.grip
     }
 
@@ -299,6 +310,13 @@ extension GameController {
                 return
             }
             stats.ringOuts += 1
+            if pitch != nil {
+                // At Scrap Ball there's no energy to win: they're a robot short for a while.
+                popup("OFF THE FIELD", at: c.position + SIMD3<Float>(0, 0.04, 0), tone: .gold, detail: "back in \(Int(Tuning.ballBench)) seconds")
+                chargeFist(from: c.position)
+                play(.fall, at: c.position)
+                return
+            }
             // Where the label goes: the edge it went over, or right there if it was out in the room.
             let edge = Layout.inBounds(c.position, margin: 0.05)
                 ? SIMD3<Float>(min(max(c.position.x, -Layout.halfWidth), Layout.halfWidth), 0.04,
@@ -394,6 +412,10 @@ extension GameController {
         }
         if let sling, activeSlot == nil, isEntity(entity, inside: sling.pouch) {
             tapSling()
+            return
+        }
+        if let pitch, isEntity(entity, inside: pitch.ball.entity) {
+            if !tracking.handTrackingAvailable { tapBall() }
             return
         }
         // A supply crate: pinch it and it's yours.

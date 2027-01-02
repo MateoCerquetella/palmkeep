@@ -16,6 +16,7 @@ extension GameController {
     func startLab() {
         gauntlet = nil
         siege = nil
+        ball = nil
         lab = true
         labAI = false
         labClimbBack = true

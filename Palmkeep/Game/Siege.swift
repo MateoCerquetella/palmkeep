@@ -93,6 +93,7 @@ extension GameController {
         guard progress.siegeOpen else { return }
         lab = false
         gauntlet = nil
+        ball = nil
         siege = SiegeRun()
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }

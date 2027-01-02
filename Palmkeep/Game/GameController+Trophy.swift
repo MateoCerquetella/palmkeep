@@ -64,7 +64,7 @@ extension GameController {
 
     /// The boss a campaign win just put down: that's what its results are about.
     var bossBeaten: Boss? {
-        guard let r = result, r.won, !lab, r.gauntletRound == nil, r.siegeWaves == nil else { return nil }
+        guard let r = result, r.won, !lab, r.gauntletRound == nil, r.siegeWaves == nil, r.ball == nil else { return nil }
         return level.boss?.who
     }
 

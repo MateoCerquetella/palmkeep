@@ -54,9 +54,11 @@ extension GameController {
         hand = [nil, nil, nil, nil]
         nextCard = nil
         tutorialStep = nil
-        // Last Stand has no enemy base: they come through a gate instead.
-        Profile.measure("bases") { for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) } }
-        Profile.measure("sling") { buildSling() }
+        // Last Stand has no enemy base: they come through a gate instead. Scrap Ball has goals.
+        if ball == nil {
+            Profile.measure("bases") { for team in [Team.player, .enemy] where team == .player || siege == nil { buildBase(team) } }
+            Profile.measure("sling") { buildSling() }
+        }
         applyBulwark()
         rollMap(seed: nextMapSeed)
         Profile.measure("arena") { buildArena() }
@@ -64,6 +66,7 @@ extension GameController {
         siegeGate = nil
         if lab { setUpLab() }
         setUpSiege()
+        setUpBall()
         phase = .ready
         handles?.isEnabled = true
         showZones(false)
@@ -76,7 +79,8 @@ extension GameController {
     /// brief is up, so the first robot of each kind doesn't stall a frame mid-fight.
     func warmUp() {
         guard board != nil else { return }
-        var cards: [(CardKind, Team)] = progress.activeDeck.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
+        let yours = ball == nil ? progress.activeDeck : League.yours.field + [League.yours.keeper]
+        var cards: [(CardKind, Team)] = yours.map { ($0, .player) } + level.enemyDeck.map { ($0, .enemy) }
         // What comes in from the room: breach scrappers and drones, snipers, pod gunbots.
         if breachesOn || nestsOn || podsOn { cards += [(.scrappers, .enemy), (.drones, .enemy), (.troopers, .enemy)] }
         warmRack?.removeFromParent()
@@ -225,6 +229,7 @@ extension GameController {
         clearPrize()
         clearNest()
         clearPods()
+        clearPitch()
         board?.children.filter { ["wreck", "breach", "nest", "pod", "podHatch", "podMarker", "sniperSight", "climbHook", "gate"].contains($0.name) }
             .forEach { $0.removeFromParent() }
         effects.clear()
@@ -256,13 +261,16 @@ extension GameController {
         room = scanRoom()
         countdown = 3
         countdownTimer = Tuning.countdown
-        dealHand()
+        if ball == nil { dealHand() }
         layoutPanels()
         popup("3", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .white, life: 1)
         play(.countdown, at: .zero)
         powerUp()
         if lessonAhead {
             beginTutorial()
+        } else if ball != nil {
+            headline("FIRST TO \(Tuning.ballGoals)", tone: .white, detail: tracking.handTrackingAvailable ? "Flick the ball into their goal" : "Look at the ball and pinch to shoot",
+                     life: Tuning.countdown)
         } else {
             // Where you are and its one rule, while the board counts down.
             headline(mapLayout.name, tone: .white, detail: mapLayout.note, life: Tuning.countdown)
@@ -292,6 +300,7 @@ extension GameController {
         let day = Gauntlet.today()
         lab = false
         siege = nil
+        ball = nil
         gauntlet = daily ? GauntletRun(seed: Gauntlet.seed(for: day), daily: day) : GauntletRun()
         if board != nil && phase != .battle { prepareLevel(levelID) }
     }
@@ -315,6 +324,7 @@ extension GameController {
         guard progress.isOpen(Campaign.level(id)) else { return }
         gauntlet = nil
         siege = nil
+        ball = nil
         lab = false
         levelID = id
         if board != nil && phase != .battle { prepareLevel(id) }
@@ -343,7 +353,7 @@ extension GameController {
             }
             if countdownTimer <= 0 {
                 countdown = nil
-                popup("FIGHT!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
+                popup(ball == nil ? "FIGHT!" : "KICK OFF!", at: SIMD3<Float>(0, 0.09, 0.02), style: .banner, tone: .gold, life: 1.2)
                 play(.horn, at: .zero)
                 if let twist = gauntlet?.twist {
                     headline(twist.title, tone: twist.helps ? .lime : .magenta, detail: twist.text, life: 2.6)
@@ -352,12 +362,17 @@ extension GameController {
             }
             for c in combatants { c.tickVisual(dt: dt) }
             moveSling(dt: dt)
+            restBall(dt: dt)
             return
         }
         if let left = endTimer {
             endTimer = left - realDT
             updateCombat(dt: dt * Self.decidedTempo)
             if left - realDT <= 0 { showResults() }
+            return
+        }
+        if ball != nil {
+            tickBall(dt: dt)
             return
         }
         // (Not while it's still teaching you.)
@@ -440,6 +455,7 @@ extension GameController {
             updateSaws(dt: dt)
             updateMagnets(dt: dt)
             moveSling(dt: dt)
+            moveBall(dt: dt)
         }
         smoulder(dt: dt)
     }
@@ -487,6 +503,7 @@ extension GameController {
 
     /// Keeps the scoreboard's bonus line current; a goal met mid-battle gets a callout.
     func updateChallenge() {
+        guard ball == nil else { return }
         if let run = siege {
             let line = "WAVE \(run.wave)/\(Siege.waves)"
             if line != challengeLine { challengeLine = line }
@@ -614,7 +631,7 @@ extension GameController {
             effects.later(Self.coreEnd) { [weak self] in self?.play(won ? .victory : .defeat, at: .zero) }
         } else {
             play(won ? .victory : .defeat, at: .zero)
-            headline(won ? "VICTORY" : "DEFEAT", tone: won ? .gold : .red, life: 2.6)
+            headline(won ? "VICTORY" : "DEFEAT", tone: won ? .gold : .red, detail: ball.map { "\($0.you) to \($0.them)" }, life: 2.6)
         }
         var outcome = BattleResult(won: won, stars: won ? max(1, playerStars) : 0, scrap: 0, unlocked: nil, newBest: false,
                                    flicks: stats.flicks, ringOuts: stats.ringOuts, shockKills: stats.shockKills)
@@ -624,6 +641,16 @@ extension GameController {
             outcome.elites = stats.elites
             outcome.scrap = Int((Float((won ? Tuning.gauntletScrap(run.round) : 10 + 5 * run.round) + 10 * stats.elites) * difficulty.scrap).rounded())
             outcome.newBest = Gauntlet.cleared(run.round, won: won) > progress.gauntletBest
+            pendingResult = outcome
+            return
+        }
+        if let match = ball {
+            outcome.bestCombo = 0
+            outcome.ball = match
+            outcome.ballNew = won && match.foe == progress.ballWins
+            outcome.stars = 0
+            outcome.scrap = Int((Float(League.scrap(won: won, by: match.you - match.them, firstTime: outcome.ballNew, last: match.foe == League.teams.count - 1))
+                                 * difficulty.scrap).rounded())
             pendingResult = outcome
             return
         }
@@ -655,6 +682,7 @@ extension GameController {
             }
             outcome.newBest = outcome.stars > previous
             outcome.gauntletOpened = previous == 0 && levelID == Gauntlet.unlockLevel
+            outcome.ballOpened = previous == 0 && levelID == League.unlockLevel
         }
         if let card = outcome.unlocked {
             // You see it before the panel has it.
@@ -680,6 +708,9 @@ extension GameController {
                     p.dailyBest = max(p.dailyBest(on: day), cleared)
                     p.dailyDay = day
                 }
+            } else if let match = outcome.ball {
+                if outcome.won { p.ballWins = max(p.ballWins, match.foe + 1) }
+                p.counters[Lifetime.hatTricks.rawValue, default: 0] += match.yours >= 3 ? 1 : 0
             } else if let held = outcome.siegeWaves {
                 p.siegeBest = max(p.siegeBest, held)
             } else if outcome.won {
@@ -693,7 +724,7 @@ extension GameController {
                                             (.hacks, stats.hacks), (.elites, stats.elites), (.supplies, stats.supplies),
                                             (.wins, outcome.won ? 1 : 0), (.interrupts, stats.interrupts), (.pitDrops, stats.pitDrops),
                                             (.shockKills, stats.shockKills), (.crawlers, stats.crawlers), (.bonks, stats.bonks),
-                                            (.piled, stats.piled)]
+                                            (.piled, stats.piled), (.saves, stats.saves)]
             for (stat, n) in added { p.counters[stat.rawValue, default: 0] += n }
             p.counters[Lifetime.bestCombo.rawValue] = max(p.counters[Lifetime.bestCombo.rawValue] ?? 0, stats.bestCombo)
             outcome.feats = p.claimFeats()
@@ -707,7 +738,7 @@ extension GameController {
 
     /// The fight you're leaving was the last boss's, you've won it, and you haven't seen the closing film.
     var endsTheGame: Bool {
-        guard let over = pendingResult ?? result, over.won, over.gauntletRound == nil, over.siegeWaves == nil else { return false }
+        guard let over = pendingResult ?? result, over.won, over.gauntletRound == nil, over.siegeWaves == nil, over.ball == nil else { return false }
         return !lab && levelID == Campaign.levels.count && !progress.endingSeen
     }
 
@@ -733,7 +764,7 @@ extension GameController {
         nextCardEntity?.isEnabled = false
         handles?.isEnabled = true
         layoutPanels()
-        if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.won { showTrophy(stars: outcome.stars) }
+        if outcome.gauntletRound == nil && outcome.siegeWaves == nil && outcome.ball == nil && outcome.won { showTrophy(stars: outcome.stars) }
         if outcome.won { gatherRound() }
         Task { await Slab.fetch(nextArena) }
     }

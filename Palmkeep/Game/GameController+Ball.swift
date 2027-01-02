@@ -82,16 +82,18 @@ extension GameController {
         ai.enabled = false
         walls = []
         let made = Pitch()
+        made.root.addChild(Models.fieldLines())
         for part in BallField.boards {
             let side: Team = part.at.z > 0 ? .player : .enemy
-            let piece = Art.instance("BallBoard", team: side) ?? Models.plate(SIMD3<Float>(0.1, 0.024, BallField.boardThick), side.color)
+            let piece = Art.instance("BallBoard", team: side) ?? Entity()
             piece.position = part.at
             piece.orientation = facing(part.out)
-            piece.scale = SIMD3<Float>(part.length / BallField.boardLong, 1, 1)
+            // (As modelled it's a tenth of a metre long.)
+            piece.scale = SIMD3<Float>(part.length / 0.1, 1, 1)
             made.root.addChild(piece)
         }
         for side in [Team.player, .enemy] {
-            let goal = Art.instance("BallGoal", team: side) ?? Models.plate(SIMD3<Float>(BallField.goalSide * 2, 0.002, BallField.goalDeep), side.color)
+            let goal = Art.instance("BallGoal", team: side) ?? Entity()
             goal.name = side == .player ? "yourGoal" : "theirGoal"
             goal.position = BallField.goal(of: side)
             goal.orientation = yawRotation(side == .player ? .pi : 0)
@@ -373,6 +375,13 @@ extension GameController {
         let middle = pitch.ball.position, p = tip.nearest(to: middle), off = simd_distance(middle, p)
         let reach = Tuning.flickReach * (0.85 + 0.3 * flickSensitivity) + Tuning.ballRadius
         return min(off, simd_distance(middle, p + ahead)) < reach && abs(middle.y - p.y) < 0.08 ? off : nil
+    }
+
+    /// Whether a flick from there is the ball's: it's the nearer of the two, or as good as.
+    func takesBall(_ tip: Fingertip, ahead: SIMD3<Float> = .zero, over c: Combatant?) -> Bool {
+        guard let off = reachToBall(from: tip, ahead: ahead) else { return false }
+        guard let c else { return true }
+        return off < simd_distance(tip.nearest(to: c.aimPoint), c.aimPoint) + Tuning.ballGrace
     }
 
     /// Your finger sends it along `dir`. It costs nothing.

@@ -42,6 +42,7 @@ public struct simd_quatf: Equatable {
     public var imag: SIMD3<Float> { SIMD3(vector.x, vector.y, vector.z) }
     public var real: Float { vector.w }
     public var conjugate: simd_quatf { simd_quatf(ix: -vector.x, iy: -vector.y, iz: -vector.z, r: vector.w) }
+    public var normalized: simd_quatf { simd_quatf(vector: vector / (vector * vector).sum().squareRoot()) }
     public var inverse: simd_quatf { simd_quatf(vector: SIMD4<Float>(-vector.x, -vector.y, -vector.z, vector.w) / (vector * vector).sum()) }
     public static func * (a: simd_quatf, b: simd_quatf) -> simd_quatf {
         let v = a.imag * b.real + b.imag * a.real + cross(a.imag, b.imag)

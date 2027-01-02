@@ -55,7 +55,7 @@ enum MapLayout: String, CaseIterable, Equatable {
 extension GameController {
     /// Sets this battle's arena: its district's, or for a Gauntlet round one rolled from `seed`.
     func rollMap(seed: UInt64) {
-        mapLayout = siege != nil ? .gate : gauntlet != nil ? .rolled(seed) : .of(level)
+        mapLayout = siege != nil ? .gate : gauntlet != nil ? .rolled(seed) : ball != nil ? .docks : .of(level)
     }
 
     /// The seed for this battle's arena: the run's for a Gauntlet round, otherwise fresh.
@@ -65,6 +65,7 @@ extension GameController {
     var nextArena: MapLayout {
         let won = phase == .results && result?.won == true
         if siege != nil { return .gate }
+        if ball != nil { return .docks }
         if var run = gauntlet {
             if won { run.advance() }
             return .rolled(run.mapSeed)

@@ -216,6 +216,9 @@ private extension Feat {
         case .handsOff: "portrait-Crawler"
         case .pinball: "card-bumper"
         case .magnetic: "card-magnet"
+        case .hatTrick: "portrait-Ball"
+        case .safeHands: "feat-save"
+        case .champion: "poster-ball"
         }
     }
 }
