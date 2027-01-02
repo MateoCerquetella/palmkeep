@@ -189,7 +189,7 @@ extension GameController {
         (pitch.last, pitch.byHand, pitch.since, pitch.idle) = (nil, false, 9, 0)
         pitch.hot = 0
         pitch.ball.heat = .warm
-        play(.horn, at: .zero)
+        play(.whistle, at: .zero)
     }
 
     private func timeUp() {
@@ -237,7 +237,7 @@ extension GameController {
         effects.sparks(at: spot, color: side == .player ? Palette.gold : Palette.red, count: 16, speed: 0.34)
         effects.shockwave(at: SIMD3<Float>(0, 0.002, spot.z), radius: 0.12, color: side.color, life: 0.5)
         rattle(1)
-        play(.victory, at: spot)
+        play(side == .player ? .goalFor : .goalAgainst, at: spot)
         slowMo = (0.6, 0.3)
         if yours { chargeFist(from: spot) }
         for player in pitch.players where player.team == side { player.robot?.act = .cheer }
@@ -387,9 +387,9 @@ extension GameController {
         pitch.ball.heat = .warm
         if speed > 0.45 {
             effects.sparks(at: pitch.ball.position, color: c.team.color, count: 5, speed: 0.14, along: way)
-            play(.cannon, at: pitch.ball.position)
+            play(.ballKick, at: pitch.ball.position)
         } else {
-            play(.punch, at: pitch.ball.position)
+            play(.ballTap, at: pitch.ball.position)
         }
     }
 

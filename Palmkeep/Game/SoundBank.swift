@@ -13,6 +13,8 @@ enum Sound: String, CaseIterable {
     case fistOut, bump
     /// A Bumper throws something, a Magnet's whole pull, and a robot stuck to it.
     case bonk, magnet, clang
+    /// Scrap Ball: off a robot's foot, hard and not, the kick-off, and your crew when it's in, at either end.
+    case ballKick, ballTap, whistle, goalFor, goalAgainst
     /// The bosses' own.
     case foremanHorn, clawGrab, clawThrow, architectVoice, weld
     case shockWake, shockGrab, shockHop, shockCharge1, shockCharge2, shockCharge3, shockCrackle, shockLaunch, shockHit
@@ -27,12 +29,12 @@ enum Sound: String, CaseIterable {
         case .laser, .hit: return -14
         case .punch, .flame, .cannon: return -9
         case .countdown, .click, .coin, .cardLift, .shockWake, .shockHop, .crawlerSkitter, .crawlerBite, .bombBeep: return -8
-        case .shockCrackle, .weld: return -12
+        case .shockCrackle, .weld, .ballTap: return -12
         case .botHeavy, .botDown: return -10
         case .botReady, .foeReady, .botYelp1, .botYelp2, .botYelp3, .fistOut: return -7
-        case .victory, .defeat, .horn, .bigExplode, .roar, .foremanHorn, .architectVoice, .clawGrab, .orbitalBoom, .shockHit, .powerOut: return -3
+        case .victory, .defeat, .goalFor, .goalAgainst, .horn, .bigExplode, .roar, .foremanHorn, .architectVoice, .clawGrab, .orbitalBoom, .shockHit, .powerOut: return -3
         case .slam: return -1
-        case .clang: return -9
+        case .clang, .ballKick: return -9
         case .magnet: return -4
         case .bump: return -2
         default: return -5
@@ -43,7 +45,7 @@ enum Sound: String, CaseIterable {
     var spacing: Double {
         switch self {
         case .laser, .hit: return 0.05
-        case .punch, .explode, .flame, .cannon, .clang: return 0.07
+        case .punch, .explode, .flame, .cannon, .clang, .ballTap: return 0.07
         case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown: return 0.25
         default: return 0.02
         }
@@ -52,8 +54,8 @@ enum Sound: String, CaseIterable {
     /// Heard over and over in a fight, so no two are quite alike: how much faster or slower one can be.
     var variety: Double {
         switch self {
-        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld, .bonk, .glitch: return 0.07
-        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop, .clang: return 0.1
+        case .laser, .hit, .punch, .cannon, .explode, .flick, .deploy, .shockCrackle, .crawlerSkitter, .weld, .bonk, .glitch, .ballKick: return 0.07
+        case .botReady, .botHeavy, .foeReady, .botYelp1, .botYelp2, .botYelp3, .botDown, .shockWake, .shockHop, .clang, .ballTap: return 0.1
         default: return 0
         }
     }

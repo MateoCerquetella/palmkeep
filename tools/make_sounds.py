@@ -1143,6 +1143,86 @@ def s_clang():
     return finish(reverb(x, wet=0.12, size=0.35, decay=0.65, tail=0.05), D, sat=1.3, loud=-16, fade=0.06)
 
 
+def s_ballKick():
+    """A steel boot through a steel ball, and the ball's opinion of it."""
+    D = 0.5
+    boot = mix((thump(235, 62, 0.26, glide=0.025, decay=0.055, click=0.8), 1.0), (metal(655, 0.4, decay=0.055, ratios=(1.0, 1.47, 2.09, 2.9)), 0.6),
+               (burst(0.012, 1400, 9000, 0.0001, 0.0025), 0.7))
+    ow = say((0.035, 0.15, [(0, 1350), (0.05, 2350), (0.15, 1500)], 1.0), dur=D)
+    air = mul(sweep_noise(0.3, [(0, 2600), (0.3, 700)], q=1.6), seg([(0, 0), (0.02, 1), (0.3, 0)], 0.3))
+    x = mix((norm(boot), 1.0), (ow, 0.34), (air, 0.2, 0.01))
+    return finish(reverb(x, wet=0.12, size=0.35, decay=0.64, tail=0.05), D, sat=1.5, loud=-12, fade=0.06)
+
+
+def s_ballTap():
+    """Only the toe of it."""
+    D = 0.2
+    x = mix((thump(310, 125, 0.12, glide=0.015, decay=0.022, click=0.4), 1.0), (tick(1450, 0.09), 0.7), (metal(880, 0.16, decay=0.02, ratios=(1.0, 1.62, 2.4)), 0.3))
+    return finish(reverb(x, wet=0.08, size=0.2, decay=0.6, tail=0.03), D, sat=1.2, loud=-18, fade=0.03)
+
+
+def s_whistle():
+    """The referee has no lungs, but a very good valve: one short, one long."""
+    D = 0.95
+    out = [0.0] * n(D)
+    for start, length, loud in ((0.0, 0.11, 0.8), (0.17, 0.5, 1.0)):
+        # The pea goes round: louder and quieter, sharper and flatter, thirty-odd times a second.
+        pea = [0.5 - 0.5 * math.cos(TAU * 36 * i / RATE) for i in range(n(length))]
+        f = [v * (1 + 0.035 * q) for v, q in zip(seg([(0, 2050), (0.02, 2420), (length * 0.8, 2440), (length, 2150)], length, "exp"), pea)]
+        tone = mix((osc(f, length), 1.0), (osc([2.01 * v for v in f], length), 0.3), (osc([1.335 * v for v in f], length), 0.18))
+        breath = norm(svf(noise(length, R), f, 5.0, "bp"))
+        x = mul(mix((norm(tone), 1.0), (breath, 0.45)), [e * (0.45 + 0.55 * q) for e, q in zip(seg([(0, 0), (0.008, 1), (length - 0.03, 0.9), (length, 0)], length), pea)])
+        place(out, x, n(start), loud)
+    return finish(reverb(out, wet=0.24, size=0.75, decay=0.8, tail=0.3), D, sat=1.2, loud=-14, fade=0.1)
+
+
+def crew(D, count, start, over, sing, loud=1.0):
+    """So many small robots at once, no two alike: sing(k) gives one's syllable as (length, notes)."""
+    out = [0.0] * n(D)
+    for k in range(count):
+        length, notes = sing(k)
+        t = start + over * R.random()
+        x = mul(voice(notes, length, buzz=R.uniform(0.08, 0.3), wobble=R.uniform(0.008, 0.03), lp=R.uniform(3200, 5200)),
+                seg([(0, 0), (0.012, 1), (length * 0.7, 0.85), (length, 0)], length))
+        place(out, x, n(t), loud * R.uniform(0.45, 1.0))
+    return norm(out)
+
+
+def s_goalFor():
+    """In! The horn on the roof goes off twice, and your whole crew goes wild."""
+    D = 2.5
+    def blare(length):
+        return stab([57, 61, 64, 69], length, [(0, 900), (0.03, 5200), (length, 2400)], [(0, 0), (0.01, 1), (length - 0.05, 0.9), (length, 0)], scoop=0.7, voices=5, detune=0.018)
+
+    def yay(k):
+        low = R.uniform(620, 1250)
+        a = R.uniform(0.34, 0.75)
+        return a, [(0, low), (a * 0.3, low * R.uniform(1.5, 1.9)), (a * 0.75, low * R.uniform(1.7, 2.1)), (a, low * R.uniform(1.2, 1.6))]
+    first, second = crew(D, 16, 0.10, 0.35, yay), crew(D, 15, 0.75, 0.7, yay)
+    hit = mix((kit_kick(), 1.0), (kit_snare(), 0.5))
+    crash = mul(norm(svf(noise(D, R), 4800, 0.7, "hp")), perc(D, 0.001, 0.5))
+    claps = [0.0] * n(D)
+    for k in range(26):
+        place(claps, tick(R.uniform(1300, 2900), 0.06), n(0.5 + 1.6 * R.random()), R.uniform(0.3, 1.0))
+    x = mix((drive(blare(0.3), 1.5), 0.85), (drive(blare(0.95), 1.5), 0.95, 0.38), (norm(hit), 0.9), (norm(hit), 0.9, 0.38), (crash, 0.16, 0.38),
+            (first, 0.55), (second, 0.5), (norm(claps), 0.3))
+    return finish(reverb(x, wet=0.26, size=0.85, decay=0.82, tail=0.5), D, sat=1.3, fade=0.35)
+
+
+def s_goalAgainst():
+    """Oh. Your crew lets its shoulders hang, and something falls off somebody."""
+    D = 1.7
+    def aww(k):
+        high = R.uniform(820, 1350)
+        a = R.uniform(0.7, 1.05)
+        return a, [(0, high * 0.94), (0.09, high), (a * 0.45, high * 0.86), (a, high * R.uniform(0.42, 0.55))]
+    sag = stab([45, 52], 0.9, [(0, 1700), (0.9, 260)], [(0, 0), (0.02, 1), (0.5, 0.6), (0.9, 0)], voices=5)
+    low = mul(osc(seg([(0, 116), (0.9, 62)], 0.9, "exp"), 0.9, "saw"), seg([(0, 0), (0.02, 1), (0.5, 0.6), (0.9, 0)], 0.9))
+    nut = mix((tick(2100, 0.09), 1.0), (tick(2500, 0.07), 0.6, 0.11), (tick(2700, 0.06), 0.4, 0.18), (tick(2800, 0.06), 0.25, 0.225))
+    x = mix((crew(D, 13, 0.0, 0.16, aww), 1.0), (sag, 0.35), (norm(svf(low, 700, 0.9, "lp")), 0.5), (thump(120, 48, 0.4, decay=0.1, click=0.1), 0.6), (norm(nut), 0.4, 1.12))
+    return finish(reverb(x, wet=0.2, size=0.7, decay=0.76, tail=0.25), D, sat=1.2, loud=-12, fade=0.15)
+
+
 SOUNDS = {
     "cityRain": s_cityRain, "cityAir": s_cityAir, "trainPass": s_trainPass, "cityRise": s_cityRise, "tyrantFalls": s_tyrantFalls,
     "tyrantHit": s_tyrantHit,
@@ -1162,6 +1242,7 @@ SOUNDS = {
     "crawlerSkitter": s_crawlerSkitter, "crawlerLatch": s_crawlerLatch, "crawlerBite": s_crawlerBite, "bombBeep": s_bombBeep,
     "fistReady": s_fistReady, "slam": s_slam, "fistOut": s_fistOut, "bump": s_bump,
     "bonk": s_bonk, "magnet": s_magnet, "clang": s_clang,
+    "ballKick": s_ballKick, "ballTap": s_ballTap, "whistle": s_whistle, "goalFor": s_goalFor, "goalAgainst": s_goalAgainst,
 }
 
 if __name__ == "__main__":

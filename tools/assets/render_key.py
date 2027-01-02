@@ -396,6 +396,7 @@ def steel_hand(at, point, way, back, fingers, lit="middle", look=None, gold=1.0)
     import render_film as rf
     import render_lessons as rl
     pivots = {node[0]: Vector(node[1]) for node in own_gloves.glove()[0].nodes if node}
+    rf.SHELF.clear()                       # (its meshes went with the last picture)
     parts = rf.cast("Glove", 4)[0]
     place = rl.held(at, point, way, back)
     rest, busy = look or wardrobe(side=CYAN, glow=0.9), wardrobe(side=(1.0, 0.50, 0.06), glow=0.9 + 0.8 * gold)
@@ -423,51 +424,49 @@ def scrap_ball(at, size, look_at, roll=0.0, lids=(52, -50), glow=1.3, **dress):
 
 def penalty(v):
     """The Overlord keeps goal. Of course it does."""
-    rc.set_air(stops=((0.0, (0.003, 0.002, 0.007)), (0.40, (0.030, 0.005, 0.014)), (0.60, (0.060, 0.010, 0.030)), (1.0, (0.008, 0.005, 0.026))),
-               glows=((0.55, 0.62, 0.42, 0.26, (0.62, 0.045, 0.030), 0.45), (0.10, 0.95, 0.40, 0.30, (0.10, 0.16, 0.34), 0.4)), density=0.050, start=6.5, seed=4.0, fill=(0.16, 0.14, 0.30), light=0.10)
-    line, size = 4.6, 1.72
-    foes = wardrobe(side=RED, dim=0.62, glow=1.3, armour=rc.GUNMETAL)
-    Actor("BallGoal", (0.16, line, 0), size=1.0, look=foes, cuts=2)
+    rc.set_air(stops=((0.0, (0.003, 0.002, 0.007)), (0.44, (0.024, 0.004, 0.012)), (0.60, (0.034, 0.006, 0.020)), (1.0, (0.006, 0.005, 0.022))),
+               glows=((0.56, 0.60, 0.40, 0.24, (0.42, 0.030, 0.022), 0.45), (0.06, 0.98, 0.34, 0.26, (0.16, 0.20, 0.34), 0.4)), density=0.030, start=7.5, seed=4.0, fill=(0.16, 0.14, 0.30), light=0.08)
+    line, size = 4.6, 2.15
+    Actor("BallGoal", (0.30, line, 0), size=1.0, look=wardrobe(side=RED, dim=0.62, glow=1.5, armour=rc.GUNMETAL), cuts=2)
 
     def guard(p, a):
         nudge(p, "Hips", move=(0, 0, -3.0))
-        nudge(p, "Chest", pitch=15)
-        nudge(p, "ArmL", roll=-52, pitch=-16)
-        nudge(p, "ArmR", roll=52, pitch=-16)
-        nudge(p, "ForearmL", roll=-16, pitch=-22)
-        nudge(p, "ForearmR", roll=16, pitch=-22)
-        rc.gaze(p, "Head", a.inside(Vector((-0.2, -0.6, 0.34))), 0.9)
+        nudge(p, "Chest", pitch=13)
+        nudge(p, "ArmL", roll=-46, pitch=-16)
+        nudge(p, "ArmR", roll=46, pitch=-16)
+        nudge(p, "ForearmL", roll=-18, pitch=-24)
+        nudge(p, "ForearmR", roll=18, pitch=-24)
+        rc.gaze(p, "Head", a.inside(Vector((-0.3, 0.0, 0.34))), 0.95)
         nudge(p, "Jaw", pitch=13)
-    big = Actor("Overlord", (0.16, line - 0.62, 0), size=size, clip="idle", t=0.0, push=guard, side=RED, armour=rc.GUNMETAL, dim=0.9, glow=1.6, floor=0.06)
-    spot, r = Vector((-0.10, 0.0, 0.335)), 0.335
-    eye = Vector((0.06, -3.3, 0.62))
-    bot = scrap_ball(spot, 1.5, eye + Vector((0.42, 0, -0.30)), roll=7)
-    import render_lessons as rl
-    steel_hand(spot + Vector((0.26, -0.34, 0.02)), rl.HOLD, (-0.28, 1, -0.10), (0.30, -0.14, 1), rl.LOADED)
-    rc.deck(wet=0.80, seed=33, x=(-7, 7), y=(-5, 12), tint=(0.050, 0.030, 0.040))
-    # The field's lines.
-    chalk = rc.emitter("Chalk", (1.0, 0.62, 0.52), 0.55)
-    for a, b, w in ((Vector((-2.3, line - 1.9, 0.004)), Vector((2.6, line - 1.9, 0.004)), 0.035), (Vector((-2.3, line - 1.9, 0.004)), Vector((-2.3, line, 0.004)), 0.05), (Vector((2.6, line - 1.9, 0.004)), Vector((2.6, line, 0.004)), 0.05)):
+    big = Actor("Overlord", (0.30, line - 0.60, 0), size=size, clip="idle", t=0.0, push=guard, side=RED, armour=rc.GUNMETAL, dim=1.0, glow=1.7, floor=0.0)
+    spot, eye = Vector((-0.27, 0.0, 0.335)), Vector((0.0, -3.3, 0.42))
+    # It has seen who's in goal, and hopes you've changed your mind.
+    bot = scrap_ball(spot, 1.5, eye + Vector((0.10, 0, 0.10)), roll=9)
+    rc.deck(wet=0.72, seed=33, x=(-7, 7), y=(-5, 12), tint=(0.046, 0.034, 0.044))
+    # The box's lines, and the spot.
+    chalk, front_ = rc.emitter("Chalk", (1.0, 0.66, 0.58), 0.9), line - 2.3
+    for a, b, w in (((-2.5, front_), (3.1, front_), 0.035), ((-2.5, front_), (-2.5, line), 0.05), ((3.1, front_), (3.1, line), 0.05)):
+        a, b = Vector((*a, 0.004)), Vector((*b, 0.004))
         side = Vector((0, 0, 1)).cross((b - a).normalized()) * w
         me = bpy.data.meshes.new("Line")
         me.from_pydata([a - side, a + side, b + side, b - side], [], [(0, 1, 2, 3)])
         me.materials.append(chalk)
         link("Line", me)
-    haze(0.020, colour=(1.0, 0.80, 0.76), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
-    # Floodlights, behind it.
-    for x in (-2.5, 2.9):
-        lamp((x, line + 4.2, 4.6), (0.1, line - 2.0, 0.4), 0.5, 2300, (1.0, 0.86, 0.80), haze=True)
-    lamp((0.16, line + 2.2, 2.2), (0.16, line - 1.5, 0.6), 1.6, 620, (1.0, 0.10, 0.06), haze=True)
-    lamp((-1.6, line - 3.2, 0.10), big.spot("Head"), 0.9, 120, (1.0, 0.30, 0.16), floor=False)             # from below, into its face
-    lamp((2.0, line - 3.4, 2.4), big.spot("Chest"), 1.4, 120, (0.86, 0.90, 1.0), floor=False)
-    lamp((-2.0, -2.3, 2.5), spot, 1.2, 62, (0.86, 0.92, 1.0))                                               # the ball, and your hand
-    lamp((1.9, -2.6, 1.5), spot, 1.0, 26, (1.0, 0.74, 0.48), floor=False)
-    lamp((-1.5, 1.1, 0.9), spot, 0.5, 70, (1.0, 0.16, 0.10), tall=1.2, floor=False)
-    glint(spot + Vector((0.24, -0.50, 0.10)), 9, (1.0, 0.56, 0.12), 0.05)
-    embers((-1.8, -1.0, 0.1), (1.9, 4.0, 2.6), 46, seed=6, size=0.007)
-    lens = Lens(eye, eye + Vector((0.0, 10, 0.55)), 44)
+    haze(0.0055, colour=(1.0, 0.84, 0.80), forward=0.5, low=(-7, -4.5, -0.3), high=(7, 14, 8))
+    # Floodlights, and what comes out of the dark behind it.
+    lamp((-3.0, line + 4.0, 5.2), (0.1, line - 2.6, 0.2), 0.5, 1500, (0.90, 0.92, 1.0), haze=True)
+    lamp((4.2, line + 3.6, 4.8), (0.3, line - 1.6, 0.6), 0.5, 1100, (1.0, 0.78, 0.70), haze=True)
+    lamp((0.30, line + 2.2, 1.6), (0.30, line - 1.5, 0.9), 1.6, 300, (1.0, 0.10, 0.06), haze=True)
+    lamp((-1.5, line - 3.0, 0.12), big.spot("Head"), 0.9, 190, (1.0, 0.34, 0.18), floor=False)             # from below, into its face
+    lamp((2.6, line - 3.6, 2.8), big.spot("Chest"), 1.4, 260, (0.86, 0.90, 1.0), floor=False)
+    lamp((-2.2, -2.3, 2.5), spot, 1.2, 74, (0.86, 0.92, 1.0))                                               # the ball
+    lamp((1.7, -2.4, 1.3), spot, 1.0, 30, (1.0, 0.74, 0.48), floor=False)
+    lamp((1.2, 1.3, 1.1), spot, 0.5, 80, (1.0, 0.16, 0.10), tall=1.2, floor=False)
+    embers((-1.8, -0.6, 0.1), (1.9, 4.0, 2.8), 46, seed=6, size=0.007)
+    lens = Lens(eye, eye + Vector((0.0, 10, 0.0)), 44)
     lens.wide = POSTER[0] / POSTER[1]
-    lens.focus(bot.spot("LidT"), 1.3)
+    lens.data.shift_y = 0.5 - 0.485                                                                         # (the horizon, from the bottom)
+    lens.focus(bot.spot("LidT"), 2.4)
 
 
 def save(v):
